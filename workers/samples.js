@@ -1,5 +1,5 @@
 /**
- * One Worker, seven origins: first hostname label selects a folder under samples/.
+ * One Worker, five origins: first hostname label selects a folder under samples/.
  * contacts.example.com/ → samples/contacts/  (install this URL in the launcher)
  *
  * Path prefixes (/contacts/…) are only for the directory host / workers.dev preview.
@@ -9,10 +9,8 @@
 const APPS = {
   contacts: "Contacts",
   files: "Files",
-  sms: "Messages",
   calendar: "Calendar",
   clock: "Clock",
-  phone: "Phone",
   "three-tps": "Three TPS — Fireball Duel",
 };
 

@@ -8,7 +8,8 @@
   "capabilities": [
     { "id": "contacts.read", "reason": "Show and search your address book" },
     { "id": "contacts.write", "reason": "Create and edit contacts from the app" },
-    { "id": "share.receive", "reason": "Save shared text as a contact" }
+    { "id": "share.receive", "reason": "Save shared text as a contact" },
+    { "id": "intents.open", "reason": "Call or text a contact with your phone's own apps" }
   ],
   "network": []
 }

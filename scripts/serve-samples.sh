@@ -34,10 +34,8 @@ echo "Serving samples from $ROOT (python3 -m http.server)"
 echo
 echo "  Contacts    http://127.0.0.1:3001/"
 echo "  Files       http://127.0.0.1:3002/"
-echo "  Messages    http://127.0.0.1:3003/"
 echo "  Calendar    http://127.0.0.1:3004/"
 echo "  Clock       http://127.0.0.1:3005/"
-echo "  Phone       http://127.0.0.1:3007/"
 echo "  Three TPS   http://127.0.0.1:3008/"
 echo
 echo "Paste into Deft (trailing slash required):"
@@ -49,13 +47,11 @@ echo
 
 start_one 3001 "$ROOT/samples/contacts"
 start_one 3002 "$ROOT/samples/files"
-start_one 3003 "$ROOT/samples/sms"
 start_one 3004 "$ROOT/samples/calendar"
 start_one 3005 "$ROOT/samples/clock"
-start_one 3007 "$ROOT/samples/phone"
 start_one 3008 "$ROOT/samples/three-tps"
 
-for port in 3001 3002 3003 3004 3005 3007 3008; do
+for port in 3001 3002 3004 3005 3008; do
   ok=0
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     if curl -sf -o /dev/null "http://127.0.0.1:${port}/"; then

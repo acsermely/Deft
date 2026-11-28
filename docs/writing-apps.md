@@ -35,7 +35,7 @@ Optional extras, each needing its own capability where it gives the app more pow
 
 | Field | What it adds |
 | --- | --- |
-| `background` | A script that runs when something happens while the app is closed, such as an incoming text (`samples/sms`). |
+| `background` | A script that runs when something happens while the app is closed, such as an incoming text. |
 | `shortcuts` | Up to 8 entries in the icon's long-press menu. |
 | `handles` | File types and link types the app can open from other apps (`samples/gallery`). |
 | `widget`, `wallpaper`, `keyboard` | A home-screen widget, a live wallpaper or a keyboard, each its own HTML page. |

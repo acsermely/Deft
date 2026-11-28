@@ -58,15 +58,14 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 The debug package is `app.deft.debug`.
 
-Make it the Home app: press **Home** and choose Deft, or Settings → Apps → Default apps → Home app. The **Apps** view still lists Settings and other Android apps; to undo, pick the stock launcher in the same setting.
+Make it the Home app: tap **Set as home app** when Deft opens, press **Home** and choose Deft, or Settings → Apps → Default apps → Home app. Until it is the Home app, Deft asks each time you open it; **Not now** skips it for that time. The **Apps** view still lists Settings and other Android apps; to undo, pick the stock launcher in the same setting.
 
 ## 5. Open a sample
 
 Samples ship inside the APK as bundled, read-only apps (`samples/` is copied to `assets/deft-apps/` at build). There is no store and no install by URL.
 
 1. Open the **Apps** view; bundled samples are listed under **Web apps**.
-2. Open one and read the consent list. Bridge items (contacts, SMS, files, calls…) are launcher powers, not normal browser APIs. Tap **Allow** and accept the Android dialogs:
-   - **Messages** asks to become the default SMS app. **Phone** asks to become the default dialer. Only one app can hold each. Switch back in Settings → Default apps.
+2. Open one and read the consent list. Bridge items (contacts, files, calendar…) are launcher powers, not normal browser APIs. Tap **Allow** and accept the Android dialogs:
    - **Files**: pick a folder (`files.pickTree`), otherwise it stays in Downloads.
    - **Calendar** / **Clock**: calendar and reminders.
 3. To edit a sample: Settings → Apps → **Copy to my apps**. The copy lives in private storage (`filesDir/deft/local`). Or ask the agent to create or change an app.
@@ -75,10 +74,8 @@ What to try:
 
 | Sample | Check |
 | --- | --- |
-| Contacts | List, search, create, edit, delete; revoke the grant on the Dashboard and the list fails |
+| Contacts | List, search, create, edit, delete; Call and Message open the phone's own dialer and messages app; revoke the grant on the Dashboard and the list fails |
 | Files | Pick a folder; browse, open with, share, rename, copy, delete; photo picker |
-| Messages (SIM phone) | Threads, send SMS, MMS with a photo; incoming SMS notification opens the app |
-| Phone (SIM phone) | Recents, keypad, incoming-call screen with answer/reject/hold/DTMF |
 | Calendar | Month grid, create/edit/delete events |
 | Clock | One-shot reminders that fire after the app is closed |
 | Three TPS | Three.js touch game |

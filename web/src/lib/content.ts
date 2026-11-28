@@ -39,7 +39,7 @@ export const agentTools = [
 export const samples = [
 	{ id: 'three-tps', name: 'Fireball Duel' },
 	{ id: 'calendar', name: 'Calendar' },
-	{ id: 'sms', name: 'Messages' },
+	{ id: 'clock', name: 'Clock' },
 	{ id: 'contacts', name: 'Contacts' }
 ];
 
