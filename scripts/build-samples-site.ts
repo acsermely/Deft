@@ -16,10 +16,7 @@ for (const name of readdirSync(samples)) {
   if (SKIP.has(name) || name.startsWith(".")) continue;
   const src = join(samples, name);
   if (!statSync(src).isDirectory()) continue;
-  cpSync(src, join(out, name), {
-    recursive: true,
-    filter: (p) => !p.endsWith("/config.json") || !p.includes("stripe-checkout"),
-  });
+  cpSync(src, join(out, name), { recursive: true });
 }
 cpSync(runtime, join(out, "_deft/v1"), { recursive: true });
 

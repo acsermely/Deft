@@ -68,7 +68,6 @@ Samples ship inside the APK as bundled, read-only apps (`samples/` is copied to 
 2. Open one and read the consent list. Bridge items (contacts, SMS, files, calls…) are launcher powers, not normal browser APIs. Tap **Allow** and accept the Android dialogs:
    - **Messages** asks to become the default SMS app. **Phone** asks to become the default dialer. Only one app can hold each. Switch back in Settings → Default apps.
    - **Files**: pick a folder (`files.pickTree`), otherwise it stays in Downloads.
-   - **Mesh**: Bluetooth (needs a real radio).
    - **Calendar** / **Clock**: calendar and reminders.
 3. To edit a sample: Settings → Apps → **Copy to my apps**. The copy lives in private storage (`filesDir/deft/local`). Or ask the agent to create or change an app.
 
@@ -82,7 +81,6 @@ What to try:
 | Phone (SIM phone) | Recents, keypad, incoming-call screen with answer/reject/hold/DTMF |
 | Calendar | Month grid, create/edit/delete events |
 | Clock | One-shot reminders that fire after the app is closed |
-| Mesh (two phones) | BLE flood chat; `./scripts/mesh-cli chat` talks to it from a computer |
 | Three TPS | Three.js touch game |
 
 The **Dashboard** shows grants and a chronological log of bridge calls, WebView permission requests and inbound SMS.

@@ -435,7 +435,7 @@
     } catch (e) {}
 
     // DEVICE-UNCHECKED (navigator.credentials shim): built and unit-tested, but the developer
-    // has not checked it on a real device yet. Check: passkey-check registers and signs in through navigator.credentials as well as passkeys.*.
+    // has not checked it on a real device yet. Check: an app with a `passkeys` website registers and signs in through navigator.credentials as well as passkeys.*.
     // Remove this note once checked.
     // navigator.credentials.create/get({publicKey}) through passkeys.create/get, only with the
     // webauthn grant (the app's own website, after it opted in). Without the grant, and for any

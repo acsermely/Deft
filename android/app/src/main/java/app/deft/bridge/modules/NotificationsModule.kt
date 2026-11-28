@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 
 // DEVICE-UNCHECKED (notification listener): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: a notification-history sample works and only the holder gets events.
+// has not checked it on a real device yet. Check: an app granted notifications.listen sees, opens, clears and replies to other apps' notifications, and only the holder gets events.
 // Remove this note once checked.
 /**
  * `notifications.*` (SPECIAL exclusive `notifications.listen`): read, dismiss, reply

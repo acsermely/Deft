@@ -97,11 +97,11 @@ class ShareInboxTest {
     @Test
     fun prefixedAppIdsRoundTrip() {
         val box = inbox()
-        val platform = box.store("bundled:platform-check", "p.txt", "text/plain", "bundled".byteInputStream(), now = 0)
+        val platform = box.store("bundled:gallery", "p.txt", "text/plain", "bundled".byteInputStream(), now = 0)
         val mine = box.store("myapp:foo", "m.txt", "text/plain", "mine".byteInputStream(), now = 0)
         assertNotNull(platform)
         assertNotNull(mine)
-        assertArrayEquals("bundled".toByteArray(), box.take("bundled:platform-check", platform!!.id, now = 1)!!.first)
+        assertArrayEquals("bundled".toByteArray(), box.take("bundled:gallery", platform!!.id, now = 1)!!.first)
         assertArrayEquals("mine".toByteArray(), box.take("myapp:foo", mine!!.id, now = 1)!!.first)
     }
 

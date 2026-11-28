@@ -35,7 +35,7 @@ export function add(point) {
 export const all = () => Array.from({ length: meta.value.chunks }, (_, i) => chunk(i).value).flat();
 ```
 
-- Or keep what the app has: IndexedDB (a store per row; see notification-history) has no FL403, and a raw `localStorage` track that is already capped (for example the last 5000 points) is a documented exception. Leave the FL403 warning, say in the report why, and do not rewrite it during a restyle.
+- Or keep what the app has: IndexedDB (a store per row) has no FL403, and a raw `localStorage` track that is already capped (for example the last 5000 points) is a documented exception. Leave the FL403 warning, say in the report why, and do not rewrite it during a restyle.
 
 ## Modules that share state
 

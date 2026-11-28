@@ -81,7 +81,7 @@ class BlePeripheral(
             offset: Int,
             characteristic: BluetoothGattCharacteristic,
         ) {
-            // Answer immediately. Mesh (and most samples) never call bleServerRespond for
+            // Answer immediately. Most apps never call bleServerRespond for
             // reads; leaving the request open makes CoreBluetooth drop during startNotify.
             val body = sliceGatt(@Suppress("DEPRECATION") characteristic.value, offset)
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, body)
@@ -227,7 +227,7 @@ class BlePeripheral(
         if (adapter == null || !adapter.isEnabled) return "Bluetooth is off"
         if (host.isEmulator()) {
             return "BLE GATT server is not available on the Android emulator " +
-                "(IBluetoothGatt is dead). Mesh needs two physical phones."
+                "(IBluetoothGatt is dead). Use two physical phones."
         }
         var s = ensureServer() ?: return "GATT server unavailable"
         val uuid = parseUuid(args.str("uuid") ?: return "uuid required") ?: return "invalid uuid"

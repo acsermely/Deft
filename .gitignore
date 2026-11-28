@@ -18,12 +18,10 @@ captures/
 node_modules/
 .wrangler/
 .dev.vars
-scripts/.venv-mesh/
 .env
 agent-pull/
 android/app/src/main/assets/bridge/deft-bridge.js
-# The Stripe sample's test key stays local (samples and the bundled copy).
-samples/stripe-checkout/config.json
-android/app/src/main/assets/deft-apps/stripe-checkout/config.json
 # Local preview servers (absolute paths on one machine).
 .claude/launch.json
+# Local working notes and plans, not part of the repo.
+todo/

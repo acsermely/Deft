@@ -32,7 +32,7 @@ import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
 // DEVICE-UNCHECKED (notification listener): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: a notification-history sample works and only the holder gets events.
+// has not checked it on a real device yet. Check: an app granted notifications.listen sees, opens, clears and replies to other apps' notifications, and only the holder gets events.
 // Remove this note once checked.
 /**
  * The launcher's notification listener (capability `notifications.listen`). Android

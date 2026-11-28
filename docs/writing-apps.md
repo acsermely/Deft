@@ -40,8 +40,8 @@ Optional extras, each needing its own capability where it gives the app more pow
 | `handles` | File types and link types the app can open from other apps (`samples/gallery`). |
 | `widget`, `wallpaper`, `keyboard` | A home-screen widget, a live wallpaper or a keyboard, each its own HTML page. |
 | `dependencies` | Libraries from a CDN, each pinned to a hash so a changed file is refused (`samples/three-tps`). |
-| `embeds` | Third-party sites the app may frame, such as a payment form (`samples/stripe-checkout`). |
-| `passkeys` | Websites the app may use passkeys for (`samples/passkey-check`). |
+| `embeds` | Third-party sites the app may frame, such as a payment form. |
+| `passkeys` | Websites the app may use passkeys for. |
 | `assetPacks` | Large downloads, such as maps or models, checked against a hash. |
 | `tools` | Functions the on-device agent may call in your app. |
 | `license`, `source` | Shown to the user. |

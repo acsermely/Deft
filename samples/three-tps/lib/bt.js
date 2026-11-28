@@ -1,5 +1,5 @@
 // BLE duel link — host advertises a GATT service, guest scans/connects.
-// Shapes matched to the working Mesh app (fully-qualified methods, base64 payloads).
+// Fully-qualified bridge methods and base64 payloads.
 const SVC  = '0000f1ee-0000-1000-8000-00805f9b34fb';
 const CH   = '0000f1e1-0000-1000-8000-00805f9b34fb';
 

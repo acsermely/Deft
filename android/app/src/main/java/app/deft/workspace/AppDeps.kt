@@ -6,7 +6,7 @@ import app.deft.registry.DeftDependency
 import java.io.File
 
 // DEVICE-UNCHECKED (hash-pinned .wasm dependency): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: samples/wasm-dep downloads add@1.0.0.wasm on the consent screen (after the samples Worker is deployed) and shows add(2, 40) = 42.
+// has not checked it on a real device yet. Check: an app with a hash-pinned .wasm in `dependencies` gets it downloaded on the consent screen, served from its own origin, and can instantiate it.
 // Remove this note once checked.
 /**
  * Which manifest decides an app's CDN dependencies, and fetching the missing

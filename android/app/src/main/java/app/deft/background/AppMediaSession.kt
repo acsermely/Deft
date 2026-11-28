@@ -14,7 +14,7 @@ import app.deft.bridge.MediaSessionSpec.Action
 import app.deft.bridge.MediaSessionSpec.State
 
 // DEVICE-UNCHECKED (media session): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: a podcast sample keeps playing and is controllable from the lock screen and a headset.
+// has not checked it on a real device yet. Check: an app with foreground and media.session keeps playing audio with the screen locked and is controllable from the lock screen and a headset.
 // Remove this note once checked.
 /**
  * One app's `MediaSessionCompat`. It exists only while that app's foreground service of

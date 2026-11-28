@@ -12,7 +12,7 @@ import java.io.File
 
 /**
  * Debug builds only (src/debug): runs AppVerifier on a bundled app id, or on a folder under the app's files dir.
- * adb shell am broadcast -n app.deft/.webview.DebugVerifyReceiver --es id wasm-add
+ * adb shell am broadcast -n app.deft/.webview.DebugVerifyReceiver --es id clock
  * adb shell am broadcast -n ... --es dir tmp-broken   (files/tmp-broken)
  * Timings go to logcat tag AppVerifier; the result goes to tag DebugVerify.
  */
