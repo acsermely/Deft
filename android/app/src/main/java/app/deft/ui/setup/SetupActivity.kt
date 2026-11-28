@@ -35,34 +35,21 @@ class SetupActivity : ComponentActivity() {
         setContent {
             AppDeftTheme {
                 var step by rememberSaveable { mutableIntStateOf(0) }
-                var level by rememberSaveable { mutableIntStateOf(1) }
                 Column(
                     Modifier.fillMaxSize().padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text("Set up Deft", style = MaterialTheme.typography.headlineSmall)
                     when (step) {
+                        // Setup used to open on a choice of levels (launcher only, privacy-hardened,
+                        // no Google). Only the launcher level exists, so setup starts on its step.
                         0 -> {
-                            Text("Level 1 only changes the home app. Levels 2 and 3 are optional and do not run yet.")
-                            Button(onClick = { level = 1; step = 1 }) { Text("Level 1 · Launcher only") }
-                            Button(onClick = { level = 2; step = 1 }) { Text("Level 2 · Privacy-hardened") }
-                            Button(onClick = { level = 3; step = 1 }) { Text("Level 3 · No Google") }
-                        }
-                        1 -> {
-                            Text(
-                                if (level == 1) {
-                                    "Make Deft the home app. This does not need wireless debugging."
-                                } else {
-                                    "Level $level stays behind this choice. Package changes use an allow-listed client and a package deny-list. Nothing is removed in this step."
-                                },
-                            )
+                            Text("Make Deft the home app. It can also be your SMS and phone app.")
                             Button(onClick = { requestRole(RoleManager.ROLE_HOME) }) { Text("Set as home app") }
-                            if (level == 1) {
-                                Button(onClick = { requestRole(RoleManager.ROLE_SMS) }) { Text("SMS app") }
-                                Button(onClick = { requestRole(RoleManager.ROLE_DIALER) }) { Text("Phone app") }
-                                // No Browser button; a web app becomes the browser from its dashboard card.
-                            }
-                            Button(onClick = { step = 2 }) { Text("Continue") }
+                            Button(onClick = { requestRole(RoleManager.ROLE_SMS) }) { Text("SMS app") }
+                            Button(onClick = { requestRole(RoleManager.ROLE_DIALER) }) { Text("Phone app") }
+                            // No Browser button; a web app becomes the browser from its dashboard card.
+                            Button(onClick = { step = 1 }) { Text("Continue") }
                         }
                         else -> {
                             Text("SMS, phone, contacts, and files ask the first time an app needs them. You can change grants later in the dashboard.")

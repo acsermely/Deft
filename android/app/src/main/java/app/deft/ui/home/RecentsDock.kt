@@ -85,7 +85,7 @@ fun HarnessBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Ask AI...",
+                "Build something...",
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurface.copy(alpha = 0.78f),
             )

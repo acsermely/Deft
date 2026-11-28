@@ -56,7 +56,7 @@ class A11ySpecTest {
         )) {
             assertTrue(cls, S.guardedLauncherActivity("$ns.$cls"))
         }
-        for (cls in listOf("ui.home.HomeActivity", "ui.home.MyAppsActivity", "ui.host.WebViewHostActivity")) {
+        for (cls in listOf("ui.home.HomeActivity", "ui.host.WebViewHostActivity")) {
             assertFalse(cls, S.guardedLauncherActivity("$ns.$cls"))
         }
     }

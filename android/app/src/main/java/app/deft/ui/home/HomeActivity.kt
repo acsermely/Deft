@@ -574,11 +574,6 @@ class HomeActivity : ComponentActivity() {
                                     onSettings = {
                                         startActivity(Intent(Settings.ACTION_SETTINGS))
                                     },
-                                    onAi = { showAgent() },
-                                    hasApiKey = hasApiKey,
-                                    onMyApps = {
-                                        startActivity(Intent(this@HomeActivity, MyAppsActivity::class.java))
-                                    },
                                 )
                             }
                         }

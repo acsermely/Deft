@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,7 +21,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import app.deft.data.WebAppEntity
 
@@ -33,9 +31,6 @@ fun AllAppsPage(
     onOpen: (Launchable) -> Unit,
     onDashboard: () -> Unit,
     onSettings: () -> Unit,
-    onAi: () -> Unit,
-    hasApiKey: Boolean,
-    onMyApps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -56,14 +51,6 @@ fun AllAppsPage(
                 modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onMyApps) { Text("My Apps") }
-                IconButton(onClick = onAi, modifier = Modifier.alpha(if (hasApiKey) 1f else 0.45f)) {
-                    Icon(
-                        Icons.Outlined.AutoAwesome,
-                        contentDescription = "AI",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
                 TextButton(onClick = onDashboard) { Text("Dashboard") }
                 IconButton(onClick = onSettings) {
                     Icon(

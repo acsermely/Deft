@@ -93,7 +93,6 @@ object A11ySpec {
      */
     val READABLE_LAUNCHER_ACTIVITIES: Set<String> = setOf(
         "$LAUNCHER_NAMESPACE.ui.home.HomeActivity",
-        "$LAUNCHER_NAMESPACE.ui.home.MyAppsActivity",
         "$LAUNCHER_NAMESPACE.ui.host.WebViewHostActivity",
     )
 

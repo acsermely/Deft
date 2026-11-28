@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import app.deft.ui.theme.DeftTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -253,8 +252,11 @@ class DashboardActivity : ComponentActivity() {
                             edgePadding = 16.dp,
                             indicator = { positions ->
                                 if (tab < positions.size) {
+                                    // The tab row hands the indicator its full width as a fixed size, so
+                                    // width() alone is ignored and the dot centres on the whole row, shifted
+                                    // right by the tab's offset. tabIndicatorOffset frees the width first.
                                     Box(
-                                        Modifier.offset(x = positions[tab].left).width(positions[tab].width).fillMaxHeight(),
+                                        Modifier.tabIndicatorOffset(positions[tab]).fillMaxHeight(),
                                         contentAlignment = Alignment.BottomCenter,
                                     ) {
                                         Box(Modifier.padding(bottom = 4.dp).size(4.dp).background(DeftTheme.colors.accent, CircleShape))
