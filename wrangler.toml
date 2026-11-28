@@ -48,9 +48,6 @@ custom_domain = true
 pattern = "clock.app.acsermely.hu"
 custom_domain = true
 [[routes]]
-pattern = "mesh.app.acsermely.hu"
-custom_domain = true
-[[routes]]
 pattern = "phone.app.acsermely.hu"
 custom_domain = true
 [[routes]]
