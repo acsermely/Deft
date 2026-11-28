@@ -21,6 +21,5 @@ And these aren't toys. Apps in Deft can text, call, read your contacts and calen
 - [Getting started](docs/GETTING_STARTED.md): put it on a phone or emulator.
 - [How it works](docs/how-it-works.md): how apps are kept apart, how access is granted, and what Android doesn't allow.
 - [Writing an app](docs/writing-apps.md): build apps by hand, with the full reference.
-- [Security](SECURITY.md): reporting a problem.
 
 Contributing? `bun scripts/check.ts` runs every test and check; add `--device` to also run the tests on a connected phone (this can wipe the debug app's data).
