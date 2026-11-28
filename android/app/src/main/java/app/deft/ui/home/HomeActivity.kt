@@ -104,6 +104,14 @@ class HomeActivity : ComponentActivity() {
         migratePickerNeeded.value = StorageMigration.needsPicker(this)
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Each open of Deft while another app is the home app asks again; Not now only skips this open.
+        if (app.deft.ui.setup.OpenTracker.consumeHomeOpen() && app.deft.ui.setup.SetupActivity.needed(this)) {
+            startActivity(Intent(this, app.deft.ui.setup.SetupActivity::class.java))
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         suppressHomeGestures()
@@ -160,9 +168,6 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (app.deft.ui.setup.SetupActivity.needed(this)) {
-            startActivity(Intent(this, app.deft.ui.setup.SetupActivity::class.java))
-        }
         reopenAgent = savedInstanceState?.getBoolean(STATE_REOPEN_AGENT, false) ?: false
         migratePickerNeeded.value = StorageMigration.needsPicker(this)
         val storagePrefs = getSharedPreferences(StorageMigration.PREF, MODE_PRIVATE)

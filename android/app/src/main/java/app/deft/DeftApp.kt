@@ -53,6 +53,8 @@ class DeftApp : Application() {
         lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         // Lets the accessibility service know when a grant or confirm screen shows.
         app.deft.a11y.A11yGuard.install(this)
+        // Shows the home-app prompt each time Deft is opened while it isn't the home app.
+        app.deft.ui.setup.OpenTracker.install(this)
         // Step totals keep counting after a reboot or a process death (a no-op until an app asked once).
         app.deft.bridge.StepStore.get(this).start()
         database = Room.databaseBuilder(this, AppDatabase::class.java, "deft.db")

@@ -1,7 +1,9 @@
 package app.deft.ui.setup
 
 import android.app.role.RoleManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -11,76 +13,78 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.deft.ui.theme.AppDeftTheme
 
 /**
- * First-run device setup. Personal substitute for the public setup wizard:
- * default-home hint, then the permission note. `scripts/debloat.sh` still
- * covers the one-time ADB cleanup.
+ * Asks to make Deft the home app. The home screen opens it each time the user opens Deft while
+ * another app is the home app ([OpenTracker]). It closes as soon as Deft is the home app; Not now
+ * closes it for this open only.
+ *
+ * There is no SMS or Phone step: taking the default SMS role costs the user RCS in their messages
+ * app, so it is asked only when an app that needs it is opened (ConsentActivity). Other access is
+ * asked the same way, the first time an app needs it, so this screen does not explain it up front.
  */
 class SetupActivity : ComponentActivity() {
-    private val roleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
+    private val roleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        finishIfHome()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             AppDeftTheme {
-                var step by rememberSaveable { mutableIntStateOf(0) }
                 Column(
-                    Modifier.fillMaxSize().padding(24.dp),
+                    Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text("Set up Deft", style = MaterialTheme.typography.headlineSmall)
-                    when (step) {
-                        // Setup used to open on a choice of levels (launcher only, privacy-hardened,
-                        // no Google). Only the launcher level exists, so setup starts on its step.
-                        0 -> {
-                            Text("Make Deft the home app. It can also be your SMS and phone app.")
-                            Button(onClick = { requestRole(RoleManager.ROLE_HOME) }) { Text("Set as home app") }
-                            Button(onClick = { requestRole(RoleManager.ROLE_SMS) }) { Text("SMS app") }
-                            Button(onClick = { requestRole(RoleManager.ROLE_DIALER) }) { Text("Phone app") }
-                            // No Browser button; a web app becomes the browser from its dashboard card.
-                            Button(onClick = { step = 1 }) { Text("Continue") }
-                        }
-                        else -> {
-                            Text("SMS, phone, contacts, and files ask the first time an app needs them. You can change grants later in the dashboard.")
-                            Button(onClick = {
-                                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(DONE, true).apply()
-                                finish()
-                            }) { Text("Done") }
-                        }
-                    }
+                    Text("Make Deft your home app. Your other apps stay in the app drawer.")
+                    Button(onClick = { requestHome() }) { Text("Set as home app") }
+                    TextButton(onClick = { finish() }) { Text("Not now") }
                 }
             }
         }
     }
 
-    private fun requestRole(role: String) {
+    // The Settings fallback (no home role on this device) has no result to wait for, so
+    // coming back to this screen is when to check.
+    override fun onResume() {
+        super.onResume()
+        finishIfHome()
+    }
+
+    private fun requestHome() {
         val roles = getSystemService(RoleManager::class.java)
-        if (!roles.isRoleAvailable(role)) {
-            if (role == RoleManager.ROLE_HOME) {
-                startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
-            }
+        if (roles == null || !roles.isRoleAvailable(RoleManager.ROLE_HOME)) {
+            startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
             return
         }
-        if (roles.isRoleHeld(role)) return
-        roleRequest.launch(roles.createRequestRoleIntent(role))
+        if (roles.isRoleHeld(RoleManager.ROLE_HOME)) {
+            finish()
+            return
+        }
+        roleRequest.launch(roles.createRequestRoleIntent(RoleManager.ROLE_HOME))
+    }
+
+    private fun finishIfHome() {
+        if (isDefaultHome(this)) finish()
     }
 
     companion object {
-        const val PREFS = "setup"
-        const val DONE = "done"
+        /** False once Deft is the home app, however it got there (this screen, Settings, the Home chooser). */
+        fun needed(context: Context): Boolean = !isDefaultHome(context)
 
-        fun needed(activity: ComponentActivity): Boolean =
-            !activity.getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(DONE, false)
+        private fun isDefaultHome(context: Context): Boolean {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            return context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
+                ?.activityInfo?.packageName == context.packageName
+        }
     }
 }
