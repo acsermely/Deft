@@ -79,6 +79,7 @@ checkLintBundle(lintDir);
 checkSampleLintSnapshot();
 run("runtime", ["bun", "test"], join(root, "tools/deft-runtime"));
 run("deft-design generated files", ["bun", "tools/deft-design/build.js", "--check"], root);
+run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);
 
 const devices = adbDevices();

@@ -200,7 +200,7 @@ class AgentTools(
                         "description",
                         JsonPrimitive(
                             "Optional test, run in order at 360x780: {\"click\":sel} {\"scroll\":sel} {\"type\":sel,\"text\":s} " +
-                                "{\"emit\":\"sensors.reading\",\"data\":obj or [obj,...],\"ms\":20} (feeds the page's on() listeners) {\"wait\":ms} " +
+                                "{\"emit\":\"sensors.reading\",\"data\":obj or [obj,...],\"ms\":20} (feeds the page's on() listeners; data has only the event's documented fields) {\"wait\":ms} " +
                                 "{\"assert\":sel, plus one of \"text\" (exact) | \"contains\" | \"visible\":bool | \"exists\":bool | \"value\" | \"attr\":{\"name\":\"v\"}} " +
                                 "(asserts retry 1.5 s). Max 40 steps, 12 s; stops at the first FAIL.",
                         ),
@@ -212,7 +212,7 @@ class AgentTools(
                         "description",
                         JsonPrimitive(
                             "Optional fake replies by method, e.g. {\"sensors.list\":[{\"type\":\"linearAcceleration\"}],\"sensors.subscribe\":{\"id\":\"s1\"}}; " +
-                                "{\"error\":{\"code\":\"unsupported\",\"message\":\"...\"}} makes the call reject. The output lists the bridge calls the page made.",
+                                "{\"error\":{\"code\":\"unsupported\",\"message\":\"...\"}} makes the call reject. A reply has only the method's documented result fields, and a call with an argument the method does not take rejects with invalid_args, as on the phone. The output lists the bridge calls the page made.",
                         ),
                     )
                 },

@@ -1,36 +1,141 @@
 # JS bridge: NFC, USB, Bluetooth, Wi-Fi, local network
 
 <!-- generated:methods -->
-- `nfc.read` (medium): Read NFC tags. `nfc.read`, `nfc.scanStart`, `nfc.scanStop`; events `nfc.tag`
-- `nfc.write` (medium): Write and lock NFC tags. `nfc.writeNdef`, `nfc.makeReadOnly`
-- `nfc.tech` (high): Raw NFC card commands. `nfc.transceive`
-- `nfc.hce` (high): Emulate an NFC card (one app). `nfc.hceRegister`, `nfc.hceUnregister`, `nfc.hceRespond`; events `nfc.hceCommand`, `nfc.hceDeactivated`
-- `nfc.hce.payment` (special): Answer payment terminals as a contactless card (payment-category AIDs) while the app is open and the phone unlocked; each command answered within 1.5 s, else 6F00; not verifiable without a payment terminal, and real payments need network-issued card credentials no sideloaded app can get (special, one app at a time, asks later; Android also asks to make the launcher the default payment app). `nfc.paymentRegister`, `nfc.paymentUnregister`, `nfc.paymentRespond`; events `nfc.paymentCommand`, `nfc.paymentDeactivated`
-- `usb` (high): USB host devices: open, claim, transfer. `usb.list`, `usb.requestPermission`, `usb.open`, `usb.close`, `usb.claimInterface`, `usb.releaseInterface`, `usb.controlTransfer`, `usb.bulkTransfer`, `usb.interruptTransfer`; events `usb.disconnected`
-- `bluetooth.serial` (high): Bluetooth Classic serial. `bluetooth.sppConnect`, `bluetooth.sppWrite`, `bluetooth.sppClose`, `bluetooth.sppStatus`, `bluetooth.sppListen`, `bluetooth.sppListenStop`; events `bluetooth.sppData`, `bluetooth.sppConnection`
-- `bluetooth.ble.central` (high): Bluetooth LE central. `bluetooth.bleState`, `bluetooth.bleEnable`, `bluetooth.bleScanStart`, `bluetooth.bleScanStop`, `bluetooth.bleBonded`, `bluetooth.bleCreateBond`, `bluetooth.bleRemoveBond`, `bluetooth.bleConnect`, `bluetooth.bleDisconnect`, `bluetooth.bleDiscover`, `bluetooth.bleServices`, `bluetooth.bleRead`, `bluetooth.bleWrite`, `bluetooth.bleReadDescriptor`, `bluetooth.bleWriteDescriptor`, `bluetooth.bleNotifyStart`, `bluetooth.bleNotifyStop`, `bluetooth.bleRequestMtu`, `bluetooth.bleReadRssi`, `bluetooth.bleConnectionPriority`, `bluetooth.bleSetPhy`, `bluetooth.bleRefreshCache`, `bluetooth.bleReliableWriteBegin`, `bluetooth.bleReliableWriteExecute`, `bluetooth.bleReliableWriteAbort`; events `bluetooth.bleScanResult`, `bluetooth.bleConnection`, `bluetooth.bleCharacteristic`, `bluetooth.bleMtu`, `bluetooth.blePhy`, `bluetooth.bleAdapter`, `bluetooth.bleBond`
-- `bluetooth.ble.peripheral` (high): Bluetooth LE peripheral. `bluetooth.bleAdvertiseStart`, `bluetooth.bleAdvertiseStop`, `bluetooth.bleServerAddService`, `bluetooth.bleServerRemoveService`, `bluetooth.bleServerClear`, `bluetooth.bleServerNotify`, `bluetooth.bleServerRespond`; events `bluetooth.bleAdvertise`, `bluetooth.bleServerConnection`, `bluetooth.bleServerService`, `bluetooth.bleServerReadRequest`, `bluetooth.bleServerWriteRequest`, `bluetooth.bleServerSubscription`, `bluetooth.bleServerExecuteWrite`, `bluetooth.bleServerMtu`
-- `net.local` (high): Find devices and services on the Wi-Fi or home network (mDNS) and open TCP or UDP sockets to them, while the app is open. `net.discover`, `net.discoverStop`, `net.resolve`, `net.tcpConnect`, `net.tcpSend`, `net.udpSend`, `net.udpListen`, `net.close`; events `net.found`, `net.lost`, `net.data`, `net.closed`
-- `wifi.scan` (high): Wi-Fi networks in range and the current Wi-Fi network; also needs Your location. `wifi.scan`, `wifi.info`
-- `wifi.control` (high): Open the Wi-Fi settings and suggest networks to join; each suggestion asks the user first. `wifi.openPanel`, `wifi.suggest`
-- `net.sockets` (high): TCP and UDP sockets to servers on the internet; also needs network.open. no bridge method
-- `network.open` (high): fetch, WebSocket, EventSource, images and media from any HTTPS origin. no bridge method
-- `network.user` (medium): Servers the user adds on the dashboard, read with net.fetch (no CORS limits). net.fetch to manifest network origins needs no capability; declare this only for user-added servers. `net.fetch`
+Complete shapes: any other argument fails with `invalid_args`, and payloads have no other field. `?` optional; untyped means string.
+
+- `nfc.read` (medium): Read NFC tags.
+  - `nfc.read` `{}` → `{idHex, ndefText?}`
+  - `nfc.scanStart` `{}`
+  - `nfc.scanStop` `{}`
+  - event `nfc.tag` `{tagId, idHex, techs: string[], ndef?: {writable, maxSize, canMakeReadOnly, records}}`
+- `nfc.write` (medium): Write and lock NFC tags.
+  - `nfc.writeNdef` `{tagId, records: {recordType, text?, lang?, url?, mediaType?, type?, payloadBase64?}[]}` → `{bytes, formatted?}`
+  - `nfc.makeReadOnly` `{tagId}`
+- `nfc.tech` (high): Raw NFC card commands.
+  - `nfc.transceive` `{tagId, tech, base64, timeout?: number}` → `{base64}`
+- `nfc.hce` (high): Emulate an NFC card (one app).
+  - `nfc.hceRegister` `{aids: string[]}` → `{aids}`
+  - `nfc.hceUnregister` `{}`
+  - `nfc.hceRespond` `{requestId, base64}`
+  - event `nfc.hceCommand` `{requestId, base64}`
+  - event `nfc.hceDeactivated` `{reason}`
+- `nfc.hce.payment` (special): Answer payment terminals as a contactless card (payment-category AIDs) while the app is open and the phone unlocked; each command answered within 1.5 s, else 6F00; not verifiable without a payment terminal, and real payments need network-issued card credentials no sideloaded app can get (special, one app at a time, asks later; Android also asks to make the launcher the default payment app).
+  - `nfc.paymentRegister` `{aids: string[]}` → `{aids, isDefault}`
+  - `nfc.paymentUnregister` `{}`
+  - `nfc.paymentRespond` `{requestId, base64}`
+  - event `nfc.paymentCommand` `{requestId, base64}`
+  - event `nfc.paymentDeactivated` `{reason}`
+- `usb` (high): USB host devices: open, claim, transfer.
+  - `usb.list` `{}` → `{deviceName, vendorId, productId, deviceClass, productName?, manufacturerName?, interfaces}[]`
+  - `usb.requestPermission` `{deviceName}` → `{granted}`
+  - `usb.open` `{deviceName}` → `{opened}`
+  - `usb.close` `{deviceName?}`
+  - `usb.claimInterface` `{deviceName, interface: number, force?: boolean}`
+  - `usb.releaseInterface` `{deviceName, interface: number, force?: boolean}`
+  - `usb.controlTransfer` `{deviceName, requestType: number, request: number, value?: number, index?: number, base64?, length?: number, timeout?: number}` → `{transferred, base64?}`
+  - `usb.bulkTransfer` `{deviceName, endpoint: number, base64?, length?: number, timeout?: number}` → `{transferred, base64?}`
+  - `usb.interruptTransfer` `{deviceName, endpoint: number, base64?, length?: number, timeout?: number}` → `{transferred, base64?}`
+  - event `usb.disconnected` `{deviceName}`
+- `bluetooth.serial` (high): Bluetooth Classic serial.
+  - `bluetooth.sppConnect` `{mac, uuid?}`
+  - `bluetooth.sppWrite` `{text?, base64?}`
+  - `bluetooth.sppClose` `{}`
+  - `bluetooth.sppStatus` `{}` → `{connected, mac?}`
+  - `bluetooth.sppListen` `{uuid?}`
+  - `bluetooth.sppListenStop` `{}`
+  - event `bluetooth.sppData` `{base64}`
+  - event `bluetooth.sppConnection` `{connected: boolean, address}`
+- `bluetooth.ble.central` (high): Bluetooth LE central.
+  - `bluetooth.bleState` `{}` → `{available, enabled, emulator, leSupported, advertisingSupported, offloadedFiltering, offloadedScanBatching, multipleAdvertisement, radioOwner?}`
+  - `bluetooth.bleEnable` `{}` → `{enabled}`
+  - `bluetooth.bleScanStart` `{filters?: {services?, name?, address?, namePrefix?, manufacturerId?, manufacturerDataBase64?}[], serviceUuids?: string[], options?: {scanMode?, callbackType?, reportDelayMs?, legacy?, phy?}}`
+  - `bluetooth.bleScanStop` `{}`
+  - `bluetooth.bleBonded` `{}` → `{deviceId, address, name, alias?, bondState, type}[]`
+  - `bluetooth.bleCreateBond` `{deviceId}`
+  - `bluetooth.bleRemoveBond` `{deviceId}`
+  - `bluetooth.bleConnect` `{deviceId, autoConnect?: boolean}`
+  - `bluetooth.bleDisconnect` `{deviceId}`
+  - `bluetooth.bleDiscover` `{deviceId}`
+  - `bluetooth.bleServices` `{deviceId}` → `{services: {uuid, type, included, characteristics}[]}`
+  - `bluetooth.bleRead` `{deviceId, service, characteristic}` → `{base64}`
+  - `bluetooth.bleWrite` `{deviceId, service, characteristic, base64, writeType?}`
+  - `bluetooth.bleReadDescriptor` `{deviceId, service, characteristic, descriptor}` → `{base64}`
+  - `bluetooth.bleWriteDescriptor` `{deviceId, service, characteristic, descriptor, base64}`
+  - `bluetooth.bleNotifyStart` `{deviceId, service, characteristic}`
+  - `bluetooth.bleNotifyStop` `{deviceId, service, characteristic}`
+  - `bluetooth.bleRequestMtu` `{deviceId, mtu?: number}` → `{mtu}`
+  - `bluetooth.bleReadRssi` `{deviceId}` → `{rssi}`
+  - `bluetooth.bleConnectionPriority` `{deviceId, priority?}`
+  - `bluetooth.bleSetPhy` `{deviceId, txPhy?: number, rxPhy?: number, options?: number}` → `{txPhy, rxPhy}`
+  - `bluetooth.bleRefreshCache` `{deviceId}` → `{refreshed}`
+  - `bluetooth.bleReliableWriteBegin` `{deviceId}`
+  - `bluetooth.bleReliableWriteExecute` `{deviceId}`
+  - `bluetooth.bleReliableWriteAbort` `{deviceId}`
+  - event `bluetooth.bleScanResult` `{deviceId?, address?, name?, rssi?: number, txPower?: number, isConnectable?: boolean, primaryPhy?: number, secondaryPhy?: number, serviceUuids?: string[], serviceData?: object, manufacturerData?: object, advertisementBase64?, error?: number}`
+  - event `bluetooth.bleConnection` `{deviceId, connected: boolean, status: number}`
+  - event `bluetooth.bleCharacteristic` `{deviceId, service, characteristic, base64}`
+  - event `bluetooth.bleMtu` `{deviceId, mtu: number}`
+  - event `bluetooth.blePhy` `{deviceId, txPhy: number, rxPhy: number}`
+  - event `bluetooth.bleAdapter` `{enabled: boolean}`
+  - event `bluetooth.bleBond` `{deviceId, bondState}`
+- `bluetooth.ble.peripheral` (high): Bluetooth LE peripheral.
+  - `bluetooth.bleAdvertiseStart` `{serviceUuids?: string[], serviceData?: object, manufacturerId?: number, manufacturerDataBase64?, includeDeviceName?: boolean, includeTxPower?: boolean, mode?, txPower?, connectable?: boolean, timeoutMs?: number, legacy?: boolean, primaryPhy?, secondaryPhy?}`
+  - `bluetooth.bleAdvertiseStop` `{}`
+  - `bluetooth.bleServerAddService` `{uuid?, service?, type?, characteristics?: {uuid, properties?, permissions?, valueBase64?, descriptors?}[]}`
+  - `bluetooth.bleServerRemoveService` `{uuid}`
+  - `bluetooth.bleServerClear` `{}`
+  - `bluetooth.bleServerNotify` `{service, characteristic, base64, deviceId?, confirm?}` → `{sent}`
+  - `bluetooth.bleServerRespond` `{requestId, status?: number, base64?}`
+  - event `bluetooth.bleAdvertise` `{started: boolean, error?: number}`
+  - event `bluetooth.bleServerConnection` `{deviceId, connected: boolean, status: number}`
+  - event `bluetooth.bleServerService` `{uuid, status: number, ok: boolean}`
+  - event `bluetooth.bleServerReadRequest` `{deviceId, service, characteristic, offset: number, auto: boolean}`
+  - event `bluetooth.bleServerWriteRequest` `{requestId, deviceId, service, characteristic, offset: number, base64, prepared: boolean, responseNeeded: boolean}`
+  - event `bluetooth.bleServerSubscription` `{deviceId, service, characteristic, subscribed: boolean, mode?}`
+  - event `bluetooth.bleServerExecuteWrite` `{deviceId, execute: boolean}`
+  - event `bluetooth.bleServerMtu` `{deviceId, mtu: number}`
+- `net.local` (high): Find devices and services on the Wi-Fi or home network (mDNS) and open TCP or UDP sockets to them, while the app is open.
+  - `net.discover` `{type}`
+  - `net.discoverStop` `{}`
+  - `net.resolve` `{name, type}` → `{host, port, txt}`
+  - `net.tcpConnect` `{host, port: number, timeoutMs?: number}` → `{socketId}`
+  - `net.tcpSend` `{socketId, base64}`
+  - `net.udpSend` `{host, port: number, base64}`
+  - `net.udpListen` `{port: number}` → `{socketId}`
+  - `net.close` `{socketId}`
+  - event `net.found` `{name, type}`
+  - event `net.lost` `{name, type}`
+  - event `net.data` `{socketId, base64, host?, port?: number}`
+  - event `net.closed` `{socketId}`
+- `wifi.scan` (high): Wi-Fi networks in range and the current Wi-Fi network; also needs Your location.
+  - `wifi.scan` `{}` → `{fresh, networks: {ssid, bssid, level, frequency, band, security}[]}`
+  - `wifi.info` `{}` → `{ssid, bssid, rssi, linkSpeed}`
+- `wifi.control` (high): Open the Wi-Fi settings and suggest networks to join; each suggestion asks the user first.
+  - `wifi.openPanel` `{}`
+  - `wifi.suggest` `{ssid, passphrase?}` → `{status}`
+- `net.sockets` (high): TCP and UDP sockets to servers on the internet; also needs network.open. No bridge method.
+- `network.open` (high): fetch, WebSocket, EventSource, images and media from any HTTPS origin. No bridge method.
+- `network.user` (medium): Servers the user adds on the dashboard, read with net.fetch (no CORS limits). net.fetch to manifest network origins needs no capability; declare this only for user-added servers.
+  - `net.fetch` `{url, method?, headers?: object, as?}` → `{status, url, headers, body}`
 <!-- /generated -->
 
-## Arguments and behaviour
+## Behaviour
 
-Use `call(method, args)` from `/_deft/v1/bridge.js`. Basics, errors and events: `skill.read name=js-bridge/basics`.
+Errors and events: `skill.read name=js-bridge/basics`. Arguments and payloads are listed above.
 
-- nfc: `read` — tag id + optional NDEF text
-- nfc scan (`nfc.read`): `scanStart` / `scanStop` read tags while the app is on screen. Each tap emits `nfc.tag` `{tagId, idHex, techs, ndef?: {writable, maxSize, canMakeReadOnly, records}}`. Records carry `{tnf, type, payloadBase64, recordType?, text?, lang?, url?}`.
-- nfc write (`nfc.write`): `writeNdef` `{tagId, records: [{recordType: text|url|mime|external|empty, text?, lang?, url?, mediaType?, type?, payloadBase64?}]}` (formats a blank tag if needed). `makeReadOnly` `{tagId}` always asks first and cannot be undone.
-- nfc raw (`nfc.tech`): `transceive` `{tagId, tech: IsoDep|NfcA|NfcB|NfcF|NfcV|MifareUltralight|MifareClassic, base64, timeout?}` → `{base64}` while the tag stays in the field.
-- nfc card emulation (`nfc.hce`, one app at a time): `hceRegister` `{aids: [hex]}`, `hceUnregister`. Each reader command arrives as `nfc.hceCommand` `{requestId, base64}`; answer within 1.5 s with `hceRespond` `{requestId, base64}` (ending in a status word such as `9000`). If the app is closed or slow, the reader gets `6F00`. `nfc.hceDeactivated` `{reason}` when the reader leaves.
-- payment card emulation (`nfc.hce.payment`, SPECIAL, one app at a time: the user grants it from the app's card on the dashboard, and the same sheet asks Android to make Deft the default payment app (Contactless payments); until then Android sends no payment commands): `paymentRegister` `{aids: [hex]}` (1 to 16 AIDs of 5 to 16 bytes, e.g. the payment network's AIDs or `325041592E5359532E4444463031` for PPSE; replaces the previous list) → `{aids, isDefault}` (`isDefault`: Deft is the phone's default payment app now), `paymentUnregister`. Each terminal command arrives as `nfc.paymentCommand` `{requestId, base64}`; answer within 1.5 s with `paymentRespond` `{requestId, base64}` (ending in a status word such as `9000`); only the app that got the command can answer it. Android sends payment commands only while the phone is unlocked; they reach only an open page of the app (never queued, no background run: a cold start does not fit in 1.5 s); a closed or slow app means the terminal gets `6F00`. `nfc.paymentDeactivated` `{reason}` (`linkLoss` or `deselected`) when the terminal leaves. Revoking the grant turns the launcher's payment service off and drops the AIDs; Android then picks another payment app or none. This cannot be checked without a payment terminal, and real card payments also need card credentials and tokens issued by the payment network, which a sideloaded app cannot get.
-- usb: `list`, `requestPermission` `{deviceName}`, `open` `{deviceName}` (asks for permission first if needed; from a background run, wallpaper or keyboard page that gives `needs_foreground`; no answer within 2 minutes gives `cancelled`), `close` `{deviceName?}`. `list` includes `interfaces[{interface, class, subclass, protocol, endpoints[{address, direction, type, packetSize}]}]`. After `open`: `claimInterface` / `releaseInterface` `{deviceName, interface, force?}`; `controlTransfer` `{deviceName, requestType, request, value?, index?, base64? | length?, timeout?}`; `bulkTransfer` / `interruptTransfer` `{deviceName, endpoint, base64? | length?, timeout?}`. OUT sends `base64`, IN asks for `length` (≤ 64 KiB) and returns `{transferred, base64}`. Event `usb.disconnected` `{deviceName}`. A USB serial adapter (CDC-ACM) works with these: SET_LINE_CODING over `controlTransfer`, data over `bulkTransfer`.
-- bluetooth Classic: `sppConnect` `{mac, uuid?}`, `sppWrite` `{text? or base64?}`, `sppClose`, `sppStatus`, `sppListen`, `sppListenStop`
-- net.fetch (no capability of its own): `fetch` `{url, method?, headers?, as?}` → `{status, headers, body, url}`. Native GET or HEAD with no CORS rules, for feeds and public endpoints a page's `fetch` cannot read. The origin must be in the app's manifest `network` and the user must have allowed it on the consent sheet; an origin that is not allowed is `not_granted`. `network.user` adds servers the user typed on the app's card; `network.open` allows any https origin (high risk). `url` is https only, with no user name; redirects (max 5) are re-checked on each hop. `as` `text` (default: the body is a string, so XML, Atom and RSS arrive as text to parse with DOMParser), `json` (parsed; invalid JSON is `unsupported`) or `base64`. `headers` only `accept`, `accept-language`, `if-none-match`, `if-modified-since`, `cache-control`, `user-agent`. No cookies. Loopback, multicast and this phone's own addresses are refused; RFC 1918, link-local and ULA addresses also need `net.local`. The connection goes to the checked address, not the name. Response at most 2 MB, 15 s in all, at most 60 calls a minute per app (`rate_limited`); transport failures are `network_error`. Any HTTP status, including 404 or 500, comes back as `ok` with `status`: check `status` yourself. Works in background runs. Response `set-cookie` is dropped. While the user has "Block network" on for the app (dashboard), every `net.fetch` and `net.*` call except `close` and `discoverStop` is `not_granted`, and the page's CSP has no remote origin at all; tell the user to turn the switch off instead of retrying. The launcher logs the target origin or host and port of each request on the app's card (never paths, queries or data).
-- local network (`net.local`, foreground only; sockets close when the app leaves the screen): `discover` `{type}` (`_http._tcp` or `_ipp._udp`) starts mDNS discovery and emits `net.found` / `net.lost` `{name, type}`; `discoverStop`; `resolve` `{name, type}` → `{host, port, txt}` (LAN addresses only); `tcpConnect` `{host, port, timeoutMs?}` → `{socketId}` (max 8 sockets per app, `timeoutMs` 1 to 30000, default 10000); `tcpSend` `{socketId, base64}`; `udpSend` `{host, port, base64}`; `udpListen` `{port}` (1024 to 65535) → `{socketId}`; `close` `{socketId}`. Each send is at most 64 KiB of data. Received bytes arrive as `net.data` `{socketId, base64}` (UDP events add `host` and `port` of the sender); the peer closing arrives as `net.closed` `{socketId}`. Hosts are resolved first and every address is checked: loopback, multicast, unspecified and the phone's own addresses are refused (UDP datagrams from them are dropped), and any address outside the LAN (RFC 1918, 169.254/16, fc00::/7, fe80::/10) needs `net.sockets` and `network.open` as well. The connection goes to the checked address, not the name.
-- wifi (`wifi.scan`, `wifi.control`): `scan` → `{fresh, networks: [{ssid, bssid, level, frequency, band, security}]}`, strongest first; `info` → `{ssid, bssid, rssi, linkSpeed}` for the current network (`rssi` and `level` are signal strength in dBm, negative, closer to 0 is stronger; not a reliable distance). Both need the `location` grant too, and the app's location permission. Both work only while the app is on screen, or in a background run of an app that also holds `location.background`; otherwise `needs_foreground`. Android allows about four scans per two minutes: a refused or timed-out scan returns the last results with `fresh: false`. `ssid` and `bssid` are null when hidden or unknown. `band` is `2.4 GHz`, `5 GHz`, `6 GHz` or null. `security` is `open`, `owe`, `wep`, `wpa`, `wpa2`, `wpa3`, `wpa2-wpa3` or `enterprise`. `openPanel` opens the Wi-Fi settings panel (foreground only). `suggest` `{ssid, passphrase?}` (`passphrase` 8 to 63 printable characters; no passphrase means an open network) → `{status}` `added` or `duplicate`; every suggestion asks the user first, and Android may then join the network when it is in range. Android does not let apps turn Wi-Fi on or off.
-- bluetooth BLE: RSSI (scan results, `bleReadRssi`) is dBm, noisy, not a distance. `bleState`, `bleEnable`, `bleScanStart`, `bleScanStop`, `bleBonded`, `bleCreateBond`, `bleRemoveBond` `{deviceId}`, `bleConnect`, `bleDisconnect`, `bleDiscover`, `bleServices`, `bleRead`, `bleWrite`, `bleReadDescriptor`, `bleWriteDescriptor`, `bleNotifyStart`, `bleNotifyStop`, `bleRequestMtu`, `bleReadRssi`, `bleConnectionPriority`, `bleSetPhy`, `bleRefreshCache`, `bleReliableWriteBegin`, `bleReliableWriteExecute`, `bleReliableWriteAbort`, `bleAdvertiseStart`, `bleAdvertiseStop`, `bleServerAddService`, `bleServerRemoveService`, `bleServerClear`, `bleServerNotify`, `bleServerRespond`
+- nfc (`nfc.read`): `read` waits for one tag; `scanStart` / `scanStop` read tags while the app is on screen, each tap emitting `nfc.tag`, whose `ndef.records` are `[{tnf, type, payloadBase64, recordType?, text?, lang?, url?}]`.
+- nfc write (`nfc.write`): `writeNdef` `records` take `recordType` `text`, `url`, `mime` (with `mediaType`), `external` (with `type` `domain:name`) or `empty`; a blank tag is formatted first. `makeReadOnly` always asks first and cannot be undone.
+- nfc raw (`nfc.tech`): `transceive` `tech` is `IsoDep`, `NfcA`, `NfcB`, `NfcF`, `NfcV`, `MifareUltralight` or `MifareClassic`; works while the tag stays in the field.
+- nfc card emulation (`nfc.hce`, one app at a time): `aids` are hex. Answer each `nfc.hceCommand` within 1.5 s with `hceRespond` (ending in a status word such as `9000`); a closed or slow app means the reader gets `6F00`. `nfc.hceDeactivated` when the reader leaves.
+- payment card emulation (`nfc.hce.payment`): the user grants it from the app's card on the dashboard; until Deft is the default payment app Android sends no payment commands. `paymentRegister` takes 1 to 16 AIDs of 5 to 16 bytes (PPSE is `325041592E5359532E4444463031`) and replaces the previous list; `isDefault` says whether Deft is the default now. Answer each `nfc.paymentCommand` with `paymentRespond`; only the app that got the command can. Commands reach only an open page (never queued). `nfc.paymentDeactivated` `reason` is `linkLoss` or `deselected`. Revoking the grant turns the payment service off.
+- usb: `open` asks for permission first if needed (from a background run, wallpaper or keyboard page that gives `needs_foreground`; no answer within 2 minutes gives `cancelled`). `list` rows carry `interfaces[{interface, class, subclass, protocol, endpoints[{address, direction, type, packetSize}]}]`. Claim an interface after `open`. OUT transfers send `base64`; IN transfers ask for `length` (at most 64 KiB) and return `base64`. USB serial (CDC-ACM): SET_LINE_CODING over `controlTransfer`, data over `bulkTransfer`.
+- bluetooth Classic (`bluetooth.serial`): `sppConnect` / `sppListen` use the SPP UUID unless given `uuid`; `sppWrite` takes `text` or `base64`.
+- net.fetch (no capability of its own): native GET or HEAD with no CORS rules. The origin must be in the manifest `network` and allowed by the user on the consent sheet, else `not_granted`; `network.user` adds servers the user typed on the app's card, `network.open` allows any https origin (high risk). `url` is https only, with no user name; redirects (max 5) are re-checked on each hop. `as` is `text` (default; parse XML feeds with DOMParser), `json` (invalid JSON is `unsupported`) or `base64`. `headers` only `accept`, `accept-language`, `if-none-match`, `if-modified-since`, `cache-control`, `user-agent`; no cookies, and response `set-cookie` is dropped. Loopback, multicast and the phone's own addresses are refused; LAN addresses also need `net.local`. Response at most 2 MB, 15 s in all, at most 60 calls a minute per app (`rate_limited`); transport failures are `network_error`. Any HTTP status, 404 and 500 included, comes back `ok`: check `status`. Works in background runs. While the user has "Block network" on for the app (dashboard), every `net.fetch` and `net.*` call except `close` and `discoverStop` is `not_granted`; ask the user to turn it off instead of retrying.
+- local network (`net.local`, foreground only; sockets close when the app leaves the screen): `discover` `type` is `_http._tcp` or `_ipp._udp`; `resolve` returns LAN addresses only. At most 8 sockets per app; `tcpConnect` `timeoutMs` 1 to 30000 (default 10000); `udpListen` `port` 1024 to 65535; each send at most 64 KiB. UDP `net.data` adds the sender's `host` and `port`; the peer closing is `net.closed`. Every resolved address is checked: loopback, multicast, unspecified and the phone's own addresses are refused (UDP datagrams from them are dropped), and an address outside the LAN (RFC 1918, 169.254/16, fc00::/7, fe80::/10) also needs `net.sockets` and `network.open`. The connection goes to the checked address, not the name.
+- wifi (`wifi.scan`, `wifi.control`): `scan` is strongest first; `rssi` and `level` are dBm (closer to 0 is stronger). Both need the `location` grant and the app's location permission, and work only on screen or in a background run of an app that also holds `location.background` (else `needs_foreground`). Android allows about four scans per two minutes; a refused scan returns the last results with `fresh: false`. `ssid` and `bssid` are null when hidden; `band` is `2.4 GHz`, `5 GHz`, `6 GHz` or null; `security` is `open`, `owe`, `wep`, `wpa`, `wpa2`, `wpa3`, `wpa2-wpa3` or `enterprise`. `openPanel` opens the Wi-Fi panel (foreground only). `suggest` `passphrase` is 8 to 63 printable characters (none means an open network); `status` is `added` or `duplicate`; every suggestion asks the user first. Apps cannot turn Wi-Fi on or off.
+- bluetooth BLE: RSSI is dBm, noisy, not a distance. A `deviceId` is the peer's MAC as Android sees it; a phone may rotate it. `bleEnable` asks the user.
+  - Scan: `filters` entries take `services` (the first UUID counts), `name`, `address`, `manufacturerId` with `manufacturerDataBase64`; `serviceUuids` is a shorthand for one filter per service. `options.scanMode` is `lowLatency`, `balanced` or `lowPower`. A failed scan arrives as `bluetooth.bleScanResult` with only `error`. An iPhone advertises only its service UUID: no service data, no name.
+  - Central: `bluetooth.bleConnection` `connected` is false on any drop. A write or notification carries at most `mtu - 3` bytes (`bleRequestMtu`, default 512). `bleWrite` `writeType` is `default` (waits for the peer's response), `noResponse` or `signed`. `bleNotifyStart` / `bleNotifyStop` resolve once the subscription is written to the peer, so code after `await` runs subscribed; values arrive as `bluetooth.bleCharacteristic`.
+  - Peripheral (`bluetooth.ble.peripheral`): `bleServerAddService` takes `uuid` (or `service`), `type` `primary` or `secondary`, and `characteristics` with `properties` from `read`, `write`, `writeNoResponse` (or `writeWithoutResponse`), `notify`, `indicate`, `broadcast`, `signed`, `extended` and `permissions` from `read`, `write`, `readEncrypted`, `writeEncrypted`; an unknown name is an error. Notify and indicate characteristics get their 0x2902 descriptor automatically. Advertising fits 31 bytes in all.
+  - Server events: `bluetooth.bleServerSubscription` fires when a central turns notifications on or off (iOS calls this didSubscribeTo: start sending here). `bluetooth.bleServerReadRequest` is already answered with the characteristic's value. When a `bluetooth.bleServerWriteRequest` has `responseNeeded`, answer with `bleServerRespond` (`status` 0 is success). A long write arrives as several `prepared: true` parts with their `offset`; join them and handle the whole value on `bluetooth.bleServerExecuteWrite` (`execute` false means drop the parts).
+  - `bleServerNotify` without `deviceId` goes to every central subscribed to that characteristic (`sent: 0` when none is); `confirm: "indicate"` sends an indication.

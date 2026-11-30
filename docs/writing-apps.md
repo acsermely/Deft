@@ -48,7 +48,7 @@ Optional extras, each needing its own capability where it gives the app more pow
 
 ## Capabilities
 
-A capability is one kind of access, such as reading contacts or sending texts. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/main/assets/agent/skills/js-bridge.md). It is generated from the launcher's own catalog, so it matches the build.
+A capability is one kind of access, such as reading contacts or sending texts. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/main/assets/agent/skills/js-bridge.md). It is generated from the launcher's own catalog, so it matches the build. The catalog lists every argument each method takes and every field each event carries: the launcher refuses any other argument, an event has no other field, and the linter flags both in your code.
 
 Roughly, there are capabilities for people (contacts, texts, calls, call history), files and media, calendar, alarms and notifications, opening other apps, device features (sensors, torch, haptics, clipboard, keys stored in the phone's secure hardware, speech), radios (NFC, Bluetooth, USB, local network, Wi-Fi), the system (installed apps, accounts, sign-in, passkeys, push), and running in the background.
 
@@ -70,7 +70,7 @@ Every call returns a promise. When it fails, check `error.code`, not the message
 | --- | --- |
 | `not_granted` | The manifest doesn't declare it, or the user didn't allow it. |
 | `os_permission_missing`, `role_missing` | Android hasn't given the launcher the permission or role yet. |
-| `invalid_args` | The arguments are wrong. The message says which. |
+| `invalid_args` | The arguments are wrong: a required one is missing, one is too long, or the method doesn't take it. The message names the argument and the ones the method accepts. |
 | `cancelled` | The user closed the sheet or said no. |
 | `unsupported` | This phone can't do it. |
 | `in_use`, `rate_limited` | Try again later. |

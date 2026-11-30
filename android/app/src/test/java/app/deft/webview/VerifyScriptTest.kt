@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -79,8 +80,8 @@ class VerifyScriptTest {
         rejects("""[{"assert":"#a","attr":{"a":"1","b":"2"}}]""", "attr must be one")
         rejects("""[{"wait":5000}]""", "wait needs milliseconds 0..3000")
         rejects("""[{"emit":"bad event!"}]""", "emit needs an event name")
-        rejects("""[{"emit":"e","data":5}]""", "object or an array")
-        rejects("""[{"emit":"e","data":{},"ms":99999}]""", "emit ms must be")
+        rejects("""[{"emit":"sensors.reading","data":5}]""", "object or an array")
+        rejects("""[{"emit":"sensors.reading","data":{},"ms":99999}]""", "emit ms must be")
         rejects("""[{"type":"#a"}]""", "type needs \"text\"")
         rejects("""[{"click":""}]""", "selector must be")
         rejects("""[{"click":{"x":1}}]""", "needs a CSS selector")
@@ -101,19 +102,19 @@ class VerifyScriptTest {
         val m = VerifyScript.parseBridge(
             j(
                 """{"sensors.list":[{"type":"linearAcceleration","maxRange":78}],"sensors.subscribe":{"id":"s1"},
-                   "clipboard.read":{"error":{"code":"unsupported","message":"not on screen"}},"nfc.read":{"error":"busy"},
-                   "app.ok":{"error":"x","more":1}}""",
+                   "clipboard.readText":{"error":{"code":"unsupported","message":"not on screen"}},"nfc.read":{"error":"busy"},
+                   "device.id":{"error":"x","more":1}}""",
             ),
         )!!
         assertEquals(j("""{"value":[{"type":"linearAcceleration","maxRange":78}]}"""), m["sensors.list"])
-        assertEquals(j("""{"error":{"code":"unsupported","message":"not on screen"}}"""), m["clipboard.read"])
+        assertEquals(j("""{"error":{"code":"unsupported","message":"not on screen"}}"""), m["clipboard.readText"])
         assertEquals(j("""{"error":{"code":"busy","message":"busy"}}"""), m["nfc.read"])
         // An object with more than the error key is a plain value.
-        assertEquals(j("""{"value":{"error":"x","more":1}}"""), m["app.ok"])
+        assertEquals(j("""{"value":{"error":"x","more":1}}"""), m["device.id"])
         for ((raw, part) in listOf(
             """{"bad name":1}""" to "is not a method name",
             """{"__proto__":1}""" to "is not a method name",
-            """{"a.b":{"error":{"message":"m"}}}""" to "error needs a code",
+            """{"nfc.read":{"error":{"message":"m"}}}""" to "error needs a code",
             """[1]""" to "bridge must be a JSON object",
         )) {
             try {
@@ -128,11 +129,11 @@ class VerifyScriptTest {
     @Test
     fun injectedJsCarriesAgentTextOnlyAsAJsonStringLiteral() {
         val evil = "\"); alert(1); (\"</script> "
-        val mocks = VerifyScript.parseBridge(j("""{"a.b":${JsonPrimitive(evil)}}"""))
+        val mocks = VerifyScript.parseBridge(j("""{"device.id":${JsonPrimitive(evil)}}"""))
         val cfg = VerifyScript.bridgeConfigJs(listOf("sensors.list", "net.fetch"), mocks)
         assertTrue(!cfg.contains(" "))
         assertEquals(
-            j("""{"allowed":["sensors.list","net.fetch"],"mocks":{"a.b":{"value":${JsonPrimitive(evil)}}}}"""),
+            j("""{"allowed":["sensors.list","net.fetch"],"mocks":{"device.id":{"value":${JsonPrimitive(evil)}}}}"""),
             unwrap(cfg),
         )
         assertEquals(j("""{"allowed":[],"mocks":{}}"""), unwrap(VerifyScript.bridgeConfigJs(emptyList(), null)))
@@ -227,5 +228,40 @@ class VerifyScriptTest {
         assertEquals(VerifyScript.Progress(1, "no element matches"), VerifyScript.progress(3, """{"r":{"done":1,"fail":"no element matches","end":true}}"""))
         assertEquals(VerifyScript.Progress(0, "lost"), VerifyScript.progress(2, "", "lost"))
         assertEquals(VerifyScript.Progress(2, null), VerifyScript.progress(2, """{"r":{"done":2,"end":true}}"""))
+    }
+
+    @Test
+    fun emittedEventsMustBeBridgeEventsInTheirDocumentedShape() {
+        rejects("""[{"emit":"bluetooth.bleServerSubscription","data":{"deviceId":"A","state":"subscribed"}}]""",
+            "emit bluetooth.bleServerSubscription has no field \"state\"; its payload is {deviceId, service, characteristic, subscribed, mode}")
+        rejects("""[{"emit":"sms.received","data":[{"from":"+1"},{"sender":"+1"}]}]""", "has no field \"sender\"")
+        rejects("""[{"emit":"sms.recieved","data":{}}]""", "not a bridge event")
+        rejects("""[{"emit":"sensors.reading","data":[5]}]""", "object or an array of objects")
+        val s = steps("""[{"emit":"bluetooth.bleServerSubscription","data":{"deviceId":"A","service":"s","characteristic":"c","subscribed":true,"mode":"notify"}}]""")
+        assertEquals("emit bluetooth.bleServerSubscription", s[0].label)
+    }
+
+    @Test
+    fun mocksMustNameABridgeMethodAndUseItsResultFields() {
+        for ((raw, part) in listOf(
+            """{"sensors.lst":[]}""" to "is not a bridge method",
+            """{"sensors.list":[{"type":"x","kind":"y"}]}""" to "bridge.sensors.list has no result field \"kind\"",
+            """{"sensors.subscribe":[{"id":"s1"}]}""" to "bridge.sensors.subscribe returns {id}",
+            """{"sensors.list":{"type":"x"}}""" to "returns a list of",
+            """{"bluetooth.bleRead":{"value":"AA=="}}""" to "it returns {base64}",
+        )) {
+            try {
+                VerifyScript.parseBridge(j(raw))
+                fail("accepted $raw")
+            } catch (e: IllegalArgumentException) {
+                assertTrue(e.message, e.message!!.contains(part))
+            }
+        }
+        // Errors, null results, unshaped results and host-answered methods pass.
+        assertNotNull(
+            VerifyScript.parseBridge(
+                j("""{"bluetooth.bleRead":{"base64":"AA=="},"bluetooth.bleWrite":null,"device.id":"abc","haptics.play":{},"nfc.read":{"error":"busy"}}"""),
+            ),
+        )
     }
 }

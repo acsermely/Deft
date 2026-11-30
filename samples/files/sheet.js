@@ -13,7 +13,7 @@ export function wireSheet(ctx) {
     const name = await prompt('New name', { value: ctx.target().name });
     if (!name) return;
     try {
-      await call('files.rename', { from: ctx.target().path, to: dest(name) });
+      await call('files.rename', { path: ctx.target().path, name });
       $('sheet').close();
       await ctx.reload(ctx.dir());
     } catch (e) { ctx.err(e.message); }

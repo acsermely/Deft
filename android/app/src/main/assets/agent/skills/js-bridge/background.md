@@ -1,12 +1,44 @@
 # JS bridge: background runs, keep-running, wallpaper and keyboard pages
 
 <!-- generated:methods -->
-- `background` (medium): Run the manifest background module for up to 30 seconds when a declared trigger fires, even when the app is closed. `background.done`; events `background.trigger`
-- `foreground` (high): Keep the app's page running with a notification after the user leaves it (location, mediaPlayback, microphone, connectedDevice or dataSync; started while the app is open). `fgs.start`, `fgs.update`, `fgs.stop`; events `fgs.stopped`
-- `media.session` (medium): Lock-screen, headset and Bluetooth media controls for audio the app keeps playing with foreground (type mediaPlayback). `media.setMetadata`, `media.setState`, `media.setActions`, `media.release`; events `media.action`
-- `location.background` (special): Location after the user leaves the app: a route watch inside fgs type location, and geofences that wake the app (special, asks later; also needs location). `location.watchBackground`, `location.watchStop`, `location.geofenceAdd`, `location.geofenceRemove`, `location.geofenceList`; events `location.fix`, `location.geofence`
-- `wallpaper` (special): Be the phone's live wallpaper: the manifest wallpaper page runs while the home or lock screen shows, gets touches and home-screen offsets, and gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to set the wallpaper). no bridge method; events `wallpaper.touch`, `wallpaper.offsets`
-- `ime` (special): Be the phone's keyboard: the manifest keyboard page types into other apps (ime.* only from that page); never sees password fields or the text around the cursor; gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to turn on and choose the keyboard). `ime.commitText`, `ime.deleteBefore`, `ime.sendKey`, `ime.setComposing`, `ime.finishComposing`, `ime.hide`, `ime.switchKeyboard`, `ime.setHeight`; events `ime.start`, `ime.finish`
+Complete shapes: any other argument fails with `invalid_args`, and payloads have no other field. `?` optional; untyped means string.
+
+- `background` (medium): Run the manifest background module for up to 30 seconds when a declared trigger fires, even when the app is closed.
+  - `background.done` `{}`
+  - event `background.trigger` `{trigger, payload: object}`
+- `foreground` (high): Keep the app's page running with a notification after the user leaves it (location, mediaPlayback, microphone, connectedDevice or dataSync; started while the app is open).
+  - `fgs.start` `{type, title, text?}`
+  - `fgs.update` `{title?, text?}`
+  - `fgs.stop` `{}`
+  - event `fgs.stopped` `{reason}`
+- `media.session` (medium): Lock-screen, headset and Bluetooth media controls for audio the app keeps playing with foreground (type mediaPlayback).
+  - `media.setMetadata` `{title, artist?, album?, artworkUrl?, durationMs?: number}` → `{artwork}`
+  - `media.setState` `{state, positionMs?: number, rate?: number}`
+  - `media.setActions` `{actions: string[]}`
+  - `media.release` `{}`
+  - event `media.action` `{action, seekTime?: number}`
+- `location.background` (special): Location after the user leaves the app: a route watch inside fgs type location, and geofences that wake the app (special, asks later; also needs location).
+  - `location.watchBackground` `{intervalMs: number, minDistanceM?: number}` → `{watchId}`
+  - `location.watchStop` `{watchId}`
+  - `location.geofenceAdd` `{id, lat: number, lng: number, radiusM: number, expiresMs?: number}`
+  - `location.geofenceRemove` `{id}`
+  - `location.geofenceList` `{}` → `{id, lat, lng, radiusM, expiresAt}[]`
+  - event `location.fix` `{watchId, lat: number, lng: number, accuracy: number|null, altitude?: number, speed?: number, bearing?: number, time: number, provider}`
+  - event `location.geofence` `{id, entering: boolean}`
+- `wallpaper` (special): Be the phone's live wallpaper: the manifest wallpaper page runs while the home or lock screen shows, gets touches and home-screen offsets, and gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to set the wallpaper).
+  - event `wallpaper.touch` `{x: number, y: number, action}`
+  - event `wallpaper.offsets` `{xOffset: number, yOffset: number}`
+- `ime` (special): Be the phone's keyboard: the manifest keyboard page types into other apps (ime.* only from that page); never sees password fields or the text around the cursor; gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to turn on and choose the keyboard).
+  - `ime.commitText` `{text}`
+  - `ime.deleteBefore` `{n: number}`
+  - `ime.sendKey` `{key}`
+  - `ime.setComposing` `{text}`
+  - `ime.finishComposing` `{}`
+  - `ime.hide` `{}`
+  - `ime.switchKeyboard` `{}` → `{switched}`
+  - `ime.setHeight` `{dp: number}` → `{dp}`
+  - event `ime.start` `{inputType, action, package}`
+  - event `ime.finish` `{}`
 <!-- /generated -->
 
 ## Arguments and behaviour

@@ -1,5 +1,6 @@
 package app.deft.webview
 
+import app.deft.catalog.BridgeShapes
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -87,6 +88,50 @@ object VerifyScript {
 
     private fun shapes(mode: Mode) = if (mode == Mode.PREVIEW) PREVIEW_SHAPES else SHAPES
 
+    /**
+     * An emitted event fakes one the bridge sends, so it must be a bridge event and carry only that event's payload
+     * fields ([BridgeShapes.events]): a test that emits an invented field (`{"state":"subscribed"}`) would pass
+     * while the app fails on the phone.
+     */
+    private fun checkPayload(n: Int, event: String, data: JsonElement) {
+        val fields = BridgeShapes.events[event]
+            ?: bad(n, "emit $event: not a bridge event; use one from the js-bridge docs, e.g. sensors.reading")
+        val items = if (data is JsonArray) data else listOf(data)
+        for (item in items) {
+            val o = item as? JsonObject ?: bad(n, "emit data must be an object or an array of objects")
+            val extra = o.keys.firstOrNull { it !in fields } ?: continue
+            bad(n, "emit $event has no field \"$extra\"; its payload is {${fields.joinToString(", ")}}")
+        }
+    }
+
+    /** Methods the page can invoke that have no catalog shape (answered by the host before the bridge). */
+    private val UNSHAPED_METHODS = setOf(app.deft.bridge.HapticSpec.METHOD, app.deft.bridge.DeftJsBridge.WIDGET_OPEN)
+
+    /**
+     * A mock fakes a bridge reply, so it must name a bridge method, and an object result (or each object of a list
+     * result) may only have the fields that method returns ([BridgeShapes.Method.resultFields]).
+     */
+    private fun checkMock(method: String, value: JsonElement?) {
+        val shape = BridgeShapes.methods[method]
+        if (shape == null) {
+            if (method in UNSHAPED_METHODS) return
+            throw IllegalArgumentException("bridge: \"${clip(method)}\" is not a bridge method (e.g. sensors.list)")
+        }
+        if (value == null) return
+        val fields = shape.resultFields ?: return
+        if (value is JsonNull) return
+        val rows = if (shape.resultList) {
+            value as? JsonArray ?: throw IllegalArgumentException("bridge.$method returns a list of {${fields.joinToString(", ")}}")
+        } else {
+            listOf(value as? JsonObject ?: throw IllegalArgumentException("bridge.$method returns {${fields.joinToString(", ")}}"))
+        }
+        for (row in rows) {
+            val o = row as? JsonObject ?: throw IllegalArgumentException("bridge.$method returns a list of objects {${fields.joinToString(", ")}}")
+            val extra = o.keys.firstOrNull { it !in fields } ?: continue
+            throw IllegalArgumentException("bridge.$method has no result field \"$extra\"; it returns {${fields.joinToString(", ")}}")
+        }
+    }
+
     /** Fake replies by method name, normalized to `{"value":v}` or `{"error":{code,message}}`; null when absent. */
     fun parseBridge(raw: JsonElement?): JsonObject? {
         val obj = decode(raw, "bridge") ?: return null
@@ -96,6 +141,7 @@ object VerifyScript {
             obj.mapValues { (method, value) ->
                 if (!METHOD.matches(method)) throw IllegalArgumentException("bridge: \"${clip(method)}\" is not a method name (e.g. sensors.list)")
                 val err = (value as? JsonObject)?.takeIf { it.keys == setOf("error") }?.get("error")
+                checkMock(method, value.takeIf { err == null })
                 if (err == null) {
                     JsonObject(mapOf("value" to value))
                 } else {
@@ -255,6 +301,7 @@ object VerifyScript {
                 val data = o["data"] ?: JsonObject(emptyMap())
                 if (data !is JsonObject && data !is JsonArray) bad(n, "emit data must be an object or an array of objects")
                 if (data is JsonArray && data.isEmpty()) bad(n, "emit data array is empty")
+                checkPayload(n, event, data)
                 val ms = if (o["ms"] == null) DEFAULT_EMIT_MS else num(o["ms"], 0, MAX_EMIT_MS) ?: bad(n, "emit ms must be 0..$MAX_EMIT_MS")
                 val count = if (data is JsonArray) " ×${data.size}" else ""
                 Step("emit $event$count", JsonObject(mapOf("op" to JsonPrimitive(op), "event" to JsonPrimitive(event), "data" to data, "ms" to JsonPrimitive(ms))))

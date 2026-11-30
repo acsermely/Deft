@@ -88,4 +88,17 @@ class BridgeCatalogTest {
         }
         assertTrue("10-140" in index)
     }
+
+    /** BridgeArgs.validate and the apps.verify stub read [BridgeShapes]; it must cover every method and event. */
+    @Test
+    fun everyMethodAndEventHasAShape() {
+        // net.fetch is answered before the capability lookup (BridgeService.invokeFetch), so it has no methodToCap entry.
+        assertEquals(BridgeCatalog.allMethods() + app.deft.bridge.NetFetchSpec.METHOD, BridgeShapes.methods.keys)
+        assertEquals(BridgeCatalog.allEvents(), BridgeShapes.events.keys)
+        for ((name, m) in BridgeShapes.methods) {
+            assertTrue("$name requires ${m.required} outside its args ${m.args}", m.args.containsAll(m.required))
+        }
+        assertEquals(listOf("deviceId", "service", "characteristic", "subscribed", "mode"), BridgeShapes.events["bluetooth.bleServerSubscription"])
+        assertEquals(listOf("from", "body", "timestamp"), BridgeShapes.events["sms.received"])
+    }
 }

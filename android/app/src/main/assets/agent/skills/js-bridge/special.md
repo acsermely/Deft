@@ -1,12 +1,31 @@
 # JS bridge: special grants: notification listener, accessibility, roles, device admin, call screening
 
 <!-- generated:methods -->
-- `notifications.listen` (special): Read, dismiss, reply to and open other apps' notifications (special, one app at a time, asks later; needs Notification access). `notifications.active`, `notifications.dismiss`, `notifications.reply`, `notifications.open`; events `notifications.posted`, `notifications.removed`
-- `accessibility` (special): Read other apps' screens and tap, type, scroll and swipe in them (special, one app at a time, asks later; needs the launcher's Accessibility switch). `a11y.windowTree`, `a11y.perform`, `a11y.gesture`, `a11y.global`; events `a11y.event`
-- `role.browser` (special): Be the phone's browser: tapped http/https links reach the app as data (special, one app at a time, asks later; Android also asks to make the launcher the default browser). no bridge method; events `intents.viewReceived`
-- `role.assistant` (special): Be the phone's assistant: holding Home or the assist gesture opens the app (special, one app at a time, asks later; the user also picks the launcher as digital assistant app). no bridge method; events `assist.invoked`
-- `device.admin` (special): Lock the screen now, also from background runs, through the launcher's lock-only device admin; never wipe (special, one app at a time, asks later; Android also asks to activate the device admin). `admin.lockNow`, `admin.status`
-- `calls.screen` (special): Screen incoming calls before they ring: allow, silence or reject each one within 4 seconds (else it rings), also from background runs; the number only with calllog.read or contacts.read; emergency calls never (special, one app at a time, asks later; if the launcher is not the phone app, Android also asks to make it the caller ID and spam app). `calls.screenRespond`; events `calls.screening`
+Complete shapes: any other argument fails with `invalid_args`, and payloads have no other field. `?` optional; untyped means string.
+
+- `notifications.listen` (special): Read, dismiss, reply to and open other apps' notifications (special, one app at a time, asks later; needs Notification access).
+  - `notifications.active` `{}` → `{key, package, appLabel, title, text, subText?, time, category?, ongoing, redacted, actions}[]`
+  - `notifications.dismiss` `{key}`
+  - `notifications.reply` `{key, actionIndex: number, text}`
+  - `notifications.open` `{key}`
+  - event `notifications.posted` `{key, package, appLabel, title: string|null, text: string|null, subText?, time: number, category?, ongoing: boolean, redacted: boolean, actions: {index, title, reply}[]}`
+  - event `notifications.removed` `{key, reason?}`
+- `accessibility` (special): Read other apps' screens and tap, type, scroll and swipe in them (special, one app at a time, asks later; needs the launcher's Accessibility switch).
+  - `a11y.windowTree` `{maxDepth?: number, maxNodes?: number}` → `{package, truncated, nodes: {id, parentId?, className, text?, contentDescription?, viewId?, bounds, clickable, editable, scrollable, checked?, focused, password}[]}`
+  - `a11y.perform` `{nodeId, action, text?}` → `{performed}`
+  - `a11y.gesture` `{path: number[][], durationMs?: number}` → `{completed}`
+  - `a11y.global` `{action}` → `{performed}`
+  - event `a11y.event` `{type, package, className?, text?}`
+- `role.browser` (special): Be the phone's browser: tapped http/https links reach the app as data (special, one app at a time, asks later; Android also asks to make the launcher the default browser).
+  - event `intents.viewReceived` `{type, url?, items: {id, name, mime, size}[]}`
+- `role.assistant` (special): Be the phone's assistant: holding Home or the assist gesture opens the app (special, one app at a time, asks later; the user also picks the launcher as digital assistant app).
+  - event `assist.invoked` `{source}`
+- `device.admin` (special): Lock the screen now, also from background runs, through the launcher's lock-only device admin; never wipe (special, one app at a time, asks later; Android also asks to activate the device admin).
+  - `admin.lockNow` `{}` → `{locked}`
+  - `admin.status` `{}` → `{active}`
+- `calls.screen` (special): Screen incoming calls before they ring: allow, silence or reject each one within 4 seconds (else it rings), also from background runs; the number only with calllog.read or contacts.read; emergency calls never (special, one app at a time, asks later; if the launcher is not the phone app, Android also asks to make it the caller ID and spam app).
+  - `calls.screenRespond` `{callId, action, skipLog?: boolean, skipNotification?: boolean}` → `{action, applied, late?}`
+  - event `calls.screening` `{callId, number: string|null, verified: boolean, direction}`
 <!-- /generated -->
 
 ## Arguments and behaviour

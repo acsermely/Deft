@@ -92,7 +92,7 @@ function scanForHost(onResult){
     if (!p || p.error || !p.deviceId) return;
     const uuids = (p.serviceUuids || []).map(u => String(u).toLowerCase());
     if (uuids.length && !uuids.includes(SVC)) return;
-    const name = p.name || (p.device && p.device.name) || '';
+    const name = p.name || '';
     onResult({ deviceId: p.deviceId, name });
   });
   return () => { if (scanOff){ scanOff(); scanOff = null; } };

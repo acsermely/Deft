@@ -331,8 +331,15 @@ class FilesModule(
 
     private fun write(access: FileAccess, app: app.deft.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
-        val b64 = jsonArg(request.args, "base64") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 required")
-        val bytes = Base64.decode(b64, Base64.DEFAULT)
+        // `content` is UTF-8 text, `base64` any bytes; one of them.
+        val content = jsonArg(request.args, "content")
+        val b64 = jsonArg(request.args, "base64")
+        val bytes = when {
+            content != null -> content.toByteArray(Charsets.UTF_8)
+            b64 != null -> runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 is not valid")
+            else -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "content or base64 required")
+        }
         if (bytes.size > MAX_READ) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
         }
@@ -388,7 +395,8 @@ class FilesModule(
     private fun move(access: FileAccess, app: app.deft.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val from = jsonArg(request.args, "from") ?: jsonArg(request.args, "path")
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from required")
-        val to = jsonArg(request.args, "to") ?: jsonArg(request.args, "newName")?.let { name ->
+        // files.rename {path, name}: a new name in the same folder (bridge-catalog.json has the shapes).
+        val to = jsonArg(request.args, "to") ?: jsonArg(request.args, "name")?.let { name ->
             val parent = from.substringBeforeLast('/', "")
             if (parent.isEmpty()) name else "$parent/$name"
         } ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "to required")

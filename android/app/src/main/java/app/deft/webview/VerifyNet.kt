@@ -7,6 +7,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.modules.NetFetchClient
+import app.deft.catalog.BridgeShapes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,6 +15,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -126,10 +128,12 @@ class VerifyNet(
          * Document-start stub; [configJs] is [VerifyScript.bridgeConfigJs]. `allowed` mirrors a granted app, so
          * `has()` takes the granted path; mocked methods answer from the config, `net.fetch` goes through [CHANNEL],
          * the rest resolve {}. Listeners are kept per event and calls are logged in `window.__deftVerify`, so
-         * scripted steps can emit events and the output can show which methods the page asked for.
+         * scripted steps can emit events and the output can show which methods the page asked for. Like the real
+         * bridge (BridgeArgs.validate), a call with an argument its shape does not list, or without a required one,
+         * rejects with `invalid_args`: [SHAPES_JS] carries each method's `[args, required]` from [BridgeShapes].
          */
         fun stubJs(configJs: String): String = """
-            (function(cfg){
+            (function(cfg, shapes){
               if (window.deftBridge) return;
               var seq = 0, waiting = {}, hooked = false, subs = Object.create(null), mocks = cfg.mocks || {};
               var V = {calls: [], more: 0,
@@ -153,6 +157,18 @@ class VerifyNet(
                 if (m.ok) { w.resolve(m.value); }
                 else { var err = new Error(m.message || 'failed'); err.code = m.code; w.reject(err); }
               }
+              function argProblem(m, args) {
+                if (!Object.prototype.hasOwnProperty.call(shapes, m)) return null;
+                var takes = shapes[m][0], need = shapes[m][1], a = args && typeof args === 'object' ? args : {};
+                for (var k in a) {
+                  if (!Object.prototype.hasOwnProperty.call(a, k) || a[k] === undefined) continue;
+                  if (takes.indexOf(k) < 0) {
+                    return takes.length ? m + ' has no argument "' + k + '"; it takes ' + takes.join(', ') : m + ' takes no arguments, not "' + k + '"';
+                  }
+                }
+                for (var i = 0; i < need.length; i++) if (a[need[i]] === undefined || a[need[i]] === null) return 'missing ' + need[i];
+                return null;
+              }
               function call(method, args) {
                 return new Promise(function (resolve, reject) {
                   var c = window.__deftVerifyNet;
@@ -167,6 +183,8 @@ class VerifyNet(
                 invoke: function (m, args) {
                   self.__deftCalls = (self.__deftCalls || 0) + 1;
                   log(m, args);
+                  var bad = argProblem(m, args);
+                  if (bad) { var ia = new Error(bad); ia.code = 'invalid_args'; return Promise.reject(ia); }
                   if (Object.prototype.hasOwnProperty.call(mocks, m)) {
                     var r = mocks[m];
                     if (r.error) { var err = new Error(r.error.message); err.code = r.error.code; return Promise.reject(err); }
@@ -181,7 +199,16 @@ class VerifyNet(
                   return function () { var i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); };
                 }
               };
-            })($configJs);
+            })($configJs, $SHAPES_JS);
         """
+
+        /** `{method: [args, required]}` for every method in [BridgeShapes], as a JS object literal. */
+        private val SHAPES_JS: String by lazy {
+            buildJsonObject {
+                for ((name, m) in BridgeShapes.methods) {
+                    put(name, JsonArray(listOf(JsonArray(m.args.map { JsonPrimitive(it) }), JsonArray(m.required.map { JsonPrimitive(it) }))))
+                }
+            }.toString()
+        }
     }
 }

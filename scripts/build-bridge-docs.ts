@@ -1,23 +1,37 @@
 #!/usr/bin/env bun
 /**
- * Generates the JS bridge docs the on-device agent reads, from bridge-catalog.json.
+ * Generates the JS bridge docs the on-device agent reads, and the Kotlin shape table, from bridge-catalog.json.
  *
  *   bun scripts/build-bridge-docs.ts           rewrite
- *   bun scripts/build-bridge-docs.ts --check   exit 1 if stale (also run by scripts/check.ts)
+ *   bun scripts/build-bridge-docs.ts --check   exit 1 if stale or the hand-written prose names an argument
+ *                                              or event field the catalog does not have (also run by scripts/check.ts)
  *
- * Generated: agent/skills/js-bridge.md (the index, <= 4 KB) and the block between
- * `<!-- generated:methods -->` markers at the top of each agent/skills/js-bridge/<group>.md.
- * Hand-written: everything else in the group files (arguments and behaviour).
+ * Generated: agent/skills/js-bridge.md (the index, <= 4 KB), the block between `<!-- generated:methods -->`
+ * markers at the top of each agent/skills/js-bridge/<group>.md (every method with its arguments and result,
+ * every event with its payload), and app/deft/catalog/BridgeShapes.kt (argument names, required arguments,
+ * result fields and event fields, read by BridgeArgs.validate and the apps.verify stub).
+ * Hand-written: everything else in the group files (behaviour, limits, errors).
+ *
+ * Shapes in the catalog: `methods.<name>.args` maps each argument to a type, `?` marking an optional one;
+ * `methods.<name>.returns` is the result as a short TS-like type; `events.<name>` maps each payload field
+ * to a type. A shape lists every key: the bridge rejects any other argument, and a payload has no other field.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
 const skills = join(root, "android/app/src/main/assets/agent/skills");
-const catalog = JSON.parse(readFileSync(join(root, "android/app/src/main/assets/agent/bridge-catalog.json"), "utf8")).capabilities as Record<
-  string,
-  { risk: string; methods: string[]; events: string[]; summary: string }
->;
+const shapesKt = join(root, "android/app/src/main/java/app/deft/catalog/BridgeShapes.kt");
+
+export type Capability = { risk: string; methods: string[]; events: string[]; summary: string };
+export type MethodShape = { args: Record<string, string>; returns: string };
+export type Catalog = {
+  capabilities: Record<string, Capability>;
+  methods: Record<string, MethodShape>;
+  events: Record<string, Record<string, string>>;
+};
+
+export const catalog = JSON.parse(readFileSync(join(root, "android/app/src/main/assets/agent/bridge-catalog.json"), "utf8")) as Catalog;
 
 export const GROUPS: { file: string; what: string; caps: string[] }[] = [
   { file: "people", what: "contacts, SMS, calls, call log", caps: ["contacts.read", "contacts.write", "sms.read", "sms.write", "sms.send", "calls.place", "calls.block", "calls.control", "telephony.ussd", "calllog.read", "calllog.write"] },
@@ -32,15 +46,76 @@ export const GROUPS: { file: string; what: string; caps: string[] }[] = [
   { file: "basics", what: "errors, events, raw bridge, web APIs that are not bridge calls", caps: ["wasm", "storage.large", "web.embed"] },
 ];
 
-function methodsLine(id: string): string {
-  const c = catalog[id];
-  const parts = [c.methods.length ? c.methods.map((m) => `\`${m}\``).join(", ") : "no bridge method"];
-  if (c.events.length) parts.push(`events ${c.events.map((e) => `\`${e}\``).join(", ")}`);
-  return `- \`${id}\` (${c.risk}): ${c.summary}. ${parts.join("; ")}`;
+/** Split [s] at top-level commas (not inside {}, [] or ()). */
+export function splitTop(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = "";
+  for (const ch of s) {
+    if ("{[(".includes(ch)) depth++;
+    if ("}])".includes(ch)) depth--;
+    if (ch === "," && depth === 0) {
+      out.push(cur.trim());
+      cur = "";
+    } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
 }
 
-export function groupBlock(caps: string[]): string {
-  return caps.map(methodsLine).join("\n");
+const optional = (type: string) => type.endsWith("?");
+const bare = (type: string) => (optional(type) ? type.slice(0, -1) : type);
+
+/** `{deviceId, mtu?: number}`: a field's type is shown unless it is a plain string, to keep the docs short. */
+export function fieldsText(fields: Record<string, string>): string {
+  const parts = Object.entries(fields).map(([k, v]) => `${k}${optional(v) ? "?" : ""}${bare(v) === "string" ? "" : `: ${bare(v)}`}`);
+  return parts.length ? `{${parts.join(", ")}}` : "{}";
+}
+
+/** Top-level field names of a `returns` type that is one object or an array of objects; null otherwise. */
+export function resultFields(returns: string): { fields: string[]; list: boolean } | null {
+  const m = returns.trim().match(/^\{(.*)\}(\[\])?$/s);
+  if (!m) return null;
+  // `{a} | {b}` or `{a}[] | null` are not one object.
+  let depth = 0;
+  for (const ch of m[1]) {
+    if ("{[(".includes(ch)) depth++;
+    if ("}])".includes(ch)) depth--;
+    if (depth < 0) return null;
+  }
+  const fields = splitTop(m[1]).map((p) => p.match(/^([A-Za-z_$][\w$]*)/)?.[1]).filter((x): x is string => !!x);
+  return { fields, list: !!m[2] };
+}
+
+function shapeLines(c: Capability, cat: Catalog): string[] {
+  const lines: string[] = [];
+  for (const m of c.methods) {
+    const s = cat.methods[m];
+    if (!s) throw new Error(`method ${m} has no shape in bridge-catalog.json methods`);
+    const ret = s.returns === "null" ? "" : ` → \`${s.returns}\``;
+    lines.push(`  - \`${m}\` \`${fieldsText(s.args)}\`${ret}`);
+  }
+  for (const e of c.events) {
+    const f = cat.events[e];
+    if (!f) throw new Error(`event ${e} has no shape in bridge-catalog.json events`);
+    lines.push(`  - event \`${e}\` \`${fieldsText(f)}\``);
+  }
+  return lines;
+}
+
+function methodsLine(id: string, cat: Catalog): string {
+  const c = cat.capabilities[id];
+  const head = `- \`${id}\` (${c.risk}): ${c.summary}.`;
+  if (!c.methods.length && !c.events.length) return `${head} No bridge method.`;
+  return [head, ...shapeLines(c, cat)].join("\n");
+}
+
+export function groupBlock(caps: string[], cat: Catalog = catalog): string {
+  return [
+    "Complete shapes: any other argument fails with `invalid_args`, and payloads have no other field. `?` optional; untyped means string.",
+    "",
+    ...caps.map((id) => methodsLine(id, cat)),
+  ].join("\n");
 }
 
 export function indexDoc(): string {
@@ -79,17 +154,98 @@ ${rows}
 }
 
 /** Replace the generated block of a group file; returns null when the file or its markers are missing. */
-export function groupDoc(file: string, current: string, caps: string[]): string | null {
+export function groupDoc(file: string, current: string, caps: string[], cat: Catalog = catalog): string | null {
   const open = "<!-- generated:methods -->";
   const close = "<!-- /generated -->";
   const a = current.indexOf(open);
   const b = current.indexOf(close);
   if (a < 0 || b < a || !caps.length) return null;
-  return `${current.slice(0, a + open.length)}\n${groupBlock(caps)}\n${current.slice(b)}`;
+  return `${current.slice(0, a + open.length)}\n${groupBlock(caps, cat)}\n${current.slice(b)}`;
 }
 
-export function outputs(): Record<string, string> {
-  const known = new Set(Object.keys(catalog));
+const kq = (s: string) => JSON.stringify(s);
+
+/** app/deft/catalog/BridgeShapes.kt: the shapes as Kotlin, for BridgeArgs.validate and the apps.verify stub. */
+export function shapesKotlin(cat: Catalog = catalog): string {
+  const methods = Object.entries(cat.methods).map(([name, s]) => {
+    const args = Object.keys(s.args).join(" ");
+    const required = Object.entries(s.args).filter(([, v]) => !optional(v)).map(([k]) => k).join(" ");
+    const r = resultFields(s.returns);
+    const result = r ? `${kq(r.fields.join(" "))}, ${r.list}` : "null";
+    return `        ${kq(name)} to m(${kq(args)}, ${kq(required)}, ${result}),`;
+  });
+  const events = Object.entries(cat.events).map(([name, f]) => `        ${kq(name)} to e(${kq(Object.keys(f).join(" "))}),`);
+  return `// GENERATED by scripts/build-bridge-docs.ts from bridge-catalog.json (methods, events). Do not edit.
+package app.deft.catalog
+
+/**
+ * The shape of every bridge method and event, from bridge-catalog.json. [methods] gives each method's argument
+ * names (in catalog order), the ones it requires, and the top-level fields of its result when that is one object
+ * or a list of objects ([Method.resultFields] null otherwise). [events] gives each event's payload fields.
+ */
+object BridgeShapes {
+    class Method(val args: List<String>, val required: Set<String>, val resultFields: Set<String>?, val resultList: Boolean)
+
+    private fun words(s: String): List<String> = if (s.isEmpty()) emptyList() else s.split(' ')
+
+    private fun m(args: String, required: String, result: String?, list: Boolean = false) =
+        Method(words(args), words(required).toSet(), result?.let { words(it).toSet() }, list)
+
+    private fun e(fields: String): List<String> = words(fields)
+
+    val methods: Map<String, Method> = mapOf(
+${methods.join("\n")}
+    )
+
+    val events: Map<String, List<String>> = mapOf(
+${events.join("\n")}
+    )
+}
+`;
+}
+
+/**
+ * Argument and field names the hand-written prose of a group file gives in `` `name` `{a, b?}` `` snippets that the
+ * catalog does not have for that method or event. A method is named in full or by its last part; a last part
+ * that several methods of the group share is checked against all of them.
+ */
+export function proseMismatches(text: string, caps: string[], cat: Catalog = catalog): string[] {
+  const close = "<!-- /generated -->";
+  const body = text.includes(close) ? text.slice(text.indexOf(close) + close.length) : text;
+  const methods = caps.flatMap((c) => cat.capabilities[c].methods);
+  const events = new Set(caps.flatMap((c) => cat.capabilities[c].events));
+  const out: string[] = [];
+  const re = /`([A-Za-z][\w.]*)`((?:\s*\/\s*`[A-Za-z][\w.]*`)*)\s+`\{([^`]*)\}`/g;
+  for (const m of body.matchAll(re)) {
+    const names = [m[1], ...[...m[2].matchAll(/`([A-Za-z][\w.]*)`/g)].map((x) => x[1])];
+    const known = new Set<string>();
+    let matched = false;
+    for (const name of names) {
+      if (events.has(name) || cat.events[name]) {
+        Object.keys(cat.events[name] ?? {}).forEach((k) => known.add(k));
+        matched = true;
+        continue;
+      }
+      const hits = cat.methods[name] ? [name] : methods.filter((x) => x.endsWith(`.${name}`));
+      for (const h of hits) Object.keys(cat.methods[h].args).forEach((k) => known.add(k));
+      if (hits.length) matched = true;
+    }
+    if (!matched) continue;
+    for (const part of splitTop(m[3])) {
+      // `importance: min|low` is one key with its values; `text? or base64?` and `base64? | length?` are two keys.
+      const keyPart = part.includes(":") ? part.slice(0, part.indexOf(":")) : part;
+      for (const alt of keyPart.split(/\s+(?:or|\|)\s+|\s*\|\s*/)) {
+        const key = alt.trim().match(/^([A-Za-z_$][\w$]*)/)?.[1];
+        if (!key || known.has(key)) continue;
+        out.push(`${names.join("/")} {${m[3]}}: "${key}" is not in the catalog shape`);
+      }
+    }
+  }
+  return out;
+}
+
+export function outputs(cat: Catalog = catalog): { files: Record<string, string>; problems: string[] } {
+  const known = new Set(Object.keys(cat.capabilities));
   const seen = new Set<string>();
   for (const g of GROUPS) for (const c of g.caps) {
     if (!known.has(c)) throw new Error(`group ${g.file}: unknown capability ${c}`);
@@ -98,22 +254,29 @@ export function outputs(): Record<string, string> {
   }
   const missing = [...known].filter((c) => !seen.has(c));
   if (missing.length) throw new Error(`capabilities in no group: ${missing.join(", ")}`);
-  const out: Record<string, string> = { [join(skills, "js-bridge.md")]: indexDoc() };
+  const listed = new Set(Object.values(cat.capabilities).flatMap((c) => c.methods));
+  const listedEvents = new Set(Object.values(cat.capabilities).flatMap((c) => c.events));
+  const problems: string[] = [];
+  for (const m of Object.keys(cat.methods)) if (!listed.has(m)) problems.push(`methods.${m}: no capability lists it`);
+  for (const e of Object.keys(cat.events)) if (!listedEvents.has(e)) problems.push(`events.${e}: no capability lists it`);
+  const files: Record<string, string> = { [join(skills, "js-bridge.md")]: indexDoc(), [shapesKt]: shapesKotlin(cat) };
   for (const g of GROUPS) {
     if (g.file === "basics") continue;
     const path = join(skills, "js-bridge", `${g.file}.md`);
     const current = existsSync(path) ? readFileSync(path, "utf8") : "";
-    const next = groupDoc(g.file, current, g.caps);
+    const next = groupDoc(g.file, current, g.caps, cat);
     if (next === null) throw new Error(`${path}: missing generated markers`);
-    out[path] = next;
+    files[path] = next;
+    for (const p of proseMismatches(next, g.caps, cat)) problems.push(`js-bridge/${g.file}.md: ${p}`);
   }
-  return out;
+  return { files, problems };
 }
 
 if (import.meta.main) {
   const check = process.argv.includes("--check");
   let stale = 0;
-  for (const [path, text] of Object.entries(outputs())) {
+  const { files, problems } = outputs();
+  for (const [path, text] of Object.entries(files)) {
     const current = existsSync(path) ? readFileSync(path, "utf8") : null;
     if (current === text) continue;
     if (check) {
@@ -124,5 +287,6 @@ if (import.meta.main) {
       console.log(`wrote ${path.slice(root.length + 1)}`);
     }
   }
-  if (stale) process.exit(1);
+  for (const p of problems) console.error(p);
+  if (stale || problems.length) process.exit(1);
 }

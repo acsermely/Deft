@@ -1,9 +1,18 @@
 # JS bridge: intents, share, open-with
 
 <!-- generated:methods -->
-- `intents.open` (low): Open links and share to other apps. `intents.open`, `intents.share`
-- `intents.start` (medium): Ask another app to do something, through the chooser. `intents.start`, `intents.startForResult`
-- `share.receive` (low): Receive shares and "Open with" files. `intents.readShare`; events `intents.shareReceived`, `intents.viewReceived`
+Complete shapes: any other argument fails with `invalid_args`, and payloads have no other field. `?` optional; untyped means string.
+
+- `intents.open` (low): Open links and share to other apps.
+  - `intents.open` `{url}`
+  - `intents.share` `{title?, text?, url?, files?: {name?, mime?, base64}[]}`
+- `intents.start` (medium): Ask another app to do something, through the chooser.
+  - `intents.start` `{action, type?, data?, extras?: object}`
+  - `intents.startForResult` `{action, type?, data?, extras?: object}` → `{resultCode, data?, items?}`
+- `share.receive` (low): Receive shares and "Open with" files.
+  - `intents.readShare` `{id}` → `{mime, base64}`
+  - event `intents.shareReceived` `{type, text, items: {id, name, mime, size}[]}`
+  - event `intents.viewReceived` `{type, url?, items: {id, name, mime, size}[]}`
 <!-- /generated -->
 
 ## Arguments and behaviour

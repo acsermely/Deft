@@ -24,7 +24,7 @@ Home screen (web apps, Android app drawer, settings, home canvas)
 
 An app lists what it needs in its `manifest.json`, with a short reason for each item, such as "Show your SMS inbox". When you install it, the consent screen shows that list and you tick what to allow. You can take any of it back later on the dashboard. If an app drops a capability from its manifest, it loses that access the next time it opens.
 
-Every bridge call is checked in the same order (`BridgeService`): the page's address, then whether the method exists, then its arguments, then whether the manifest declares it, then whether you granted it. A call that fails any step is refused, and the refusal is logged too.
+Every bridge call is checked in the same order (`BridgeService`): the page's address, then whether the method exists, then its arguments, then whether the manifest declares it, then whether you granted it. A call that fails any step is refused, and the refusal is logged too. The arguments are checked against the method's shape in `bridge-catalog.json`, which lists every argument it takes; one it does not list is refused with `invalid_args` rather than ignored, so a misspelt name fails loudly. The same shapes drive the docs the agent reads, the linter's checks on app code, and the fake bridge of the agent's `apps.verify` tests, which only emits events with their real fields.
 
 Some access is more sensitive:
 

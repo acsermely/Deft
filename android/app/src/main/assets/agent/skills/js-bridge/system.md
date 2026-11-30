@@ -1,14 +1,37 @@
 # JS bridge: installed apps, usage, accounts, sign-in, passkeys, push
 
 <!-- generated:methods -->
-- `apps.list` (special): See installed apps and their icons (special, asks later). `apps.list`, `apps.icon`
-- `apps.launch` (medium): Open another app installed on this phone, while the app is open. `apps.launch`
-- `usage.read` (special): See app usage times (special, one app at a time, asks later). `usage.stats`
-- `accounts.own` (medium): The app's own accounts in system Settings, with a sync that wakes it (background trigger sync). `accounts.add`, `accounts.list`, `accounts.remove`, `accounts.requestSync`, `accounts.setPeriodicSync`
-- `accounts.read` (special): See the other accounts on the phone that Android shows the launcher (special, asks later; foreground only). `accounts.listAll`
-- `auth.session` (medium): Sign in with a website in the browser (Custom Tab) and get the redirect back, while the app is open. `auth.prepare`, `auth.start`
-- `webauthn` (medium): Passkeys for the app's own website through Android's passkey sheet, after that website allows the app, while the app is open (Android 14+). `passkeys.status`, `passkeys.create`, `passkeys.get`
-- `push` (medium): Push messages from the app's server through a UnifiedPush distributor such as ntfy (no Google services); a closed app gets them as a background run, a notification or on next open. `push.register`, `push.unregister`, `push.status`; events `push.message`, `push.endpointChanged`, `push.unregistered`
+Complete shapes: any other argument fails with `invalid_args`, and payloads have no other field. `?` optional; untyped means string.
+
+- `apps.list` (special): See installed apps and their icons (special, asks later).
+  - `apps.list` `{}` → `{package, label, system}[]`
+  - `apps.icon` `{package}` → `string`
+- `apps.launch` (medium): Open another app installed on this phone, while the app is open.
+  - `apps.launch` `{package}`
+- `usage.read` (special): See app usage times (special, one app at a time, asks later).
+  - `usage.stats` `{sinceMs: number, untilMs: number}` → `{package, foregroundMs, lastUsed}[]`
+- `accounts.own` (medium): The app's own accounts in system Settings, with a sync that wakes it (background trigger sync).
+  - `accounts.add` `{name}` → `{name, shownAs}`
+  - `accounts.list` `{}` → `{name, periodicSeconds}[]`
+  - `accounts.remove` `{name}`
+  - `accounts.requestSync` `{name}`
+  - `accounts.setPeriodicSync` `{name, seconds: number}`
+- `accounts.read` (special): See the other accounts on the phone that Android shows the launcher (special, asks later; foreground only).
+  - `accounts.listAll` `{}` → `{name, type}[]`
+- `auth.session` (medium): Sign in with a website in the browser (Custom Tab) and get the redirect back, while the app is open.
+  - `auth.prepare` `{}` → `{nonce, redirectUri}`
+  - `auth.start` `{url, nonce}` → `{url}`
+- `webauthn` (medium): Passkeys for the app's own website through Android's passkey sheet, after that website allows the app, while the app is open (Android 14+).
+  - `passkeys.status` `{}` → `{supported, origin}`
+  - `passkeys.create` `{requestJson}` → `{responseJson}`
+  - `passkeys.get` `{requestJson}` → `{responseJson}`
+- `push` (medium): Push messages from the app's server through a UnifiedPush distributor such as ntfy (no Google services); a closed app gets them as a background run, a notification or on next open.
+  - `push.register` `{}` → `{endpoint}`
+  - `push.unregister` `{}`
+  - `push.status` `{}` → `{registered, endpoint?, distributor?}`
+  - event `push.message` `{base64}`
+  - event `push.endpointChanged` `{endpoint}`
+  - event `push.unregistered` `{}`
 <!-- /generated -->
 
 ## Arguments and behaviour
