@@ -310,7 +310,7 @@ class AgentTools(
         ),
         spec(
             "sessions.list",
-            "List open harness tabs: slug, name, state (idle/working/needs_apply/suggestion), pending/proposal flags, last line.",
+            "List open harness tabs: slug, name, state (idle/working/needs_apply/suggestion), pending/suggestion flags, last line. Each tab shows one of its workspace's sessions.",
             emptyMap(),
             ToolKind.READ,
         ),
@@ -323,17 +323,17 @@ class AgentTools(
         ),
         spec(
             "sessions.open",
-            "Open an existing my-app as a bound tab. Without prompt it does not switch the visible tab or start a chat. With prompt it switches to that tab and sends prompt there; your turn ends. Fails if that tab is busy or waiting for Apply.",
+            "Open an existing my-app as a bound tab. Without prompt it does not switch the visible tab. With prompt it switches to that tab and puts prompt in its input box; the user reads it and sends it. Nothing is sent for them. Your turn ends.",
             mapOf(
                 "slug" to str("Existing project slug"),
-                "prompt" to str("Optional brief to hand off: the user's first message in that tab"),
+                "prompt" to str("Optional brief to hand off: pasted into that tab's input box for the user to send"),
             ),
             ToolKind.WRITE,
             required = listOf("slug"),
         ),
         spec(
             "sessions.propose",
-            "Open the my-app tab if needed and leave one prompt card for the user to Send or Remove. Does not switch tabs and does not start the chat. Fails if that tab already has a proposal. Rejects home.",
+            "Open the my-app tab if needed and put prompt in its input box for the user to send later. Does not switch tabs and sends nothing. Rejects home.",
             mapOf(
                 "slug" to str("Existing project slug"),
                 "prompt" to str("Suggested user message for that tab"),
@@ -1035,8 +1035,8 @@ class AgentTools(
                 if (prompt.isBlank()) {
                     "created ${created.slug}"
                 } else {
-                    AgentSession.handoff(created.slug, prompt)
-                    "created ${created.slug}; handed off to its tab"
+                    AgentSession.paste(created.slug, prompt, switchTo = true)
+                    "created ${created.slug}; its tab is open with the prompt in the input box for the user to send"
                 }
             }
             "sessions.list" -> AgentSession.listText()
@@ -1048,14 +1048,14 @@ class AgentTools(
                     AgentSession.open(slug, select = false)
                     "opened $slug tab"
                 } else {
-                    AgentSession.handoff(slug, prompt)
-                    "handed off to $slug tab"
+                    AgentSession.paste(slug, prompt, switchTo = true)
+                    "switched to $slug; the prompt is in its input box for the user to send"
                 }
             }
             "sessions.propose" -> {
                 val slug = req(args, "slug")
-                AgentSession.propose(slug, req(args, "prompt"))
-                "proposed for $slug"
+                AgentSession.paste(slug, req(args, "prompt"), switchTo = false)
+                "the prompt is in $slug's input box for the user to send"
             }
             "web.fetch" -> webFetch(req(args, "url"), arg(args, "refresh") == "true")
             "net.test" -> netTest(arg(args, "app"), req(args, "url"), arg(args, "method"))

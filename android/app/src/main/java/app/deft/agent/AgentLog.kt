@@ -152,9 +152,13 @@ class AgentLog(
         private fun flatten(text: String) = URL_TAIL.replace(text.replace(Regex("\\s+"), " ").trim(), "$1")
         private val json = Json { encodeDefaults = false }
 
-        fun create(context: Context, workspaceId: String): AgentLog {
-            val id = UUID.randomUUID().toString()
+        /**
+         * The log of session [id] (a new one by default). A resumed session keeps writing to its own folder, next to
+         * the saved conversation ([AgentSessionStore]); meta.json then records the latest model and settings.
+         */
+        fun create(context: Context, workspaceId: String, id: String = UUID.randomUUID().toString()): AgentLog {
             val dir = File(context.filesDir, "agent/sessions/$id")
+            val resumed = File(dir, "events.jsonl").isFile
             dir.mkdirs()
             File(context.filesDir, "agent/current").writeText(id)
             val cfg = DeftApp.instance.configStore.config.value.agent
@@ -170,7 +174,7 @@ class AgentLog(
             }
             File(dir, "meta.json").writeText(json.encodeToString(JsonObject.serializer(), meta) + "\n")
             val log = AgentLog(id, dir)
-            log.event("session_start")
+            log.event(if (resumed) "session_resume" else "session_start")
             return log
         }
     }

@@ -55,6 +55,16 @@ object AgentImages {
         }.getOrNull()
     }
 
+    /** A UI thumbnail rebuilt from a saved JPEG data URL (a session reopened from disk). Null if it can't decode. */
+    fun thumbFromDataUrl(dataUrl: String): ImageBitmap? = runCatching {
+        val bytes = Base64.decode(dataUrl.substringAfter(','), Base64.DEFAULT)
+        val full = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        val (tw, th) = targetSize(full.width, full.height, THUMB_SIDE)
+        val thumb = Bitmap.createScaledBitmap(full, tw, th, true)
+        if (thumb !== full) full.recycle()
+        thumb.asImageBitmap()
+    }.getOrNull()
+
     /** Output size for a [width] x [height] image whose long side is capped at [maxSide]. Never upscales. */
     internal fun targetSize(width: Int, height: Int, maxSide: Int): Pair<Int, Int> {
         val w = max(width, 1)

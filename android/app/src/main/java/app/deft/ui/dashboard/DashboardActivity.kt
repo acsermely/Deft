@@ -519,7 +519,7 @@ class DashboardActivity : ComponentActivity() {
                             deleteProject = null
                             scope.launch {
                                 withContext(Dispatchers.IO) {
-                                    runCatching { AgentSession.closeWorkspace(slug) }
+                                    runCatching { AgentSession.closeWorkspace(slug, deleteSessions = true) }
                                     runCatching { myApps.deleteProject(slug) }
                                     if (row != null) repo.uninstall(row.id)
                                     disk = myApps.listProjects()

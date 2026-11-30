@@ -3,6 +3,7 @@ package app.deft.ui.agent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,21 +30,29 @@ import androidx.compose.ui.unit.dp
 import app.deft.DeftApp
 import app.deft.agent.AgentModelChoices
 import app.deft.config.AgentConfig
+import app.deft.ui.theme.DeftTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * The thin line under the prompt input: `model · effort`. The model opens the model menu; the effort opens a menu
- * with the effort levels and the Fast switch. Every change is saved to agent.toml at once.
+ * The thin line under the prompt input: `model · effort`, and at the right end how full the session's context is.
+ * The model opens the model menu; the effort opens a menu with the effort levels and the Fast switch. Every change
+ * is saved to agent.toml at once. The percentage opens the token counts and, from half full, Compact.
  */
 @Composable
-fun AgentModelLine(enabled: Boolean = true, modifier: Modifier = Modifier) {
+fun AgentModelLine(
+    enabled: Boolean = true,
+    contextTokens: Int = 0,
+    onCompact: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val store = DeftApp.instance.configStore
     val config by store.config.collectAsState()
     val agent = config.agent
     val scope = rememberCoroutineScope()
     var modelMenu by remember { mutableStateOf(false) }
     var effortMenu by remember { mutableStateOf(false) }
+    var contextMenu by remember { mutableStateOf(false) }
 
     fun save(next: AgentConfig) {
         scope.launch(Dispatchers.IO) { runCatching { store.write("agent.toml", next.toToml()) } }
@@ -101,12 +110,48 @@ fun AgentModelLine(enabled: Boolean = true, modifier: Modifier = Modifier) {
                 )
             }
         }
+        Spacer(Modifier.weight(1f))
+        val window = agent.contextWindow.coerceAtLeast(1)
+        val percent = (contextTokens.toLong() * 100 / window).toInt().coerceIn(0, 100)
+        Box {
+            // Readable at a glance: muted until half full (when Compact appears), accent from there.
+            LineItem("$percent%", if (percent >= COMPACT_FROM_PERCENT) DeftTheme.colors.accent else muted, true) {
+                contextMenu = true
+            }
+            LauncherMenu(expanded = contextMenu, onDismiss = { contextMenu = false }) {
+                Text(
+                    "Context",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
+                Text(
+                    "${"%,d".format(contextTokens)} / ${"%,d".format(window)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+                )
+                if (percent >= COMPACT_FROM_PERCENT) {
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Compact") },
+                        enabled = enabled,
+                        onClick = {
+                            contextMenu = false
+                            onCompact()
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
+/** From this share of the context window the menu offers Compact. */
+private const val COMPACT_FROM_PERCENT = 50
+
 /** The launcher's menu look, as the composer's attach menu: sheet background, no tint, 12dp corners. */
 @Composable
-private fun LauncherMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun LauncherMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,

@@ -106,6 +106,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        AgentSession.setHomeShown(true)
         // Each open of Deft while another app is the home app asks again; Not now only skips this open.
         if (app.deft.ui.setup.OpenTracker.consumeHomeOpen() && app.deft.ui.setup.SetupActivity.needed(this)) {
             startActivity(Intent(this, app.deft.ui.setup.SetupActivity::class.java))
@@ -122,6 +123,11 @@ class HomeActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         app.deft.bridge.StepStore.get(this).setHomeVisible(false)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AgentSession.setHomeShown(false)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

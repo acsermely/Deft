@@ -3,7 +3,7 @@ package app.deft.agent
 import app.deft.workspace.AgentWorkspace
 import app.deft.workspace.MyAppsStore
 
-/** Tab tool gating, file roots, and Home proposals. No Android. */
+/** Tab tool gating, file roots, and Home hand-offs. No Android. */
 object AgentTabRules {
     const val READ_LINES = 20
 
@@ -95,30 +95,14 @@ object AgentTabRules {
         return true
     }
 
-    fun proposalFor(slug: String, current: String?, prompt: String): String {
-        if (AgentWorkspace.isHomeSlug(slug)) {
-            throw IllegalArgumentException("cannot propose for Home")
-        }
-        MyAppsStore.requireSlug(slug)
-        val text = prompt.trim()
-        if (text.isEmpty()) throw IllegalArgumentException("prompt required")
-        if (!current.isNullOrBlank()) {
-            throw IllegalArgumentException("tab $slug already has a proposal")
-        }
-        return text
-    }
-
-    /** First user message for a tab Home hands off to. The target must be idle with nothing pending. */
-    fun handoffFor(slug: String, busy: Boolean, pending: Boolean, prompt: String): String {
+    /** A prompt the agent puts in [slug]'s input box for the user to send. Never Home, never empty. */
+    fun pasteFor(slug: String, prompt: String): String {
         if (AgentWorkspace.isHomeSlug(slug)) {
             throw IllegalArgumentException("cannot hand off to Home")
         }
         MyAppsStore.requireSlug(slug)
         val text = prompt.trim()
         if (text.isEmpty()) throw IllegalArgumentException("prompt required")
-        if (busy || pending) {
-            throw IllegalArgumentException("tab $slug is busy; use sessions.propose instead")
-        }
         return text
     }
 

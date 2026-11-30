@@ -136,6 +136,50 @@ class AgentHarness(
         return loop(onText, onTool, onReasoning, proactiveCompact = false)
     }
 
+    /**
+     * Resume a saved conversation: [saved] is the history without its leading system prompt
+     * ([historyToSave]). The system prompt is rebuilt from the current SKILL.md so an update reaches old sessions,
+     * and it is added now because Apply / Reject / an answer can be the first call after a restart.
+     */
+    fun restore(saved: List<ChatMessage>, lastUserText: String, promptTokens: Int? = null) {
+        history.clear()
+        history += saved
+        system = null
+        ensureSystem()
+        tools.latestUserText = lastUserText
+        lastPromptTokens = promptTokens
+    }
+
+    /** The provider's prompt-token count from the last reply, null before the first or right after a compaction. */
+    val promptTokens: Int? get() = lastPromptTokens
+
+    /**
+     * How full the context is: the larger of the provider's last prompt count and the local estimate of what the
+     * next request sends (system prompt, history and tool definitions). 0 before the first message.
+     */
+    fun contextTokens(): Int {
+        val snapshot = history.toList()
+        if (AgentContext.firstNonSystem(snapshot) >= snapshot.size) return 0
+        return maxOf(AgentContext.estimateRequest(snapshot, toolDefs), lastPromptTokens ?: 0)
+    }
+
+    /**
+     * The user's Compact: summarise everything but the recent tail now, as the automatic compaction does when the
+     * context is nearly full. False when there is no key or too little history to fold.
+     */
+    suspend fun compactNow(): Boolean {
+        val cfg = DeftApp.instance.configStore.config.value.agent
+        val key = AgentKeyStore.get(context) ?: return false
+        ensureSystem()
+        return compact(cfg, key)
+    }
+
+    /** The history to save: everything after the leading system messages, which [restore] rebuilds. */
+    fun historyToSave(): List<ChatMessage> {
+        val snapshot = history.toList()
+        return snapshot.drop(AgentContext.firstNonSystem(snapshot))
+    }
+
     fun close() {
         tools.close()
         log.event("session_end")

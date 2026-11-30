@@ -36,6 +36,28 @@ class AgentWorkspace(private val recentsFile: File? = null) {
         return _tabs.value.firstOrNull { it.workspaceId == key }
     }
 
+    /**
+     * Reopens the tabs saved before a restart ([workspaceIds] in order; Home is always first) without touching the
+     * recents list. Only before the user has opened anything.
+     */
+    fun restore(workspaceIds: List<String>, selectedWorkspace: String?) {
+        val tabs = mutableListOf(homeTab())
+        for (ws in workspaceIds) {
+            if (isHomeSlug(ws)) continue
+            val key = runCatching { MyAppsStore.requireSlug(ws) }.getOrNull() ?: continue
+            if (tabs.any { it.workspaceId == key }) continue
+            tabs += OpenTab(EMPTY_PREFIX + nextEmpty, key)
+            nextEmpty += 1
+        }
+        _tabs.value = tabs
+        val pick = when {
+            selectedWorkspace == null -> null
+            isHomeSlug(selectedWorkspace) -> HOME_ID
+            else -> tabs.firstOrNull { it.workspaceId == selectedWorkspace }?.id
+        }
+        _selected.value = pick ?: HOME_ID
+    }
+
     fun select(id: String) {
         if (_tabs.value.none { it.id == id }) return
         _selected.value = id

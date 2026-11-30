@@ -166,7 +166,6 @@ fun HomeAgentOverlay(
 ) {
     val context = LocalContext.current
     var keyDraft by remember { mutableStateOf("") }
-    var drafts by remember { mutableStateOf(mapOf<String, String>()) }
     var listening by remember { mutableStateOf(false) }
     var dictationError by remember { mutableStateOf<String?>(null) }
     var listenPrefix by remember { mutableStateOf("") }
@@ -175,12 +174,13 @@ fun HomeAgentOverlay(
     val tabs by AgentSession.tabs.collectAsState()
     val selectedId by AgentSession.selectedId.collectAsState()
     val selected = tabs.find { it.id == selectedId } ?: tabs.firstOrNull()
+    val drafts by AgentSession.drafts.collectAsState()
     val agentDraft = drafts[selectedId].orEmpty()
     val agentBusy = selected?.busy == true
     val pending = selected?.pendingTools.orEmpty()
     val dictation = remember(context) { AgentDictation(context) }
     dictation.onTranscript = { piece ->
-        drafts = drafts + (selectedId to joinDictation(listenPrefix, piece))
+        AgentSession.setDraft(selectedId, joinDictation(listenPrefix, piece))
     }
     dictation.onListening = { on -> listening = on }
     dictation.onError = { message -> dictationError = message }
@@ -255,7 +255,7 @@ fun HomeAgentOverlay(
         },
         lines = selected?.lines.orEmpty(),
         draft = agentDraft,
-        onDraft = { drafts = drafts + (selectedId to it) },
+        onDraft = { AgentSession.setDraft(selectedId, it) },
         busy = agentBusy,
         pending = pending,
         error = dictationError ?: selected?.error?.display(),
@@ -266,9 +266,11 @@ fun HomeAgentOverlay(
             val text = agentDraft.trim()
             val picked = attachments[selectedId].orEmpty()
             if ((text.isNotEmpty() || picked.isNotEmpty()) && !agentBusy) {
-                drafts = drafts + (selectedId to "")
-                attachments = attachments - selectedId
-                AgentSession.send(context, text, attachments = picked)
+                // Cleared only once it went out: a session of this workspace that is still working refuses it.
+                if (AgentSession.send(context, text, attachments = picked)) {
+                    AgentSession.setDraft(selectedId, "")
+                    attachments = attachments - selectedId
+                }
             }
         },
         attachments = attachments[selectedId].orEmpty(),
@@ -315,7 +317,6 @@ fun HomeAgentOverlay(
         selectedId = selectedId,
         onSelectTab = { AgentSession.select(it) },
         onCloseTab = { id ->
-            drafts = drafts - id
             attachments = attachments - id
             AgentSession.close(id)
         },
@@ -326,13 +327,12 @@ fun HomeAgentOverlay(
         onPickWorkspace = { slug ->
             runCatching { AgentSession.bind(selectedId, slug) }
         },
-        proposal = selected?.proposal,
-        onSendProposal = {
-            selected?.id?.let { AgentSession.sendProposal(context, it) }
-        },
-        onRemoveProposal = {
-            selected?.id?.let { AgentSession.dismissProposal(it) }
-        },
+        session = selected,
+        onPickSession = { AgentSession.selectSession(it) },
+        onNewChat = { AgentSession.newChat() },
+        onClearHome = { AgentSession.clearHome() },
+        onDeleteSession = { AgentSession.deleteSession(it) },
+        onCompact = { AgentSession.compact(context) },
         previewSlug = selected?.workspaceId?.takeUnless { AgentWorkspace.isHomeSlug(it) },
         previewTitle = selected?.title.orEmpty(),
         onOpenApp = onOpenPreview,
@@ -385,9 +385,12 @@ fun AgentPanel(
     recents: List<ProjectInfo> = emptyList(),
     allProjects: List<ProjectInfo> = emptyList(),
     onPickWorkspace: (String) -> Unit = {},
-    proposal: String? = null,
-    onSendProposal: () -> Unit = {},
-    onRemoveProposal: () -> Unit = {},
+    session: AgentTabView? = null,
+    onPickSession: (String) -> Unit = {},
+    onNewChat: () -> Unit = {},
+    onClearHome: () -> Unit = {},
+    onDeleteSession: (String) -> Unit = {},
+    onCompact: () -> Unit = {},
     previewSlug: String? = null,
     previewTitle: String = "",
     onOpenApp: (String) -> Unit = {},
@@ -565,6 +568,16 @@ fun AgentPanel(
                             )
                         }
                     }
+                    if (hasKey && !empty && session?.sessionId != null) {
+                        SessionBar(
+                            tab = session,
+                            busy = busy,
+                            onPick = onPickSession,
+                            onNewChat = onNewChat,
+                            onClearHome = onClearHome,
+                            onDelete = onDeleteSession,
+                        )
+                    }
                 }
             }
             if (!hasKey) {
@@ -698,32 +711,6 @@ fun AgentPanel(
                 }
                 if (error != null) {
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
-                if (!proposal.isNullOrBlank()) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                    ) {
-                        Column(
-                            Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                "Suggested prompt",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(proposal, style = MaterialTheme.typography.bodySmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = onSendProposal,
-                                    enabled = !busy && pending.isEmpty(),
-                                ) { Text("Send") }
-                                TextButton(onClick = onRemoveProposal, enabled = !busy) { Text("Remove") }
-                            }
-                        }
-                    }
                 }
                 if (pending.isNotEmpty() && pending.any { it.kind == ToolKind.QUESTION }) {
                     AgentQuestionStep(
@@ -863,6 +850,8 @@ fun AgentPanel(
                         // The thin model line, from the start of the composer row.
                         AgentModelLine(
                             enabled = !busy,
+                            contextTokens = session?.contextTokens ?: 0,
+                            onCompact = onCompact,
                             modifier = Modifier.fillMaxWidth().offset(y = (-6).dp),
                         )
                     }
@@ -1061,14 +1050,8 @@ private fun WorkspaceTabs(
                             )
                         }
                     }
-                    tab.pending || tab.hasProposal -> {
-                        {
-                            Box(
-                                Modifier
-                                    .size(8.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                            )
-                        }
+                    tab.pending || tab.hasProposal || tab.unread -> {
+                        { AccentDot() }
                     }
                     else -> null
                 },

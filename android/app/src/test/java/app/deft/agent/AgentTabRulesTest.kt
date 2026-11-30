@@ -24,27 +24,12 @@ class AgentTabRulesTest {
     }
 
     @Test
-    fun proposeDoesNotStartAndRejectsHome() {
-        val text = AgentTabRules.proposalFor("notes", null, "  add a clock  ")
-        assertEquals("add a clock", text)
-        val home = runCatching { AgentTabRules.proposalFor("home", null, "hi") }.exceptionOrNull()
+    fun pasteTrimsAndRejectsHomeOrBlank() {
+        assertEquals("build a timer", AgentTabRules.pasteFor("timer", " build a timer "))
+        val home = runCatching { AgentTabRules.pasteFor("home", "hi") }.exceptionOrNull()
         assertTrue(home is IllegalArgumentException)
-        val second = runCatching { AgentTabRules.proposalFor("notes", "already", "hi") }.exceptionOrNull()
-        assertTrue(second is IllegalArgumentException)
-        assertTrue(second!!.message!!.contains("already"))
-    }
-
-    @Test
-    fun handoffNeedsIdleMyAppTab() {
-        assertEquals("build a timer", AgentTabRules.handoffFor("timer", busy = false, pending = false, prompt = " build a timer "))
-        val home = runCatching { AgentTabRules.handoffFor("home", false, false, "hi") }.exceptionOrNull()
-        assertTrue(home is IllegalArgumentException)
-        val blank = runCatching { AgentTabRules.handoffFor("timer", false, false, "  ") }.exceptionOrNull()
+        val blank = runCatching { AgentTabRules.pasteFor("timer", "  ") }.exceptionOrNull()
         assertTrue(blank is IllegalArgumentException)
-        val busy = runCatching { AgentTabRules.handoffFor("timer", true, false, "hi") }.exceptionOrNull()
-        assertTrue(busy!!.message!!.contains("sessions.propose"))
-        val pending = runCatching { AgentTabRules.handoffFor("timer", false, true, "hi") }.exceptionOrNull()
-        assertTrue(pending is IllegalArgumentException)
     }
 
     @Test
