@@ -12,5 +12,8 @@
         <receiver
             android:name=".webview.DebugWidgetReceiver"
             android:exported="true" />
+        <receiver
+            android:name=".webview.DebugAgentNotifyReceiver"
+            android:exported="true" />
     </application>
 </manifest>

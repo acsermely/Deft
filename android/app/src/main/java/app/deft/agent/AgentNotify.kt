@@ -15,6 +15,21 @@ import app.deft.ui.home.HomeActivity
 
 object AgentNotify {
     const val CHANNEL = "agent"
+
+    /**
+     * Its own group: ungrouped, the agent's notification was auto-bundled by Android with the always-on hosting
+     * notification, and the bundle's status-bar icon replaced the agent's own, so news from the agent looked like
+     * any other Deft notification. A group key alone is not enough: Android 15 (and One UI) also bundle a group that
+     * has no summary, so the agent posts its own summary ([SUMMARY_ID]) with the send-button icon.
+     */
+    private const val GROUP = "app.deft.agent"
+    private const val SUMMARY_ID = 0xA6E46
+
+    /**
+     * Deft ember, the send button's colour in ic_agent_notify_color: tints the small icon where the system allows a
+     * colour (notification shade, heads-up). The status bar always draws it in one colour.
+     */
+    private const val ACCENT = 0xFFE8622C.toInt()
     private const val DONE_ID = 0xA6E47
 
     fun idForTab(tabId: String?): Int {
@@ -62,6 +77,8 @@ object AgentNotify {
             .build()
         val n = NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.ic_agent_notify)
+            .setColor(ACCENT)
+            .setGroup(GROUP)
             .setLargeIcon(avatar.toIcon(app))
             .setContentTitle(title)
             .setContentText(body)
@@ -73,8 +90,27 @@ object AgentNotify {
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
-        runCatching { nm.notify(id ?: idForTab(tabId), n) }
+        // DEVICE-UNCHECKED (agent notify): with the hosting notification showing, an agent notification should put
+        // the lone send-button disc in the status bar on its own and stay there, not fold into the Deft bundle.
+        runCatching {
+            nm.notify(id ?: idForTab(tabId), n)
+            nm.notify(SUMMARY_ID, summary(app, pending))
+        }
     }
+
+    /** The group's summary: what the status bar and the collapsed shade show for the agent's notifications. */
+    private fun summary(app: Context, open: PendingIntent) =
+        NotificationCompat.Builder(app, CHANNEL)
+            .setSmallIcon(R.drawable.ic_agent_notify)
+            .setColor(ACCENT)
+            .setContentTitle(app.getString(R.string.agent_notify_title))
+            .setGroup(GROUP)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
 
     fun postDone(context: Context, title: String, body: String, tabId: String = "") {
         val key = tabId.takeIf { it.isNotBlank() }
@@ -82,6 +118,13 @@ object AgentNotify {
     }
 
     fun cancelTab(context: Context, tabId: String?) {
-        NotificationManagerCompat.from(context.applicationContext).cancel(idForTab(tabId))
+        val app = context.applicationContext
+        val nm = NotificationManagerCompat.from(app)
+        nm.cancel(idForTab(tabId))
+        // The summary goes with the last agent notification, or it would linger as an empty group.
+        val left = runCatching {
+            nm.activeNotifications.count { it.notification.group == GROUP && it.id != SUMMARY_ID }
+        }.getOrDefault(0)
+        if (left == 0) nm.cancel(SUMMARY_ID)
     }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chevron of the Deft mark's send button (ic_launcher_foreground.xml), alone, scaled 1.2 about the button's
+     centre so it sits centred in the 24 box. White: tint it (the agent composer's Send uses onAccent). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:pivotX="42" android:pivotY="42" android:scaleX="1.2" android:scaleY="1.2" android:translateX="-30" android:translateY="-30">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M38.792,38.545 A1.555,1.555 0 0,1 40.99,36.346 L45.545,40.901 A1.555,1.555 0 0,1 45.545,43.099 L40.99,47.654 A1.555,1.555 0 0,1 38.792,45.455 L42.247,42 Z" />
+    </group>
+</vector>

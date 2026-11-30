@@ -1,6 +1,7 @@
 package app.deft.ui.agent
 
 import android.Manifest
+import android.os.Build
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
@@ -55,7 +56,6 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Add
@@ -117,6 +117,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.painterResource
+import app.deft.ui.theme.DeftTheme
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontStyle
@@ -146,6 +147,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+/** Once per process, so a denial is not asked again on every send. */
+private var notifyAsked = false
 
 @Composable
 fun HomeAgentOverlay(
@@ -205,6 +209,21 @@ fun HomeAgentOverlay(
         } else {
             dictationError = "Microphone permission is required to dictate."
         }
+    }
+    // Deft's own POST_NOTIFICATIONS is otherwise only requested for a web app that needs it, so on Android 13+
+    // the agent's "Finished" / "Needs your approval" notifications were dropped silently. Ask on the first send of
+    // this process; the message goes out whatever the answer.
+    val notifyPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
+    fun askNotifyOnce() {
+        if (Build.VERSION.SDK_INT < 33 || notifyAsked) return
+        notifyAsked = true
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     fun beginListen() {
         dictationError = null
@@ -270,6 +289,7 @@ fun HomeAgentOverlay(
                 if (AgentSession.send(context, text, attachments = picked)) {
                     AgentSession.setDraft(selectedId, "")
                     attachments = attachments - selectedId
+                    askNotifyOnce()
                 }
             }
         },
@@ -953,24 +973,23 @@ private fun AgentComposerAction(
         },
         modifier = Modifier.size(48.dp),
         shape = CircleShape,
+        // The theme accent: this is the composer's one primary action. Send shows the Deft mark's own chevron.
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = DeftTheme.colors.accent,
+            contentColor = DeftTheme.colors.onAccent,
         ),
     ) {
-        Icon(
-            imageVector = when {
-                stopRun -> Icons.Outlined.Stop
-                send -> Icons.AutoMirrored.Outlined.Send
-                else -> Icons.Outlined.Mic
-            },
-            contentDescription = when {
-                busy -> "Stop"
-                listening -> "Stop dictation"
-                send -> "Send"
-                else -> "Dictate"
-            },
-        )
+        val label = when {
+            busy -> "Stop"
+            listening -> "Stop dictation"
+            send -> "Send"
+            else -> "Dictate"
+        }
+        when {
+            stopRun -> Icon(Icons.Outlined.Stop, contentDescription = label)
+            send -> Icon(painterResource(R.drawable.ic_deft_chevron), contentDescription = label)
+            else -> Icon(Icons.Outlined.Mic, contentDescription = label)
+        }
     }
 }
 
