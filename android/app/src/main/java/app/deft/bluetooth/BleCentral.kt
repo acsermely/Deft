@@ -202,7 +202,11 @@ class BleCentral(
 
     fun startScan(args: JsonObject): String? {
         val scanner = host.scanner() ?: return "scanner unavailable"
-        val filters = args.objArray("filters").mapNotNull { filterOf(it) }
+        // `serviceUuids` is a shorthand for one filter per service, the way advertising takes them.
+        val filters = args.objArray("filters").mapNotNull { filterOf(it) } +
+            args.strArray("serviceUuids").mapNotNull { u ->
+                parseUuid(u)?.let { ScanFilter.Builder().setServiceUuid(ParcelUuid(it)).build() }
+            }
         val options = args["options"] as? JsonObject
         val settings = scanSettings(options)
         return try {

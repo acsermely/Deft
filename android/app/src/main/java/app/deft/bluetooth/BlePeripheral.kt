@@ -40,6 +40,12 @@ class BlePeripheral(
 ) {
     private var server: BluetoothGattServer? = null
     private val pending = ConcurrentHashMap<String, Pending>()
+
+    /**
+     * Centrals subscribed to a characteristic: "deviceId|service|characteristic" -> "notify" or "indicate". Lets
+     * bleServerNotify without a deviceId reach every subscriber, as a native server loops over its subscribers.
+     */
+    private val subscribers = ConcurrentHashMap<String, String>()
     private val seq = AtomicInteger(1)
     private var advertising = false
     private var advertiseSet: AdvertisingSet? = null
@@ -53,6 +59,10 @@ class BlePeripheral(
 
     private val serverCallback = object : BluetoothGattServerCallback() {
         override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+            if (newState != BluetoothProfile.STATE_CONNECTED) {
+                val prefix = bleMac(device.address.orEmpty()) + "|"
+                subscribers.keys.removeAll { it.startsWith(prefix) }
+            }
             emit(
                 "bluetooth.bleServerConnection",
                 buildJsonObject {
@@ -159,6 +169,49 @@ class BlePeripheral(
             if (responseNeeded) {
                 server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
             }
+            // A central turning notifications on or off. Native servers learn of subscribers here (iOS gets
+            // didSubscribeTo); protocols such as bitchat announce themselves at this moment, so the app hears of it.
+            if (descriptor.uuid != BleCentral.CCCD) return
+            val ch = descriptor.characteristic ?: return
+            val deviceId = bleMac(device.address.orEmpty())
+            val service = ch.service?.uuid?.toString().orEmpty()
+            val mode = BleCccd.mode(value)
+            val key = "$deviceId|$service|${ch.uuid}"
+            if (mode == null) subscribers.remove(key) else subscribers[key] = mode
+            emit(
+                "bluetooth.bleServerSubscription",
+                buildJsonObject {
+                    put("deviceId", JsonPrimitive(deviceId))
+                    put("service", JsonPrimitive(service))
+                    put("characteristic", JsonPrimitive(ch.uuid.toString()))
+                    put("subscribed", JsonPrimitive(mode != null))
+                    mode?.let { put("mode", JsonPrimitive(it)) }
+                }.toString(),
+            )
+        }
+
+        override fun onExecuteWrite(device: BluetoothDevice, requestId: Int, execute: Boolean) {
+            // The end of a long (prepared) write: the parts already arrived as bleServerWriteRequest with
+            // prepared:true and their offsets. Without this answer the central waits ~30 s and drops the link.
+            server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
+            emit(
+                "bluetooth.bleServerExecuteWrite",
+                buildJsonObject {
+                    put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
+                    put("execute", JsonPrimitive(execute))
+                }.toString(),
+            )
+        }
+
+        override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
+            // A notification carries at most mtu - 3 bytes; the app needs this to size its packets as a server.
+            emit(
+                "bluetooth.bleServerMtu",
+                buildJsonObject {
+                    put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
+                    put("mtu", JsonPrimitive(mtu))
+                }.toString(),
+            )
         }
     }
 
@@ -230,7 +283,12 @@ class BlePeripheral(
                 "(IBluetoothGatt is dead). Use two physical phones."
         }
         var s = ensureServer() ?: return "GATT server unavailable"
-        val uuid = parseUuid(args.str("uuid") ?: return "uuid required") ?: return "invalid uuid"
+        // `service` is what every other BLE method calls the service UUID; accept it here too.
+        val raw = args.str("uuid") ?: args.str("service") ?: return "uuid required"
+        val uuid = parseUuid(raw) ?: return "invalid uuid"
+        for (o in args.objArray("characteristics")) {
+            BleGattNames.unknown(o.strArray("properties"), o.strArray("permissions"))?.let { return it }
+        }
         if (s.getService(uuid) != null) return null
         var reopened = false
         repeat(20) {
@@ -313,6 +371,16 @@ class BlePeripheral(
     fun hasServices(): Boolean = server?.services?.isNotEmpty() == true
 
     fun isAdvertising(): Boolean = advertising
+
+    /** The centrals subscribed to [service]/[characteristic], for bleServerNotify without a deviceId. */
+    fun subscribersOf(service: String, characteristic: String): List<String> {
+        val su = parseUuid(service)?.toString() ?: return emptyList()
+        val cu = parseUuid(characteristic)?.toString() ?: return emptyList()
+        return subscribers.keys.mapNotNull { key ->
+            val parts = key.split('|')
+            if (parts.size == 3 && parts[1].equals(su, true) && parts[2].equals(cu, true)) parts[0] else null
+        }
+    }
 
     fun notify(deviceId: String, service: String, characteristic: String, value: ByteArray, indicate: Boolean): Boolean {
         val s = server ?: return false
@@ -435,38 +503,7 @@ class BlePeripheral(
         return v.copyOfRange(offset, v.size)
     }
 
-    private fun propsOf(names: List<String>): Int {
-        var p = 0
-        for (n in names) {
-            p = p or when (n) {
-                "broadcast" -> BluetoothGattCharacteristic.PROPERTY_BROADCAST
-                "read" -> BluetoothGattCharacteristic.PROPERTY_READ
-                "write" -> BluetoothGattCharacteristic.PROPERTY_WRITE
-                "writeNoResponse" -> BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE
-                "notify" -> BluetoothGattCharacteristic.PROPERTY_NOTIFY
-                "indicate" -> BluetoothGattCharacteristic.PROPERTY_INDICATE
-                "signed" -> BluetoothGattCharacteristic.PROPERTY_SIGNED_WRITE
-                "extended" -> BluetoothGattCharacteristic.PROPERTY_EXTENDED_PROPS
-                else -> 0
-            }
-        }
-        if (p == 0) p = BluetoothGattCharacteristic.PROPERTY_READ or BluetoothGattCharacteristic.PROPERTY_WRITE or
-            BluetoothGattCharacteristic.PROPERTY_NOTIFY
-        return p
-    }
+    private fun propsOf(names: List<String>): Int = BleGattNames.properties(names)
 
-    private fun permsOf(names: List<String>): Int {
-        var p = 0
-        for (n in names) {
-            p = p or when (n) {
-                "read" -> BluetoothGattCharacteristic.PERMISSION_READ
-                "write" -> BluetoothGattCharacteristic.PERMISSION_WRITE
-                "readEncrypted" -> BluetoothGattCharacteristic.PERMISSION_READ_ENCRYPTED
-                "writeEncrypted" -> BluetoothGattCharacteristic.PERMISSION_WRITE_ENCRYPTED
-                else -> 0
-            }
-        }
-        if (p == 0) p = BluetoothGattCharacteristic.PERMISSION_READ or BluetoothGattCharacteristic.PERMISSION_WRITE
-        return p
-    }
+    private fun permsOf(names: List<String>): Int = BleGattNames.permissions(names)
 }

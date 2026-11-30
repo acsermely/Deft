@@ -445,13 +445,20 @@ class BluetoothModule(
         return if (central.notify(id, service, ch, enable)) BridgeOutcome.Ok() else fail("notify failed")
     }
 
+    /**
+     * One central ([deviceId]) or, without one, every central subscribed to the characteristic, like a native
+     * server looping over its subscribers. `{sent}` says how many got it.
+     */
     private fun serverNotify(request: BridgeRequest): BridgeOutcome {
-        val id = jsonArg(request.args, "deviceId") ?: return missing("deviceId")
         val service = jsonArg(request.args, "service") ?: return missing("service")
         val ch = jsonArg(request.args, "characteristic") ?: return missing("characteristic")
         val bytes = fromB64(jsonArg(request.args, "base64")) ?: return missing("base64")
         val indicate = jsonArg(request.args, "confirm") == "indicate"
-        return if (peripheral.notify(id, service, ch, bytes, indicate)) BridgeOutcome.Ok() else fail("serverNotify failed")
+        val targets = jsonArg(request.args, "deviceId")?.let { listOf(it) } ?: peripheral.subscribersOf(service, ch)
+        if (targets.isEmpty()) return BridgeOutcome.Ok(buildJsonObject { put("sent", JsonPrimitive(0)) })
+        val sent = targets.count { peripheral.notify(it, service, ch, bytes, indicate) }
+        if (sent == 0) return fail("serverNotify failed")
+        return BridgeOutcome.Ok(buildJsonObject { put("sent", JsonPrimitive(sent)) })
     }
 
     private suspend fun enable(): BridgeOutcome {

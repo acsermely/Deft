@@ -24,6 +24,9 @@ object BluetoothEventRouter {
             "bluetooth.bleServerService",
             "bluetooth.bleServerReadRequest",
             "bluetooth.bleServerWriteRequest",
+            "bluetooth.bleServerSubscription",
+            "bluetooth.bleServerExecuteWrite",
+            "bluetooth.bleServerMtu",
             -> radioOwnerId?.let { setOf(it) } ?: emptySet()
             "bluetooth.bleConnection",
             "bluetooth.bleCharacteristic",

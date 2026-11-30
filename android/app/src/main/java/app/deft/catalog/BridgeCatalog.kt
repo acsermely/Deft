@@ -193,7 +193,8 @@ object BridgeCatalog {
         add(
             Capability.BLUETOOTH_BLE_PERIPHERAL,
             "bluetooth.bleAdvertise", "bluetooth.bleServerConnection", "bluetooth.bleServerService",
-            "bluetooth.bleServerReadRequest", "bluetooth.bleServerWriteRequest",
+            "bluetooth.bleServerReadRequest", "bluetooth.bleServerWriteRequest", "bluetooth.bleServerSubscription",
+            "bluetooth.bleServerExecuteWrite", "bluetooth.bleServerMtu",
         )
         add(Capability.NOTIFICATIONS_LISTEN, "notifications.posted", "notifications.removed")
         add(Capability.ACCESSIBILITY, "a11y.event")
