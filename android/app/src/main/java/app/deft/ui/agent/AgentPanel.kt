@@ -40,6 +40,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -658,9 +662,7 @@ fun AgentPanel(
                     }
                 }
                 val listState = rememberLazyListState()
-                LaunchedEffect(lines.size, lines.lastOrNull()?.text) {
-                    if (lines.isNotEmpty()) listState.animateScrollToItem(lines.lastIndex)
-                }
+                TranscriptFollow(listState, lines, selectedId)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -991,6 +993,80 @@ private fun AgentComposerAction(
             else -> Icon(Icons.Outlined.Mic, contentDescription = label)
         }
     }
+}
+
+/**
+ * Keeps the transcript pinned to its bottom edge while the user is there, and leaves it alone once they scroll up.
+ *
+ * - Following: every streamed token, new line and viewport change (the keyboard opening animates the sheet's ime
+ *   padding frame by frame) snaps to the very end of the last line, not its top, so a long reasoning block grows in
+ * view. An instant snap per change: restarting an animation per token cancelled the one before and stuttered.
+ * - A drag stops following; when the scroll (drag plus fling) settles at the end, following resumes.
+ * - Not following: when the viewport shrinks (keyboard up), the list scrolls by the same amount, so the lines that
+ *   were at the bottom stay visible above the input instead of sliding under it.
+ * - Sending a message or switching tabs follows again.
+ */
+@Composable
+private fun TranscriptFollow(listState: LazyListState, lines: List<AgentLine>, tabId: String) {
+    var follow by remember(tabId) { mutableStateOf(true) }
+    // Only a scroll the user started decides following; the pins below must not switch it off themselves.
+    var userScroll by remember { mutableStateOf(false) }
+    val current = rememberUpdatedState(lines)
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) {
+        if (dragged) {
+            follow = false
+            userScroll = true
+        }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { moving ->
+            if (!moving && userScroll && !dragged) {
+                follow = !listState.canScrollForward
+                userScroll = false
+            }
+        }
+    }
+    LaunchedEffect(listState, tabId) {
+        var lastSize = -1
+        var lastHeight = -1
+        snapshotFlow {
+            val all = current.value
+            // Layout values re-emit after a pin's own layout, so content that grew meanwhile is pinned again.
+            val shown = listState.layoutInfo.visibleItemsInfo.lastOrNull()
+            listOf(
+                all.size,
+                all.lastOrNull()?.text?.length ?: 0,
+                listState.layoutInfo.viewportSize.height,
+                if (listState.canScrollForward) 1 else 0,
+                // The last laid-out item and its height: a pin that only reached the last line's top comes back here.
+                shown?.index ?: -1,
+                shown?.size ?: 0,
+            )
+        }.collect { key ->
+            val size = key[0]
+            val height = key[2]
+            val all = current.value
+            if (size > lastSize && lastSize >= 0 && all.lastOrNull()?.role == "user") follow = true
+            val shrunk = if (lastHeight > 0 && height in 1 until lastHeight) lastHeight - height else 0
+            lastSize = size
+            lastHeight = height
+            if (all.isEmpty() || height <= 0 || dragged) return@collect
+            if (follow) pinToEnd(listState, all.lastIndex) else if (shrunk > 0) listState.scrollBy(shrunk.toFloat())
+        }
+    }
+}
+
+/** Scrolls so the last item's bottom edge meets the viewport's: its top first if it is not laid out yet. */
+private suspend fun pinToEnd(listState: LazyListState, lastIndex: Int) {
+    val info = listState.layoutInfo
+    val last = info.visibleItemsInfo.lastOrNull()
+    if (last == null || last.index != lastIndex) {
+        listState.scrollToItem(lastIndex)
+        return
+    }
+    val past = last.offset + last.size - (info.viewportEndOffset - info.afterContentPadding)
+    if (past > 0) listState.scrollBy(past.toFloat())
 }
 
 @Composable
