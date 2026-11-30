@@ -35,6 +35,9 @@ fun RecentsDock(
 ) {
     val config = LocalDeftConfig.current
     val shell = config.shell
+    // Nothing opened yet (or recents turned off): no empty glass bar. The home chrome measures its own height, so the
+    // canvas clearance shrinks with it.
+    if (items.isEmpty() || shell.recentsCount <= 0) return
     val slots = List(shell.recentsCount) { index -> items.getOrNull(index) }
     val shape = RoundedCornerShape(shell.dockRadius.dp)
     Row(
