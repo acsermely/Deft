@@ -5,6 +5,7 @@
 
 import { designHandlers } from "./design.js";
 import { afterCss, afterHtml, afterJs, normalizeModulePath, reservedPath, scanProject, setDependencies } from "./extra.js";
+import { flagShapes } from "./shapes.js";
 
 const REQUIRED_MANIFEST = ["deft", "id", "name", "start_url"];
 
@@ -42,6 +43,7 @@ export function run(input) {
 
   designHandlers(files, out);
   scanProject(files, profile, mode, catalog, out, input && input.limits);
+  flagShapes(files, catalog, out, (source) => tokenizeJs(source, []), locator);
   applyAllows(out, allows);
   out.sort(compareDiag);
   return out;

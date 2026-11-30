@@ -907,6 +907,80 @@ test("FL504 notes a leftover console.log", () => {
   expect(ofId(diags, "FL504")[0]).toMatchObject({ severity: "info", message: "leftover console.log" });
 });
 
+test("FL505 errors on a name that is read or written but never declared", () => {
+  const diags = lint({
+    "main.js": "import { a } from './x.js';\nfoo(a);\nbar = 1;\nfoo(a);\n",
+  });
+  expect(ofId(diags, "FL505").map((d) => [d.line, d.col, d.severity, d.message])).toEqual([
+    [2, 1, "error", '"foo" is not defined (not declared, imported or a browser global)'],
+    [3, 1, "error", '"bar" is not defined (not declared, imported or a browser global)'],
+  ]);
+});
+
+test("FL505 accepts declared, imported, browser and Deft globals, and typeof probes", () => {
+  const diags = lint({
+    "main.js": [
+      "import { a } from './x.js';",
+      "const local = 1;",
+      "function f(p) { return [a, local, p, window, document, Math, Promise]; }",
+      "if (typeof maybeMissing === 'undefined') {}",
+      "deftBridge.invoke('x', {}); deft.toast('hi'); deftTool.run(); __deftInternal();",
+      "",
+    ].join("\n"),
+  });
+  expect(ofId(diags, "FL505")).toHaveLength(0);
+});
+
+test("FL505 is an error that deft-allow does not waive (same as FL100)", () => {
+  const diags = lint({ "main.js": "// deft-allow FL505: intentional\nmissingThing();\n" });
+  expect(ofId(diags, "FL505")).toHaveLength(1);
+});
+
+test("FL506 warns on an imported binding that is never used", () => {
+  const diags = lint({
+    "main.js": "import { used, unused } from './x.js';\nimport * as ns from './y.js';\nconsole.log(used);\n",
+  });
+  expect(ofId(diags, "FL506").map((d) => [d.line, d.severity, d.message])).toEqual([
+    [1, "warn", '"unused" is imported but never used'],
+    [2, "warn", '"ns" is imported but never used'],
+  ]);
+  expect(ofId(lint({ "main.js": "import { a } from './x.js';\nexport { a };\n" }), "FL506")).toHaveLength(0);
+});
+
+test("FL507 warns on an empty catch block but not one with a comment", () => {
+  expect(ofId(lint({ "main.js": "try { go(); } catch (e) {}\n" }), "FL507")[0]).toMatchObject({
+    severity: "warn",
+    line: 1,
+  });
+  expect(ofId(lint({ "main.js": "try { go(); } catch (e) { /* offline is fine */ }\n" }), "FL507")).toHaveLength(0);
+  expect(ofId(lint({ "main.js": "try { go(); } catch (e) { report(e); }\n" }), "FL507")).toHaveLength(0);
+});
+
+test("FL508 reports a JavaScript syntax error once and skips the scope rules", () => {
+  const diags = lint({ "main.js": "const q = ;\nfoo();\nimport { x } from './x.js';\n" });
+  expect(ofId(diags, "FL508").map((d) => [d.line, d.col, d.severity])).toEqual([[1, 11, "error"]]);
+  expect(ofId(diags, "FL508")[0].message).toMatch(/^JavaScript syntax error: /);
+  expect(ofId(diags, "FL505")).toHaveLength(0);
+  expect(ofId(diags, "FL506")).toHaveLength(0);
+});
+
+test("FL509 errors on a CSS stylesheet that does not parse", () => {
+  const broken = lint({ "app.css": "/* app */\n.a { color: red;\n" });
+  expect(ofId(broken, "FL509")[0]).toMatchObject({ severity: "error", line: 2, col: 1 });
+  expect(ofId(broken, "FL509")[0].message).toMatch(/^CSS syntax error: /);
+  expect(ofId(lint({ "app.css": "/* app */\n@layer deft.components { .a { color: red; } }\n" }), "FL509")).toHaveLength(0);
+});
+
+test("FL510 warns on an end tag with no open element, but not on void or matched tags", () => {
+  const diags = lint({
+    "index.html": "<!doctype html>\n<div><img src=a.png><p>text</p></span></div>\n<br></br>\n",
+  });
+  expect(ofId(diags, "FL510").map((d) => [d.line, d.col, d.severity, d.message])).toEqual([
+    [2, 32, "warn", "end tag </span> has no matching open element"],
+    [3, 5, "warn", "end tag </br> has no matching open element"],
+  ]);
+});
+
 test("FL600 flags a viewport without viewport-fit=cover", () => {
   const diags = lint({ "index.html": "<!doctype html><html><meta name=\"viewport\" content=\"width=device-width\"></html>\n" });
   expect(ofId(diags, "FL600")[0]).toMatchObject({
@@ -1952,4 +2026,77 @@ test("FL719 rejects bad rpIds, more than 4, and a missing pair", () => {
 test("FL706 canvas cannot declare passkeys", () => {
   const diags = lint({ "manifest.json": passkeysManifest({ rpIds: ["example.com"] }, [], { profile: "canvas" }) });
   expect(ofId(diags, "FL706").length).toBeGreaterThan(0);
+});
+
+// FL208 / FL209: shapes from bridge-catalog.json (`methods.<m>.args`, `events.<e>`).
+const shapeCatalog = {
+  capabilities: {
+    "bluetooth.ble.peripheral": { methods: ["bluetooth.bleServerNotify"], events: ["bluetooth.bleServerSubscription"] },
+    "sms.read": { methods: ["sms.listMessages"], events: ["sms.received"] },
+  },
+  methods: {
+    "bluetooth.bleServerNotify": { args: { service: "string", characteristic: "string", base64: "string", deviceId: "string?", confirm: "string?" }, returns: "{sent}" },
+    "sms.listMessages": { args: { threadId: "string?", limit: "number?", offset: "number?" }, returns: "{id}[]" },
+    "bluetooth.bleScanStop": { args: {}, returns: "null" },
+  },
+  events: {
+    "bluetooth.bleServerSubscription": { deviceId: "string", service: "string", characteristic: "string", subscribed: "boolean", mode: "string?" },
+    "sms.received": { from: "string", body: "string", timestamp: "number" },
+  },
+};
+
+test("FL208 flags an argument the method's shape does not list", () => {
+  const diags = lint({
+    "main.js": `// x
+await call('bluetooth.bleServerNotify', { service: s, characteristic, base64, response: true, ...extra });
+await call('sms.listMessages', { threadId, limit: 20, 'page': 2, [k]: 1 });
+await deftBridge.invoke('bluetooth.bleScanStop', { all: true });
+`,
+  }, { catalog: shapeCatalog });
+  const hits = ofId(diags, "FL208");
+  expect(hits.map((d) => [d.line, d.severity])).toEqual([[2, "error"], [3, "error"], [4, "error"]]);
+  expect(hits[0].message).toBe('bluetooth.bleServerNotify has no argument "response" (it takes service, characteristic, base64, deviceId, confirm); the bridge rejects it with invalid_args');
+  expect(hits[1].message).toContain('no argument "page"');
+  expect(hits[2].message).toContain("(it takes none)");
+});
+
+test("FL208 is silent for known arguments, non-literal args and unknown methods", () => {
+  const diags = lint({
+    "main.js": `// x
+await call('sms.listMessages', { threadId: t, limit: 5, offset: 0 });
+await call('sms.listMessages', opts);
+await call('made.up', { anything: 1 });
+fn.call(thisArg, { x: 1 });
+`,
+  }, { catalog: shapeCatalog });
+  expect(ofId(diags, "FL208")).toEqual([]);
+});
+
+test("FL209 flags an event field the payload does not have", () => {
+  const diags = lint({
+    "main.js": `// x
+on('bluetooth.bleServerSubscription', (ev) => { if (ev.state === 'subscribed') start(ev.deviceId, ev?.mode); });
+on('sms.received', ({ from, sender }) => show(from));
+on('sms.received', onSms);
+function onSms(m) { const { body, text } = m; return m['date']; }
+const late = (p) => p.when;
+deftBridge.subscribe('sms.received', late);
+`,
+  }, { catalog: shapeCatalog });
+  const hits = ofId(diags, "FL209");
+  expect(hits.map((d) => d.message.match(/no field "(\w+)"/)[1])).toEqual(["state", "sender", "text", "date", "when"]);
+  expect(hits[0]).toMatchObject({ severity: "error", line: 2 });
+  expect(hits[0].message).toBe('bluetooth.bleServerSubscription has no field "state" (its payload is {deviceId, service, characteristic, subscribed, mode})');
+});
+
+test("FL209 is silent for documented fields and handlers it cannot see", () => {
+  const diags = lint({
+    "main.js": `// x
+on('sms.received', (m) => render(m.from, m.body, m.timestamp, m.hasOwnProperty('x')));
+on('sms.received', handlers.sms);
+el.on('sms.received', (e) => e.anything);
+on('custom.event', (e) => e.anything);
+`,
+  }, { catalog: shapeCatalog });
+  expect(ofId(diags, "FL209")).toEqual([]);
 });

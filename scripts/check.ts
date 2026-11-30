@@ -74,6 +74,7 @@ function gradle(): string {
 
 run("unit tests", [gradle(), ":app:testDebugUnitTest"], android);
 const lintDir = join(root, "tools/deft-lint");
+run("deft-lint dependencies", ["bun", "install", "--frozen-lockfile"], lintDir);
 run("deft-lint", ["bun", "test"], lintDir);
 checkLintBundle(lintDir);
 checkSampleLintSnapshot();
@@ -193,7 +194,7 @@ function checkLintBundle(lintDir: string) {
   const freshPath = join(freshDir, "deft-lint.js");
   const built = run(
     "deft-lint bundle",
-    ["bun", "build", "src/browser.js", "--outfile", freshPath, "--target", "browser"],
+    ["bun", "build", "src/browser.js", "--outfile", freshPath, "--target", "browser", "--minify"],
     lintDir,
   );
   try {

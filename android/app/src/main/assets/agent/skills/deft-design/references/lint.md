@@ -89,6 +89,8 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL205 | E | Network origin missing from `manifest.network`. |
 | FL206 | I | Network URL not statically known. |
 | FL207 | E | `call()` method name must be a literal. |
+| FL208 | E | `call()` passes an argument the method does not take (shapes in the js-bridge docs); the bridge would reject it with `invalid_args`. |
+| FL209 | E | An event handler reads a field the event payload does not have (e.g. `ev.state` on `bluetooth.bleServerSubscription`). |
 | FL300 | W | JS refers to an id that is not in the HTML. |
 | FL301 | E | Duplicate `id`. |
 | FL303 | W | File not reachable from `index.html` (a manifest `wallpaper.page`, `keyboard.page` or `background.module` counts as an entry point). |
@@ -101,6 +103,12 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL502 | W | `main.js` over 80 lines, or any file over 200. Split into modules. |
 | FL503 | W | Missing header comment: first line of each JS/CSS file starts `//` or `/*`; HTML has `<!-- -->` near the top. |
 | FL504 | I | Leftover `console.log`. |
+| FL505 | E | A name is read or written that is not declared, imported, a browser global or a Deft global (`deft`, `deftBridge`, `deftTool`). `typeof x` is not flagged. |
+| FL506 | W | An imported binding is never used. |
+| FL507 | W | Empty `catch` block with no comment inside; handle the error or say why it is ignored. |
+| FL508 | E | JavaScript syntax error (the parser's message and position); the scope rules FL505-FL507 are skipped for that file. |
+| FL509 | E | CSS syntax error (unclosed block, unclosed comment and similar). |
+| FL510 | W | End tag with no matching open element (`</span>` with no `<span>` open, `</br>`). |
 
 ## Manifest and package (FL7xx)
 

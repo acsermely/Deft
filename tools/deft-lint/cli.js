@@ -1,8 +1,9 @@
 // Usage: bun tools/deft-lint/cli.js <appDir> [--profile app|canvas] [--json]
 // Lints every text file under appDir with the same rules the launcher runs on the device.
 // Prints "path:line:col severity ID message", then a count line. Exit 1 if any error, else 0.
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { run } from "./src/index.js";
 
 const TEXT = /\.(html?|css|js|mjs|json|toml|md|txt|svg)$/i;
@@ -27,7 +28,10 @@ const walk = (d) => {
 };
 walk(root);
 
-const diags = run({ files, profile });
+// The device passes the bridge catalog too (DeftLintEngine): FL201-FL203 and FL208-FL209 need it.
+const catalogPath = join(dirname(fileURLToPath(import.meta.url)), "../../android/app/src/main/assets/agent/bridge-catalog.json");
+const catalog = existsSync(catalogPath) ? JSON.parse(readFileSync(catalogPath, "utf8")) : undefined;
+const diags = run({ files, profile, catalog });
 const errors = diags.filter((d) => d.severity === "error").length;
 const warns = diags.filter((d) => d.severity === "warn").length;
 if (json) console.log(JSON.stringify(diags, null, 2));

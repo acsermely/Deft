@@ -1,4 +1,5 @@
 import { designCss, designHtml, designIcons, designTokens } from "./design.js";
+import { checkCss, checkHtml, checkJs } from "./parsers.js";
 /**
  * Line and token checks that do not need a parser, scope, or dataflow.
  */
@@ -96,6 +97,7 @@ export function setDependencies(deps) {
 }
 
 export function afterJs(path, source, tokens, at, out, mode) {
+  checkJs(path, source, out);
   designIcons(path, source, out);
   designTokens(path, source, out);
   const liveMarked = /data-live|dataset\.live/.test(source);
@@ -356,6 +358,7 @@ function flagLongLines(path, source, out) {
 }
 
 export function afterHtml(path, source, out, mode) {
+  checkHtml(path, source, out);
   const at = indexAt(source);
   const comments = source.replace(/<!--[\s\S]*?-->/g, " ");
   if (/<style\b/i.test(comments)) {
@@ -534,6 +537,7 @@ function scanDocument(path, source, out) {
 }
 
 export function afterCss(path, source, out, mode) {
+  checkCss(path, source, out);
   const at = indexAt(source);
   designCss(path, source, out);
   const stripped = source.replace(/\/\*[\s\S]*?\*\//g, " ");
