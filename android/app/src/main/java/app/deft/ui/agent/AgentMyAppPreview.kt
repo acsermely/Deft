@@ -880,9 +880,20 @@ private fun previewChrome(
     scope: kotlinx.coroutines.CoroutineScope,
 ) = object : WebChromeClient() {
     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-        val finding = consoleMessage?.let { WebViewFindings.fromConsole(it) } ?: return true
-        MyAppDebugLog.append(slug, finding)
-        PreviewLink.console(slug, finding.level, finding.text)
+        val msg = consoleMessage ?: return true
+        val finding = WebViewFindings.fromConsole(msg)
+        if (finding != null) {
+            MyAppDebugLog.append(slug, finding)
+            PreviewLink.console(slug, finding.level, finding.text)
+        } else if (!WebViewFindings.isNativeUncaughtDuplicate(msg.message().orEmpty())) {
+            // console.log/info/debug: not a finding, but an apps.preview recording keeps every line.
+            val level = when (msg.messageLevel()) {
+                ConsoleMessage.MessageLevel.DEBUG -> "DEBUG"
+                ConsoleMessage.MessageLevel.TIP -> "INFO"
+                else -> "LOG"
+            }
+            PreviewLink.console(slug, level, msg.message().orEmpty())
+        }
         return true
     }
 

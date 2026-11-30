@@ -9,10 +9,10 @@ class PreviewRecordingTest {
     @Test
     fun summarisesCallsSubscriptionsEventsAndConsole() {
         val r = PreviewRecording()
-        r.call("sensors.list"); r.result("sensors.list", true, null)
-        r.call("clipboard.readText"); r.result("clipboard.readText", false, "not_granted")
-        r.call("clipboard.readText"); r.result("clipboard.readText", false, "not_granted")
-        r.call("sensors.subscribe")
+        r.call("sensors.list", "{}"); r.result("sensors.list", true, null, "[]", null)
+        r.call("clipboard.readText", "{}"); r.result("clipboard.readText", false, "not_granted", null, "Not granted")
+        r.call("clipboard.readText", "{}"); r.result("clipboard.readText", false, "not_granted", null, "Not granted")
+        r.call("sensors.subscribe", "{}")
         r.subscribe("sensors.reading")
         for (i in 0..19) r.event("sensors.reading", """{"id":"s1","values":[${i * 0.1},-1.5,${i % 2}]}""")
         r.event("clipboard.changed", "{}")
@@ -27,6 +27,7 @@ class PreviewRecordingTest {
             console: 1 errors, 1 warnings
             ERROR [uncaught] boom @main.js:3
             WARN slow
+            other console lines: 1 (in the recording)
             """.trimIndent(),
             r.format(),
         )
@@ -43,6 +44,40 @@ class PreviewRecordingTest {
         val text = r.format()
         assertTrue(text.length <= PreviewRecording.MAX_TEXT)
         assertTrue(text, text.contains("+188 more"))
+    }
+
+    @Test
+    fun traceKeepsEverythingInOrderWithHex() {
+        var now = 1000L
+        val r = PreviewRecording { now }
+        now = 1250L
+        r.call("bluetooth.bleWrite", """{"deviceId":"A","base64":"AQID"}""")
+        r.result("bluetooth.bleWrite", false, "invalid_args", null, "deviceId required")
+        r.subscribe("bluetooth.bleCharacteristic")
+        now = 2000L
+        r.event("bluetooth.bleCharacteristic", """{"deviceId":"A","base64":"/wA="}""")
+        r.console("LOG", "[ble] in=1\nsecond line")
+        assertEquals(
+            """
+            +0.250s CALL bluetooth.bleWrite {"deviceId":"A","base64":"AQID"}
+                hex 010203
+            +0.250s ERR bluetooth.bleWrite invalid_args deviceId required
+            +0.250s SUB bluetooth.bleCharacteristic
+            +1.000s EVENT bluetooth.bleCharacteristic {"deviceId":"A","base64":"/wA="}
+                hex ff00
+            +1.000s CONSOLE LOG [ble] in=1
+                second line
+
+            """.trimIndent(),
+            r.trace(),
+        )
+        assertEquals(7, r.traceLines())
+    }
+
+    @Test
+    fun hexOfBase64() {
+        assertNull(PreviewRecording.hexOfBase64("""{"x":"AQID"}"""))
+        assertEquals("010203", PreviewRecording.hexOfBase64("""{"base64": "AQID"}"""))
     }
 
     @Test

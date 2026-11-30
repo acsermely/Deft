@@ -23,7 +23,9 @@ import kotlin.coroutines.resume
  * Agent `apps.preview`: runs `steps` in the visible Preview of this tab's my-app, with the real bridge. Element
  * steps go to the page in passes through [VerifyScript.runJs]; an `ask` step shows the Preview banner and waits for
  * the user. Never a hidden WebView: only a Preview the panel shows ([PreviewLink]) is used, opened on request.
- * Bridge traffic and console lines are recorded for the run ([PreviewRecording]).
+ * Bridge traffic and console lines are recorded for the run ([PreviewRecording]): [Outcome.text] is the short
+ * report, [Outcome.trace] everything, for a scratch file. A `listen` step only waits, watching the live page, while
+ * the user does something.
  */
 internal object PreviewRun {
     const val OPEN_WAIT_MS = 10_000L
@@ -34,7 +36,10 @@ internal object PreviewRun {
     /** Ends the run without blaming a step: Preview went away mid-run. */
     private class Gone(message: String) : Exception(message)
 
-    suspend fun run(slug: String, steps: List<VerifyScript.Step>): String {
+    /** [text] is the tool result; [trace] the full recording ([PreviewRecording.trace]) of [traceLines] lines. */
+    data class Outcome(val text: String, val trace: String, val traceLines: Int)
+
+    suspend fun run(slug: String, steps: List<VerifyScript.Step>): Outcome {
         val live = show(slug)
         val rec = PreviewRecording()
         withContext(Dispatchers.Main) {
@@ -59,8 +64,15 @@ internal object PreviewRun {
                     i++
                     continue
                 }
+                val listenMs = steps[i].listenMs
+                if (listenMs != null) {
+                    listen(slug, live, listenMs)
+                    done++
+                    i++
+                    continue
+                }
                 var j = i
-                while (j < steps.size && steps[j].ask == null) j++
+                while (j < steps.size && steps[j].ask == null && steps[j].listenMs == null) j++
                 val pass = steps.subList(i, j)
                 val p = runPass(slug, live, pass)
                 done += p.done
@@ -77,7 +89,16 @@ internal object PreviewRun {
         }
         // Late events and errors of the last step still land in the recording.
         if (stopped == null) delay(150)
-        return format(slug, VerifyScript.stepLines(labels, done, fail, stopped).first, rec.format())
+        val text = format(slug, VerifyScript.stepLines(labels, done, fail, stopped).first, rec.format())
+        return Outcome(text, rec.trace(), rec.traceLines())
+    }
+
+    private suspend fun listen(slug: String, live: PreviewLink.Live, ms: Long) {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (SystemClock.elapsedRealtime() < end) {
+            checkLive(slug, live)
+            delay(minOf(200L, end - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+        }
     }
 
     internal fun format(slug: String, stepsText: String, recording: String): String =
@@ -199,6 +220,55 @@ internal object PreviewRun {
     }
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    const val EVAL_WAIT_MS = 30_000L
+
+    /**
+     * Agent `apps.eval`: runs [code] in the live Preview page (its global scope, the real bridge) and returns the
+     * value as JSON, or the thrown error with its stack. Code with a `return` is an async function body; anything
+     * else is one expression. Promises are awaited (up to [EVAL_WAIT_MS]); Uint8Array and ArrayBuffer values come back
+     * as hex. Module variables of the app are not reachable; `await import('/lib/x.js')` gives a module's exports.
+     */
+    suspend fun eval(slug: String, code: String): String {
+        val live = show(slug)
+        val body = if (Regex("\\breturn\\b").containsMatchIn(code)) code else "return (\n$code\n);"
+        val token = "e" + SystemClock.elapsedRealtime()
+        val js = """
+            (function(){
+              const hex = u => Array.from(u, b => b.toString(16).padStart(2, '0')).join('');
+              const enc = (k, v) => v instanceof Uint8Array ? 'hex:' + hex(v)
+                : v instanceof ArrayBuffer ? 'hex:' + hex(new Uint8Array(v))
+                : typeof v === 'bigint' ? v.toString() + 'n'
+                : v instanceof Map ? Object.fromEntries(v) : v instanceof Set ? Array.from(v)
+                : v instanceof Error ? String(v.stack || v) : v;
+              window.__deftEval = { id: '$token', done: false };
+              (async () => { $body
+              })().then(v => {
+                let out; try { out = JSON.stringify(v, enc); } catch (e) { out = JSON.stringify(String(v)); }
+                window.__deftEval = { id: '$token', done: true, ok: true, value: out === undefined ? 'undefined' : out };
+              }, e => {
+                window.__deftEval = { id: '$token', done: true, ok: false, value: String((e && e.stack) || e) };
+              });
+            })(); 'started'
+        """.trimIndent()
+        withContext(Dispatchers.Main) { live.web.evaluateJavascript(js, null) }
+        val poll = "JSON.stringify(window.__deftEval && window.__deftEval.id === '$token' ? window.__deftEval : null)"
+        val raw = withTimeoutOrNull(EVAL_WAIT_MS) {
+            var got = ""
+            while (true) {
+                delay(POLL_MS)
+                checkLive(slug, live)
+                got = withTimeoutOrNull(1_000) { withContext(Dispatchers.Main) { evalString(live.web, poll) } }.orEmpty()
+                if (got.contains("\"done\":true")) break
+            }
+            got
+        } ?: return "TIMEOUT: no result after ${EVAL_WAIT_MS / 1000} s (a promise that never settles?)"
+        val o = runCatching { json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+            ?: return "ERROR: unreadable result"
+        val ok = (o["ok"] as? JsonPrimitive)?.contentOrNull == "true"
+        val value = (o["value"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        return (if (ok) "OK\n" else "THROWN\n") + value
+    }
 
     private suspend fun evalString(view: WebView, js: String): String =
         suspendCancellableCoroutine { cont ->

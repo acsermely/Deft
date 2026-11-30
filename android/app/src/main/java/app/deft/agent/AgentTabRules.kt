@@ -87,7 +87,7 @@ object AgentTabRules {
     }
 
     /** Tools about this tab's own my-app; Home has none. */
-    private val APP_TAB_ONLY = setOf("apps.preview")
+    private val APP_TAB_ONLY = setOf("apps.preview", "apps.eval")
 
     fun toolAllowed(workspaceId: String, name: String): Boolean {
         if (name in HOME_ONLY) return AgentWorkspace.isHomeSlug(workspaceId)

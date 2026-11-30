@@ -26,6 +26,9 @@ object VerifyScript {
     const val SCRIPT_MS = 12_000L
     const val RETRY_MS = 1_500
     const val MAX_WAIT_MS = 3_000
+
+    /** apps.preview `listen`: watch the real bridge this long (seconds) while the user does something. */
+    const val MAX_LISTEN_S = 600
     const val MAX_EMIT_MS = 1_000
     const val DEFAULT_EMIT_MS = 20
     const val MAX_ASK = 200
@@ -33,17 +36,27 @@ object VerifyScript {
     private const val MAX_SELECTOR = 200
     private const val MAX_CALLS_SHOWN = 20
 
-    private val OPS = listOf("click", "scroll", "type", "emit", "wait", "assert", "ask")
+    private val OPS = listOf("click", "scroll", "type", "emit", "replay", "wait", "assert", "ask", "listen")
+
+    /** Ops each tool refuses: emit fakes events (apps.verify only); ask and listen need the real bridge. */
+    private val VERIFY_ONLY = setOf("emit", "replay")
+
+    /** Events one `replay` step feeds the page. */
+    const val MAX_REPLAY = 1000
+    private val TRACE_EVENT = Regex("""^\+[0-9.]+s EVENT (\S+) (.*)$""")
+    private val PREVIEW_ONLY = setOf("ask", "listen")
     private val CHECKS = listOf("text", "contains", "visible", "exists", "value", "attr")
     private val METHOD = Regex("[A-Za-z][A-Za-z0-9_.]{0,63}")
     private val EVENT = Regex("[A-Za-z][A-Za-z0-9_.:-]{0,63}")
     private const val COMMON =
         "{\"click\":sel} {\"scroll\":sel} {\"type\":sel,\"text\":s} " +
             "{\"wait\":ms} {\"assert\":sel, one of \"text\"|\"contains\"|\"visible\"|\"exists\"|\"value\"|\"attr\"}"
-    private const val SHAPES = "a step is one of $COMMON {\"emit\":event,\"data\":obj|[obj],\"ms\":n}"
+    private const val SHAPES = "a step is one of $COMMON {\"emit\":event,\"data\":obj|[obj],\"ms\":n} " +
+        "{\"replay\":\"scratch/preview/run-N.txt\",\"events\":[names],\"ms\":n} (real events recorded by apps.preview)"
     private const val PREVIEW_SHAPES =
         "a step is one of $COMMON {\"ask\":\"what the user should do\"}, optionally with " +
-            "\"options\":[2..6 choices] and \"expect\":one of them, or \"input\":\"text\"|\"number\""
+            "\"options\":[2..6 choices] and \"expect\":one of them, or \"input\":\"text\"|\"number\"; " +
+            "{\"listen\":seconds} (1..$MAX_LISTEN_S) records the real bridge and console while the user acts"
 
     /** Labels the launcher adds itself (Skip); compared by [escapeKey]. */
     private val ESCAPES = setOf("skip", "cant tell", "cannot tell", "none of these", "n/a", "na", "not applicable", "doesnt fit", "dont know")
@@ -59,6 +72,13 @@ object VerifyScript {
 
     /** A validated step: [json] is the normalized form the runner reads, [label] the output line. */
     data class Step(val label: String, val json: JsonObject) {
+        /** apps.preview: milliseconds of a `listen` step (run in Kotlin, not in the page); else null. */
+        val listenMs: Long?
+            get() {
+                if ((json["op"] as? JsonPrimitive)?.contentOrNull != "listen") return null
+                return (json["ms"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
+            }
+
         /** apps.preview: the spec of an `ask` step (answered in the Preview banner, not in the page); else null. */
         val ask: AskSpec?
             get() {
@@ -78,13 +98,27 @@ object VerifyScript {
     data class Report(val text: String, val failedStep: Int?)
 
     /** Null when absent or empty; throws [IllegalArgumentException] naming the bad step. */
-    fun parseSteps(raw: JsonElement?, mode: Mode = Mode.VERIFY): List<Step>? {
+    fun parseSteps(raw: JsonElement?, mode: Mode = Mode.VERIFY, recording: ((String) -> String)? = null): List<Step>? {
         val arr = decode(raw, "steps") ?: return null
         if (arr !is JsonArray) throw IllegalArgumentException("steps must be a JSON array of step objects; ${shapes(mode)}")
         if (arr.isEmpty()) return null
         if (arr.size > MAX_STEPS) throw IllegalArgumentException("at most $MAX_STEPS steps")
-        return arr.mapIndexed { i, el -> step(i + 1, el as? JsonObject ?: bad(i + 1, "must be an object"), mode) }
+        return arr.mapIndexed { i, el -> step(i + 1, el as? JsonObject ?: bad(i + 1, "must be an object"), mode, recording) }
     }
+
+    /**
+     * The events of an apps.preview recording ([PreviewRecording.trace] lines `+1.234s EVENT name {json}`), in order,
+     * as `{"e":name,"d":payload}`; [only] keeps those names. A payload cut in the recording (not whole JSON) is skipped.
+     */
+    internal fun recordedEvents(source: String, only: Set<String>?): List<JsonObject> =
+        source.lineSequence().mapNotNull { line ->
+            val m = TRACE_EVENT.matchEntire(line) ?: return@mapNotNull null
+            val name = m.groupValues[1]
+            if (only != null && name !in only) return@mapNotNull null
+            val payload = runCatching { kotlinx.serialization.json.Json.parseToJsonElement(m.groupValues[2]) }.getOrNull() as? JsonObject
+                ?: return@mapNotNull null
+            JsonObject(mapOf("e" to JsonPrimitive(name), "d" to payload))
+        }.toList()
 
     private fun shapes(mode: Mode) = if (mode == Mode.PREVIEW) PREVIEW_SHAPES else SHAPES
 
@@ -237,17 +271,20 @@ object VerifyScript {
         return Report(out.toString(), failed)
     }
 
-    private fun step(n: Int, o: JsonObject, mode: Mode): Step {
+    private fun step(n: Int, o: JsonObject, mode: Mode, recording: ((String) -> String)? = null): Step {
         val shapes = shapes(mode)
-        val modeOps = OPS.filter { it != (if (mode == Mode.PREVIEW) "emit" else "ask") }
+        val modeOps = OPS.filter { it !in (if (mode == Mode.PREVIEW) VERIFY_ONLY else PREVIEW_ONLY) }
         val ops = o.keys.filter { it in OPS }
         if (ops.size != 1) bad(n, "needs exactly one of ${modeOps.joinToString()}; $shapes")
         val op = ops[0]
         if (mode == Mode.PREVIEW && op == "emit") {
             bad(n, "emit fakes bridge events and works only in apps.verify; apps.preview uses the real bridge: use an ask step to have the user cause the real event")
         }
-        if (mode == Mode.VERIFY && op == "ask") {
-            bad(n, "ask works only in apps.preview (the real bridge in the visible Preview); apps.verify fakes events with emit")
+        if (mode == Mode.PREVIEW && op == "replay") {
+            bad(n, "replay works only in apps.verify (it feeds recorded events to a fake bridge); apps.preview records real ones")
+        }
+        if (mode == Mode.VERIFY && op in PREVIEW_ONLY) {
+            bad(n, "$op works only in apps.preview (the real bridge in the visible Preview); apps.verify fakes events with emit")
         }
         fun allow(vararg keys: String) {
             o.keys.firstOrNull { it != op && it !in keys }?.let { bad(n, "unknown key \"${clip(it)}\" for $op; $shapes") }
@@ -289,6 +326,29 @@ object VerifyScript {
                     if (expect != null) put("expect", expect)
                 }
                 Step("ask", json)
+            }
+            "replay" -> {
+                allow("events", "ms")
+                val path = text(o[op])?.trim()?.takeIf { it.isNotEmpty() } ?: bad(n, "replay needs a recording path, e.g. scratch/preview/run-1.txt")
+                val read = recording ?: bad(n, "replay is not available here")
+                val source = runCatching { read(path) }.getOrElse { bad(n, "replay: ${it.message ?: "cannot read $path"}") }
+                val only = (o["events"] as? JsonArray)?.mapNotNull { text(it) }?.toSet()
+                if (o["events"] != null && only.isNullOrEmpty()) bad(n, "events must be a non-empty array of event names")
+                // Back to back by default: the script has a time limit, and order (not timing) is what a decoder depends on.
+                val ms = if (o["ms"] == null) 0 else num(o["ms"], 0, MAX_EMIT_MS) ?: bad(n, "replay ms must be 0..$MAX_EMIT_MS")
+                val items = recordedEvents(source, only)
+                if (items.isEmpty()) bad(n, "replay: no ${only?.joinToString(", ") ?: "events"} in $path")
+                if (items.size > MAX_REPLAY) bad(n, "replay: ${items.size} events in $path; at most $MAX_REPLAY: narrow it with \"events\"")
+                val names = items.map { (it["e"] as JsonPrimitive).content }.distinct()
+                Step(
+                    "replay ${items.size} events (${clip(names.joinToString(", "))}) from ${clip(path)}",
+                    JsonObject(mapOf("op" to JsonPrimitive(op), "items" to JsonArray(items), "ms" to JsonPrimitive(ms))),
+                )
+            }
+            "listen" -> {
+                allow()
+                val secs = num(o[op], 1, MAX_LISTEN_S) ?: bad(n, "listen needs seconds 1..$MAX_LISTEN_S")
+                Step("listen ${secs}s", obj("op" to op, "ms" to secs * 1000))
             }
             "wait" -> {
                 allow()
@@ -452,7 +512,7 @@ object VerifyScript {
             // A step that runs page code first waits (briefly) for the poller to see the progress so far, so a
             // handler that blocks the page is blamed on its own step, not on an earlier one.
             var op = steps[i].op;
-            if (op === 'click' || op === 'type' || op === 'emit') {
+            if (op === 'click' || op === 'type' || op === 'emit' || op === 'replay') {
               if (held !== i) { held = i; holdUntil = Date.now() + 400; }
               if (run.seen !== run.done && Date.now() < holdUntil) { setTimeout(next, 10); return; }
             }
@@ -483,6 +543,20 @@ object VerifyScript {
                 if (Date.now() >= deadline) { finish('script time limit reached after ' + k + ' items'); return; }
                 V.emit(s.event, items[k++]);
                 if (k >= items.length) pass(); else setTimeout(feed, s.ms);
+              })();
+            });
+            else if (s.op === 'replay') retry(function () {
+              if (!V) return 'no bridge in this page';
+              for (var r = 0; r < s.items.length; r++) if (V.count(s.items[r].e)) return null;
+              return 'nothing listens for the replayed events (no on() subscription yet)';
+            }, function () {
+              var k = 0;
+              (function feed() {
+                if (k >= s.items.length) { pass(); return; }
+                if (Date.now() >= deadline) { finish('script time limit reached after ' + k + ' replayed events'); return; }
+                var it = s.items[k++];
+                V.emit(it.e, it.d);
+                if (k >= s.items.length) pass(); else setTimeout(feed, s.ms);
               })();
             });
             else retry(function () { return check(s); }, pass);

@@ -124,7 +124,7 @@ class DeftJsBridge(
                     val method = msg.string("method")
                     if (id.isNotBlank() && method.isNotBlank()) {
                         tapMethods[id] = method
-                        t.call(method)
+                        t.call(method, msg["args"]?.toString() ?: "{}")
                     }
                 }
                 try {
@@ -365,7 +365,9 @@ class DeftJsBridge(
         code: String? = null,
         message: String? = null,
     ) {
-        tapMethods.remove(id)?.let { method -> tap?.result(method, ok, if (ok) null else code ?: BridgeErrors.UNSUPPORTED) }
+        tapMethods.remove(id)?.let { method ->
+            tap?.result(method, ok, if (ok) null else code ?: BridgeErrors.UNSUPPORTED, value?.toString(), message)
+        }
         val body = buildJsonObject {
             put("type", "result")
             put("v", PROTOCOL)
