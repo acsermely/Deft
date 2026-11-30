@@ -56,5 +56,18 @@ import { html, render, signal, store } from '/_deft/v1/index.js';
 ```
 
 
+## test.js (unit tests, run by `apps.test`)
+```js
+// lib/packet.test.js
+import { test, assert } from '/_deft/v1/test.js';
+import { encode, decode } from './packet.js';
+test('header bytes', () => assert.bytes(encode({ type: 1, ttl: 7 }).slice(0, 3), '01 01 07'));
+test('round trip', async () => {
+  const msg = { type: 2, ttl: 3, text: 'hi' };
+  assert.equal(await decode(encode(msg)), msg);
+});
+```
+`assert(v, msg)`, `assert.equal` (deep, typed arrays too), `assert.notEqual`, `assert.bytes` (bytes or hex), `assert.throws(fn)`, `await assert.rejects(p)`. Only `*.test.js` files import it; app pages never do.
+
 ## CDN libraries
 My-apps may import libraries from CDN URLs declared in `manifest.dependencies`. Read `skill.read name=cdn` first: there are rules about which URLs work.

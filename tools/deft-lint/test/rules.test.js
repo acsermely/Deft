@@ -652,6 +652,11 @@ test("FL005 flags an unknown /_deft/v1/ module", () => {
   });
 });
 
+test("FL005 accepts the apps.test API module in a test file", () => {
+  const diags = lint({ "packet.test.js": "import { test, assert } from '/_deft/v1/test.js';\ntest('x', () => assert(true));\n" });
+  expect(ofId(diags, "FL005")).toHaveLength(0);
+});
+
 test("FL007 flags import() with a non-literal specifier", () => {
   const diags = lint({ "main.js": "const mod = import(name);\n" });
   expect(ofId(diags, "FL007")[0]).toMatchObject({

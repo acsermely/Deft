@@ -135,6 +135,67 @@ object AppVerifier {
             }
         }
 
+    /**
+     * apps.test: loads [LocalOriginPathHandler.TEST_PAGE] in the verify WebView (same origin, files, CSP and fake
+     * bridge as [verify]), imports [files] and runs their tests. See [AppTests] for the test files and the report.
+     */
+    suspend fun test(
+        context: Context,
+        slug: String,
+        dir: File,
+        files: List<String>,
+        filter: String?,
+        origin: String = MyAppsStore.origin(slug),
+        overlay: File? = null,
+        policy: CspPolicy = CspPolicy(),
+        bridgeConfig: String? = null,
+    ): String =
+        lock.withLock {
+            val start = "$origin/${LocalOriginPathHandler.TEST_PAGE}"
+            val session = withContext(Dispatchers.Main) {
+                createSession(context.applicationContext, dir, origin, start, overlay, policy, bridgeConfig = bridgeConfig)
+            }
+            try {
+                val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
+                // The runner is a module: it may still be loading when onPageFinished fires.
+                val ready = finished && withTimeoutOrNull(AppTests.READY_MS) {
+                    while (!session.gone.isCompleted) {
+                        val r = withTimeoutOrNull(1_000) { withContext(Dispatchers.Main) { evalString(session.view, AppTests.READY_JS) } }
+                        if (r == "ready") return@withTimeoutOrNull true
+                        delay(50)
+                    }
+                    false
+                } == true
+                var raw = ""
+                if (ready) {
+                    withContext(Dispatchers.Main) { session.view.evaluateJavascript(AppTests.runJs(files, filter), null) }
+                    withTimeoutOrNull(AppTests.RUN_MS) {
+                        while (!session.gone.isCompleted && !AppTests.done(raw)) {
+                            delay(100)
+                            val next = withTimeoutOrNull(1_000) { withContext(Dispatchers.Main) { evalString(session.view, AppTests.POLL_JS) } }
+                            if (!next.isNullOrBlank()) raw = next
+                        }
+                    }
+                    // Errors thrown just after the last test still reach the ring.
+                    delay(100)
+                }
+                val lost = when {
+                    session.gone.isCompleted -> "WebView renderer died"
+                    !finished -> "test page did not load"
+                    !ready -> "test runner did not start"
+                    !AppTests.done(raw) -> "stopped after ${AppTests.RUN_MS / 1000} s (a test blocks the page: infinite loop?)"
+                    else -> null
+                }
+                val (snapshot, _) = session.ring.snapshot()
+                val console = snapshot.filter { it.level == "ERROR" }.map { f ->
+                    if (f.source.isBlank()) f.text else "${f.text} (${f.source}:${f.line})"
+                }
+                AppTests.report(slug, files, raw, lost, console)
+            } finally {
+                withContext(NonCancellable + Dispatchers.Main) { session.destroy() }
+            }
+        }
+
     /** W1/W4: the widget page at each declared size (at most [MAX_WIDGET_SIZES]); content larger than the frame is a WARN. */
     private suspend fun widgetFindings(
         context: Context,

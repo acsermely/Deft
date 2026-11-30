@@ -87,6 +87,7 @@ The launcher serves a small library at `/_deft/v1/` to every app. Use it instead
 - `core.js`, `dom.js`, `route.js`, `store.js`, `events.js`: reactive values, HTML templates, routing, saved state and event handling.
 - `app.js`: dialogs, toasts, the back button, sharing.
 - `motion.js`, `sheet.js`, `elements.js`: animations, bottom sheets, and ready-made elements such as icons and big numbers.
+- `test.js`: `test()` and `assert` for unit tests in `*.test.js` files. The on-device agent runs them with its `apps.test` tool, with a fake bridge and no network.
 - `base.css`, `tokens.css`, `components.css`, `theme.css`: the design system. `theme.css` follows the user's chosen colour and light or dark mode.
 
 Link the stylesheets in this order, before your own:

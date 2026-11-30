@@ -52,6 +52,8 @@ The sample apps are built into the launcher and can't be changed. To edit one, c
 
 The agent is part of the launcher, not a web app. It uses an OpenRouter-compatible API; the key is stored encrypted on the phone. It can write and edit apps and the launcher's settings, but you apply each change, and it can never grant an app any access.
 
+To check an app, the agent has a sandbox with a fake bridge (`apps.verify`, `apps.test`) and the visible Preview with the real one (`apps.preview`). Each Preview run is recorded in full (every bridge call and result, every event payload, every console line) to a file of the session that the agent searches instead of running again; it can replay those recorded events in the sandbox, and run code in the live Preview page (`apps.eval`) to check a guess against real device data. A sandbox pass only shows the page logic works; the agent needs a Preview recording before it claims anything about real hardware.
+
 ## What Deft can't do
 
 These are limits of stock Android, not missing features:

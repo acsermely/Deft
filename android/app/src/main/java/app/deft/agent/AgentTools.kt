@@ -19,6 +19,7 @@ import app.deft.data.AlarmEntity
 import app.deft.ui.home.CanvasWidgets
 import app.deft.ui.home.CanvasWidgetServer
 import app.deft.ui.home.HomeCanvasStore
+import app.deft.webview.AppTests
 import app.deft.webview.AppVerifier
 import app.deft.webview.VerifyScript
 import app.deft.webview.DeftLintEngine
@@ -219,6 +220,28 @@ class AgentTools(
                                 "{\"error\":{\"code\":\"unsupported\",\"message\":\"...\"}} makes the call reject. A reply has only the method's documented result fields, and a call with an argument the method does not take rejects with invalid_args, as on the phone. The output lists the bridge calls the page made.",
                         ),
                     )
+                },
+            ),
+            ToolKind.READ,
+        ),
+        spec(
+            "apps.test",
+            "Run this tab's app unit tests (or a slug's from Home): every *.test.js file, or the ones in files. A test file is an ES module: " +
+                "import { test, assert } from '/_deft/v1/test.js' and the module under test, then test(name, fn) (fn may be async; 3 s each). " +
+                "assert(v), assert.equal(a, b) (deep, typed arrays too), assert.notEqual, assert.bytes(actual, expected) (bytes or hex like '01 0a ff'; names the first differing offset), " +
+                "assert.throws(fn), await assert.rejects(p). Runs in the apps.verify sandbox: same origin and CDN deps, bridge calls answer {} or your bridge mocks, no network. " +
+                "Use it for logic with no UI: codecs, parsers, protocol frames, math, state. Reports PASS/FAIL per test with the failing line.",
+            mapOf(
+                "slug" to str("Optional project slug; this tab if omitted"),
+                "files" to buildJsonObject {
+                    put("type", JsonPrimitive("array"))
+                    put("items", buildJsonObject { put("type", JsonPrimitive("string")) })
+                    put("description", JsonPrimitive("Optional app-relative test files, e.g. [\"tests/packet.test.js\"]; default every *.test.js (max 20)"))
+                },
+                "name" to str("Optional: run only tests whose name contains this text"),
+                "bridge" to buildJsonObject {
+                    put("type", JsonPrimitive("object"))
+                    put("description", JsonPrimitive("Optional fake bridge replies by method, as in apps.verify"))
                 },
             ),
             ToolKind.READ,
@@ -665,7 +688,7 @@ class AgentTools(
                 val prompt = arg(args, "prompt").trim()
                 if (prompt.isEmpty()) arg(args, "slug") else "${arg(args, "slug")}\nthen starts with:\n$prompt"
             }
-            "apps.verify", "apps.debug", "apps.debug.clear", "sessions.read" -> arg(args, "slug")
+            "apps.verify", "apps.test", "apps.debug", "apps.debug.clear", "sessions.read" -> arg(args, "slug")
             "apps.eval" -> arg(args, "code").take(400)
             "apps.preview" -> {
                 val n = (args?.get("steps") as? JsonArray)?.size
@@ -992,6 +1015,7 @@ class AgentTools(
             "components.list" -> listComponents()
             "components.read" -> readComponent(req(args, "id"))
             "apps.verify" -> verifyApp(args)
+            "apps.test" -> testApp(args)
             "apps.debug" -> debugApp(args)
             "apps.preview" -> previewApp(args)
             "apps.eval" -> evalApp(args)
@@ -1114,6 +1138,40 @@ class AgentTools(
                 showCalls = mocks != null,
             )
         }
+    }
+
+    private suspend fun testApp(args: JsonObject): String {
+        val slug = debugSlug(args)
+        if (AgentWorkspace.isHomeSlug(slug)) throw IllegalArgumentException("apps.test runs a my-app's tests; pass its slug")
+        if (!myApps.hasProject(slug)) throw IllegalArgumentException("unknown app $slug")
+        val tree = myApps.tree(slug)
+        val present = tree.files().keys
+        val asked = (args["files"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.removePrefix("./") }
+        val files = if (asked.isNullOrEmpty()) {
+            AppTests.discover(present)
+        } else {
+            asked.forEach { f ->
+                if (!AppTests.valid(f)) throw IllegalArgumentException("not an app-relative .js path: ${f.take(80)}")
+                if (f !in present) throw IllegalArgumentException("no such file: $f")
+            }
+            asked.distinct().take(AppTests.MAX_FILES)
+        }
+        if (files.isEmpty()) return "apps.test $slug: ${AppTests.NO_TESTS}"
+        val mocks = VerifyScript.parseBridge(args["bridge"])
+        val parsed = myApps.readManifest(slug)
+        val row = repo.getApp(app.deft.workspace.MyAppsStore.webAppId(slug))
+        val policy = row?.let { repo.cspPolicyFor(it) } ?: app.deft.webview.CspPolicy()
+        return AppVerifier.test(
+            context,
+            slug,
+            tree.base,
+            files,
+            arg(args, "name").ifBlank { null },
+            origin = row?.origin ?: app.deft.workspace.MyAppsStore.origin(slug),
+            overlay = tree.overlay,
+            policy = policy,
+            bridgeConfig = VerifyScript.bridgeConfigJs(grantedMethods(parsed.capabilities.map { it.id }), mocks),
+        )
     }
 
     private fun lintTree(): MergedAppTree =
@@ -1534,7 +1592,7 @@ class AgentTools(
 
     companion object {
         /** Tools whose reports are saved under scratch/verify and condensed when long. */
-        private val REPORT_TOOLS = setOf("apps.verify", "canvas.verify")
+        private val REPORT_TOOLS = setOf("apps.verify", "apps.test", "canvas.verify")
         private const val EVAL_INLINE = 8 * 1024
         const val VERIFY_PASS = "PASS in the sandbox: the page loads and the steps pass with a fake bridge. " +
             "This does not show how the app behaves with real hardware or other devices; apps.preview does."

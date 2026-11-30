@@ -48,10 +48,11 @@ test("computed does not re-enter itself", () => {
 });
 
 // motion.js, sheet.js and elements.js have their own budgets (motion.test.js); tool-runner.js is the agent tool page's
-// script, loaded only by the hidden tool runner (its own budget below). The rest of the runtime is the core.
+// script, loaded only by the hidden tool runner (its own budget below); test.js and test-runner.js are apps.test only
+// (budgets in test-api.test.js). The rest of the runtime is the core.
 test("core runtime js stays under 11 KB", () => {
   const dir = join(import.meta.dir, "../../android/app/src/main/assets/deft-runtime/v1");
-  const own = new Set(["motion.js", "sheet.js", "elements.js", "tool-runner.js"]);
+  const own = new Set(["motion.js", "sheet.js", "elements.js", "tool-runner.js", "test.js", "test-runner.js"]);
   let bytes = 0;
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".js") || own.has(name)) continue;

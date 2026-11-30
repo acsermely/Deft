@@ -6,7 +6,7 @@ import { checkCss, checkHtml, checkJs } from "./parsers.js";
 
 const FL_MODULES = new Set([
   "core.js", "dom.js", "events.js", "store.js", "app.js", "route.js", "bridge.js", "index.js",
-  "motion.js", "sheet.js", "elements.js",
+  "motion.js", "sheet.js", "elements.js", "test.js",
 ]);
 
 const ALLOWED_EXT = new Set([

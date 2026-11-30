@@ -61,6 +61,8 @@ class LocalOriginPathHandler(
             if (rel == BACKGROUND_PAGE || rel.startsWith("$BACKGROUND_PAGE?")) return backgroundPage()
             // The host page of an agent tool run; only the tool runner loads it.
             if (rel == TOOL_PAGE || rel.startsWith("$TOOL_PAGE?")) return toolPage()
+            // The host page of an agent unit-test run (apps.test); it imports the app's *.test.js files.
+            if (rel == TEST_PAGE || rel.startsWith("$TEST_PAGE?")) return toolPage(testHtml())
             if (rel.startsWith("_deft/v1/")) {
                 val name = rel.removePrefix("_deft/v1/").substringBefore('?')
                 val flat = name.isNotEmpty() && !name.contains("..") && !name.contains('/')
@@ -143,8 +145,7 @@ class LocalOriginPathHandler(
         )
     }
 
-    private fun toolPage(): WebResourceResponse {
-        val html = toolHtml()
+    private fun toolPage(html: String = toolHtml()): WebResourceResponse {
         val map = depStore?.let { DepStore.importMap(it, dependencies()) }
         if (map != null) return htmlWithImportMap(html, map)
         return WebResourceResponse("text/html", "utf-8", 200, "OK", headers("text/html"), ByteArrayInputStream(html.toByteArray()))
@@ -240,6 +241,13 @@ class LocalOriginPathHandler(
         fun toolHtml(): String =
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>tool</title>" +
                 "<script type=\"module\" src=\"/_deft/v1/tool-runner.js\"></script></head><body></body></html>"
+
+        /** The page an agent unit-test run loads (see AppTests); the import map lets tests import declared CDN deps. */
+        const val TEST_PAGE = "_deft/v1/test.html"
+
+        fun testHtml(): String =
+            "<!doctype html><html><head><meta charset=\"utf-8\"><title>test</title>" +
+                "<script type=\"module\" src=\"/_deft/v1/test-runner.js\"></script></head><body></body></html>"
 
         /** [module] passed [DeftManifestParser.validBackgroundModule], so it needs no escaping. */
         fun backgroundHtml(module: String): String =
