@@ -87,6 +87,7 @@ import app.deft.ui.consent.ConsentActivity
 import app.deft.workspace.AppDeps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -377,8 +378,35 @@ class WebViewHostActivity : ComponentActivity() {
             if (!ensureDependencies(installed)) return@launch
             if (destroyed) return@launch
             setupWebView(installed)
+            installed.workspaceSlug?.let { watchEdits(it) }
         }
     }
+
+    /**
+     * The agent edits a my-app while it may also be open here. The Preview reloads on every edit; this
+     * window has to as well, or the user goes on testing the old code and reports a fixed bug as still
+     * there. The revision counter is shared by every project, so only a change to this app's own files
+     * (path, size or time of any file) reloads it.
+     */
+    private fun watchEdits(slug: String) {
+        lifecycleScope.launch {
+            var stamp = withContext(Dispatchers.IO) { filesStamp(slug) }
+            DeftApp.instance.myApps.previewRevision.drop(1).collect {
+                val now = withContext(Dispatchers.IO) { filesStamp(slug) }
+                if (now != stamp && !destroyed) {
+                    stamp = now
+                    webView?.reload()
+                }
+            }
+        }
+    }
+
+    private fun filesStamp(slug: String): Long = runCatching {
+        val store = DeftApp.instance.myApps
+        listOf(store.projectDir(slug), store.mutationRoot(slug)).distinct()
+            .flatMap { dir -> dir.walkTopDown().filter { it.isFile }.toList() }
+            .fold(17L) { h, f -> h * 31 + f.path.hashCode() + f.length() * 7 + f.lastModified() * 13 }
+    }.getOrDefault(0L)
 
     /**
      * Missing libraries and newly declared network origins are confirmed
