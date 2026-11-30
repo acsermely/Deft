@@ -170,8 +170,10 @@ class AgentHarness(
             rounds++
             // W5: a tool switched off or applied since the last request shows up in this one.
             withContext(Dispatchers.IO) { tools.refreshCustomTools() }
-            AgentContext.pruneToolBodies(history)
-            if (proactiveCompact && rounds == 1) {
+            prune(cfg)
+            // Every round, not only the first: one long turn of fetches and verifies used to grow past the window
+            // and compact only after the provider refused it. Apply / Reject / answers skip only their first round.
+            if (proactiveCompact || rounds > 1) {
                 maybeCompact(cfg, key)
             }
             val projected = history.toList()
@@ -510,9 +512,18 @@ class AgentHarness(
         history += ChatMessage(role = "system", content = text)
     }
 
+    /**
+     * Stubs old tool output by the token budget. The provider's last prompt count described the history before the
+     * stubs, so it is lowered by what went; otherwise the compaction check would still see the old size.
+     */
+    private fun prune(cfg: AgentConfig) {
+        val cleared = AgentContext.pruneToolBodies(history, AgentContext.pruneKeepTokens(cfg))
+        if (cleared > 0) lastPromptTokens = lastPromptTokens?.let { (it - cleared).coerceAtLeast(0) }
+    }
+
     private suspend fun maybeCompact(cfg: AgentConfig, key: String) {
-        AgentContext.pruneToolBodies(history)
-        if (!AgentContext.overBudget(history, toolDefs, cfg, lastPromptTokens)) return
+        prune(cfg)
+        if (!AgentContext.shouldCompact(history, toolDefs, cfg, lastPromptTokens)) return
         compact(cfg, key)
     }
 

@@ -86,12 +86,13 @@ If a request truly needs special access (usage access, accessibility, notificati
 
 ## Tools
 
-- `skill.read` — bundled docs (`js-bridge` index, `js-bridge/<group>`, `runtime`, `deft-design`, `cdn`) and files in a skill folder (`deft-design/templates/<name>.html`, `deft-design/references/<name>.md`) or a truncated tool dump (`tool-out/<id>`, optional `offset`)
+- `skill.read` — bundled docs (`js-bridge` index, `js-bridge/<group>`, `runtime`, `deft-design`, `cdn`) and files in a skill folder (`deft-design/templates/<name>.html`, `deft-design/references/<name>.md`)
 - `canvas.list` / `canvas.read` / `canvas.write` / `canvas.edit` / `canvas.delete` / `canvas.grep` / `canvas.glob` / `canvas.verify` / `canvas.debug` / `canvas.debug.clear` / `canvas.reset` (Home tab only; home WebView wallpaper)
 - `apps.list` / `apps.create` (Home tab only; `purpose` app/widget/tools; `prompt` hands off to the new tab) / `apps.verify` (hidden WebView: console errors/warnings, failed HTML/JS/CSS/JSON; `steps` + `bridge` for behaviour tests) / `apps.preview` (app tab: `steps` + `ask` with the real bridge in the visible Preview) / `apps.debug` (last Preview ERROR/WARN console and those failed loads) / `apps.debug.clear`
 - `sessions.list` / `sessions.read` / `sessions.open` (optional `prompt` hands off) / `sessions.propose` (Home tab only)
 - `files.list` / `files.read` (optional `line` or `offset`) / `files.write` / `files.edit` / `files.delete` / `files.grep` / `files.glob`
 - `web.fetch` (public https, untrusted; off until the user allows web reading), `net.test` (an app's declared network origin, untrusted), `question`
+- `scratch/` (read-only, this session only): fetched pages (`scratch/fetch/<host>/<path>`), verify and test reports (`scratch/verify/`), apps.preview recordings (`scratch/preview/`), and any tool output cut for size (`scratch/tool-out/`). A large fetch or report comes back as a short receipt or summary with its path. Work like with source files: `files.grep` with `glob` set to the path, then `files.read` with `line` and `limit`. Never page through a whole file, and never fetch a URL again to re-read it: the saved copy is still there after older results are cleared from the conversation.
 - `config.list` / `config.read` / `config.write` / `config.reset`
 - `theme.list` / `theme.set`
 - `webapps.list` / `webapps.grants` / `webapps.uninstall` / `grants.set` (installed web apps)

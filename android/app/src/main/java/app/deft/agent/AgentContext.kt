@@ -10,13 +10,26 @@ import kotlin.math.max
 object AgentContext {
     const val CHARS_PER_TOKEN = 4
     const val KEEP_RECENT_TOKENS = 8_000
-    const val TOOL_MAX_BYTES = 32 * 1024
+    /** Largest tool result kept in the conversation; the rest is saved to scratch/tool-out (Codex caps near 10 KB). */
+    const val TOOL_MAX_BYTES = 16 * 1024
     const val TOOL_MAX_LINES = 2_000
     const val TOOL_SERIALIZE_MAX_CHARS = 2_000
     const val BUFFER_TOKENS = 4_000
     const val MIN_RESERVE_TOKENS = 8_192
     const val SUMMARY_MAX_TOKENS = 4_096
     const val PRUNE_PROTECT_USER_TURNS = 2
+
+    /**
+     * Tool output kept whole, newest first, as a share of the context window (opencode keeps ~40k tokens). Older
+     * results become one-line stubs, also inside a long turn, which the user-turn rule alone never reached.
+     */
+    const val PRUNE_KEEP_SHARE = 0.25
+
+    /** Prune only once this much can go, so the provider's prompt cache is not broken every round. */
+    const val PRUNE_MIN_TOKENS = 12_000
+
+    /** Compact when the next request would fill this share of the window (Claude Code ~83%, Codex ~90%). */
+    const val COMPACT_SHARE = 0.80
     /** Fixed prompt cost of one attached image, whatever its base64 length (about one 1568px JPEG tile). */
     const val IMAGE_TOKENS = 1_600
     /** Fixed prompt floor of one PDF; larger PDFs cost [PDF_TOKENS_PER_KIB] tokens per KiB of file. */
@@ -61,6 +74,20 @@ object AgentContext {
         }
         return estimateChars(chars) + attachments
     }
+
+    /** True when the next request would pass [COMPACT_SHARE] of the window, or leave no room for the reply. */
+    fun shouldCompact(
+        messages: List<ChatMessage>,
+        tools: List<ToolDef>,
+        cfg: AgentConfig,
+        lastPromptTokens: Int? = null,
+    ): Boolean {
+        val used = max(estimateRequest(messages, tools), lastPromptTokens ?: 0)
+        return used > cfg.contextWindow * COMPACT_SHARE || overBudget(messages, tools, cfg, lastPromptTokens)
+    }
+
+    /** How many tokens of tool output [pruneToolBodies] keeps whole for this window. */
+    fun pruneKeepTokens(cfg: AgentConfig): Int = (cfg.contextWindow * PRUNE_KEEP_SHARE).toInt().coerceAtLeast(8_000)
 
     fun overBudget(
         messages: List<ChatMessage>,
@@ -140,12 +167,14 @@ object AgentContext {
         append(shown.shownLines)
         append(" of ")
         append(shown.originalLines)
-        append(" lines. Full output: skill.read name=\"tool-out/")
+        append(" lines. Full output saved as scratch/tool-out/")
         append(id)
-        append("\" offset=")
-        append(shown.text.length)
-        append(". Prefer a narrower grep/glob/read when you can.]")
+        append(".txt: files.grep glob=\"scratch/tool-out/")
+        append(id)
+        append(".txt\" for what you need, or files.read it with line= and limit=. Do not page through it.]")
     }
+
+    private val SCRATCH_PATH = Regex("""scratch/(?:fetch|verify|tool-out)/[^\s"`)\]]+""")
 
     private val SKILL_NAME = Regex("\"name\"\\s*:\\s*\"([^\"]+)\"")
 
@@ -175,23 +204,53 @@ object AgentContext {
         }
     }
 
-    fun pruneToolBodies(messages: MutableList<ChatMessage>) {
-        val protectFrom = protectFromIndex(messages)
+    /**
+     * Turns old tool results into one-line stubs. Two rules, whichever clears more: results older than the last
+     * [PRUNE_PROTECT_USER_TURNS] user messages, and, newest first, results beyond [keepTokens] of tool output, which
+     * also reaches inside one long turn. The budget only applies once at least [PRUNE_MIN_TOKENS] would go, so stubs
+     * appear in batches rather than every round. Returns the estimated tokens cleared.
+     */
+    fun pruneToolBodies(messages: MutableList<ChatMessage>, keepTokens: Int = Int.MAX_VALUE): Int {
+        var protectFrom = protectFromIndex(messages)
+        if (keepTokens < Int.MAX_VALUE) {
+            var kept = 0
+            var cutAt = -1
+            var reclaim = 0
+            for (i in messages.lastIndex downTo 0) {
+                val m = messages[i]
+                if (m.role != "tool") continue
+                val body = m.content ?: continue
+                if (body.length <= STUB_KEEP || body.startsWith("[cleared]")) continue
+                val t = estimateChars(body.length)
+                if (cutAt < 0 && kept + t <= keepTokens) {
+                    kept += t
+                } else {
+                    if (cutAt < 0) cutAt = i + 1
+                    reclaim += t
+                }
+            }
+            if (cutAt >= 0 && reclaim >= PRUNE_MIN_TOKENS) protectFrom = maxOf(protectFrom, cutAt)
+        }
         val skills = skillReadsById(messages)
+        var cleared = 0
         for (i in 0 until protectFrom) {
             val m = messages[i]
             if (m.role != "tool") continue
             val body = m.content ?: continue
             if (body.length <= STUB_KEEP || body.startsWith("[cleared]")) continue
             val skill = m.tool_call_id?.let { skills[it] }
+            cleared += estimateChars(body.length)
             messages[i] = m.copy(
                 content = if (skill != null) {
                     "[cleared] skill.read $skill ${body.length}B: previously read and dropped from context; re-read only if needed"
                 } else {
-                    "[cleared] ${m.name ?: "tool"} ${body.length}B ok=${!body.startsWith("error:")}"
+                    // A result whose full text is in a scratch file keeps the path, so it can be grepped again.
+                    val saved = SCRATCH_PATH.find(body)?.value?.let { " saved at $it" }.orEmpty()
+                    "[cleared] ${m.name ?: "tool"} ${body.length}B ok=${!body.startsWith("error:")}$saved"
                 },
             )
         }
+        return cleared
     }
 
     /**

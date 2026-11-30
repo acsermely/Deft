@@ -53,6 +53,22 @@ object AgentWeb {
      * The model's view of a `{status, url, headers, body}` fetch result: the untrusted line, the
      * status and final URL, then the body. HTML becomes text; other binary types are not shown.
      */
+    /** The page as text (HTML stripped) with its status and final URL, uncut: web.fetch saves it to a scratch file. */
+    data class Page(val status: Int, val url: String, val text: String)
+
+    fun page(value: JsonObject): Page {
+        val status = (value["status"] as? JsonPrimitive)?.intOrNull ?: 0
+        val url = (value["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val headers = value["headers"] as? JsonObject
+        val type = (headers?.get("content-type") as? JsonPrimitive)?.contentOrNull.orEmpty().lowercase()
+        val raw = (value["body"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val text = when {
+            type.isEmpty() || textual(type) -> if (type.contains("html")) HtmlText.toText(raw) else raw
+            else -> "[${type.substringBefore(';')} response, ${raw.length} characters; not shown]"
+        }
+        return Page(status, url, text)
+    }
+
     fun render(host: String, value: JsonObject): String {
         val status = (value["status"] as? JsonPrimitive)?.intOrNull ?: 0
         val url = (value["url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
