@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.deft.DeftApp
 import app.deft.agent.AgentModelChoices
@@ -115,7 +116,8 @@ fun AgentModelLine(
         val percent = (contextTokens.toLong() * 100 / window).toInt().coerceIn(0, 100)
         Box {
             // Readable at a glance: muted until half full (when Compact appears), accent from there.
-            LineItem("$percent%", if (percent >= COMPACT_FROM_PERCENT) DeftTheme.colors.accent else muted, true) {
+            // No end padding: the number ends at the row's right edge, in line with the composer above it.
+            LineItem("$percent%", if (percent >= COMPACT_FROM_PERCENT) DeftTheme.colors.accent else muted, true, endPadding = 0.dp) {
                 contextMenu = true
             }
             LauncherMenu(expanded = contextMenu, onDismiss = { contextMenu = false }) {
@@ -162,7 +164,7 @@ internal fun LauncherMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Co
 }
 
 @Composable
-private fun LineItem(text: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
+private fun LineItem(text: String, color: Color, enabled: Boolean, endPadding: Dp = 4.dp, onClick: () -> Unit) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,
@@ -171,6 +173,6 @@ private fun LineItem(text: String, color: Color, enabled: Boolean, onClick: () -
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(start = 4.dp, end = endPadding, top = 4.dp, bottom = 4.dp),
     )
 }

@@ -37,7 +37,7 @@ data class SavedLine(
 )
 
 @Serializable
-data class SavedPending(val call: ToolCall, val kind: String, val preview: String)
+data class SavedPending(val call: ToolCall, val kind: String, val preview: String, val consentCaps: List<String> = emptyList())
 
 @Serializable
 data class SavedError(
@@ -188,11 +188,11 @@ class AgentSessionStore(private val root: File) {
             },
         )
 
-        fun toSaved(p: PendingTool) = SavedPending(p.call, p.kind.name, p.preview)
+        fun toSaved(p: PendingTool) = SavedPending(p.call, p.kind.name, p.preview, p.consentCaps)
 
         fun fromSaved(p: SavedPending): PendingTool? {
             val kind = runCatching { ToolKind.valueOf(p.kind) }.getOrNull() ?: return null
-            return PendingTool(p.call, kind, p.preview)
+            return PendingTool(p.call, kind, p.preview, p.consentCaps)
         }
 
         fun toSaved(e: AgentError) = SavedError(e.code, e.message, e.http, e.finishReason, e.contextBytes)

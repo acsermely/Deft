@@ -71,6 +71,8 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledIconButton
@@ -143,6 +145,7 @@ import app.deft.agent.AgentLine
 import app.deft.agent.AgentSession
 import app.deft.agent.AgentTabView
 import app.deft.agent.AgentTools
+import app.deft.agent.DeviceDataConsent
 import app.deft.agent.PendingTool
 import app.deft.agent.ToolKind
 import app.deft.workspace.AgentWorkspace
@@ -457,17 +460,34 @@ fun AgentPanel(
     val showingPreview = previewSlug != null && wantPreview
     val previewSlide = previewProgress.value
     val gpuPreview = previewSlug != null && (wantPreview || previewSlide > 0.02f)
+    // Whether the agent, not the user, opened the shown Preview.
+    var agentOpenedPreview by remember { mutableStateOf(false) }
     LaunchedEffect(selectedId, previewSlug) {
         wantPreview = false
+        agentOpenedPreview = false
         previewProgress.snapTo(0f)
     }
-    // apps.preview: the agent opens this tab's Preview like the Preview button does.
+    // apps.preview and apps.eval: the agent opens this tab's Preview like the Preview button does.
     val openRequest by PreviewLink.openRequest.collectAsState()
     LaunchedEffect(openRequest, previewSlug) {
         val slug = openRequest ?: return@LaunchedEffect
         if (slug == previewSlug) {
+            if (!wantPreview) agentOpenedPreview = true
             wantPreview = true
             PreviewLink.cancelOpen(slug)
+        }
+    }
+    // A Preview the agent opened stays while apps.preview / apps.eval calls follow one another (the page keeps its
+    // state between them) and slides back to the chat when the harness hands it back: another tool runs, or the agent
+    // answers or waits for the user. One the user opened stays.
+    // DEVICE-UNCHECKED (agent): with three apps.eval calls in one reply, and with apps.eval, files.read, apps.eval,
+    // the Preview opens once (or slides back and returns) and every call gets a result; it closes when the agent
+    // answers; a Preview opened by hand before the calls stays open after them.
+    val agentHeld by PreviewLink.agentHeld.collectAsState()
+    LaunchedEffect(agentHeld, agentOpenedPreview) {
+        if (agentOpenedPreview && previewSlug !in agentHeld) {
+            wantPreview = false
+            agentOpenedPreview = false
         }
     }
     DisposableEffect(previewSlug) {
@@ -553,7 +573,10 @@ fun AgentPanel(
                 if (showingPreview) {
                     PreviewHeader(
                         title = previewTitle,
-                        onBack = { wantPreview = false },
+                        onBack = {
+                            wantPreview = false
+                            agentOpenedPreview = false
+                        },
                         onOpen = { previewSlug?.let(onOpenApp) },
                         onClose = onClose,
                     )
@@ -742,6 +765,37 @@ fun AgentPanel(
                         onReject = onReject,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
+                } else if (pending.isNotEmpty() && pending.all { it.kind == ToolKind.CONSENT }) {
+                    // apps.preview / apps.eval / apps.debug on an app with personal data: a question, once per app and
+                    // session, not an Apply card. The harness keeps waiting calls to one app, so they all ask the same
+                    // thing and the first one's text stands for all.
+                    // DEVICE-UNCHECKED (agent): on a narrow phone and at the largest font size, both buttons show and
+                    // their labels wrap inside equal halves; a long question scrolls; Don't allow makes the agent use
+                    // the sandbox only, and Allow runs the call with no second question for the same app.
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(DeviceDataConsent.TITLE, style = MaterialTheme.typography.titleSmall)
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                            Text(
+                                pending.first().preview,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        // Equal halves of the row, no first: a wide Allow measured first left Don't allow no width on a
+                        // narrow phone or with a large font, so there was no visible way to say no. Saying no is as
+                        // prominent as saying yes, and each label may wrap inside its half.
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onReject, enabled = !busy, modifier = Modifier.weight(1f)) {
+                                Text(DeviceDataConsent.DENY, textAlign = TextAlign.Center)
+                            }
+                            Button(onClick = onApply, enabled = !busy, modifier = Modifier.weight(1f)) {
+                                Text(DeviceDataConsent.ALLOW, textAlign = TextAlign.Center)
+                            }
+                        }
+                    }
                 } else if (pending.isNotEmpty()) {
                     Column(
                         Modifier.weight(1f).fillMaxWidth(),

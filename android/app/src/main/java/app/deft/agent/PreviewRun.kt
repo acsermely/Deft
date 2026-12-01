@@ -28,6 +28,9 @@ import kotlin.coroutines.resume
  * the user does something.
  */
 internal object PreviewRun {
+    /** The tools that run in the visible Preview; the harness keeps it open while these follow one another. */
+    val TOOLS = setOf("apps.preview", "apps.eval")
+
     const val OPEN_WAIT_MS = 10_000L
     const val ASK_WAIT_MS = 180_000L
     private const val PASS_MS = 30_000L
@@ -109,6 +112,10 @@ internal object PreviewRun {
 
     /** The live, loaded Preview of [slug]; opens it when the panel shows this tab. Throws a message for the agent. */
     private suspend fun show(slug: String): PreviewLink.Live {
+        // Ask to open even when the page is live: the harness may have just handed the Preview back (another tool
+        // ran in between), and the page is still attached while it slides away. The request turns it around before
+        // the WebView goes; on an open Preview it changes nothing.
+        if (PreviewLink.panelSlug == slug) PreviewLink.requestOpen(slug)
         PreviewLink.live(slug)?.takeIf { it.ready }?.let { return it }
         if (PreviewLink.panelSlug != slug) {
             throw IllegalStateException(
@@ -116,7 +123,6 @@ internal object PreviewRun {
                     "Ask the user to open this app's tab in the agent panel, then call apps.preview again.",
             )
         }
-        PreviewLink.requestOpen(slug)
         val ready = try {
             withTimeoutOrNull(OPEN_WAIT_MS) {
                 var found: PreviewLink.Live? = null

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -48,6 +49,24 @@ object PreviewLink {
 
     /** A slug whose Preview the agent asked to open; the panel showing that tab opens it and clears the request. */
     val openRequest: StateFlow<String?> = _open.asStateFlow()
+
+    private val _held = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Slugs whose Preview the agent holds: from its first apps.preview / apps.eval call until another tool runs, or
+     * it answers or waits for the user. A state, not an event: a release followed at once by a new hold (one other
+     * tool between two Preview calls) may reach the panel as no change at all, and must not close the Preview.
+     */
+    val agentHeld: StateFlow<Set<String>> = _held.asStateFlow()
+
+    fun agentHolds(slug: String) {
+        _held.update { it + slug }
+    }
+
+    /** The agent is done with [slug]'s Preview for now: one it opened goes back to the chat. */
+    fun agentReleased(slug: String) {
+        _held.update { it - slug }
+    }
 
     private val _ask = MutableStateFlow<Ask?>(null)
     val ask: StateFlow<Ask?> = _ask.asStateFlow()

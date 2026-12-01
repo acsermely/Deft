@@ -3,6 +3,7 @@ package app.deft.agent
 import android.content.Context
 import app.deft.DeftApp
 import app.deft.config.AgentConfig
+import app.deft.ui.agent.PreviewLink
 import app.deft.workspace.AgentWorkspace
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -80,9 +81,10 @@ class AgentHarness(
         var handoff: String? = null
         for (item in pending) {
             onTool(toolHint(item.call, "applied"))
+            previewFocus(item.call.function.name)
             val outcome = runCatching {
                 withContext(Dispatchers.IO) {
-                    tools.onApplied(item.call.function.name)
+                    tools.onApplied(item.call.function.name, item.call.function.arguments, item.consentCaps)
                     tools.execute(item.call.function.name, item.call.function.arguments)
                 }
             }
@@ -97,7 +99,10 @@ class AgentHarness(
             appendToolResult(item.call, result)
         }
         noteSessions()
-        if (handoff != null) return handedOff(handoff, null)
+        if (handoff != null) {
+            releasePreview()
+            return handedOff(handoff, null)
+        }
         return loop(
             onText,
             onTool,
@@ -117,7 +122,7 @@ class AgentHarness(
     ): TurnResult {
         for (item in pending) {
             onTool(toolHint(item.call, "rejected"))
-            appendToolResult(item.call, "rejected by user")
+            appendToolResult(item.call, if (item.kind == ToolKind.CONSENT) DeviceDataConsent.DECLINED else "rejected by user")
         }
         return loop(onText, onTool, onReasoning, proactiveCompact = false)
     }
@@ -185,6 +190,28 @@ class AgentHarness(
         log.event("session_end")
     }
 
+    /**
+     * Whether the last call that ran was apps.preview or apps.eval, so the Preview it may have opened is still the
+     * agent's. Consecutive such calls keep it open, with the page and its state, even across model rounds; the next
+     * other call, or the end of the run (an answer, a wait for the user, an error), hands it back ([releasePreview]).
+     */
+    private var holdsPreview = false
+
+    /** Before a call runs: a Preview tool keeps the Preview, any other tool lets it go. */
+    private fun previewFocus(name: String) {
+        if (name !in PreviewRun.TOOLS) return releasePreview()
+        if (holdsPreview) return
+        holdsPreview = true
+        PreviewLink.agentHolds(workspaceId)
+    }
+
+    /** A Preview the agent opened slides back to the chat; one the user opened stays (the panel knows which). */
+    private fun releasePreview() {
+        if (!holdsPreview) return
+        holdsPreview = false
+        PreviewLink.agentReleased(workspaceId)
+    }
+
     private suspend fun loop(
         onText: suspend (String) -> Unit,
         onTool: suspend (String) -> Unit,
@@ -193,6 +220,20 @@ class AgentHarness(
         startToolsOk: Boolean = false,
         startWroteOk: Boolean = false,
         startTerminalOk: Boolean = false,
+    ): TurnResult = try {
+        runLoop(onText, onTool, onReasoning, proactiveCompact, startToolsOk, startWroteOk, startTerminalOk)
+    } finally {
+        releasePreview()
+    }
+
+    private suspend fun runLoop(
+        onText: suspend (String) -> Unit,
+        onTool: suspend (String) -> Unit,
+        onReasoning: suspend (String) -> Unit,
+        proactiveCompact: Boolean,
+        startToolsOk: Boolean,
+        startWroteOk: Boolean,
+        startTerminalOk: Boolean,
     ): TurnResult {
         val cfg = DeftApp.instance.configStore.config.value.agent
         val key = AgentKeyStore.get(context) ?: run {
@@ -391,13 +432,15 @@ class AgentHarness(
                 return TurnResult(text = assistant.content.orEmpty())
             }
             val questions = calls.filter { tools.kindOf(it.function.name) == ToolKind.QUESTION }
-            val auto = calls.filter {
-                tools.kindOf(it.function.name) != ToolKind.QUESTION && !tools.needsApproval(it.function.name, it.function.arguments)
-            }
-            val applyWrites = calls.filter { tools.needsApproval(it.function.name, it.function.arguments) }.filter { call ->
-                val blocked = tools.createGuard(call.function.name, call.function.arguments)
-                if (blocked != null) appendToolResult(call, "error: $blocked")
-                blocked == null
+            val (auto, applyWrites) = tools.sortingCalls {
+                val waits = calls.associateWith { tools.needsApproval(it.function.name, it.function.arguments) }
+                val now = calls.filter { tools.kindOf(it.function.name) != ToolKind.QUESTION && waits[it] != true }
+                val wait = calls.filter { waits[it] == true }.filter { call ->
+                    val blocked = tools.createGuard(call.function.name, call.function.arguments)
+                    if (blocked != null) appendToolResult(call, "error: $blocked")
+                    blocked == null
+                }
+                now to wait
             }
             var handoff: String? = null
             var stuck: String? = null
@@ -407,6 +450,7 @@ class AgentHarness(
                     continue
                 }
                 onTool(toolHint(call))
+                previewFocus(call.function.name)
                 val outcome = runCatching {
                     withContext(Dispatchers.IO) {
                         tools.execute(call.function.name, call.function.arguments)
@@ -447,19 +491,39 @@ class AgentHarness(
                 return TurnResult(text = listOfNotNull(assistant.content?.takeIf { it.isNotBlank() }, stop).joinToString("\n\n"))
             }
             if (applyWrites.isNotEmpty()) {
-                for (call in applyWrites) {
-                    onTool(toolHint(call, "needs Apply"))
+                val all = applyWrites.map { call ->
+                    val ask = tools.deviceDataAsk(call.function.name, call.function.arguments)
+                    if (ask.isNotEmpty()) {
+                        val question = tools.deviceDataQuestion(call.function.name, call.function.arguments, ask)
+                        PendingTool(call, ToolKind.CONSENT, question, ask.map { it.id })
+                    } else {
+                        val kind = tools.kindOf(call.function.name) ?: ToolKind.WRITE
+                        PendingTool(call, kind, tools.previewPending(call.function.name, call.function.arguments))
+                    }
+                }
+                // The data-sharing question is asked on its own: in an Apply card next to other calls, one Apply
+                // would also allow sharing personal data. One app at a time (apps.debug from Home can name several),
+                // since the card shows one question. The other calls are not run; the agent calls them again.
+                val consent = all.filter { it.kind == ToolKind.CONSENT }
+                val firstApp = consent.firstOrNull()?.let { tools.deviceDataSlug(it.call.function.name, it.call.function.arguments) }
+                val pending = if (consent.isEmpty()) {
+                    all
+                } else {
+                    consent.filter { tools.deviceDataSlug(it.call.function.name, it.call.function.arguments) == firstApp }
+                }
+                for (item in all - pending.toSet()) {
+                    onTool(toolHint(item.call, "not run"))
+                    appendToolResult(item.call, CONSENT_FIRST)
+                }
+                for (item in pending) {
+                    onTool(toolHint(item.call, if (item.kind == ToolKind.CONSENT) "asks to share device data" else "needs Apply"))
                     log.event(
                         "pending_write",
                         buildJsonObject {
-                            put("name", call.function.name)
-                            put("argBytes", call.function.arguments.length)
+                            put("name", item.call.function.name)
+                            put("argBytes", item.call.function.arguments.length)
                         },
                     )
-                }
-                val pending = applyWrites.map { call ->
-                    val kind = tools.kindOf(call.function.name) ?: ToolKind.WRITE
-                    PendingTool(call, kind, tools.previewPending(call.function.name, call.function.arguments))
                 }
                 return TurnResult(text = assistant.content, pending = pending)
             }
@@ -662,6 +726,8 @@ class AgentHarness(
         private const val MAX_TOOL_ROUNDS = 80
         private const val MAX_EMPTY_CONTINUES = 2
         private const val HANDOFF_SKIPPED = "skipped: work was handed off to another tab"
+        private const val CONSENT_FIRST = "not run: the user is being asked first whether to share this app's device data " +
+            "with the AI provider. Call this again after that answer."
         private const val STUCK_SKIPPED = "skipped: the turn was stopped because a tool kept returning the same result"
         private const val AFTER_WORK_NUDGE =
             "You returned no text after writes. If the user's request is not finished, call the next tools now. If it is finished, write one or two short sentences (minimum one). Do not return empty."

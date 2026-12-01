@@ -49,7 +49,11 @@ data class ToolFn(
     val parameters: JsonObject,
 )
 
-enum class ToolKind { READ, WRITE, QUESTION }
+/**
+ * A tool's kind. [CONSENT] is never a tool's own kind: it marks a pending call that waits for the user's
+ * permission to send device data to the AI provider ([DeviceDataConsent]), shown as a question, not an Apply card.
+ */
+enum class ToolKind { READ, WRITE, QUESTION, CONSENT }
 
 data class ToolSpec(
     val name: String,
@@ -68,6 +72,8 @@ data class PendingTool(
     val call: ToolCall,
     val kind: ToolKind,
     val preview: String,
+    /** For a [ToolKind.CONSENT] call: the capability ids its question named, which a yes allows and nothing more. */
+    val consentCaps: List<String> = emptyList(),
 )
 
 data class AgentLine(
