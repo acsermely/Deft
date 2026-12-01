@@ -1,9 +1,22 @@
 package app.deft.ui.agent
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,56 +75,60 @@ fun AgentModelLine(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val effortLabel = agent.effort.replaceFirstChar { it.uppercase() } + if (agent.fast) " · Fast" else ""
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f, fill = false)) {
-            LineItem(
-                AgentModelChoices.find(agent.model)?.label ?: agent.model.substringAfterLast('/'),
-                muted,
-                enabled,
-            ) { modelMenu = true }
-            LauncherMenu(expanded = modelMenu, onDismiss = { modelMenu = false }) {
-                AgentModelChoices.ALL.forEach { choice ->
-                    DropdownMenuItem(
-                        text = { Text(if (choice.free) "${choice.label} (free)" else choice.label) },
-                        trailingIcon = { if (agent.model == choice.id) Icon(Icons.Outlined.Check, contentDescription = "Selected") },
-                        onClick = {
-                            modelMenu = false
-                            save(agent.copy(model = choice.id))
-                        },
-                    )
+        // Model and effort in a row of their own that takes all the free width, so the percentage ends at the right
+        // edge. (With the model's weight(fill = false) beside a weighted Spacer in one row, the part of the model's
+        // share it did not use was left over after the percentage, as a gap at the right.)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f, fill = false)) {
+                LineItem(
+                    AgentModelChoices.find(agent.model)?.label ?: agent.model.substringAfterLast('/'),
+                    muted,
+                    enabled,
+                ) { modelMenu = true }
+                LineMenu(expanded = modelMenu, onDismiss = { modelMenu = false }) {
+                    AgentModelChoices.ALL.forEach { choice ->
+                        DropdownMenuItem(
+                            text = { Text(if (choice.free) "${choice.label} (free)" else choice.label) },
+                            trailingIcon = { if (agent.model == choice.id) Icon(Icons.Outlined.Check, contentDescription = "Selected") },
+                            onClick = {
+                                modelMenu = false
+                                save(agent.copy(model = choice.id))
+                            },
+                        )
+                    }
+                    if (AgentModelChoices.isFree(agent.model)) {
+                        Text(
+                            AgentModelChoices.FREE_TRAINING_NOTE,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = muted,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
                 }
-                if (AgentModelChoices.isFree(agent.model)) {
-                    Text(
-                        AgentModelChoices.FREE_TRAINING_NOTE,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            }
+            Text("·", style = MaterialTheme.typography.labelSmall, color = muted)
+            Box {
+                LineItem(effortLabel, muted, enabled) { effortMenu = true }
+                LineMenu(expanded = effortMenu, onDismiss = { effortMenu = false }) {
+                    AgentModelChoices.EFFORTS.forEach { level ->
+                        DropdownMenuItem(
+                            text = { Text(level.replaceFirstChar { it.uppercase() }) },
+                            trailingIcon = { if (agent.effort == level) Icon(Icons.Outlined.Check, contentDescription = "Selected") },
+                            onClick = {
+                                effortMenu = false
+                                save(agent.copy(effort = level))
+                            },
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text("Fast") },
+                        trailingIcon = { Switch(checked = agent.fast, onCheckedChange = { save(agent.copy(fast = it)) }) },
+                        onClick = { save(agent.copy(fast = !agent.fast)) },
                     )
                 }
             }
         }
-        Text("·", style = MaterialTheme.typography.labelSmall, color = muted)
-        Box {
-            LineItem(effortLabel, muted, enabled) { effortMenu = true }
-            LauncherMenu(expanded = effortMenu, onDismiss = { effortMenu = false }) {
-                AgentModelChoices.EFFORTS.forEach { level ->
-                    DropdownMenuItem(
-                        text = { Text(level.replaceFirstChar { it.uppercase() }) },
-                        trailingIcon = { if (agent.effort == level) Icon(Icons.Outlined.Check, contentDescription = "Selected") },
-                        onClick = {
-                            effortMenu = false
-                            save(agent.copy(effort = level))
-                        },
-                    )
-                }
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text("Fast") },
-                    trailingIcon = { Switch(checked = agent.fast, onCheckedChange = { save(agent.copy(fast = it)) }) },
-                    onClick = { save(agent.copy(fast = !agent.fast)) },
-                )
-            }
-        }
-        Spacer(Modifier.weight(1f))
         val window = agent.contextWindow.coerceAtLeast(1)
         val percent = (contextTokens.toLong() * 100 / window).toInt().coerceIn(0, 100)
         Box {
@@ -120,7 +137,7 @@ fun AgentModelLine(
             LineItem("$percent%", if (percent >= COMPACT_FROM_PERCENT) DeftTheme.colors.accent else muted, true, endPadding = 0.dp) {
                 contextMenu = true
             }
-            LauncherMenu(expanded = contextMenu, onDismiss = { contextMenu = false }) {
+            LineMenu(expanded = contextMenu, onDismiss = { contextMenu = false }, alignEnd = true) {
                 Text(
                     "Context",
                     style = MaterialTheme.typography.labelLarge,
@@ -161,6 +178,45 @@ internal fun LauncherMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Co
         tonalElevation = 0.dp,
         shape = RoundedCornerShape(12.dp),
     ) { content() }
+}
+
+/**
+ * [LauncherMenu]'s look, opening just above the tapped item on the model line. A DropdownMenu keeps 48dp from the
+ * window's bottom edge, and this line sits closer than that, so it never opened above its anchor: it was pinned 48dp
+ * above the window bottom instead, with a gap between it and the item. Above the item, or below it when there is no
+ * room above; [alignEnd] lines its right edge up with the item's (the percentage at the right of the line).
+ */
+@Composable
+private fun LineMenu(expanded: Boolean, onDismiss: () -> Unit, alignEnd: Boolean = false, content: @Composable () -> Unit) {
+    if (!expanded) return
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val position = remember(gap, alignEnd) { AboveAnchor(gap, alignEnd) }
+    Popup(popupPositionProvider = position, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.background,
+            shadowElevation = 3.dp,
+        ) {
+            // As DropdownMenu lays out its items: as wide as the widest, scrolling when taller than the window.
+            Column(Modifier.width(IntrinsicSize.Max).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+private class AboveAnchor(private val gap: Int, private val alignEnd: Boolean) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val left = if (alignEnd) anchorBounds.right - popupContentSize.width else anchorBounds.left
+        val x = left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        val above = anchorBounds.top - gap - popupContentSize.height
+        return IntOffset(x, if (above >= 0) above else anchorBounds.bottom + gap)
+    }
 }
 
 @Composable
