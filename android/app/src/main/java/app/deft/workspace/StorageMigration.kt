@@ -1,9 +1,7 @@
 package app.deft.workspace
 
 import android.content.Context
-import android.net.Uri
 import android.os.Environment
-import androidx.documentfile.provider.DocumentFile
 import app.deft.catalog.Capability
 import app.deft.registry.WebAppManifest
 import kotlinx.serialization.json.Json
@@ -11,15 +9,14 @@ import java.io.File
 
 object StorageMigration {
     const val PREF = "fl_storage"
-    const val PREF_NEEDS_PICKER = "needs_documents_picker"
     const val PREF_NOTICE = "removed_url_apps_notice"
     private const val MARKER = "deft/.migrated-v1"
+    private const val REPAIR_MARKER = "deft/.migrated-v2"
 
     data class Report(
         val copied: List<String>,
         val skipped: List<String>,
         val canvasMoved: Boolean,
-        val needsPicker: Boolean,
     ) {
         fun text(): String = buildString {
             appendLine("Deft storage migration")
@@ -29,9 +26,6 @@ object StorageMigration {
             if (canvasMoved) appendLine("Moved home canvas to deft/canvas/home.")
             copied.forEach { appendLine("copied $it") }
             skipped.forEach { appendLine("skipped $it") }
-            if (needsPicker) {
-                appendLine("Documents/myapps was not readable. Pick the folder to import remaining apps.")
-            }
         }
     }
 
@@ -45,20 +39,10 @@ object StorageMigration {
 
     fun bundledRoot(context: Context): File = File(context.filesDir, "deft/bundled").canonicalFile
 
-    fun needsPicker(context: Context): Boolean =
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(PREF_NEEDS_PICKER, false)
-
     fun markUrlAppsNoticeSeen(context: Context) {
         context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(PREF_NOTICE, true)
-            .apply()
-    }
-
-    fun setNeedsPicker(context: Context, value: Boolean) {
-        context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(PREF_NEEDS_PICKER, value)
             .apply()
     }
 
@@ -72,19 +56,14 @@ object StorageMigration {
         rewriteLegacyManifests(localRoot(context))
 
         if (marker.isFile) {
-            return Report(copied, skipped, canvasMoved, needsPicker(context))
+            repairEmptyCopies(context)
+            return Report(copied, skipped, canvasMoved)
         }
 
-        val docs = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-            "myapps",
-        )
-        var needsPicker = false
+        val docs = sharedRoot()
         if (docs.isDirectory) {
             val children = docs.listFiles()
-            if (children == null) {
-                needsPicker = true
-            } else {
+            if (children != null) {
                 for (folder in children) {
                     if (!folder.isDirectory) continue
                     val slug = runCatching { MyAppsStore.requireSlug(folder.name) }.getOrNull()
@@ -92,29 +71,98 @@ object StorageMigration {
                         skipped += "${folder.name}: slug must be 1-40 chars [a-z0-9-]"
                         continue
                     }
-                    val result = copyProject(folder, File(localRoot(context), slug))
+                    val dest = File(localRoot(context), slug)
+                    val result = copyProject(folder, dest)
                     copied += result.copied
                     skipped += result.skipped
+                    // Scoped storage lists the folders under Documents/ but hides files this app did not create
+                    // (an earlier install, a file manager, adb push). Such a folder copies nothing: leave no empty
+                    // project behind. The agent harness lists it from Documents/myapps and copies it when picked.
+                    if (result.copied.isEmpty() && result.skipped.isEmpty()) removeIfEmpty(dest)
                 }
             }
         }
-        setNeedsPicker(context, needsPicker)
         rewriteLegacyManifests(localRoot(context))
-        val report = Report(copied, skipped, canvasMoved, needsPicker)
+        val report = Report(copied, skipped, canvasMoved)
         writeReport(context, report)
         marker.parentFile?.mkdirs()
         marker.writeText("v1\n")
+        File(context.filesDir, REPAIR_MARKER).writeText("v2\n")
         return report
     }
 
-    /** Where Export folder copies an app for a computer, outside Documents/myapps. */
+    /** Installs migrated before the check above got one empty folder per hidden Documents/myapps project. Once. */
+    private fun repairEmptyCopies(context: Context) {
+        val repaired = File(context.filesDir, REPAIR_MARKER)
+        if (repaired.isFile) return
+        localRoot(context).listFiles()?.forEach { if (it.isDirectory) removeIfEmpty(it) }
+        repaired.writeText("v2\n")
+    }
+
+    /** Where workspaces lived before private storage, and where people still drop app folders. */
+    fun sharedRoot(): File = File(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+        "myapps",
+    )
+
+    /**
+     * Where Export folder copies an app for a computer. Kept out of [sharedRoot] so the folders written
+     * here never show up in the agent panel's list of apps to import.
+     */
     fun exportRoot(): File = File(
         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
         "deft-export",
     )
 
-    /** Whether Deft has All files access, which Export folder needs to write to shared storage. */
+    /**
+     * Whether the files in [sharedRoot] can be read. Folder names are visible without it, but files another install
+     * or app created are hidden until the user turns on All files access.
+     */
     fun canReadShared(): Boolean = Environment.isExternalStorageManager()
+
+    /** A folder in [sharedRoot] with no workspace of the same name yet. */
+    data class SharedApp(val slug: String, val name: String)
+
+    fun listShared(context: Context): List<SharedApp> {
+        val local = localRoot(context)
+        return sharedRoot().listFiles().orEmpty()
+            .filter { it.isDirectory }
+            .mapNotNull { folder ->
+                val slug = runCatching { MyAppsStore.requireSlug(folder.name) }.getOrNull() ?: return@mapNotNull null
+                if (File(File(local, slug), "manifest.json").isFile) return@mapNotNull null
+                val manifest = File(folder, "manifest.json")
+                // An empty folder can't become an app; one whose files are hidden may still hold one.
+                if (canReadShared() && !manifest.isFile) return@mapNotNull null
+                val name = runCatching { org.json.JSONObject(manifest.readText()).optString("name") }
+                    .getOrNull()?.takeIf { it.isNotBlank() } ?: slug
+                SharedApp(slug, name)
+            }
+            .sortedBy { it.slug }
+    }
+
+    /** Copies Documents/myapps/<slug> into private storage. The original stays. Returns the slug. */
+    fun importShared(context: Context, slug: String): String {
+        val clean = MyAppsStore.requireSlug(slug)
+        val src = File(sharedRoot(), clean)
+        if (!File(src, "manifest.json").isFile) {
+            throw IllegalStateException(
+                if (canReadShared()) "Documents/myapps/$clean has no manifest.json" else "Turn on All files access for Deft",
+            )
+        }
+        val dest = File(localRoot(context), clean)
+        val result = copyProject(src, dest)
+        rewriteLegacyManifests(localRoot(context))
+        if (!File(dest, "manifest.json").isFile) {
+            removeIfEmpty(dest)
+            throw IllegalStateException(result.skipped.firstOrNull() ?: "could not copy $clean")
+        }
+        return clean
+    }
+
+    /** Deletes [dir] if no file exists anywhere under it. */
+    private fun removeIfEmpty(dir: File) {
+        if (dir.walkTopDown().none { it.isFile }) dir.deleteRecursively()
+    }
 
     fun rewriteLegacyManifests(root: File) {
         if (!root.isDirectory) return
@@ -161,38 +209,6 @@ object StorageMigration {
         }
     }
 
-    fun importFromTree(context: Context, treeUri: Uri): Report {
-        val tree = DocumentFile.fromTreeUri(context, treeUri)
-            ?: throw IllegalArgumentException("could not open folder")
-        val copied = mutableListOf<String>()
-        val skipped = mutableListOf<String>()
-        val dirs = if (tree.name.equals("myapps", ignoreCase = true) ||
-            tree.listFiles().any { it.isDirectory && DocumentFile.fromSingleUri(context, it.uri)?.findFile("manifest.json") != null }
-        ) {
-            tree.listFiles().filter { it.isDirectory }
-        } else {
-            listOf(tree)
-        }
-        for (folder in dirs) {
-            if (!folder.isDirectory) continue
-            val name = folder.name ?: continue
-            // The display name comes from the document provider, so it is untrusted input.
-            val slug = runCatching { MyAppsStore.requireSlug(name) }.getOrNull()
-            if (slug == null) {
-                skipped += "$name: slug must be 1-40 chars [a-z0-9-]"
-                continue
-            }
-            val dest = File(localRoot(context), slug)
-            val result = copyDocumentProject(context, folder, dest)
-            copied += result.copied
-            skipped += result.skipped
-        }
-        setNeedsPicker(context, false)
-        val report = Report(copied, skipped, canvasMoved = false, needsPicker = false)
-        writeReport(context, report)
-        return report
-    }
-
     private fun migrateOldCanvas(context: Context): Boolean {
         val old = File(context.filesDir, "home-canvas")
         val dest = canvasRoot(context)
@@ -229,43 +245,6 @@ object StorageMigration {
                 copied += "${dest.name}/${parsed.getOrThrow().normalized}"
             }.onFailure { skipped += "${src.name}/$rel: ${it.message}" }
         }
-        return CopyResult(copied, skipped)
-    }
-
-    private fun copyDocumentProject(context: Context, src: DocumentFile, dest: File): CopyResult {
-        val copied = mutableListOf<String>()
-        val skipped = mutableListOf<String>()
-        dest.mkdirs()
-        fun walk(dir: DocumentFile, prefix: String) {
-            for (child in dir.listFiles()) {
-                val name = child.name ?: continue
-                val rel = if (prefix.isEmpty()) name else "$prefix/$name"
-                if (child.isDirectory) {
-                    walk(child, rel)
-                    continue
-                }
-                val parsed = runCatching { DeftPaths.parse(rel.lowercase()) }
-                if (parsed.isFailure) {
-                    skipped += "${dest.name}/$rel: ${parsed.exceptionOrNull()?.message}"
-                    continue
-                }
-                val target = File(dest, parsed.getOrThrow().normalized)
-                if (target.exists()) {
-                    skipped += "${dest.name}/$rel: already present"
-                    continue
-                }
-                runCatching {
-                    context.contentResolver.openInputStream(child.uri)?.use { input ->
-                        val bytes = input.readBytes()
-                        DeftPaths.requireContentSize(parsed.getOrThrow(), bytes.size.toLong())
-                        target.parentFile?.mkdirs()
-                        target.writeBytes(bytes)
-                    } ?: error("could not read $rel")
-                    copied += "${dest.name}/${parsed.getOrThrow().normalized}"
-                }.onFailure { skipped += "${dest.name}/$rel: ${it.message}" }
-            }
-        }
-        walk(src, "")
         return CopyResult(copied, skipped)
     }
 

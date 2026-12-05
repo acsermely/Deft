@@ -115,7 +115,7 @@ It prints `file:line:column severity rule message` and exits with an error if an
 ## Getting it onto the phone
 
 - **Ask the agent.** It writes the app on the phone and checks it as it goes.
-- **Edit on your computer.** `bun scripts/deft-link.ts pull <id> <folder>` copies an app from the phone (debug build only), and `push <id> <folder>` copies it back. On the phone, the dashboard's **Export folder** copies an app to `Documents/deft-export/<slug>` (this needs Android's All files access, which the button turns on for you) so you can copy it to a computer.
+- **Edit on your computer.** `bun scripts/deft-link.ts pull <id> <folder>` copies an app from the phone (debug build only), and `push <id> <folder>` copies it back. On the phone, the dashboard's **Export folder** copies an app to `Documents/deft-export/<slug>` (this needs Android's All files access, which the button turns on for you) so you can copy it to a computer. To bring a folder back onto the phone, put it in `Documents/myapps` and pick it from the agent panel's **+**.
 - **Share it as a site.** `bun scripts/deft.ts site <folder> <out>` builds a folder you can host on any static host. Add `--key <keyfile>` to sign it. Make a key once with `bun scripts/deft.ts keygen <keyfile>`, and keep it: signed updates must come from the same key. `bun scripts/deft.ts verify <folder or https URL>` checks a site.
 - **Add it to the launcher itself.** Folders in `samples/` are built into the APK as read-only sample apps.
 

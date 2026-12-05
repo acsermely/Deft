@@ -2,6 +2,7 @@ package app.deft.ui.agent
 
 import android.Manifest
 import android.os.Build
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
@@ -151,7 +152,10 @@ import app.deft.agent.ToolKind
 import app.deft.workspace.AgentWorkspace
 import app.deft.workspace.ProjectInfo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import app.deft.workspace.StorageMigration
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -265,6 +269,32 @@ fun HomeAgentOverlay(
     LaunchedEffect(tabs, agentBusy) {
         projects = myApps.listProjects()
     }
+    // Folders in Documents/myapps without a workspace yet: listed with the rest, copied in when picked.
+    var shared by remember { mutableStateOf(emptyList<StorageMigration.SharedApp>()) }
+    LaunchedEffect(projects) {
+        shared = withContext(Dispatchers.IO) { runCatching { StorageMigration.listShared(context) }.getOrDefault(emptyList()) }
+    }
+    fun openShared(slug: String) {
+        val tabId = selectedId
+        imageScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    StorageMigration.importShared(context, slug).also {
+                        runCatching { DeftApp.instance.repository.ensureWorkspaceApp(it) }
+                    }
+                }
+            }
+            projects = myApps.listProjects()
+            result.onSuccess { runCatching { AgentSession.bind(tabId, it) } }
+                .onFailure { Toast.makeText(context, it.message ?: "Could not open $slug", Toast.LENGTH_LONG).show() }
+        }
+    }
+    var pendingShared by remember { mutableStateOf<String?>(null) }
+    val allFilesAccess = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val slug = pendingShared
+        pendingShared = null
+        if (slug != null && StorageMigration.canReadShared()) openShared(slug)
+    }
     val selectedEmpty = selected?.empty == true
     val recents = remember(projects, tabs) {
         val bySlug = projects.associateBy { it.slug }
@@ -354,6 +384,32 @@ fun HomeAgentOverlay(
         onPickWorkspace = { slug ->
             runCatching { AgentSession.bind(selectedId, slug) }
         },
+        onCreateWorkspace = { raw ->
+            // The user's own action, so no Apply step: the same files apps.create writes, registered without grants.
+            val tabId = selectedId
+            runCatching {
+                val created = myApps.create(raw)
+                imageScope.launch {
+                    withContext(Dispatchers.IO) { runCatching { DeftApp.instance.repository.ensureWorkspaceApp(created.slug) } }
+                    projects = myApps.listProjects()
+                    runCatching { AgentSession.bind(tabId, created.slug) }
+                }
+            }.exceptionOrNull()?.message
+        },
+        shared = shared,
+        onPickShared = { slug ->
+            if (StorageMigration.canReadShared()) openShared(slug)
+            else {
+                // Android hides the files of folders this install did not create; only All files access shows them.
+                pendingShared = slug
+                allFilesAccess.launch(
+                    Intent(
+                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:${context.packageName}"),
+                    ),
+                )
+            }
+        },
         session = selected,
         onPickSession = { AgentSession.selectSession(it) },
         onNewChat = { AgentSession.newChat() },
@@ -412,6 +468,9 @@ fun AgentPanel(
     recents: List<ProjectInfo> = emptyList(),
     allProjects: List<ProjectInfo> = emptyList(),
     onPickWorkspace: (String) -> Unit = {},
+    onCreateWorkspace: (String) -> String? = { null },
+    shared: List<StorageMigration.SharedApp> = emptyList(),
+    onPickShared: (String) -> Unit = {},
     session: AgentTabView? = null,
     onPickSession: (String) -> Unit = {},
     onNewChat: () -> Unit = {},
@@ -640,6 +699,9 @@ fun AgentPanel(
                     recents = recents,
                     all = allProjects,
                     onPick = onPickWorkspace,
+                    onCreate = onCreateWorkspace,
+                    shared = shared,
+                    onPickShared = onPickShared,
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
                 )
             } else {
@@ -1238,30 +1300,71 @@ private fun WorkspaceWelcome(
     recents: List<ProjectInfo>,
     all: List<ProjectInfo>,
     onPick: (String) -> Unit,
+    onCreate: (String) -> String?,
+    shared: List<StorageMigration.SharedApp>,
+    onPickShared: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showAll by remember { mutableStateOf(recents.isEmpty()) }
+    // Open by default when there is no Recent list or when phone-storage folders wait to be picked up.
+    var showAll by remember(shared.isNotEmpty()) { mutableStateOf(recents.isEmpty() || shared.isNotEmpty()) }
     val rest = all.filter { project -> recents.none { it.slug == project.slug } }
+    // Phone-storage folders sit in the same list; their path says where they come from.
+    val restRows = (rest.map { ProjectInfo(it.slug, it.name, it.dir) to false } +
+        shared.map { ProjectInfo(it.slug, it.name, StorageMigration.sharedRoot()) to true })
+        .sortedBy { it.first.name.lowercase() }
+    var naming by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf<String?>(null) }
+    fun submitName() {
+        nameError = onCreate(name)
+        if (nameError == null) {
+            naming = false
+            name = ""
+        }
+    }
     Column(
         modifier
             .padding(horizontal = 12.dp)
             .verticalScroll(rememberScrollState()),
     ) {
         Text("Open a workspace", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(onClick = { naming = !naming; nameError = null }) { Text("New workspace") }
+        if (naming) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    name = it.lowercase().replace(' ', '-')
+                    nameError = null
+                },
+                label = { Text("Folder name") },
+                supportingText = { Text(nameError ?: "Lowercase letters, digits and dashes") },
+                isError = nameError != null,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submitName() }),
+                trailingIcon = {
+                    TextButton(onClick = { submitName() }, enabled = name.isNotBlank()) { Text("Create") }
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(focus),
+            )
+        }
+        Spacer(Modifier.height(24.dp))
         if (recents.isNotEmpty()) {
             WorkspacePickerHeading("Recent")
             recents.forEach { project ->
                 WorkspacePickRow(project, onPick)
             }
         }
-        if (all.isEmpty()) {
+        if (restRows.isEmpty() && recents.isEmpty()) {
             Text(
-                "No my-apps yet. Create one from Home.",
+                "No workspaces yet. Create one, or ask the Home agent for an app.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        } else if (rest.isNotEmpty()) {
+        } else if (restRows.isNotEmpty()) {
             WorkspacePickerHeading(
                 text = "All workspaces",
                 expanded = showAll,
@@ -1269,8 +1372,9 @@ private fun WorkspaceWelcome(
                 modifier = Modifier.padding(top = if (recents.isNotEmpty()) 12.dp else 0.dp),
             )
             if (showAll) {
-                rest.forEach { project ->
-                    WorkspacePickRow(project, onPick)
+                restRows.forEach { (project, onPhone) ->
+                    if (onPhone) WorkspacePickRow(project, onPickShared, path = "Documents/myapps/${project.slug}")
+                    else WorkspacePickRow(project, onPick)
                 }
             }
         }
@@ -1311,7 +1415,7 @@ private fun WorkspacePickerHeading(
 }
 
 @Composable
-private fun WorkspacePickRow(project: ProjectInfo, onPick: (String) -> Unit) {
+private fun WorkspacePickRow(project: ProjectInfo, onPick: (String) -> Unit, path: String = "/${project.slug}") {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1328,7 +1432,7 @@ private fun WorkspacePickRow(project: ProjectInfo, onPick: (String) -> Unit) {
             modifier = Modifier.weight(1f),
         )
         Text(
-            "/${project.slug}",
+            path,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

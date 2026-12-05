@@ -87,22 +87,7 @@ class HomeActivity : ComponentActivity() {
     private var allowIme = false
     private var gestureGate = 0
     private var reopenAgent = false
-    private val migratePickerNeeded = MutableStateFlow(false)
     private val urlAppsNotice = MutableStateFlow(false)
-    private val migratePicker = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        if (uri != null) {
-            contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            )
-            runCatching { StorageMigration.importFromTree(this, uri) }
-        } else {
-            StorageMigration.setNeedsPicker(this, false)
-        }
-        migratePickerNeeded.value = StorageMigration.needsPicker(this)
-    }
 
     override fun onStart() {
         super.onStart()
@@ -175,7 +160,6 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reopenAgent = savedInstanceState?.getBoolean(STATE_REOPEN_AGENT, false) ?: false
-        migratePickerNeeded.value = StorageMigration.needsPicker(this)
         val storagePrefs = getSharedPreferences(StorageMigration.PREF, MODE_PRIVATE)
         urlAppsNotice.value = !storagePrefs.getBoolean(StorageMigration.PREF_NOTICE, false)
         consumeAgentIntent(intent)
@@ -206,7 +190,6 @@ class HomeActivity : ComponentActivity() {
                 val keyChanges by AgentKeyStore.changes.collectAsState()
                 LaunchedEffect(keyChanges) { hasApiKey = AgentKeyStore.get(this@HomeActivity) != null }
                 val wantAgent by openAgent.collectAsState()
-                val askMigrate by migratePickerNeeded.collectAsState()
                 val askUrlNotice by urlAppsNotice.collectAsState()
                 val scope = rememberCoroutineScope()
                 val agentReveal = remember { Animatable(0f) }
@@ -686,31 +669,6 @@ class HomeActivity : ComponentActivity() {
                                     urlAppsNotice.value = false
                                 },
                             ) { Text("OK") }
-                        },
-                    )
-                }
-                if (askMigrate) {
-                    AlertDialog(
-                        onDismissRequest = {
-                            StorageMigration.setNeedsPicker(this@HomeActivity, false)
-                            migratePickerNeeded.value = false
-                        },
-                        title = { Text("Import my apps") },
-                        text = {
-                            Text(
-                                "Local apps now live in private storage. Pick your old Documents/myapps folder to copy remaining apps. Originals stay in place.",
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = { migratePicker.launch(null) }) { Text("Pick folder") }
-                        },
-                        dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    StorageMigration.setNeedsPicker(this@HomeActivity, false)
-                                    migratePickerNeeded.value = false
-                                },
-                            ) { Text("Not now") }
                         },
                     )
                 }

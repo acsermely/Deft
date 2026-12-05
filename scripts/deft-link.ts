@@ -9,7 +9,7 @@
  * installs are not reachable this way.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const android = join(import.meta.dir, "..", "android");
@@ -32,7 +32,9 @@ const remote = `files/deft/local/${slug}`;
 if (cmd === "pull") {
   const result = spawnSync(adb, ["exec-out", "run-as", pkg, "tar", "-C", remote, "-c", "."], { stdio: ["ignore", "pipe", "inherit"] });
   if (result.status !== 0) process.exit(result.status ?? 1);
-  const unpack = spawnSync("tar", ["-C", dest, "-x"], { input: result.stdout });
+  // tar -C needs the folder to exist; its errors go to the terminal instead of failing silently.
+  mkdirSync(dest, { recursive: true });
+  const unpack = spawnSync("tar", ["-C", dest, "-x"], { input: result.stdout, stdio: ["pipe", "inherit", "inherit"] });
   process.exit(unpack.status ?? 1);
 }
 if (cmd === "push") {
