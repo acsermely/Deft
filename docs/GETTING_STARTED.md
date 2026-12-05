@@ -62,7 +62,7 @@ Make it the Home app: tap **Set as home app** when Deft opens, press **Home** an
 
 ## 5. Open a sample
 
-Samples ship inside the APK as bundled, read-only apps (`samples/` is copied to `assets/deft-apps/` at build). There is no store and no install by URL.
+Samples ship inside the APK as bundled, read-only apps (`samples/` is copied to `assets/deft-apps/` at build). There is no store; other apps are installed from a link to a hosted site (see [writing-apps.md](writing-apps.md#sharing-with-a-link)).
 
 1. Open the **Apps** view; bundled samples are listed under **Web apps**.
 2. Open one and read the consent list. Bridge items (contacts, files, calendar…) are launcher powers, not normal browser APIs. Tap **Allow** and accept the Android dialogs:

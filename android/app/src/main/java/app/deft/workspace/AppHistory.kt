@@ -4,10 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.OutputStream
 import java.security.MessageDigest
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 
 /**
  * Content-addressed history for one app folder.
@@ -29,10 +26,6 @@ object AppHistory {
     }
 
     fun undo(context: Context, root: File): String = store(context).undo(root)
-
-    fun export(context: Context, root: File, out: OutputStream) {
-        store(context).export(root, out)
-    }
 
     private fun store(context: Context) = Store(File(context.filesDir, "deft/history"))
 
@@ -78,26 +71,6 @@ object AppHistory {
             }
             write(root, sessions)
             return "restored ${session.paths.size} file(s) from ${session.sessionId}"
-        }
-
-        fun export(root: File, out: OutputStream) {
-            ZipOutputStream(out).use { zip ->
-                if (root.isDirectory) {
-                    root.walkTopDown().forEach { file ->
-                        if (!file.isFile) return@forEach
-                        val rel = file.relativeTo(root).path.replace('\\', '/')
-                        val parsed = runCatching { DeftPaths.parse(rel) }.getOrNull() ?: return@forEach
-                        zip.putNextEntry(ZipEntry(parsed.normalized))
-                        file.inputStream().use { it.copyTo(zip) }
-                        zip.closeEntry()
-                    }
-                }
-                zip.putNextEntry(ZipEntry("history.json"))
-                zip.write(JSONArray().apply {
-                    read(root).forEach { put(it.toJson()) }
-                }.toString().toByteArray())
-                zip.closeEntry()
-            }
         }
 
         private fun storeBlob(file: File): String {

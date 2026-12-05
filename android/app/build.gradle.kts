@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -22,8 +24,28 @@ android {
         resValue("string", "fl_sync_authority", "app.deft.sync")
     }
 
+    // Release signing reads git-ignored android/local.properties (or env vars of the same name in
+    // capitals, dots as underscores). Without them the release APK is built unsigned, as before.
+    val localProps = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+    }
+    fun signingProp(name: String): String? =
+        localProps.getProperty(name) ?: System.getenv(name.uppercase().replace('.', '_'))
+    val releaseStore = signingProp("deft.release.storeFile")
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = signingProp("deft.release.storePassword")
+                keyAlias = signingProp("deft.release.keyAlias") ?: "deft"
+                keyPassword = signingProp("deft.release.keyPassword") ?: signingProp("deft.release.storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
             // R8 drops unused code (most of material-icons-extended) and unused resources.
             isMinifyEnabled = true
             isShrinkResources = true

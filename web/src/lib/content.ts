@@ -12,7 +12,7 @@ export const site = {
 export const steps = [
 	{ title: 'Say it.', body: 'Tell the agent what you want: a notes app, a quieter clock, a new home screen.' },
 	{ title: 'Shape it.', body: 'It writes ordinary HTML and runs it in a live preview. Keep talking until it feels right.' },
-	{ title: 'Keep it.', body: 'Your apps live on your phone as plain files. Export them as signed zips, take them anywhere.' }
+	{ title: 'Keep it.', body: 'Your apps live on your phone as plain files. Publish them as plain sites, take them anywhere.' }
 ];
 
 export const capabilities = [
@@ -46,3 +46,13 @@ export const samples = [
 export function sampleUrl(id: string): string {
 	return `https://${id}.${site.samplesHost}/`;
 }
+
+export const tryApps = [
+	{
+		id: 'localchat',
+		name: 'localchat',
+		line: 'Chat with nearby phones over Bluetooth, no internet needed.',
+		asks: ['Bluetooth (scan and advertise)', 'Run in the background', 'Notifications'],
+		installHref: 'https://deft.fyi/i#src=https%3A%2F%2Fdeft.fyi%2Fapps%2Flocalchat%2F'
+	}
+];

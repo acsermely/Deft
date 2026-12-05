@@ -34,11 +34,6 @@ object DepStore {
     /** Result of a confirmed download: the URL and the hash its bytes have. */
     data class Fetched(val url: String, val integrity: String)
 
-    /** Path of a dependency inside a .deftpkg: `deps/<algo>-<hex>`. */
-    fun packagePath(integrity: String): String = "deps/" + storeName(integrity)
-
-    fun isPackagePath(path: String): Boolean =
-        path.startsWith("deps/") && STORE_NAME.matches(path.removePrefix("deps/"))
 
     fun root(context: Context): File = File(context.filesDir, "deft/deps").canonicalFile
 
@@ -252,7 +247,7 @@ object DepStore {
                 throw IllegalArgumentException("$url redirects to $target. Declare the final URL instead.")
             }
             if (code != 200) throw IllegalArgumentException("$url returned HTTP $code")
-            return conn.inputStream.use { AppArchive.readBounded(it, MAX_FILE_BYTES) }
+            return conn.inputStream.use { SiteDownload.readBounded(it, MAX_FILE_BYTES) }
                 ?: throw IllegalArgumentException("$url is larger than $MAX_FILE_BYTES bytes")
         } finally {
             conn.disconnect()

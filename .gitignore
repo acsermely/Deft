@@ -19,9 +19,17 @@ node_modules/
 .wrangler/
 .dev.vars
 .env
+# Signing keys: the Android release keystore and Deft author keys. Keep them out of git, back them up elsewhere.
+secrets/
+*.jks
+*.keystore
+*.p12
 agent-pull/
 android/app/src/main/assets/bridge/deft-bridge.js
 # Local preview servers (absolute paths on one machine).
 .claude/launch.json
+# Generated for deft.fyi by scripts/build-web-apps.ts (apps/ copied as signed sites, plus the runtime).
+web/static/apps/
+web/static/_deft/
 # Local working notes and plans, not part of the repo.
 todo/

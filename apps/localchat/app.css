@@ -1,0 +1,123 @@
+/* bitchat — IRC-style offline BLE mesh chat */
+
+/* Keyboard lockout — unlayered on purpose (must beat base.css):
+   the document never scrolls; the keyboard resizes the dvh viewport and
+   each screen scrolls internally instead of the whole UI shifting up. */
+html, body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.deft-app {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.deft-app > main.deft-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Status line must never take part in the chat layout: absolutely position
+   it over the log's top edge so it can't push the log or composer around. */
+#screen-chat { position: relative; }
+#chat-status {
+  position: absolute;
+  left: var(--deft-space-s);
+  right: var(--deft-space-s);
+  top: 0;
+  margin-top: var(--deft-space-2xs);
+  pointer-events: none;
+  opacity: 0.9;
+}
+#chat-status[hidden] { display: none; }
+
+/* Chat screen layout — deliberately unlayered: base.css ships the same
+   selectors unlayered, and unlayered rules win over @layer rules. */
+#chat-log {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--deft-space-xs) var(--deft-space-s);
+}
+
+#composer {
+  width: 100%;
+  min-width: 0;
+  gap: var(--deft-space-s);
+  margin-bottom: max(var(--deft-space-xs), env(safe-area-inset-bottom));
+  /* keep the focused input's outline inside the viewport instead of clipping */
+  padding-inline: var(--deft-space-2xs);
+  box-sizing: border-box;
+  /* stay above the gesture bar; with 100dvh the keyboard shrinks the
+     viewport and the composer rides on top of it */
+  padding-bottom: max(var(--deft-space-s), env(safe-area-inset-bottom));
+}
+
+@layer deft.components {
+  #screen-list, #screen-chat, #screen-settings {
+    height: 100dvh;
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #chat-log {
+    overflow-y: auto;
+    min-width: 0;
+    padding: var(--deft-space-xs) var(--deft-space-s);
+  }
+
+  #composer { width: 100%; min-width: 0; }
+
+  .chat-line { min-width: 0; flex: 1; }
+  .chat-line .msg { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+  #composer { width: 100%; min-width: 0; }
+  #composer .deft-input { min-width: 0; flex: 1; }
+
+  .chat-scroll { flex: 1; min-height: 0; }
+  .chat-line {
+    display: flex;
+    gap: var(--deft-space-2xs);
+    padding: var(--deft-space-3xs) 0;
+    font-size: var(--deft-type-subhead-size);
+  }
+
+  .chat-line .who {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .chat-line .when {
+    opacity: .55;
+    font-size: var(--deft-type-caption-size);
+    white-space: nowrap;
+  }
+
+  .chat-line.dm .who { font-weight: 700; }
+
+  .chat-line.system { opacity: .6; font-style: italic; }
+
+  .bar-head {
+    align-items: center;
+    gap: var(--deft-space-xs);
+  }
+
+  .fingerprint {
+    font-family: var(--deft-font-mono);
+    font-size: var(--deft-type-label-mono-size);
+    word-break: break-all;
+  }
+
+  .icon-btn.ghost {
+    background: none;
+    border: none;
+    font-size: var(--deft-type-subhead-size);
+    opacity: .7;
+  }
+}

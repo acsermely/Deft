@@ -1,167 +1,230 @@
 package app.deft.workspace
 
+import app.deft.registry.DeftManifest
+import app.deft.registry.DeftManifestParser
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import java.io.ByteArrayInputStream
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
-import java.util.zip.ZipInputStream
 
 /**
- * Reads a signed .deftpkg. Verification finishes before any file is written.
+ * A site's `deft-package.json`: every app file with its sha256 and byte size, optionally signed with
+ * an ed25519 key. [SiteDownload] fetches the listing, then the manifest and icon for the install
+ * sheet, and after the user agrees streams every file to a staging folder; the checks here run on
+ * those bytes as they arrive, so a file is only ever kept if it has the listed size and hash.
  */
 object DeftPackage {
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** The signature document inside a package. */
+    /** The file list at the root of a site. */
     const val PACKAGE_FILE = "deft-package.json"
 
-    private fun isPackageFile(name: String) = name == PACKAGE_FILE
+    /** Largest `deft-package.json` read. */
+    const val MAX_LISTING_BYTES = 1L shl 20
 
-    data class Verified(
-        val id: String,
-        val files: Map<String, ByteArray>,
-        val publicKey: String,
-        val version: String = "0.0.0",
-        /** The caps this package was checked against. */
-        val caps: DeftPaths.Caps = DeftPaths.normalCaps(),
-        /** False for a plain zip ([readUnsigned]); it has no key, no version pin and no signed file list. */
-        val signed: Boolean = true,
-        /** Entries of a plain zip that were left out (names the path rules refuse), with the reason. */
-        val skipped: List<String> = emptyList(),
-    )
+    private val SHA256 = Regex("[0-9a-f]{64}")
+
+    /** One listed file: its sha256 hex and its exact byte length. */
+    data class Entry(val sha256: String, val size: Long)
+
+    /** The parsed file list: path to [Entry], and the key it was signed with, or null when unsigned. */
+    class Listing(val files: Map<String, Entry>, val publicKey: String?)
 
     /**
-     * [largeCaps] answers, for an app id, the caps to use when the package declares `storage.large`
-     *. Null means the app is not granted it, so the normal caps apply. The caller
-     * decides the grant; the answer is only used once the signature and the id check pass.
+     * What the install sheet needs, known after the small first fetches: the listing, the manifest
+     * (checked against its listed hash) and the icon when the manifest names one. Nothing else has
+     * been downloaded yet.
      */
-    fun verify(bytes: ByteArray, largeCaps: (appId: String) -> DeftPaths.Caps? = { null }): Verified {
-        val peek = peekLargeCaps(bytes, largeCaps)
-        val caps = peek?.second ?: DeftPaths.normalCaps()
-        val maxBytes = caps.packageBytes
-        if (bytes.size.toLong() > maxBytes) {
-            throw IllegalArgumentException("package larger than $maxBytes bytes")
+    class Verified(
+        val id: String,
+        /** `manifest.json` as the launcher's own [DeftManifestParser] reads it: what the sheet shows and the pins record. */
+        val parsed: DeftManifest,
+        val entries: Map<String, Entry>,
+        /** The author key the file list is signed with, or null for an unsigned site. */
+        val publicKey: String?,
+        val version: String,
+        /** The caps this package was checked against. */
+        val caps: DeftPaths.Caps,
+        val manifest: ByteArray,
+        val icon: ByteArray?,
+    ) {
+        val signed: Boolean get() = publicKey != null
+        val totalBytes: Long get() = entries.values.sumOf { it.size }
+    }
+
+    /** Free space that must stay after an install, so the phone isn't filled to the brim. */
+    const val FREE_SPACE_HEADROOM = 256L * 1024 * 1024
+
+    /**
+     * Parses `deft-package.json` and checks its signature when it has one. Every listed path must
+     * pass the app path rules, so nothing outside the app folder (and nothing under the reserved
+     * `/_deft/`, which the site serves for browsers) is ever fetched.
+     */
+    fun parseListing(raw: ByteArray): Listing {
+        val doc = runCatching { json.parseToJsonElement(raw.decodeToString()).jsonObject }
+            .getOrElse { throw IllegalArgumentException("$PACKAGE_FILE is not a JSON object") }
+        val body = doc["manifest"] as? JsonObject ?: throw IllegalArgumentException("$PACKAGE_FILE has no manifest")
+        val publicKey = (doc["publicKey"] as? JsonPrimitive)?.contentOrNull
+        val signature = (doc["signature"] as? JsonPrimitive)?.contentOrNull
+        if ((publicKey == null) != (signature == null)) {
+            throw IllegalArgumentException("$PACKAGE_FILE needs both publicKey and signature, or neither")
         }
-        val entries = LinkedHashMap<String, ByteArray>()
-        var totalBytes = 0L
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val name = entry.name.replace('\\', '/')
-                if (entry.isDirectory) continue
-                if (name.startsWith("/") || name.contains("..")) {
-                    throw IllegalArgumentException("zip-slip: $name")
-                }
-                if (name in entries) throw IllegalArgumentException("duplicate zip entry: $name")
-                val body = AppArchive.readBounded(zip, maxBytes - totalBytes)
-                    ?: throw IllegalArgumentException("package larger than $maxBytes bytes")
-                totalBytes += body.size
-                entries[name] = body
-            }
-        }
-        val raw = entries[PACKAGE_FILE] ?: throw IllegalArgumentException("missing $PACKAGE_FILE")
-        val doc = json.parseToJsonElement(raw.decodeToString()).jsonObject
-        val manifest = doc["manifest"]?.jsonObject ?: throw IllegalArgumentException("missing manifest")
-        val publicKey = doc["publicKey"]?.jsonPrimitive?.content ?: throw IllegalArgumentException("missing publicKey")
-        val signature = doc["signature"]?.jsonPrimitive?.content ?: throw IllegalArgumentException("missing signature")
-        if (!verifySig(DeftJcs.of(manifest), signature, publicKey)) {
+        if (publicKey != null && !verifySig(DeftJcs.of(body), signature!!, publicKey)) {
             throw IllegalArgumentException("bad signature")
         }
-        val listed = manifest["files"]?.jsonArray ?: throw IllegalArgumentException("missing files")
-        val expected = linkedSetOf<String>()
-        val files = LinkedHashMap<String, ByteArray>()
+        val listed = body["files"] as? JsonArray ?: throw IllegalArgumentException("$PACKAGE_FILE has no files")
+        val files = LinkedHashMap<String, Entry>()
         for (item in listed) {
-            val obj = item.jsonObject
-            val path = obj["path"]?.jsonPrimitive?.content ?: throw IllegalArgumentException("file missing path")
-            val sha = obj["sha256"]?.jsonPrimitive?.content ?: throw IllegalArgumentException("file missing sha256")
-            if (!expected.add(path)) throw IllegalArgumentException("duplicate manifest path: $path")
-            val body = entries[path] ?: throw IllegalArgumentException("missing $path")
-            val hash = sha256(body)
-            if (hash != sha) throw IllegalArgumentException("hash mismatch $path")
-            files[path] = body
+            val obj = item as? JsonObject ?: throw IllegalArgumentException("bad file entry")
+            val path = (obj["path"] as? JsonPrimitive)?.contentOrNull ?: throw IllegalArgumentException("file missing path")
+            val sha = (obj["sha256"] as? JsonPrimitive)?.contentOrNull ?: throw IllegalArgumentException("file missing sha256")
+            if (!SHA256.matches(sha)) throw IllegalArgumentException("bad sha256 for $path")
+            // The size is inside the signed manifest, so a mirror can't make a file bigger than its author said.
+            val sizePrim = obj["size"] as? JsonPrimitive
+            val size = sizePrim?.takeIf { !it.isString }?.content?.toLongOrNull()
+                ?: throw IllegalArgumentException("file $path needs a size (a whole number of bytes)")
+            if (size < 0) throw IllegalArgumentException("bad size for $path")
+            // DeftPaths.parse maps "" to the app root, so it would pass the canonical check below.
+            if (path.isEmpty()) throw IllegalArgumentException("file with an empty path")
+            if (DeftPaths.parse(path).normalized != path) throw IllegalArgumentException("non-canonical path: $path")
+            if (files.put(path, Entry(sha, size)) != null) throw IllegalArgumentException("duplicate path: $path")
         }
-        for (name in entries.keys) {
-            if (isPackageFile(name)) continue
-            if (name !in expected) throw IllegalArgumentException("extra file $name")
-        }
-        val declared = doc["capabilities"]?.jsonArray
-        if (declared != null) {
-            val fromManifest = manifest["capabilities"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet().orEmpty()
-            val fromDoc = declared.map { it.jsonPrimitive.content }.toSet()
-            if (fromManifest != fromDoc) {
-                throw IllegalArgumentException("permission mismatch")
+        // `a.js` next to `a.js/b.png` can't both exist on disk; fail now, not halfway through the download.
+        for (path in files.keys) {
+            var cut = path.lastIndexOf('/')
+            while (cut > 0) {
+                val parent = path.substring(0, cut)
+                if (parent in files) throw IllegalArgumentException("$parent is both a file and a folder")
+                cut = path.lastIndexOf('/', cut - 1)
             }
         }
-        requireRulesAndQuotas(files, caps.binaryBytes)
-        // The signed file list has no app id; it lives in the hashed manifest.json.
-        val appManifest = files["manifest.json"]?.let { bytes ->
-            runCatching { json.parseToJsonElement(bytes.decodeToString()).jsonObject }.getOrNull()
+        if ("manifest.json" !in files) throw IllegalArgumentException("$PACKAGE_FILE does not list manifest.json")
+        if (files.size > DeftPaths.active.maxFiles) {
+            throw IllegalArgumentException("site has ${files.size} files; the limit is ${DeftPaths.active.maxFiles}")
         }
-        val appId = appManifest?.get("id")?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
-        val id = appId ?: manifest["id"]?.jsonPrimitive?.content ?: "app"
-        // The large caps were chosen for the signed id; the id this package installs as must be the same one.
-        if (peek != null && id != peek.first) {
-            throw IllegalArgumentException("manifest.json id does not match the signed id")
-        }
-        val version = appManifest?.get("version")?.let { runCatching { it.jsonPrimitive.content }.getOrNull() } ?: "0.0.0"
-        return Verified(id = id, files = files, publicKey = publicKey, version = version, caps = caps)
+        return Listing(files, publicKey)
     }
 
     /**
-     * The signed id and large caps when the package declares `storage.large` and
-     * [largeCaps] grants it, else null. It runs before the signature check, so it is used only to
-     * choose how much of the zip to read; [verify] then checks the signature and the id, and only
-     * then applies the caps. A forged id gains nothing: the signature must match the pinned key.
+     * Parses `manifest.json` with [DeftManifestParser], the parser the launcher opens apps with, so a
+     * manifest the launcher would refuse is refused here, before the sheet. The id must already be a
+     * folder name (the parser allows `[a-z0-9-]{2,40}` only), so an app never installs under a
+     * different name than it declares.
      */
-    private fun peekLargeCaps(
-        bytes: ByteArray,
-        largeCaps: (String) -> DeftPaths.Caps?,
-    ): Pair<String, DeftPaths.Caps>? {
-        val raw = ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            var found: ByteArray? = null
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (entry.isDirectory) continue
-                if (!isPackageFile(entry.name.replace('\\', '/'))) continue
-                found = AppArchive.readBounded(zip, DeftPaths.normalCaps().packageBytes) ?: return null
-                break
-            }
-            found
-        } ?: return null
-        val manifest = runCatching {
-            json.parseToJsonElement(raw.decodeToString()).jsonObject["manifest"]?.jsonObject
-        }.getOrNull() ?: return null
-        val declares = manifest["capabilities"]?.jsonArray?.any {
-            runCatching { it.jsonPrimitive.content }.getOrNull() == DeftPaths.STORAGE_LARGE_ID
-        } == true
-        if (!declares) return null
-        val id = manifest["id"]?.let { runCatching { it.jsonPrimitive.content }.getOrNull() } ?: return null
-        val caps = largeCaps(id) ?: return null
-        return id to caps
+    fun parseManifest(manifest: ByteArray): DeftManifest {
+        val parsed = try {
+            DeftManifestParser.parse(manifest.decodeToString())
+        } catch (e: Exception) {
+            throw IllegalArgumentException("manifest.json is not valid: ${e.message ?: e.javaClass.simpleName}")
+        }
+        val slug = try {
+            MyAppsStore.requireSlug(parsed.id)
+        } catch (e: IllegalArgumentException) {
+            throw IllegalArgumentException("manifest.json id ${parsed.id} can't be used: ${e.message}")
+        }
+        if (slug != parsed.id) throw IllegalArgumentException("manifest.json id ${parsed.id} is not a valid folder name")
+        return parsed
+    }
+
+    /** Whether the manifest declares `storage.large`, which picks the bigger caps. */
+    fun declaresLarge(parsed: DeftManifest): Boolean = parsed.capabilities.any { it.first.id == DeftPaths.STORAGE_LARGE_ID }
+
+    /**
+     * Whether a package of [listing] may be installed under [caps] with [usableBytes] of free space:
+     * the total within the package cap, every file within its per-file cap, and [FREE_SPACE_HEADROOM]
+     * left over. Runs on the listed sizes, before any app file is downloaded. [existingBytes] is what an
+     * update also needs on disk while it installs: the old project, copied into the new rollback backup,
+     * and the old backup, which stays until the new one is built.
+     */
+    fun requireFits(listing: Listing, caps: DeftPaths.Caps, usableBytes: Long, existingBytes: Long = 0) {
+        var total = 0L
+        for ((path, entry) in listing.files) {
+            DeftPaths.requireContentSize(DeftPaths.parse(path), entry.size, caps.binaryBytes)
+            total += entry.size
+        }
+        if (total > caps.packageBytes) throw IllegalArgumentException("app larger than ${formatSize(caps.packageBytes)}")
+        if (total + existingBytes + FREE_SPACE_HEADROOM > usableBytes) {
+            throw IllegalArgumentException(
+                "not enough free space: needs ${formatSize(total + existingBytes)} plus ${formatSize(FREE_SPACE_HEADROOM)} spare",
+            )
+        }
     }
 
     /**
-     * Path rules and quotas run on the verified bytes, before anything touches disk.
-     * Dependency blobs (`deps/...`) have their own hash check in [DepStore].
+     * Builds the sheet's [Verified] from the checked [listing], the raw [manifest] bytes (parsed by
+     * [parseManifest]) and the optional [icon]. The manifest's hash was checked on the way in.
      */
-    private fun requireRulesAndQuotas(files: Map<String, ByteArray>, binaryCap: Long) {
-        var count = 0
-        for ((path, body) in files) {
-            if (DepStore.isPackagePath(path)) continue
-            val rel = DeftPaths.parse(path)
-            if (rel.normalized != path) throw IllegalArgumentException("non-canonical path: $path")
-            DeftPaths.requireContentSize(rel, body.size.toLong(), binaryCap)
-            count++
+    fun verified(listing: Listing, manifest: ByteArray, icon: ByteArray?, caps: DeftPaths.Caps): Verified {
+        val parsed = parseManifest(manifest)
+        return Verified(
+            id = parsed.id,
+            parsed = parsed,
+            entries = LinkedHashMap(listing.files),
+            publicKey = listing.publicKey,
+            version = parsed.version,
+            caps = caps,
+            manifest = manifest,
+            icon = icon,
+        )
+    }
+
+    /** A top-level string field of `manifest.json`, or null. */
+    fun manifestString(manifest: ByteArray, key: String): String? =
+        runCatching { (json.parseToJsonElement(manifest.decodeToString()).jsonObject[key] as? JsonPrimitive)?.contentOrNull }
+            .getOrNull()
+
+    /**
+     * Copies [input] to [out] while checking it against [entry]: refuses as soon as more than the listed
+     * number of bytes arrives, refuses a shorter body, and refuses a wrong sha256. [onBytes] sees each
+     * chunk size as it is written. Nothing is held in memory beyond one buffer.
+     */
+    fun copyVerified(
+        input: java.io.InputStream,
+        entry: Entry,
+        path: String,
+        out: java.io.OutputStream,
+        onBytes: (Int) -> Unit = {},
+    ) {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(16 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            total += n
+            if (total > entry.size) throw IllegalArgumentException("$path is larger than listed")
+            digest.update(buf, 0, n)
+            out.write(buf, 0, n)
+            onBytes(n)
         }
-        if (count > DeftPaths.active.maxFiles) {
-            throw IllegalArgumentException("package has $count files; the limit is ${DeftPaths.active.maxFiles}")
+        if (total < entry.size) throw IllegalArgumentException("$path is shorter than listed")
+        if (hex(digest.digest()) != entry.sha256) throw IllegalArgumentException("hash mismatch $path")
+    }
+
+    /** [copyVerified] into memory, for the few small files the sheet needs. */
+    fun readVerified(input: java.io.InputStream, entry: Entry, path: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream(entry.size.coerceAtMost(1L shl 20).toInt())
+        copyVerified(input, entry, path, out)
+        return out.toByteArray()
+    }
+
+    /** `12.4 MB`, `830 kB`, `12 B`: decimal units like Android's own file sizes. */
+    fun formatSize(bytes: Long): String {
+        if (bytes < 1000) return "$bytes B"
+        var value = bytes / 1000.0
+        val units = arrayOf("kB", "MB", "GB", "TB")
+        var i = 0
+        while (value >= 1000 && i < units.size - 1) {
+            value /= 1000
+            i++
         }
+        return (if (value >= 100) "%.0f %s" else "%.1f %s").format(java.util.Locale.ROOT, value, units[i])
     }
 
     /**
@@ -193,121 +256,90 @@ object DeftPackage {
         }
     }
 
-    /**
-     * A plain (unsigned) app zip read into memory with the same rules as [verify],
-     * minus the signature: zip-slip, duplicates and the package cap are fatal; a name the path rules
-     * refuse is left out and reported in [Verified.skipped], as the old direct import did. Then the
-     * per-file quotas and file count run, and `manifest.json` must be there. Writes nothing.
-     */
-    fun readUnsigned(bytes: ByteArray, caps: DeftPaths.Caps = DeftPaths.normalCaps()): Verified {
-        val maxBytes = caps.packageBytes
-        if (bytes.size.toLong() > maxBytes) throw IllegalArgumentException("package larger than $maxBytes bytes")
-        val files = LinkedHashMap<String, ByteArray>()
-        val skipped = mutableListOf<String>()
-        var totalBytes = 0L
-        var entries = 0
-        try {
-            ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: break
-                    val name = entry.name.replace('\\', '/')
-                    if (entry.isDirectory) continue
-                    entries++
-                    if (name.startsWith("/") || name.contains("..")) throw IllegalArgumentException("zip-slip: $name")
-                    val body = AppArchive.readBounded(zip, maxBytes - totalBytes)
-                        ?: throw IllegalArgumentException("package larger than $maxBytes bytes")
-                    totalBytes += body.size
-                    val parsed = runCatching { DeftPaths.parse(name) }
-                    val rel = parsed.getOrNull()
-                    if (rel == null) {
-                        skipped += "$name: ${parsed.exceptionOrNull()?.message}"
-                        continue
-                    }
-                    if (rel.normalized in files) throw IllegalArgumentException("duplicate zip entry: ${rel.normalized}")
-                    if (DepStore.isPackagePath(rel.normalized)) {
-                        skipped += "$name: dependency files are only accepted in signed packages"
-                        continue
-                    }
-                    files[rel.normalized] = body
-                }
-            }
-        } catch (e: java.util.zip.ZipException) {
-            throw IllegalArgumentException("not a valid zip: ${e.message}", e)
-        }
-        if (entries == 0) throw IllegalArgumentException("empty package")
-        val manifest = files["manifest.json"] ?: throw IllegalArgumentException("package is missing manifest.json")
-        requireRulesAndQuotas(files, caps.binaryBytes)
-        val appManifest = runCatching { json.parseToJsonElement(manifest.decodeToString()).jsonObject }.getOrNull()
-        val id = appManifest?.get("id")?.let { runCatching { it.jsonPrimitive.content }.getOrNull() } ?: "app"
-        val version = appManifest?.get("version")?.let { runCatching { it.jsonPrimitive.content }.getOrNull() } ?: "0.0.0"
-        return Verified(id = id, files = files, publicKey = "", version = version, caps = caps, signed = false, skipped = skipped)
-    }
+    /** Marks the old folder parked by [swapInto]: `<project folder name>.retired-<staged folder name>`, in the staging folder. */
+    private const val RETIRED_MARK = ".retired-"
 
     /**
-     * , the swap: extract [verified] into a fresh folder under [stagingRoot], then move it
-     * into [dir]. If anything fails before the swap, [dir] is untouched, byte for byte; if the
-     * final move fails, the old folder is moved back.
+     * The swap: move the already staged folder [staged] into [dir]. [beforeSwap] runs first; if it or
+     * anything before the final move fails, [dir] is untouched, byte for byte. The old folder is parked
+     * next to [staged] and moved back if the final move fails. [staged] is gone afterwards either way.
+     * The parked folder's name carries [dir]'s name, so [recoverRetired] can put it back if the process
+     * dies between the two renames.
      */
-    fun swapInto(verified: Verified, dir: java.io.File, stagingRoot: java.io.File, beforeSwap: () -> Unit = {}) {
-        val staging = java.io.File(stagingRoot, "${dir.name}-${System.nanoTime()}")
-        stagingRoot.mkdirs()
+    fun swapInto(staged: java.io.File, dir: java.io.File, beforeSwap: () -> Unit = {}) {
+        val retired = java.io.File(staged.parentFile, "${dir.name}$RETIRED_MARK${staged.name}")
         try {
-            extract(verified, staging)
             beforeSwap()
-            val retired = java.io.File(stagingRoot, "${staging.name}.old")
+            dir.parentFile?.mkdirs()
             if (dir.exists() && !dir.renameTo(retired)) throw IllegalStateException("could not move the old version aside")
-            if (!staging.renameTo(dir)) {
+            if (!staged.renameTo(dir)) {
                 retired.takeIf { it.exists() }?.renameTo(dir)
                 throw IllegalStateException("could not move the new version into place")
             }
             retired.deleteRecursively()
         } finally {
-            staging.deleteRecursively()
+            staged.deleteRecursively()
         }
     }
 
-    fun looksSigned(bytes: ByteArray): Boolean = looksSigned(ByteArrayInputStream(bytes))
+    /**
+     * Undoes a [swapInto] the process died in. A parked old folder in [stagingRoot] whose project
+     * folder under [projectRoot] is missing is the only copy of that app, so it moves back; one whose
+     * folder exists belongs to a swap that finished, and is deleted. Returns the folder names restored.
+     * Run at startup, before anything else touches staging.
+     */
+    fun recoverRetired(stagingRoot: java.io.File, projectRoot: java.io.File): List<String> {
+        val restored = mutableListOf<String>()
+        for (parked in stagingRoot.listFiles().orEmpty()) {
+            if (RETIRED_MARK !in parked.name) continue
+            val name = parked.name.substringBefore(RETIRED_MARK)
+            val dir = java.io.File(projectRoot, name)
+            if (dir.exists()) parked.deleteRecursively() else if (name.isNotEmpty() && parked.renameTo(dir)) restored += name
+        }
+        return restored
+    }
 
-    fun looksSigned(input: java.io.InputStream): Boolean =
-        runCatching {
-            ZipInputStream(input).use { zip ->
-                while (true) {
-                    val entry = zip.nextEntry ?: return false
-                    if (isPackageFile(entry.name.replace('\\', '/'))) return true
-                }
-            }
-            false
-        }.getOrDefault(false)
+    /** Download folders older than [maxAgeMillis] left behind by an install that never finished. */
+    fun deleteStaleDownloads(stagingRoot: java.io.File, maxAgeMillis: Long = 24L * 3600 * 1000, now: Long = System.currentTimeMillis()) {
+        stagingRoot.listFiles()?.filter { it.name.startsWith("download-") && now - it.lastModified() > maxAgeMillis }
+            ?.forEach { it.deleteRecursively() }
+    }
 
-    fun requireSameKey(previous: String?, next: String) {
+    /** Once an app has a pinned key, every update must be signed with that key. */
+    fun requireSameKey(previous: String?, next: String?) {
+        if (previous != null && next == null) throw IllegalArgumentException("unsigned update to a signed app")
         if (previous != null && previous != next) {
             throw IllegalArgumentException("wrong key on update")
         }
     }
 
-    fun install(dest: java.io.File, bytes: ByteArray): Verified = verify(bytes).also { extract(it, dest) }
+    /**
+     * The file in [dest] for the listed [path], with its folders made. [path] already passed
+     * [DeftPaths.parse]; the canonical-path check is the last guard against writing outside [dest].
+     */
+    fun stageFile(dest: java.io.File, path: String): java.io.File {
+        val out = java.io.File(dest, DeftPaths.parse(path).normalized)
+        if (!out.canonicalPath.startsWith(dest.canonicalPath + java.io.File.separator)) {
+            throw IllegalArgumentException("path escapes the app folder: $path")
+        }
+        out.parentFile?.mkdirs()
+        return out
+    }
 
-    /** Writes verified app files (not dependency blobs) into an empty [dest]. */
-    fun extract(verified: Verified, dest: java.io.File) {
-        if (dest.exists() && dest.list()?.isNotEmpty() == true) {
-            throw IllegalArgumentException("destination is not empty")
-        }
-        dest.mkdirs()
-        for ((path, body) in verified.files) {
-            if (DepStore.isPackagePath(path)) continue
-            val parsed = DeftPaths.parse(path)
-            val out = java.io.File(dest, parsed.normalized)
-            if (!out.canonicalPath.startsWith(dest.canonicalPath)) {
-                dest.deleteRecursively()
-                throw IllegalArgumentException("zip-slip: $path")
+    /** The staged folder holds exactly the listed files, each of the listed length, and no symlinks. */
+    fun requireStaged(entries: Map<String, Entry>, dir: java.io.File) {
+        val seen = HashSet<String>()
+        for (f in dir.walkTopDown()) {
+            if (java.nio.file.Files.isSymbolicLink(f.toPath())) {
+                throw IllegalArgumentException("symlinks are not allowed: ${f.name}")
             }
-            out.parentFile?.mkdirs()
-            out.writeBytes(body)
-            if (java.nio.file.Files.isSymbolicLink(out.toPath())) {
-                dest.deleteRecursively()
-                throw IllegalArgumentException("symlinks are not allowed: $path")
-            }
+            if (!f.isFile) continue
+            val rel = f.relativeTo(dir).invariantSeparatorsPath
+            val entry = entries[rel] ?: throw IllegalArgumentException("extra file $rel")
+            if (f.length() != entry.size) throw IllegalArgumentException("$rel is not the listed size")
+            seen += rel
         }
+        for (path in entries.keys) if (path !in seen) throw IllegalArgumentException("missing $path")
     }
 
     private fun verifySig(payload: String, signatureB64: String, publicB64: String): Boolean =
@@ -321,6 +353,5 @@ object DeftPackage {
             sig.verify(Base64.getDecoder().decode(signatureB64))
         }.getOrDefault(false)
 
-    private fun sha256(bytes: ByteArray): String =
-        java.security.MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 }

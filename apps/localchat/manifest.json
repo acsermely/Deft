@@ -1,0 +1,34 @@
+{
+    "deft": 1,
+    "id": "localchat",
+    "name": "localchat",
+    "version": "0.3.0",
+    "profile": "myapp",
+    "start_url": "./index.html",
+    "capabilities": [
+        {
+            "id": "bluetooth.ble.central",
+            "reason": "Scan for and connect to nearby localchat peers over Bluetooth LE"
+        },
+        {
+            "id": "bluetooth.ble.peripheral",
+            "reason": "Advertise this phone so nearby localchat peers can join the mesh"
+        },
+        {
+            "id": "foreground",
+            "reason": "Keep the mesh relaying while you use other apps"
+        },
+        {
+            "id": "notifications.post",
+            "reason": "Notify when a direct message arrives off screen"
+        }
+    ],
+    "network": [],
+    "dependencies": {
+        "https://cdn.jsdelivr.net/npm/@noble/ed25519@2.3.0/index.js": "sha384-toUJ73FcXrOooIxNdgqnPMePTV/vWzR5bZICem8NbGvvAPkicLk2E/x8rXyny0Sn",
+        "https://cdn.jsdelivr.net/npm/@noble/ciphers@2.4.0/chacha.js": "sha384-1XdNrxbJu5IW27NYM8Z/7Df0DEAgoEcDXFrNtDGJ13eu8nofZD5ZOHu4pNzrXP1y",
+        "https://cdn.jsdelivr.net/npm/@noble/ciphers@2.4.0/_arx.js": "sha384-LW7ggEwzPfvyOCVexM2MBQhIuAl8PFrnmVhq1KPmEY0sTOEjQj+OBJSPrOm8c/nT",
+        "https://cdn.jsdelivr.net/npm/@noble/ciphers@2.4.0/_poly1305.js": "sha384-viQ0mvxrAaVnVuhBz70ly6SxrGrNnUfbGaO0dEUmeERjzULofPstKjpgkVRa3pgi",
+        "https://cdn.jsdelivr.net/npm/@noble/ciphers@2.4.0/utils.js": "sha384-NbF/rues8R4SC8wEPnOmyICFQnHS8ruOFbBIiQpQqOMweba3z3kM9V765OAn8lOY"
+    }
+}

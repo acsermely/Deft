@@ -16,7 +16,7 @@ if (has('contacts')) { /* some contacts.* method is allowed */ }
 
 `call(method, args)` returns a Promise. The method must be granted (see `bridge-catalog.json`). The host sends the allowed method list in `ready`. Events need the matching capability (`sms.received` needs `sms.read`).
 
-Raw `window.deftBridge` is the legacy fallback. The launcher injects it at document start. Await `ready` (do not poll). In a normal browser the object is missing.
+Raw `window.deftBridge` is the legacy fallback. The launcher injects it at document start. Await `ready` (do not poll). In a normal browser the object is missing. For the browser fallback of each feature, read `skill.read name=deft-design/references/recipes/web.md`.
 
 ```
 if (!window.deftBridge) { /* Open in Deft */ }

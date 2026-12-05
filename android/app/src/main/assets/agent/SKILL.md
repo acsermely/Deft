@@ -5,6 +5,7 @@
 - Question about phone features, sensors or data (what can the phone do, can an app read X): `skill.read name=js-bridge` first, then the one file it names. Never answer from memory.
 - Before ANY `canvas.edit`, `canvas.write` or `files.write`/`files.edit` of HTML, CSS or JS for a page or app: `skill.read name=deft-design` (its "minimal read set": SKILL + one template + tokens; nothing more unless its index says so).
 - Home widget with live data, or a tool the agent should call: `skill.read name=deft-design/references/recipes/widgets.md` or `.../recipes/tools.md`, then the template it names. Read them before `apps.create`.
+- An app that should also work in a browser, or the user asks how to share or publish an app: `skill.read name=deft-design/references/recipes/web.md`.
 - Before declaring a manifest capability: read the js-bridge index (reason must be 10-140 chars; ids only from the index).
 - Skill text you read earlier can be trimmed from context: if a note says it was dropped and you need it, re-read only that file, with `offset` for long ones.
 - Every button must have a handler. After building, check each action is wired in JS; green lint is not proof.
@@ -23,7 +24,7 @@ User files live in the app private directory `filesDir/config/` (copied from APK
 | `shell.toml` | `dock_radius`, `dock_alpha`, `search_center`, `type_scale`, `recents_count` |
 | `home.toml` | `search_open_dp`, `search_snap` |
 | `agent.toml` | `model`, `fast`, `effort`, `max_tokens`, `context_window`, `web_read` — never store API keys here |
-| `limits.toml` | App quotas. `max_text_bytes` 524288–4194304, `max_binary_bytes` 2097152–8388608, `max_files` 256–1024, `max_package_bytes` 10485760–67108864. Values outside the range are clamped. Raise one only when the user asks. |
+| `limits.toml` | App quotas. `max_text_bytes` 524288–4194304, `max_binary_bytes` 2097152–209715200, `max_files` 256–1024, `max_package_bytes` 10485760–1073741824. Values outside the range are clamped. Raise one only when the user asks. |
 | `theme.name` | Current theme id |
 
 Unknown keys are ignored. Only `.toml` under this root (and `theme.name`). Never write secrets. Never invent capabilities, APK lists, IMEI, or notification-listener access.

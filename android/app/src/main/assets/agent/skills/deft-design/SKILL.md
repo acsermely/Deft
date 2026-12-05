@@ -28,6 +28,7 @@ Read other references only when the index below says you need them. Do not read 
 3. Still a gap? A semantic token in `@layer deft.components { }` in `app.css`. Layout glue only.
 4. A home widget with live data? `references/recipes/widgets.md` with `templates/widget.html` and `templates/widget-main.js` (copy as `main.js`).
 5. A tool the agent can call? `references/recipes/tools.md` with `templates/tool-app/`.
+6. Should it also work in a browser, wide screens, or sharing the app? `references/recipes/web.md`.
 
 Page skeleton: link order `base.css`, `tokens.css`, `components.css`, `theme.css`, then `./app.css` (FL603). Wrap in `<div class="deft-app">`, scroll in `<main class="deft-scroll">`. `main.js` starts with a `//` comment, then `import '/_deft/v1/motion.js';`.
 
@@ -76,7 +77,7 @@ Text `--deft-label`, `-2`, `-3`, `-4`; surfaces `--deft-bg`, `--deft-bg-grouped`
 
 - `references/structure.md`: page structure rules (tab bar vs none, FAB placement, sheets, persistence detail), type classes, icons, motion behaviours.
 - `references/components.md`: layout, type, buttons, switches, sliders. `references/components/screens.md`: lists/cells, cards, bars, tab bar, sheets, alerts, inputs, hook properties.
-- `references/recipes.md`: index of `recipes/bridge.md` (manifest, bridge, wallpaper, IME), `recipes/persistence.md` (store, state modules, FL502), `recipes/layout.md` (patterns), `recipes/widgets.md` (home widget with live data, `net.fetch`, sizes, states), `recipes/tools.md` (tool app: `tools` manifest, handlers, limits).
+- `references/recipes.md`: index of `recipes/bridge.md` (manifest, bridge, wallpaper, IME), `recipes/persistence.md` (store, state modules, FL502), `recipes/layout.md` (patterns), `recipes/widgets.md` (home widget with live data, `net.fetch`, sizes, states), `recipes/tools.md` (tool app: `tools` manifest, handlers, limits), `recipes/web.md` (the app outside Deft: browser fallbacks, wide screens, sharing).
 - `references/runtime-api.md`: `html`, `render`, `repeat`, `dialog`, `confirm`, `prompt`, `toast`, `routes`.
 - `references/motion.md`: morphs, sheets, toasts. `references/lint.md`: every FL rule (FL634 to FL636 for canvas and widget packages).
 - `references/tokens.md`, `references/icons.md`: generated; never edit.

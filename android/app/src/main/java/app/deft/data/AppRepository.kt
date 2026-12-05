@@ -240,14 +240,16 @@ class AppRepository(private val db: AppDatabase) {
         val existing = db.webApps().get(id) ?: db.webApps().bySlug(slug)
         // The origin id is fixed once per row and is not the slug. Existing rows keep
         // theirs (changing it would drop the app's storage); new rows get a random id, or the
-        // spec hash when the folder holds a signed package.
-        val originId = existing?.originId ?: store.pinnedKey(slug)
-            ?.let { key ->
-                val manifestId = runCatching {
-                    DeftManifestParser.parse(java.io.File(store.projectDir(slug), "manifest.json").readText()).id
-                }.getOrDefault(slug)
-                OriginIds.packaged(key, manifestId)
-            }
+        // hash of the author key (or, unsigned, the installed site) and app id when the folder was
+        // installed from a site, so a reinstall from the same author gets the same storage.
+        val manifestId by lazy {
+            runCatching {
+                DeftManifestParser.parse(java.io.File(store.projectDir(slug), "manifest.json").readText()).id
+            }.getOrDefault(slug)
+        }
+        val originId = existing?.originId
+            ?: store.pinnedKey(slug)?.let { key -> OriginIds.packaged(key, manifestId) }
+            ?: store.pinnedSite(slug)?.let { site -> OriginIds.packaged("site:$site", manifestId) }
             ?: OriginIds.local()
         val origin = existing?.origin?.takeIf { existing.originId != null } ?: MyAppsStore.originFor(originId)
         val entity = WebAppEntity(
@@ -864,12 +866,6 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     suspend fun grantsForApp(webAppId: String) = db.grants().forApp(webAppId)
-
-    /** Folder names of installed apps whose `storage.large` grant is on. */
-    suspend fun largeStorageSlugs(): Set<String> = allApps()
-        .filter { app -> app.workspaceSlug != null && grantLevel(app.id, Capability.STORAGE_LARGE).isGranted() }
-        .mapNotNull { it.workspaceSlug }
-        .toSet()
 
     suspend fun grantLevel(webAppId: String, capability: Capability): GrantLevel {
         val row = db.grants().get(webAppId, capability.id) ?: return GrantLevel.DENIED

@@ -1,6 +1,6 @@
 /**
  * One Worker, five origins: first hostname label selects a folder under samples/.
- * contacts.example.com/ → samples/contacts/  (install this URL in the launcher)
+ * contacts.example.com/ → samples/contacts/
  *
  * Path prefixes (/contacts/…) are only for the directory host / workers.dev preview.
  * Those share one origin — do not install more than one sample from that host.

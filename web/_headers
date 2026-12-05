@@ -1,0 +1,8 @@
+/.well-known/assetlinks.json
+  Content-Type: application/json
+
+/apps/*/manifest.json
+  Access-Control-Allow-Origin: *
+
+/apps/*/deft-package.json
+  Access-Control-Allow-Origin: *

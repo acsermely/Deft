@@ -22,10 +22,10 @@ object AppDeps {
         return if (overlay.isFile) overlay else File(base, "manifest.json")
     }
 
-    /** Hashes may be written only into a local app's own manifest; signed and bundled ones stay as shipped. */
+    /** Hashes may be written only into a local app's own manifest; installed and bundled ones stay as shipped. */
     fun pinAllowed(context: Context, slug: String?, manifest: File): Boolean {
         if (slug == null) return false
-        if (File(context.filesDir, "deft/keys/$slug.pub").isFile) return false
+        if (DeftApp.instance.myApps.isInstalled(slug)) return false
         return manifest.parentFile?.canonicalFile == DeftApp.instance.myApps.projectDir(slug)
     }
 

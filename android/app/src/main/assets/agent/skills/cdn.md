@@ -20,6 +20,7 @@ No build step and no package manager. Import a library straight from its CDN URL
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 ```
 With `"as": "three"`: `import * as THREE from 'three';` (launcher only).
+Full CDN URLs work in a browser and in Deft; `as` aliases and bare names resolve only inside Deft. For browser fallbacks, read `skill.read name=deft-design/references/recipes/web.md`.
 
 ## What happens
 The first time the user opens or previews the app, the launcher's consent screen lists the URLs in a Libraries section, next to any capabilities. Nothing downloads until the user confirms. If you add a library mid-session, the same screen opens for just that library. You cannot download or approve it; tell the user to open Preview and confirm. Until then the import is blocked (a `[csp]` error in `apps.debug`).

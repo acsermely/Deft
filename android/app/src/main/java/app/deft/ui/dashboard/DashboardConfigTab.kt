@@ -42,6 +42,7 @@ import app.deft.ui.agent.AgentSignIn
 import app.deft.config.DeftConfig
 import app.deft.config.ThemeSettings
 import app.deft.config.Toml
+import app.deft.workspace.DeftPaths
 import app.deft.ui.theme.toCssHex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -215,7 +216,7 @@ fun DashboardConfigTab(config: DeftConfig) {
 
         Text("App limits", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Clamped on save. Text 512 KiB–4 MiB, images 2–8 MiB, files 256–1024, package 10–64 MiB.",
+            "Clamped on save. Text 512 KiB–4 MiB, binary files 2–200 MiB, files 256–1024, package 10 MiB–1 GiB.",
             style = MaterialTheme.typography.bodySmall,
         )
         Field("max_text_bytes", maxText) { maxText = it }
@@ -228,10 +229,10 @@ fun DashboardConfigTab(config: DeftConfig) {
                     "limits.toml",
                     Toml.encode(
                         listOf(
-                            "max_text_bytes" to (maxText.toIntOrNull() ?: 524288),
-                            "max_binary_bytes" to (maxBinary.toIntOrNull() ?: 2_097_152),
-                            "max_files" to (maxFiles.toIntOrNull() ?: 256),
-                            "max_package_bytes" to (maxPackage.toIntOrNull() ?: 26_214_400),
+                            "max_text_bytes" to (maxText.toIntOrNull() ?: DeftPaths.MAX_TEXT_BYTES.toInt()),
+                            "max_binary_bytes" to (maxBinary.toIntOrNull() ?: DeftPaths.MAX_BINARY_BYTES.toInt()),
+                            "max_files" to (maxFiles.toIntOrNull() ?: DeftPaths.MAX_FILES),
+                            "max_package_bytes" to (maxPackage.toIntOrNull() ?: DeftPaths.HARD_PACKAGE_BYTES.toInt()),
                         ),
                     ),
                 )

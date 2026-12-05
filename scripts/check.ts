@@ -8,15 +8,17 @@
  * Instrumented tests replace the debug app on the device, and after the run Gradle can
  * uninstall it, wiping its private storage (local apps, grants, config). That is why
  * they never run just because a phone is plugged in.
+ * Also round-trips samples/clock through `deft.ts site` and `verify`.
  * From PR3, also validates sample manifests. From PR8, the hostile suite is
  * part of the instrumented tests.
  */
 
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 import { run as deftLintRun } from "../tools/deft-lint/src/index.js";
+import { buildSite } from "./deft.ts";
 
 const root = resolve(import.meta.dir, "..");
 const android = join(root, "android");
@@ -82,6 +84,7 @@ run("runtime", ["bun", "test"], join(root, "tools/deft-runtime"));
 run("deft-design generated files", ["bun", "tools/deft-design/build.js", "--check"], root);
 run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);
+deftSiteRoundTrip();
 
 const devices = adbDevices();
 if (!process.argv.includes("--device")) {
@@ -180,6 +183,98 @@ function sampleTextFiles(dir: string): Record<string, string> {
   };
   if (existsSync(dir)) walk(dir);
   return files;
+}
+
+/** Builds samples/clock as a signed and an unsigned site, then verifies both with the deft.ts CLI. */
+function deftSiteRoundTrip() {
+  console.log("\n==> deft site round trip (samples/clock)");
+  const tmp = mkdtempSync(join(tmpdir(), "deft-site-"));
+  try {
+    const deft = ["bun", join(root, "scripts/deft.ts")];
+    const key = join(tmp, "author.key");
+    const clock = join(root, "samples/clock");
+    const steps: [string, string[]][] = [
+      ["keygen", [...deft, "keygen", key]],
+      ["site (signed)", [...deft, "site", clock, join(tmp, "signed"), "--key", key]],
+      ["verify (signed)", [...deft, "verify", join(tmp, "signed")]],
+      ["site (unsigned)", [...deft, "site", clock, join(tmp, "unsigned")]],
+      ["verify (unsigned)", [...deft, "verify", join(tmp, "unsigned")]],
+    ];
+    for (const [label, cmd] of steps) {
+      if (!run(`deft ${label}`, cmd, root).ok) break;
+    }
+    // The phone shows the install size from these entries, so each must match the file on disk.
+    const listed = (JSON.parse(readFileSync(join(tmp, "signed", "deft-package.json"), "utf8")) as {
+      manifest: { files: { path: string; size: unknown }[] };
+    }).manifest.files;
+    const sizesOk = listed.length > 0 && listed.every((entry) => entry.size === statSync(join(clock, entry.path)).size);
+    if (sizesOk) console.log(`ok clock package sizes (${listed.length} files)`);
+    else {
+      failures.push("clock package sizes");
+      console.log("FAIL: deft-package.json size values do not match the clock files");
+    }
+    // Paths the phone refuses must be refused at publish time too.
+    for (const [name, file] of [["bad-ext", "favicon.ico"], ["bad-deft", "a/_deft/x.png"]]) {
+      const bad = join(tmp, name);
+      mkdirSync(dirname(join(bad, file)), { recursive: true });
+      writeFileSync(join(bad, "manifest.json"), "{}");
+      writeFileSync(join(bad, file), "x");
+      let refused = false;
+      try {
+        buildSite(bad, join(tmp, `${name}-out`));
+      } catch {
+        refused = true;
+      }
+      if (refused) console.log(`ok ${name}: ${file} refused`);
+      else {
+        failures.push(`buildSite accepted ${file}`);
+        console.log(`FAIL: buildSite accepted ${file}`);
+      }
+    }
+    // Five 45 MiB images: each is within the 50 MiB binary cap, the 225 MiB total is over the 200 MiB cap.
+    // The files are sparse (truncate, no data written) so the check stays fast; buildSite must refuse
+    // from the sizes alone, before it reads or copies anything.
+    const MiB = 1024 * 1024;
+    const heavy = join(tmp, "heavy");
+    mkdirSync(heavy, { recursive: true });
+    writeFileSync(join(heavy, "manifest.json"), "{}");
+    for (let i = 0; i < 5; i++) {
+      const file = join(heavy, `img${i}.png`);
+      writeFileSync(file, "");
+      truncateSync(file, 45 * MiB);
+    }
+    let heavyRefused = false;
+    try {
+      buildSite(heavy, join(tmp, "heavy-out"));
+    } catch {
+      heavyRefused = true;
+    }
+    if (heavyRefused) console.log("ok heavy: total over 200 MiB refused");
+    else {
+      failures.push("buildSite accepted a total over 200 MiB");
+      console.log("FAIL: buildSite accepted a total over 200 MiB");
+    }
+    // A single 51 MiB image is over the 50 MiB binary cap.
+    const big = join(tmp, "big-image");
+    mkdirSync(big, { recursive: true });
+    writeFileSync(join(big, "manifest.json"), "{}");
+    const bigPng = join(big, "art.png");
+    writeFileSync(bigPng, "");
+    truncateSync(bigPng, 51 * MiB);
+    let bigRefused = false;
+    try {
+      buildSite(big, join(tmp, "big-image-out"));
+    } catch {
+      bigRefused = true;
+    }
+    if (bigRefused) console.log("ok big-image: 51 MiB .png refused");
+    else {
+      failures.push("buildSite accepted a 51 MiB .png");
+      console.log("FAIL: buildSite accepted a 51 MiB .png");
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 function checkLintBundle(lintDir: string) {

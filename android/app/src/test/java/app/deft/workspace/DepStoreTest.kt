@@ -21,9 +21,6 @@ class DepStoreTest {
         val name = DepStore.storeName(threeSri)
         assertTrue(name.startsWith("sha256-3e690a"))
         assertEquals("sha256-".length + 64, name.length)
-        assertEquals("deps/$name", DepStore.packagePath(threeSri))
-        assertTrue(DepStore.isPackagePath("deps/$name"))
-        assertFalse(DepStore.isPackagePath("deps/../$name"))
     }
 
     @Test

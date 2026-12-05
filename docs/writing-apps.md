@@ -115,6 +115,38 @@ It prints `file:line:column severity rule message` and exits with an error if an
 ## Getting it onto the phone
 
 - **Ask the agent.** It writes the app on the phone and checks it as it goes.
-- **Edit on your computer.** `bun scripts/deft-link.ts pull <id> <folder>` copies an app from the phone (debug build only), and `push <id> <folder>` copies it back.
-- **Share it as a package.** `bun scripts/deft.ts keygen` makes a signing key, `pack <folder> <out.deftpkg> <key>` builds a signed package, and `verify <package>` checks one. Install it from the launcher. Keep the key: updates must be signed by it.
+- **Edit on your computer.** `bun scripts/deft-link.ts pull <id> <folder>` copies an app from the phone (debug build only), and `push <id> <folder>` copies it back. On the phone, the dashboard's **Export folder** copies an app to `Documents/deft-export/<slug>` (this needs Android's All files access, which the button turns on for you) so you can copy it to a computer.
+- **Share it as a site.** `bun scripts/deft.ts site <folder> <out>` builds a folder you can host on any static host. Add `--key <keyfile>` to sign it. Make a key once with `bun scripts/deft.ts keygen <keyfile>`, and keep it: signed updates must come from the same key. `bun scripts/deft.ts verify <folder or https URL>` checks a site.
 - **Add it to the launcher itself.** Folders in `samples/` are built into the APK as read-only sample apps.
+
+## Sharing with a link
+
+Build the app as a site, check it, and host the output folder:
+
+```bash
+bun scripts/deft.ts keygen secrets/author.key                  # once, optional
+bun scripts/deft.ts site my-app build/my-app-site --key secrets/author.key
+bun scripts/deft.ts verify build/my-app-site
+```
+
+`site` copies the app, adds Deft's runtime under `/_deft/v1/` so the app also opens in a desktop browser, and writes `deft-package.json`, which lists every file with its sha256 and its size in bytes. Host the output at the **root** of its own origin, such as `https://notes.example.com/`, because the app loads the runtime from `/_deft/v1/`. Any static host works: Cloudflare Pages, GitHub Pages with a custom domain, or Netlify.
+
+Deft's install link takes the site's address after `#`, URL-encoded, so deft.fyi never receives it:
+
+```html
+<a href="https://deft.fyi/i#src=https%3A%2F%2Fnotes.example.com%2F">Install in Deft</a>
+```
+
+Any page of the site works as the `src`; Deft uses the folder that page is in, with `.` and `..` segments resolved. Redirects must stay under that folder. A last path segment that contains a dot is read as a file name and dropped, so give a folder URL with a trailing `/` (`https://notes.example.com/v1.2/`, not `https://notes.example.com/v1.2`). If Deft is on the phone, tapping the link opens its install sheet. If not, deft.fyi shows a preview with a **Get Deft** button. The same link also works as `deft://install?src=…`.
+
+Deft installs only over `https` from a public host, and only files listed in `deft-package.json`, each from the same origin and matching its listed hash and size. Files under `/_deft/` are never installed; Deft serves its own runtime.
+
+An install has two steps. First Deft fetches only `deft-package.json`, `manifest.json` and the icon, and shows the install sheet: the host, the key's fingerprint (or "Not signed"), new app or update, the total size and file count, the capabilities with their reasons, and the network origins. Nothing large has been downloaded yet. When the user taps **Install**, Deft downloads the files to a staging folder with a progress bar, checks each one while it is written, lints the result, and only then swaps it into place. Lint errors stop the install and leave nothing behind. Installing grants nothing: capabilities are still allowed on the consent screen.
+
+The listed sizes decide what fits. By default a normal app may be up to 200 MB in total (individual binary files up to 50 MB, text files up to 512 KB) and needs 256 MB of free space left over (an update also needs room for the copy already installed and its rollback copy). Deft reads `manifest.json` with the same parser the launcher uses and refuses the install, before the sheet, if it would not open the app; the `id` must be 2 to 40 characters of `a-z`, `0-9` and `-`. In the file list, a path may not be empty, and a file may not share its name with a folder (`a.js` and `a.js/b.png`). An app whose manifest declares `storage.large` may be bigger, up to 2 GB in total with files up to 200 MB, as far as free space allows; the sheet shows the size before anything downloads, so this works on the first install too. The icon is fetched before the user agrees, so the sheet shows an icon up to 2 MB; a bigger icon still installs, just not on the sheet.
+
+To update, change the files, run `site` again into the same or a new folder, host it, and open the link again to tap **Update**. A signed app's updates must be signed with the same key. An unsigned app's updates must come from the same site (the same address and folder) as before, and once an app has been seen signed, unsigned updates are refused. Downgrades are refused.
+
+Desktop browsers have no Deft bridge, so bridge calls fail with `bridge_not_ready`. Check for it and offer a web fallback. Dependency aliases (bare import names) only resolve inside Deft, so use full CDN URLs to work in both. Asset packs (`/_deft/packs/`) are only served inside Deft.
+
+A store is just a page of these links.

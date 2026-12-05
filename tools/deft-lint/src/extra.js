@@ -14,7 +14,8 @@ const ALLOWED_EXT = new Set([
 ]);
 
 const TEXT_LIMIT = 512 * 1024;
-const PACKAGE_LIMIT = 10 * 1024 * 1024;
+// Matches the phone default for max_package_bytes (DeftPaths.HARD_PACKAGE_BYTES).
+const PACKAGE_LIMIT = 200 * 1024 * 1024;
 
 function issue(id, severity, path, line, col, message) {
   return { id, severity, path, line, col, message };

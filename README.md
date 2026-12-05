@@ -14,7 +14,7 @@ And these aren't toys. Apps in Deft can text, call, read your contacts and calen
 - **Apps can't snoop on each other.** Every app lives in its own sealed space, apart from the others.
 - **Still your Android phone.** Your regular apps, widgets and the app drawer are all there. Deft just gives you a home screen you can make your own, down to the colors.
 - **Nothing to hack.** It's one ordinary app. No rooting, no custom software, no voided warranty.
-- **Share what you build.** Send an app to a friend as a single signed file, so they know it came from you, untouched.
+- **Share what you build.** Host an app as a plain website, optionally signed, and share one link. Anyone with Deft can install it from that link.
 
 ## Learn more
 

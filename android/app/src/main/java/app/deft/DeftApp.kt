@@ -101,10 +101,14 @@ class DeftApp : Application() {
         // Frame-time probe (8.4): about 1 s after launch, off the critical path. Reloads only if the tier changed.
         app.deft.device.DeviceTierProbe.schedule(this) { configStore.reload() }
         Thread { runCatching { app.deft.agent.AgentKeyStore.importProvisioned(this) } }.start()
+        // Before any WebView loads a profile: profiles of deleted apps that were in use when they were removed.
+        runCatching { app.deft.webview.DeftWebViewConfig.deletePendingProfiles(this) }
         StorageMigration.run(this)
         myApps = MyAppsStore(this)
         BundledApps.sync(this, repository)
         Thread { runCatching { app.deft.workspace.DepStore.sweep(this) } }.start()
+        // An install the process died in the middle of: put the old version back before anything cleans staging.
+        Thread { runCatching { myApps.recoverInterruptedInstalls() } }.start()
         kotlinx.coroutines.runBlocking {
             repository.migrateLegacyIds()
             repository.migrateFirstUseGrants()

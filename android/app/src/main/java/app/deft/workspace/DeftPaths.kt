@@ -1,24 +1,38 @@
 package app.deft.workspace
 
 /**
- * Path rules. Used by stores, agent file tools, zip import and the installer.
+ * Path rules. Used by stores, agent file tools, site installs and the installer.
  */
 object DeftPaths {
     const val MAX_DEPTH = 6
     const val MAX_FILES = 256
+    /** Text files stay small: lint and the on-device agent read them whole. */
     const val MAX_TEXT_BYTES = 512L * 1024
-    const val MAX_BINARY_BYTES = 2L * 1024 * 1024
-    const val MAX_PACKAGE_BYTES = 10L * 1024 * 1024
-    const val HARD_PACKAGE_BYTES = 25L * 1024 * 1024
-    const val TEXT_CEILING = 4L * 1024 * 1024
-    const val BINARY_CEILING = 8L * 1024 * 1024
-    const val FILES_CEILING = 1024
-    const val PACKAGE_CEILING = 64L * 1024 * 1024
+
+    /** Default cap for one binary file (image, font, wasm). */
+    const val MAX_BINARY_BYTES = 50L * 1024 * 1024
+
+    /** Default cap for the sum of all files in one app. */
+    const val HARD_PACKAGE_BYTES = 200L * 1024 * 1024
 
     /**
-     * Live quotas from `config/limits.toml`. Defaults match the previous compiled caps.
-     * Each field is clamped: the floor is the shipped default (package floor is 10 MB),
-     * and the ceiling is the constant above.
+     * Lowest values `limits.toml` can set for binary and package caps. They are the old defaults,
+     * so a user can lower the defaults above without going under what the app shipped with.
+     */
+    const val MIN_BINARY_BYTES = 2L * 1024 * 1024
+    const val MIN_PACKAGE_BYTES = 10L * 1024 * 1024
+
+    const val TEXT_CEILING = 4L * 1024 * 1024
+    const val BINARY_CEILING = 200L * 1024 * 1024
+    const val FILES_CEILING = 1024
+
+    /** Fits an Int: `DeftConfig` reads it with `Toml.int`. */
+    const val PACKAGE_CEILING = 1024L * 1024 * 1024
+
+    /**
+     * Live quotas from `config/limits.toml`. Defaults are the constants above.
+     * Each field is clamped to its floor (the text and file floors are the shipped defaults,
+     * the binary and package floors are [MIN_BINARY_BYTES] and [MIN_PACKAGE_BYTES]) and to its ceiling.
      */
     data class Limits(
         val maxTextBytes: Long,
@@ -39,9 +53,9 @@ object DeftPaths {
 
     fun clampLimits(text: Long, binary: Long, files: Int, pkg: Long) = Limits(
         maxTextBytes = text.coerceIn(MAX_TEXT_BYTES, TEXT_CEILING),
-        maxBinaryBytes = binary.coerceIn(MAX_BINARY_BYTES, BINARY_CEILING),
+        maxBinaryBytes = binary.coerceIn(MIN_BINARY_BYTES, BINARY_CEILING),
         maxFiles = files.coerceIn(MAX_FILES, FILES_CEILING),
-        maxPackageBytes = pkg.coerceIn(MAX_PACKAGE_BYTES, PACKAGE_CEILING),
+        maxPackageBytes = pkg.coerceIn(MIN_PACKAGE_BYTES, PACKAGE_CEILING),
     )
 
     /** Package and binary caps that apply to one package install. */
@@ -51,7 +65,7 @@ object DeftPaths {
     fun normalCaps() = Caps(active.maxPackageBytes, active.maxBinaryBytes)
 
     /**
-     * Caps for an app whose manifest declares `storage.large` and whose grant is on.
+     * Caps for an app whose manifest declares `storage.large` (install checks the listed sizes against them; the sheet shows the size).
      * Package: min(free space − 1 GiB, 2 GiB). Binary files: 200 MiB. Never lower than the normal caps.
      */
     fun largeCaps(freeBytes: Long): Caps {

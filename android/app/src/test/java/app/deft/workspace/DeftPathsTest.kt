@@ -80,14 +80,16 @@ class DeftPathsTest {
     fun clampsLimitsIntoTheShippedRange() {
         val low = DeftPaths.clampLimits(1, 1, 1, 1)
         assertEquals(DeftPaths.MAX_TEXT_BYTES, low.maxTextBytes)
-        assertEquals(DeftPaths.MAX_BINARY_BYTES, low.maxBinaryBytes)
+        assertEquals(DeftPaths.MIN_BINARY_BYTES, low.maxBinaryBytes)
         assertEquals(DeftPaths.MAX_FILES, low.maxFiles)
-        assertEquals(DeftPaths.MAX_PACKAGE_BYTES, low.maxPackageBytes)
-        val high = DeftPaths.clampLimits(99_000_000, 99_000_000, 9_000, 99_000_000)
+        assertEquals(DeftPaths.MIN_PACKAGE_BYTES, low.maxPackageBytes)
+        val high = DeftPaths.clampLimits(99_000_000, 300_000_000, 9_000, 2_000_000_000)
         assertEquals(DeftPaths.TEXT_CEILING, high.maxTextBytes)
         assertEquals(DeftPaths.BINARY_CEILING, high.maxBinaryBytes)
         assertEquals(DeftPaths.FILES_CEILING, high.maxFiles)
         assertEquals(DeftPaths.PACKAGE_CEILING, high.maxPackageBytes)
+        // DeftConfig reads the package cap with Toml.int, so the ceiling must fit an Int.
+        assertTrue(DeftPaths.PACKAGE_CEILING <= Int.MAX_VALUE)
     }
 
     @Test

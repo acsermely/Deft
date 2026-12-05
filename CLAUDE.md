@@ -15,6 +15,7 @@ Tooling is **Bun** for every repo script and JS tool. Gradle needs **JDK 17 or 2
 ```bash
 bun scripts/check.ts            # the local gate: Kotlin unit tests, deft-lint tests, runtime tests, generated-file checks, sample manifests, lint bundle + sample lint snapshot
 bun scripts/check.ts --device   # also instrumented tests on the connected phone (can wipe app.deft.debug data)
+bun scripts/deft.ts site samples/clock build/clock-site [--key secrets/author.key]   # build a hostable app site (signed with --key); `verify <folder|https URL>` checks one
 ```
 
 Android (run from `android/`):
@@ -77,7 +78,7 @@ HomeActivity (web apps + Android app drawer + Settings + home canvas)
 ```
 
 - **Bridge call path:** `BridgeService.invoke` checks origin, then capability, then the stored grant, then validates arguments against `bridge-catalog.json`. Sends and calls need a confirm sheet unless they follow a real tap. Every call goes to the per-app audit log. Events for apps that aren't open are queued until the next open. No app JS runs in the background yet.
-- **Apps** declare `capabilities` (with a user-facing `reason`) and `network` origins in `manifest.json`; `scripts/check.ts` validates every sample manifest against the catalog. Bundled samples are read-only; user apps live in `filesDir/deft/` and import/export as ed25519-signed zips (`scripts/deft.ts pack|sign|verify`).
+- **Apps** declare `capabilities` (with a user-facing `reason`) and `network` origins in `manifest.json`; `scripts/check.ts` validates every sample manifest against the catalog. Bundled samples are read-only; user apps live in `filesDir/deft/`. Apps are shared as hosted sites (`scripts/deft.ts site|verify`, optionally ed25519-signed).
 - **Roles:** the launcher is the one default SMS app (and optionally the default dialer). At most one web origin holds `sms` and one holds `calls`.
 - **Theming:** `filesDir/config/*.toml` via `ConfigStore` (defaults in `assets/config/`) styles the launcher UI. `config/Palette.kt` injects it into apps as `--deft-*` variables (`theme.css`).
 - **Agent:** endpoint and model in `assets/config/agent.toml`, API key in EncryptedSharedPreferences. It never sets grants. App edits go through Apply and are linted on device by `DeftLintEngine`, which runs the bundled `deft-lint.js`. Its instructions are `assets/agent/SKILL.md` and `assets/agent/skills/`.

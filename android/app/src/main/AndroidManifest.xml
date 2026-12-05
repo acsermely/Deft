@@ -46,6 +46,11 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- All files access, so the agent harness can copy workspaces from Documents/myapps that another install
+         created: scoped storage shows those folders but hides their files. Deft is sideloaded, not on Play. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -212,6 +217,28 @@
             android:exported="false"
             android:theme="@style/Theme.Deft.Dialog"
             android:taskAffinity="" />
+
+        <!-- DEVICE-UNCHECKED (install-link): App Link verification for deft.fyi; a tap in Chrome and Firefox opens the sheet. -->
+        <activity
+            android:name=".ui.install.InstallActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.Deft.Dialog"
+            android:taskAffinity="">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="deft.fyi" android:path="/i" />
+                <data android:scheme="https" android:host="deft.fyi" android:path="/i/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="deft" android:host="install" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".ui.files.TreePickActivity"

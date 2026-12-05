@@ -107,6 +107,15 @@ object StorageMigration {
         return report
     }
 
+    /** Where Export folder copies an app for a computer, outside Documents/myapps. */
+    fun exportRoot(): File = File(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+        "deft-export",
+    )
+
+    /** Whether Deft has All files access, which Export folder needs to write to shared storage. */
+    fun canReadShared(): Boolean = Environment.isExternalStorageManager()
+
     fun rewriteLegacyManifests(root: File) {
         if (!root.isDirectory) return
         root.listFiles()?.forEach { folder ->

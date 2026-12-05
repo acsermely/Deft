@@ -62,19 +62,73 @@ object DeftWebViewConfig {
         return raw.replace(Regex("[^A-Za-z0-9_-]"), "_").take(64).ifBlank { "app" }
     }
 
-    /** Drops a deleted app's cookies, storage and cache. Fails quietly if a view still uses it. */
+    /**
+     * Drops a deleted app's cookies, storage and cache. WebView refuses to delete a profile that this process has
+     * loaded ("Cannot delete in-use profile"), and all app pages run in one process, so any app opened since the
+     * launcher started hits that. Then its data is cleared in place and the delete is retried at the next start.
+     * Clearing matters because a reinstalled package gets the same origin id, so the same profile.
+     */
     fun deleteProfile(profileName: String) {
         if (profileName == androidx.webkit.Profile.DEFAULT_PROFILE_NAME) return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             runCatching { ProfileStore.getInstance().deleteProfile(profileName) }
-                .onFailure { Log.w(TAG, "profile $profileName not deleted", it) }
+                .onFailure {
+                    Log.w(TAG, "profile $profileName in use; clearing its data and deleting it at next start", it)
+                    clearProfileData(profileName)
+                    setPendingDelete(profileName, true)
+                }
+        }
+    }
+
+    // DEVICE-UNCHECKED (webview): remove an app that was opened this session, reinstall it before restarting Deft,
+    // and check it starts with no localStorage, IndexedDB or cookies; then restart and check the logcat line
+    // "deleted profile" for an app that was removed and not reinstalled.
+    private fun clearProfileData(profileName: String) {
+        runCatching {
+            val profile = ProfileStore.getInstance().getProfile(profileName) ?: return
+            profile.webStorage.deleteAllData()
+            profile.cookieManager.removeAllCookies(null)
+            profile.cookieManager.flush()
+            profile.geolocationPermissions.clearAll()
+        }.onFailure { Log.w(TAG, "profile $profileName data not cleared", it) }
+    }
+
+    /** Profiles left by deleted apps. Call once at process start, before any WebView loads a profile. */
+    fun deletePendingProfiles(context: Context) {
+        val file = pendingFile(context)
+        if (!file.isFile) return
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+        val left = file.readLines().map { it.trim() }.filter { it.isNotEmpty() }.filterNot { name ->
+            runCatching { ProfileStore.getInstance().deleteProfile(name) }
+                .onSuccess { Log.i(TAG, "deleted profile $name") }
+                .isSuccess
+        }
+        if (left.isEmpty()) file.delete() else file.writeText(left.joinToString("\n"))
+    }
+
+    private val pendingLock = Any()
+
+    private fun pendingFile(context: Context) = java.io.File(context.filesDir, "deft/profiles-to-delete")
+
+    private fun setPendingDelete(profileName: String, pending: Boolean) {
+        val context = runCatching { app.deft.DeftApp.instance }.getOrNull() ?: return
+        synchronized(pendingLock) {
+            val file = pendingFile(context)
+            if (!pending && !file.isFile) return
+            val names = if (file.isFile) file.readLines().map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet() else mutableSetOf()
+            val changed = if (pending) names.add(profileName) else names.remove(profileName)
+            if (!changed) return
+            file.parentFile?.mkdirs()
+            if (names.isEmpty()) file.delete() else file.writeText(names.joinToString("\n"))
         }
     }
 
     private fun applyProfile(view: WebView, profileName: String?) {
         val name = profileName?.takeIf { it.isNotBlank() } ?: return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+        // A reinstalled app uses its profile again: it must not be deleted at the next start.
+        setPendingDelete(name, false)
         runCatching {
             val profile = ProfileStore.getInstance().getOrCreateProfile(name)
             blockServiceWorkers(profile.serviceWorkerController)

@@ -46,8 +46,6 @@ import androidx.compose.ui.unit.dp
 import app.deft.BuildConfig
 import app.deft.DeftApp
 import app.deft.ui.OverlayGuard
-import app.deft.webview.DeftLintEngine
-import app.deft.webview.DeftLintFormat
 import app.deft.R
 import app.deft.catalog.Capability
 import app.deft.catalog.GrantLevel
@@ -64,7 +62,7 @@ import app.deft.agent.AgentSession
 import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import app.deft.workspace.OverlayStore
-import app.deft.workspace.SourceIndex
+import app.deft.workspace.StorageMigration
 import app.deft.workspace.ProjectInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,7 +72,6 @@ import java.util.Date
 import java.util.Locale
 
 class DashboardActivity : ComponentActivity() {
-    private var exportSlug: String? = null
     private val banner = mutableStateOf<String?>(null)
 
     private fun work(block: suspend () -> String) {
@@ -85,80 +82,6 @@ class DashboardActivity : ComponentActivity() {
                 err.message ?: "Could not finish"
             }
             withContext(Dispatchers.Main) { banner.value = message }
-        }
-    }
-
-    private val exportZip = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("application/zip"),
-    ) { uri ->
-        val slug = exportSlug ?: return@registerForActivityResult
-        if (uri == null) return@registerForActivityResult
-        work {
-            contentResolver.openOutputStream(uri)?.use { out ->
-                DeftApp.instance.myApps.exportZip(slug, out)
-            } ?: error("Could not write the zip")
-            "Exported $slug"
-        }
-    }
-    private val importIndex = registerForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        work {
-            val text = contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }
-                ?: error("Could not read the index")
-            val prefs = getSharedPreferences("sources", MODE_PRIVATE)
-            val stored = prefs.getLong("serial", -1L)
-            val previous = if (stored < 0) null else stored
-            val checked = SourceIndex.verify(text, previous)
-            val file = java.io.File(filesDir, "deft/sources/index.json")
-            file.parentFile?.mkdirs()
-            file.writeText(text)
-            prefs.edit().putLong("serial", checked.serial).apply()
-            "Added index, serial ${checked.serial}"
-        }
-    }
-    private val importZip = registerForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        val name = uri.lastPathSegment
-            ?.substringAfterLast('/')
-            ?.substringAfterLast(':')
-            ?.removeSuffix(".zip")
-            ?.lowercase()
-            .orEmpty()
-        val slug = runCatching { MyAppsStore.requireSlug(name) }
-            .getOrElse { "imported" }
-        work {
-            val apps = DeftApp.instance.myApps
-            val signed = contentResolver.openInputStream(uri)?.use { app.deft.workspace.DeftPackage.looksSigned(it) }
-                ?: error("Could not read the package")
-            val installed = if (signed) {
-                val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("Could not read the package")
-                // Verify, downgrade check, paths and quotas, then lint in memory.
-                // A lint error is an install error; nothing on disk changes.
-                // The grant decides the larger caps; lint gets the same package cap.
-                val largeSlugs = DeftApp.instance.repository.largeStorageSlugs()
-                val prepared = apps.prepareInstall(bytes, largeSlugs)
-                val raw = DeftLintEngine.run(
-                    this@DashboardActivity,
-                    prepared.textFiles(),
-                    "app",
-                    packageBytes = prepared.verified.caps.packageBytes,
-                )
-                val errors = runCatching { DeftLintFormat.parse(raw) }.getOrNull().orEmpty().filter { it.severity == "error" }
-                if (errors.isNotEmpty()) {
-                    error("Not installed: ${errors.size} lint error(s)\n" + DeftLintFormat.lines(errors, 10))
-                }
-                apps.commitInstall(prepared)
-            } else {
-                contentResolver.openInputStream(uri)?.use { apps.importZip(slug, it) }
-                    ?: error("Could not read the package")
-                slug
-            }
-            "Imported $installed"
         }
     }
 
@@ -356,22 +279,10 @@ class DashboardActivity : ComponentActivity() {
                                     }
                                 }
                                 TAB_WORKSPACES -> {
-                                    item {
-                                        TextButton(
-                                            onClick = {
-                                                importZip.launch(arrayOf("application/zip", "*/*"))
-                                            },
-                                        ) { Text("Import zip") }
-                                        TextButton(
-                                            onClick = {
-                                                importIndex.launch(arrayOf("application/json", "*/*"))
-                                            },
-                                        ) { Text("Add local index") }
-                                    }
                                     if (disk.isEmpty()) {
                                         item {
                                             Text(
-                                                "No local apps yet. Ask the agent to apps.create a slug, or import a zip.",
+                                                "No local apps yet. Ask the agent to apps.create a slug, or install one from a link.",
                                                 style = MaterialTheme.typography.bodyMedium,
                                             )
                                         }
@@ -406,8 +317,20 @@ class DashboardActivity : ComponentActivity() {
                                             onRemove = { if (row != null) removeWorkspace = row },
                                             onDelete = { deleteProject = proj },
                                             onExport = {
-                                                exportSlug = proj.slug
-                                                exportZip.launch("${proj.slug}.zip")
+                                                if (!StorageMigration.canReadShared()) {
+                                                    // Same switch the agent panel's folder picker opens.
+                                                    startActivity(
+                                                        android.content.Intent(
+                                                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                                            android.net.Uri.parse("package:$packageName"),
+                                                        ),
+                                                    )
+                                                } else {
+                                                    work {
+                                                        val dest = myApps.exportFolder(proj.slug)
+                                                        "Exported to Documents/deft-export/${dest.name}"
+                                                    }
+                                                }
                                             },
                                             onFork = {
                                                 work {
@@ -611,7 +534,7 @@ private fun WorkspaceCard(
             TextButton(onClick = onKeepMine) { Text("Keep mine") }
             TextButton(onClick = onTakeUpstream) { Text("Take upstream") }
         }
-        TextButton(onClick = onExport) { Text("Export zip") }
+        TextButton(onClick = onExport) { Text("Export folder") }
         TextButton(onClick = onFork) { Text("Fork") }
         TextButton(onClick = onResetOverlay) { Text("Reset my edits") }
         // Debug builds only: every capability is asked again on its next use.

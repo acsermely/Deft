@@ -7,3 +7,4 @@ Read only the file that matches your question. SKILL.md has the rules; these hav
 - `references/recipes/layout.md`: read for a list filled after load, media grid, hero cover, rows holding controls, list choice, single screens, which action is primary, a sheet Back closes, overlays over a canvas, gauges, `<deft-number>`, `[hidden]`, accent in SVG/canvas, destructive buttons.
 - `references/recipes/widgets.md`: read when a home widget shows live data (feed, `net.fetch`, cache, sizes, empty, stale and error states, `deft.open` on tap, periodic cost).
 - `references/recipes/tools.md`: read when the agent needs a tool app (`tools` in the manifest, isolate or page handler, limits).
+- `references/recipes/web.md`: read when the app should also work in a plain browser (feature fallbacks, Deft-only features), when it needs a wide-screen layout, or when the user asks how to share or publish it.

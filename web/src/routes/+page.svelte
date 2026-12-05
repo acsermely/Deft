@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PhoneMock from '$lib/components/PhoneMock.svelte';
-	import { agentTools, capabilities, sampleUrl, samples, site, steps } from '$lib/content';
+	import { agentTools, capabilities, sampleUrl, samples, site, steps, tryApps } from '$lib/content';
 	import wordmark from '$lib/assets/deft-wordmark.svg?raw';
 	import mark from '$lib/assets/deft-mark.svg';
 
@@ -142,6 +142,32 @@
 				</a>
 			{/each}
 		</div>
+	</section>
+
+	<section id="try" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
+		<h2 class="display text-4xl">Try an app.</h2>
+		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
+			Install a finished app from a link. Deft shows what it asks for before anything is added.
+		</p>
+		<div class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+			{#each tryApps as app}
+				<div class="flex flex-col rounded-box border border-line bg-base-200 p-6">
+					<h3 class="text-lg font-semibold">{app.name}</h3>
+					<p class="mt-2 leading-relaxed text-ink-muted">{app.line}</p>
+					<ul class="mt-4 space-y-1 text-xs text-ink-muted">
+						{#each app.asks as ask}
+							<li>{ask}</li>
+						{/each}
+					</ul>
+					<div class="mt-auto pt-6">
+						<a class="btn btn-primary font-semibold" href={app.installHref} rel="external">Install in Deft</a>
+					</div>
+				</div>
+			{/each}
+		</div>
+		<p class="mt-8 text-sm text-ink-muted">
+			Install links open Deft's install sheet. Without Deft, you'll see a preview and a download link.
+		</p>
 	</section>
 
 	<section id="install" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">

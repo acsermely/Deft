@@ -1,0 +1,18 @@
+[
+	{
+		"relation": ["delegate_permission/common.handle_all_urls"],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "app.deft",
+			"sha256_cert_fingerprints": ["82:51:A1:F2:0B:7A:DF:EA:60:22:A0:75:99:55:C7:24:88:98:44:80:26:A3:53:9A:C8:EA:50:75:C4:26:53:DD"]
+		}
+	},
+	{
+		"relation": ["delegate_permission/common.handle_all_urls"],
+		"target": {
+			"namespace": "android_app",
+			"package_name": "app.deft.debug",
+			"sha256_cert_fingerprints": ["88:8A:42:24:45:3B:0D:E5:33:2E:FF:25:71:9F:9F:79:D4:53:81:C0:28:FE:80:3A:7E:BB:B9:F1:82:B5:7E:20"]
+		}
+	}
+]

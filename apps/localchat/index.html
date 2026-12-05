@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!-- bitchat: standalone BLE mesh chat (list -> chat -> settings), runtime classes and tokens only. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>localchat</title>
+  <link rel="stylesheet" href="/_deft/v1/base.css" />
+  <link rel="stylesheet" href="/_deft/v1/tokens.css" />
+  <link rel="stylesheet" href="/_deft/v1/components.css" />
+  <link rel="stylesheet" href="/_deft/v1/theme.css" />
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <div class="deft-app">
+    <main class="deft-scroll">
+
+      <section id="screen-list" class="deft-page is-active" data-large-title aria-labelledby="wipe-target">
+        <h1 id="wipe-target" class="deft-largeTitle">localchat</h1>
+        <p class="deft-footnote" id="mesh-status">starting…</p>
+        <div class="deft-group" id="peer-list" data-deft-enter="rise"></div>
+        <div class="deft-card-actions">
+          <button class="deft-btn deft-btn-ghost" id="btn-settings" type="button">Settings</button>
+        </div>
+      </section>
+
+      <section id="screen-chat" class="deft-page" hidden>
+        <header class="deft-cluster bar-head">
+          <button class="deft-btn deft-btn-ghost" id="btn-back" type="button">Back</button>
+          <div>
+            <h2 id="chat-title" class="deft-title3">#mesh</h2>
+            <p class="deft-footnote" id="chat-sub">public channel</p>
+          </div>
+        </header>
+      <p id="chat-status" class="deft-footnote" hidden></p>
+        <div id="chat-log" class="deft-scroll" aria-live="polite"></div>
+        <form id="composer" class="deft-cluster bar-head">
+          <input id="chat-input" class="deft-input" type="text" placeholder="Message" autocomplete="off" maxlength="2000" aria-label="Message" />
+          <button class="deft-btn" id="btn-send" type="submit">Send</button>
+        </form>
+      </section>
+
+      <section id="screen-settings" class="deft-page" hidden>
+        <header class="deft-cluster bar-head">
+          <button class="deft-btn deft-btn-ghost" id="btn-settings-back" type="button">Back</button>
+          <h2 class="deft-title3">Settings</h2>
+        </header>
+        <article class="deft-card">
+          <label class="deft-label" for="nick-input">Nickname</label>
+          <input id="nick-input" class="deft-input" type="text" maxlength="20" autocomplete="off" />
+          <p class="deft-footnote">Fingerprint</p>
+          <code class="fingerprint" id="fingerprint-out">—</code>
+          <p class="deft-footnote" id="mesh-detail"></p>
+        </article>
+        <article class="deft-card">
+          <h3 class="deft-headline">Bluetooth mesh</h3>
+          <p class="deft-footnote">The mesh runs while localchat is on screen, or in the background while its foreground service is running. Keep Bluetooth on for this phone and the peers you want to reach.</p>
+          <div class="deft-card-actions">
+            <button class="deft-btn" id="btn-service" type="button">Start mesh service</button>
+          </div>
+        </article>
+        <article class="deft-card">
+          <h3 class="deft-headline">Notifications</h3>
+          <div class="deft-row deft-row-divider">
+            <div>
+              <div class="deft-body">Direct messages</div>
+              <p class="deft-footnote">Always on.</p>
+            </div>
+            <span class="deft-footnote">on</span>
+          </div>
+          <div class="deft-row deft-row-divider">
+            <div>
+              <div class="deft-body">Mesh broadcasts</div>
+              <p class="deft-footnote">Notify for public #mesh messages.</p>
+            </div>
+            <button class="deft-btn deft-btn-ghost" id="btn-mesh-notify" type="button" aria-pressed="false">Off</button>
+          </div>
+        <article class="deft-card">
+          <h3 class="deft-headline">Emergency wipe</h3>
+          <p class="deft-footnote">Erases your identity keys, nickname and all messages from this phone. Peers keep what they already relayed.</p>
+          <div class="deft-card-actions">
+            <button class="deft-btn" id="btn-wipe" type="button">Wipe everything</button>
+          </div>
+        </article>
+      </section>
+
+    </main>
+  </div>
+
+  <dialog class="deft-sheet" id="wipe-sheet">
+    <form method="dialog" class="deft-stack">
+      <h2 class="deft-title3">Wipe everything?</h2>
+      <p class="deft-footnote">This deletes your keys, nickname and message history on this phone. It cannot be undone.</p>
+      <div class="deft-cluster">
+        <button class="deft-btn" id="wipe-confirm" value="wipe" type="submit">Wipe</button>
+        <button class="deft-btn deft-btn-ghost" value="cancel" type="submit">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

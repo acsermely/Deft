@@ -18,14 +18,10 @@ import app.deft.catalog.GrantLevel
 import app.deft.catalog.isGranted
 import app.deft.data.SpecialGrantResult
 import kotlinx.coroutines.runBlocking
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertEquals
@@ -648,27 +644,6 @@ class HostileTest {
             }
             runCatching { store.projectDir(slug).deleteRecursively() }
         }
-    }
-
-    @Test
-    fun zipSlipRejected() {
-        val dest = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "slip")
-        dest.deleteRecursively()
-        dest.mkdirs()
-        val bytes = ByteArrayOutputStream().use { out ->
-            ZipOutputStream(out).use { zip ->
-                zip.putNextEntry(ZipEntry("../secret.txt"))
-                zip.write("pwned".toByteArray())
-                zip.closeEntry()
-            }
-            out.toByteArray()
-        }
-        val err = runCatching {
-            app.deft.workspace.AppArchive.import(dest, ByteArrayInputStream(bytes))
-        }.exceptionOrNull()
-        assertTrue(err is IllegalArgumentException)
-        assertFalse(File(dest, "secret.txt").exists())
-        assertFalse(File(dest.parentFile, "secret.txt").exists())
     }
 
     private fun launchBridge(

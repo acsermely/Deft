@@ -221,6 +221,8 @@ class ConsentActivity : ComponentActivity() {
                                 onlyTools -> "Allow agent tools for $name"
                                 onlyNetwork -> "Allow network access for $name"
                                 newCapsOnly -> "Allow new access for $name"
+                                // A my-app's files are already on the phone (installed from a site or made here), so this only asks for access.
+                                slug != null -> "Allow access for $name"
                                 else -> "Install $name"
                             },
                             style = MaterialTheme.typography.headlineSmall,
@@ -237,7 +239,10 @@ class ConsentActivity : ComponentActivity() {
                             )
                         }
                         if (normalCaps.isNotEmpty()) {
-                            Text("This is not a normal browser install. Bridge capabilities can read SMS, contacts, or files.")
+                            Text(
+                                if (slug != null) "Bridge capabilities can read SMS, contacts, or files."
+                                else "This is not a normal browser install. Bridge capabilities can read SMS, contacts, or files.",
+                            )
                         }
                         normalCaps.forEach { cap ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -430,8 +435,10 @@ class ConsentActivity : ComponentActivity() {
                                     onlyTools -> "Allow"
                                     onlyNetwork -> "Allow and open"
                                     fetches && newCapsOnly -> "Allow and download"
+                                    fetches && slug != null -> "Allow and download"
                                     fetches -> "Allow, download and install"
                                     newCapsOnly -> "Allow"
+                                    slug != null -> if (skipLaunch) "Allow" else "Allow and open"
                                     else -> "Allow and install"
                                 },
                             )
