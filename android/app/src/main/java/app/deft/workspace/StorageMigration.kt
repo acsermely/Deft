@@ -12,6 +12,7 @@ object StorageMigration {
     const val PREF_NOTICE = "removed_url_apps_notice"
     private const val MARKER = "deft/.migrated-v1"
     private const val REPAIR_MARKER = "deft/.migrated-v2"
+    private const val IMPORT_PREFIX = ".import-"
 
     data class Report(
         val copied: List<String>,
@@ -50,6 +51,8 @@ object StorageMigration {
         val marker = marker(context)
         localRoot(context).mkdirs()
         canvasRoot(context).mkdirs()
+        // No import runs at startup, so any temp folder is left over from a crash mid-import.
+        localRoot(context).listFiles()?.forEach { if (it.name.startsWith(IMPORT_PREFIX)) it.deleteRecursively() }
         val copied = mutableListOf<String>()
         val skipped = mutableListOf<String>()
         val canvasMoved = migrateOldCanvas(context)
@@ -149,13 +152,25 @@ object StorageMigration {
                 if (canReadShared()) "Documents/myapps/$clean has no manifest.json" else "Turn on All files access for Deft",
             )
         }
-        val dest = File(localRoot(context), clean)
-        val result = copyProject(src, dest)
-        rewriteLegacyManifests(localRoot(context))
-        if (!File(dest, "manifest.json").isFile) {
-            removeIfEmpty(dest)
-            throw IllegalStateException(result.skipped.firstOrNull() ?: "could not copy $clean")
+        val local = localRoot(context)
+        val dest = File(local, clean)
+        // A leftover folder with no manifest and no files is junk from an old failed import: clear it so the
+        // rename below can take its place. One that holds files is the user's; it is never replaced or merged into.
+        if (dest.isDirectory && !File(dest, "manifest.json").isFile) removeIfEmpty(dest)
+        if (dest.exists()) throw IllegalStateException("app $clean already exists")
+        // Copy into a hidden sibling and rename once manifest.json made it, so a failure partway never leaves a
+        // half-imported project. The ".import-" name fails the slug pattern, so listProjects and listShared skip it.
+        val temp = File(local, "$IMPORT_PREFIX$clean-${System.nanoTime()}")
+        try {
+            val result = copyProject(src, temp)
+            if (!File(temp, "manifest.json").isFile) {
+                throw IllegalStateException(result.skipped.firstOrNull() ?: "could not copy $clean")
+            }
+            if (!temp.renameTo(dest)) throw IllegalStateException("could not create $clean")
+        } finally {
+            if (temp.exists()) temp.deleteRecursively()
         }
+        rewriteLegacyManifests(local)
         return clean
     }
 

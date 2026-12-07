@@ -88,6 +88,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -150,6 +153,7 @@ import app.deft.agent.DeviceDataConsent
 import app.deft.agent.PendingTool
 import app.deft.agent.ToolKind
 import app.deft.workspace.AgentWorkspace
+import app.deft.workspace.MyAppsStore
 import app.deft.workspace.ProjectInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -265,13 +269,22 @@ fun HomeAgentOverlay(
     }
     val myApps = DeftApp.instance.myApps
     val workspace = DeftApp.instance.agentWorkspace
+    // The first listing stays synchronous so the panel never flashes an empty list; later ones run off main.
     var projects by remember { mutableStateOf(myApps.listProjects()) }
     LaunchedEffect(tabs, agentBusy) {
-        projects = myApps.listProjects()
+        projects = withContext(Dispatchers.IO) { myApps.listProjects() }
     }
     // Folders in Documents/myapps without a workspace yet: listed with the rest, copied in when picked.
     var shared by remember { mutableStateOf(emptyList<StorageMigration.SharedApp>()) }
-    LaunchedEffect(projects) {
+    // Bumped on resume: the user may have turned on All files access or added folders to Documents/myapps meanwhile.
+    var sharedTick by remember { mutableIntStateOf(0) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) sharedTick++ }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(projects, sharedTick) {
         shared = withContext(Dispatchers.IO) { runCatching { StorageMigration.listShared(context) }.getOrDefault(emptyList()) }
     }
     fun openShared(slug: String) {
@@ -284,7 +297,7 @@ fun HomeAgentOverlay(
                     }
                 }
             }
-            projects = myApps.listProjects()
+            projects = withContext(Dispatchers.IO) { myApps.listProjects() }
             result.onSuccess { runCatching { AgentSession.bind(tabId, it) } }
                 .onFailure { Toast.makeText(context, it.message ?: "Could not open $slug", Toast.LENGTH_LONG).show() }
         }
@@ -293,6 +306,7 @@ fun HomeAgentOverlay(
     val allFilesAccess = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val slug = pendingShared
         pendingShared = null
+        sharedTick++
         if (slug != null && StorageMigration.canReadShared()) openShared(slug)
     }
     val selectedEmpty = selected?.empty == true
@@ -387,12 +401,21 @@ fun HomeAgentOverlay(
         onCreateWorkspace = { raw ->
             // The user's own action, so no Apply step: the same files apps.create writes, registered without grants.
             val tabId = selectedId
+            // Name problems come back synchronously for the text field (a cheap check); the file writes run off main.
             runCatching {
-                val created = myApps.create(raw)
+                val slug = MyAppsStore.requireSlug(raw)
+                require(!myApps.projectDir(slug).exists()) { "app $slug already exists" }
                 imageScope.launch {
-                    withContext(Dispatchers.IO) { runCatching { DeftApp.instance.repository.ensureWorkspaceApp(created.slug) } }
-                    projects = myApps.listProjects()
-                    runCatching { AgentSession.bind(tabId, created.slug) }
+                    val created = withContext(Dispatchers.IO) {
+                        runCatching {
+                            myApps.create(slug).also {
+                                runCatching { DeftApp.instance.repository.ensureWorkspaceApp(it.slug) }
+                            }
+                        }
+                    }
+                    projects = withContext(Dispatchers.IO) { myApps.listProjects() }
+                    created.onSuccess { runCatching { AgentSession.bind(tabId, it.slug) } }
+                        .onFailure { Toast.makeText(context, it.message ?: "Could not create $slug", Toast.LENGTH_LONG).show() }
                 }
             }.exceptionOrNull()?.message
         },
@@ -1306,7 +1329,9 @@ private fun WorkspaceWelcome(
     modifier: Modifier = Modifier,
 ) {
     // Open by default when there is no Recent list or when phone-storage folders wait to be picked up.
-    var showAll by remember(shared.isNotEmpty()) { mutableStateOf(recents.isEmpty() || shared.isNotEmpty()) }
+    // The user's own open/closed choice wins; `shared` loads late and must not reopen a list they collapsed.
+    var userShowAll by remember { mutableStateOf<Boolean?>(null) }
+    val showAll = userShowAll ?: (recents.isEmpty() || shared.isNotEmpty())
     val rest = all.filter { project -> recents.none { it.slug == project.slug } }
     // Phone-storage folders sit in the same list; their path says where they come from.
     val restRows = (rest.map { ProjectInfo(it.slug, it.name, it.dir) to false } +
@@ -1368,7 +1393,7 @@ private fun WorkspaceWelcome(
             WorkspacePickerHeading(
                 text = "All workspaces",
                 expanded = showAll,
-                onToggle = { showAll = !showAll },
+                onToggle = { userShowAll = !showAll },
                 modifier = Modifier.padding(top = if (recents.isNotEmpty()) 12.dp else 0.dp),
             )
             if (showAll) {
