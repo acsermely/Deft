@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.flavor.FlavorFeatures
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -137,10 +138,13 @@ class WifiModule(private val context: Context) : BridgeModule {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "location")
         }
         // Review: nearby networks tell where the phone is, so only on screen, or in a background
-        // run of an app that may use location in the background.
-        if (HostSurfaces.forRequest(request) == null &&
-            !(request.background && repo.grantLevel(webAppId, Capability.LOCATION_BACKGROUND).isGranted())
-        ) {
+        // run of an app that keeps a location foreground session going (or, in the full build, holds
+        // `location.background`).
+        val backgroundOk = request.background && (
+            app.deft.location.BackgroundLocation.fgsLocationActive(webAppId) ||
+                (FlavorFeatures.FULL && repo.grantLevel(webAppId, Capability.LOCATION_BACKGROUND).isGranted())
+            )
+        if (HostSurfaces.forRequest(request) == null && !backgroundOk) {
             return BridgeOutcome.Err(BridgeErrors.NEEDS_FOREGROUND, "Open the app to see Wi-Fi networks")
         }
         OsPermissions.ensure(

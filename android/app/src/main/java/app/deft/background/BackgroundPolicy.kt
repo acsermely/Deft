@@ -1,11 +1,9 @@
 package app.deft.background
 
 import app.deft.bridge.BridgeArgs
-import app.deft.bridge.BulkRows
 import app.deft.catalog.Capability
+import app.deft.flavor.FlavorFeatures
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 
 /**
  * What a background run may not do, and which triggers a manifest declares. Pure,
@@ -30,40 +28,22 @@ object BackgroundPolicy {
         // Posts an ongoing notification, and Android 14 starts location and microphone
         // services only while the launcher is in front. fgs.update and fgs.stop stay allowed.
         "fgs.start",
-        // Sends another app's tap action, which usually opens a screen.
-        "notifications.open",
-        // No a11y.* method is listed. They act on whatever app is in front, which is
-        // never the holder's hidden run page, so a run may read the screen, tap and press
-        // back/home/recents; Android's and the launcher's grant screens are refused anyway.
-        // admin.lockNow is not listed either: locking on a trigger is its point. It is
-        // limited to one lock every 30 seconds instead.
-    )
-
-    /** List calls that ask the user first above [BulkRows.CONFIRM_ABOVE] rows, with their default limit. */
-    private val BULK_DEFAULTS: Map<String, Int> = mapOf(
-        "sms.listThreads" to 100,
-        "sms.listMessages" to BulkRows.DEFAULT_LIMIT,
-        "telephony.listCalls" to BulkRows.DEFAULT_LIMIT,
     )
 
     /** True when [method] would show the user something; a run gets `needs_foreground` instead. */
     fun needsForeground(method: String, args: JsonObject, capability: Capability): Boolean {
         if (capability.confirmEach || method in BridgeArgs.ALWAYS_CONFIRM || method in UI_METHODS) return true
-        val default = BULK_DEFAULTS[method] ?: return false
-        val raw = (args["limit"] as? JsonPrimitive)?.intOrNull
-        return BulkRows.needsConfirm(BulkRows.limit(raw, default))
+        // Full build: notifications.open, and SMS / call log lists large enough to ask first.
+        return method in FlavorFeatures.uiMethods || FlavorFeatures.bulkNeedsConfirm(method, args)
     }
 
     /**
      * An agent tool run happens while the agent screen is in front, so a confirm-each action (and the always-confirm
-     * methods) may show its small dialog. Anything else that opens a screen, a picker or a system prompt, and bulk
-     * reads that would ask, is still `needs_foreground`: the agent must not drive full screens.
+     * methods) may show its small dialog. Anything else that opens a screen, a picker or a system prompt is still
+     * `needs_foreground`: the agent must not drive full screens.
      */
     fun needsForegroundForTool(method: String, args: JsonObject): Boolean {
-        if (method in UI_METHODS) return true
-        val default = BULK_DEFAULTS[method] ?: return false
-        val raw = (args["limit"] as? JsonPrimitive)?.intOrNull
-        return BulkRows.needsConfirm(BulkRows.limit(raw, default))
+        return method in UI_METHODS || method in FlavorFeatures.uiMethods || FlavorFeatures.bulkNeedsConfirm(method, args)
     }
 
     /** Whether [triggers] (manifest entries) cover the trigger [name]; `periodic` matches `periodic:N`. */

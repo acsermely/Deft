@@ -72,7 +72,6 @@ import app.deft.ui.theme.LocalDeftConfig
 import app.deft.ui.consent.ConsentActivity
 import app.deft.workspace.AppDeps
 import app.deft.workspace.BundledApps
-import app.deft.workspace.StorageMigration
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,7 +86,6 @@ class HomeActivity : ComponentActivity() {
     private var allowIme = false
     private var gestureGate = 0
     private var reopenAgent = false
-    private val urlAppsNotice = MutableStateFlow(false)
 
     override fun onStart() {
         super.onStart()
@@ -160,8 +158,6 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         reopenAgent = savedInstanceState?.getBoolean(STATE_REOPEN_AGENT, false) ?: false
-        val storagePrefs = getSharedPreferences(StorageMigration.PREF, MODE_PRIVATE)
-        urlAppsNotice.value = !storagePrefs.getBoolean(StorageMigration.PREF_NOTICE, false)
         consumeAgentIntent(intent)
         enableEdgeToEdge()
         WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -190,7 +186,6 @@ class HomeActivity : ComponentActivity() {
                 val keyChanges by AgentKeyStore.changes.collectAsState()
                 LaunchedEffect(keyChanges) { hasApiKey = AgentKeyStore.get(this@HomeActivity) != null }
                 val wantAgent by openAgent.collectAsState()
-                val askUrlNotice by urlAppsNotice.collectAsState()
                 val scope = rememberCoroutineScope()
                 val agentReveal = remember { Animatable(0f) }
                 var agentSheetH by remember { mutableFloatStateOf(1f) }
@@ -643,34 +638,6 @@ class HomeActivity : ComponentActivity() {
                             )
                         }
                     }
-                }
-                if (askUrlNotice) {
-                    AlertDialog(
-                        onDismissRequest = {
-                            getSharedPreferences(StorageMigration.PREF, MODE_PRIVATE)
-                                .edit()
-                                .putBoolean(StorageMigration.PREF_NOTICE, true)
-                                .apply()
-                            urlAppsNotice.value = false
-                        },
-                        title = { Text("URL apps removed") },
-                        text = {
-                            Text(
-                                "Web apps installed from a URL are no longer supported. Samples now ship inside this APK. Copy one into My Apps from Settings if you want to edit it. Local projects were moved to private storage.",
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(
-                                onClick = {
-                                    getSharedPreferences(StorageMigration.PREF, MODE_PRIVATE)
-                                        .edit()
-                                        .putBoolean(StorageMigration.PREF_NOTICE, true)
-                                        .apply()
-                                    urlAppsNotice.value = false
-                                },
-                            ) { Text("OK") }
-                        },
-                    )
                 }
             }
         }

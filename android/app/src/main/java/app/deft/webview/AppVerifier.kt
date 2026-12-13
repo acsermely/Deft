@@ -684,7 +684,7 @@ object AppVerifier {
             var themeChangesBg = false;
             try {
               var sw = document.createElement('div');
-              sw.style.backgroundColor = 'var(--deft-color-base-100)';
+              sw.style.backgroundColor = 'var(--deft-bg)';
               document.body.appendChild(sw);
               var bodyBg = getComputedStyle(document.body).backgroundColor || '';
               var tokenBg = getComputedStyle(sw).backgroundColor || '';

@@ -234,8 +234,8 @@ class VerifyScriptTest {
     fun emittedEventsMustBeBridgeEventsInTheirDocumentedShape() {
         rejects("""[{"emit":"bluetooth.bleServerSubscription","data":{"deviceId":"A","state":"subscribed"}}]""",
             "emit bluetooth.bleServerSubscription has no field \"state\"; its payload is {deviceId, service, characteristic, subscribed, mode}")
-        rejects("""[{"emit":"sms.received","data":[{"from":"+1"},{"sender":"+1"}]}]""", "has no field \"sender\"")
-        rejects("""[{"emit":"sms.recieved","data":{}}]""", "not a bridge event")
+        rejects("""[{"emit":"bluetooth.sppData","data":[{"base64":"AA=="},{"sender":"+1"}]}]""", "has no field \"sender\"")
+        rejects("""[{"emit":"bluetooth.sppDta","data":{}}]""", "not a bridge event")
         rejects("""[{"emit":"sensors.reading","data":[5]}]""", "object or an array of objects")
         val s = steps("""[{"emit":"bluetooth.bleServerSubscription","data":{"deviceId":"A","service":"s","characteristic":"c","subscribed":true,"mode":"notify"}}]""")
         assertEquals("emit bluetooth.bleServerSubscription", s[0].label)

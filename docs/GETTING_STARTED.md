@@ -1,6 +1,15 @@
 # Getting started
 
-This repo builds a **debug APK you sideload**. It is not on the Play Store, and it can't be: Play rejects an app that asks to be both the default SMS app and the default dialer. Run it on an **emulator** or a **physical phone** with USB debugging. Android Studio is the easiest way in; `./gradlew` is the same build without the GUI.
+This repo builds a **debug APK you sideload**. Run it on an **emulator** or a **physical phone** with USB debugging. Android Studio is the easiest way in; `./gradlew` is the same build without the GUI.
+
+There are two builds of the same app (Gradle product flavors):
+
+| Build | What it is | Debug package |
+|---|---|---|
+| `play` | The Google Play version. No SMS, calls, call log, notification or accessibility access, keyboard, usage stats, device admin, tap to pay, photo library reads or location all the time. | `app.deft.debug` |
+| `full` | Deft Full, the version deft.fyi offers. Everything, including the above. | `app.deft.full.debug` |
+
+Both can be installed side by side. Pick one in Studio under **Build → Select Build Variant** (`playDebug` or `fullDebug`).
 
 ## 1. Prerequisites
 
@@ -27,16 +36,16 @@ Typical paths: Linux `~/Android/Sdk`, macOS `~/Library/Android/sdk`.
 From a terminal:
 
 ```bash
-cd android && ./gradlew :app:assembleDebug
+cd android && ./gradlew :app:assemblePlayDebug    # or :app:assembleFullDebug
 ```
 
 If the terminal build picks the wrong JDK, set `org.gradle.java.home=/path/to/jdk-21` in `~/.gradle/gradle.properties`.
 
 ## 3. Something to run on
 
-**Emulator.** Tools → Device Manager → Create Device → a Pixel with an API 35 image. SMS, real calls, NFC and Bluetooth do not work on a typical emulator; the launcher UI, contacts, files, calendar and geolocation do.
+**Emulator.** Tools → Device Manager → Create Device → a Pixel with an API 35 image. NFC and Bluetooth (and, in the full build, SMS and real calls) do not work on a typical emulator; the launcher UI, contacts, files, calendar and geolocation do.
 
-**Phone** (needed for SMS, calls, NFC, Bluetooth):
+**Phone** (needed for NFC, Bluetooth, and the full build's SMS and calls):
 
 1. Settings → About phone → tap **Build number** seven times.
 2. Developer options → **USB debugging** on.
@@ -53,10 +62,10 @@ You want `device`, not `unauthorized`. (`adb` is in `platform-tools/` under your
 Click **Run** (▶) with the `app` configuration, or:
 
 ```bash
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r android/app/build/outputs/apk/play/debug/app-play-debug.apk    # full: apk/full/debug/app-full-debug.apk
 ```
 
-The debug package is `app.deft.debug`.
+The debug package is `app.deft.debug` for the play build and `app.deft.full.debug` for the full one.
 
 Make it the Home app: tap **Set as home app** when Deft opens, press **Home** and choose Deft, or Settings → Apps → Default apps → Home app. Until it is the Home app, Deft asks each time you open it; **Not now** skips it for that time. The **Apps** view still lists Settings and other Android apps; to undo, pick the stock launcher in the same setting.
 
@@ -80,7 +89,7 @@ What to try:
 | Clock | One-shot reminders that fire after the app is closed |
 | Three TPS | Three.js touch game |
 
-The **Dashboard** shows grants and a chronological log of bridge calls, WebView permission requests and inbound SMS.
+The **Dashboard** shows grants and a chronological log of bridge calls and WebView permission requests.
 
 ## 6. Developing apps
 
@@ -88,7 +97,7 @@ See [writing-apps.md](writing-apps.md): the manifest, capabilities, the bridge, 
 
 ## 7. Debugging a crash
 
-Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.deft.debug` and `level:ERROR`, reproduce, and look for `FATAL EXCEPTION`. The first `at app.deft…` line is usually the cause. From a terminal: `adb logcat -s AndroidRuntime`.
+Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.deft.debug` (or `app.deft.full.debug`) and `level:ERROR`, reproduce, and look for `FATAL EXCEPTION`. The first `at app.deft…` line is usually the cause. From a terminal: `adb logcat -s AndroidRuntime`.
 
 ## 8. Common failures
 
@@ -98,8 +107,9 @@ Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.def
 | Gradle: unsupported Java | Gradle JDK 17 or 21 |
 | `adb devices` empty | Data-capable cable, unlock, accept the prompt |
 | `unauthorized` | Revoke USB debugging authorizations on the phone, replug |
-| No SMS / calls | Use a real phone with a SIM |
 | Home button opens the old launcher | Set the default Home app (step 4) |
+| An app says **Needs Deft Full** | It declares something only the full build has; install the `full` build |
+| No SMS / calls in the full build | Use a real phone with a SIM |
 
 ## 9. Google Play services
 
@@ -109,8 +119,9 @@ Some features use GMS when it is there: passkeys go through whatever passkey pro
 
 ## 10. Uninstall
 
-If Deft is the default SMS app or dialer, switch those back first, then:
+If the full build is the default SMS app or dialer, switch those back first, then:
 
 ```bash
-adb uninstall app.deft.debug
+adb uninstall app.deft.debug        # play
+adb uninstall app.deft.full.debug   # full
 ```

@@ -1,5 +1,6 @@
 package app.deft.registry
 
+import app.deft.util.toHex
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -37,7 +38,7 @@ data class DeftTool(
     fun fingerprint(): String {
         val text = listOf(name, description, params.toString(), "$handlerPath#$fn", isolate.toString(), codeHash).joinToString("\n")
         val digest = MessageDigest.getInstance("SHA-256").digest(text.toByteArray())
-        return digest.take(6).joinToString("") { "%02x".format(it) }
+        return digest.take(6).toByteArray().toHex()
     }
 
     /** The key a consent row stores: `name@fingerprint`. */
@@ -280,6 +281,6 @@ object DeftToolCode {
             }
             digest.update(0)
         }
-        return digest.digest().take(6).joinToString("") { "%02x".format(it) }
+        return digest.digest().take(6).toByteArray().toHex()
     }
 }

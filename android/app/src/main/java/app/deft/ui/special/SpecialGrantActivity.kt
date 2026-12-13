@@ -1,5 +1,6 @@
 package app.deft.ui.special
 
+import app.deft.flavor.FlavorFeatures
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -91,6 +92,9 @@ private sealed interface AllowOutcome {
  * If Android has its own switch for the power, a second step opens that system screen once
  * and reads the state back when the user returns.
  *
+ * The keyboard, all-the-time location, accessibility, device admin and payment steps below serve the full
+ * build's capabilities only; the play build never reaches them.
+ *
  * For `location.background` that second step is Android's "Allow all the time"
  * location. Android 11+ asks it only on its own and only after precise or approximate location,
  * so the step asks location first (if needed), then background location, which opens the
@@ -136,7 +140,7 @@ class SpecialGrantActivity : ComponentActivity() {
         }
         // The keyboard is turned on in keyboard settings, then chosen in Android's picker.
         if (access == SystemAccess.IME) {
-            if (app.deft.ime.DeftInputMethodService.isEnabled(this)) {
+            if (FlavorFeatures.keyboardEnabled(this)) {
                 return showKeyboardPicker()
             }
             return SpecialAccessFlow.start(this, access)
@@ -210,7 +214,7 @@ class SpecialGrantActivity : ComponentActivity() {
                     ) {
                         finish()
                     } else if (current.access == SystemAccess.IME &&
-                        app.deft.ime.DeftInputMethodService.isEnabled(this@SpecialGrantActivity)
+                        FlavorFeatures.keyboardEnabled(this@SpecialGrantActivity)
                     ) {
                         // On, but not chosen yet. Android's picker needs this window in
                         // focus, so it opens a moment after the user is back (once by itself).
@@ -385,14 +389,9 @@ class SpecialGrantActivity : ComponentActivity() {
         return when (result) {
             SpecialGrantResult.Granted -> {
                 withContext(Dispatchers.IO) { repo.log(s.app.id, "special", s.cap.id, null, "granted") }
-                // A connected listener starts forwarding and shows "in use" now.
-                if (s.cap == Capability.NOTIFICATIONS_LISTEN) {
-                    app.deft.notifications.DeftNotificationListener.syncUse(this)
-                }
-                // A connected accessibility service starts forwarding and shows "in use" now.
-                if (s.cap == Capability.ACCESSIBILITY) {
-                    app.deft.a11y.DeftAccessibilityService.syncUse(this)
-                }
+                // Full build: a connected notification listener or accessibility service starts forwarding and
+                // shows "in use" now.
+                FlavorFeatures.onSpecialGranted(this, s.cap)
                 // The role's launcher component must be on before Android's role request.
                 withContext(Dispatchers.IO) { app.deft.roles.RoleComponents.sync(this@SpecialGrantActivity, repo) }
                 val access = SystemAccess.forCapability(s.cap)
@@ -555,7 +554,7 @@ private fun SystemStep(
                 )
             }
         } else if (s.access == SystemAccess.IME && note != null) {
-            val on = app.deft.ime.DeftInputMethodService.isEnabled(androidx.compose.ui.platform.LocalContext.current)
+            val on = FlavorFeatures.keyboardEnabled(androidx.compose.ui.platform.LocalContext.current)
             Button(onClick = onDefaultApps) { Text(if (on) "Choose keyboard" else "Open keyboard settings") }
         } else if ((location || s.access == SystemAccess.ACCESSIBILITY) && note != null) {
             // Android stops showing the request after it was refused; Settings still has the switch.

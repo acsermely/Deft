@@ -17,6 +17,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import app.deft.catalog.Capability
 import app.deft.data.InstalledWebApp
+import app.deft.webview.WebViewHostRuntime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -112,7 +113,20 @@ class BridgeHostTestActivity : ComponentActivity() {
                 view.post { b.releaseReady() }
             }.apply { isDaemon = true; start() }
         }
+        // Register with the same host lifecycle WebViewHostActivity uses, so the process-wide
+        // timers that a background run pauses on exit are resumed while this activity is in front.
+        WebViewHostRuntime.attach(view)
         view.loadUrl("$origin/")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        WebViewHostRuntime.hostResumed()
+    }
+
+    override fun onPause() {
+        WebViewHostRuntime.hostPaused()
+        super.onPause()
     }
 
     fun evalJs(script: String, timeoutMs: Long = 3_000): String {
@@ -134,6 +148,7 @@ class BridgeHostTestActivity : ComponentActivity() {
         runCatching { documentStart?.remove() }
         bridge?.detach(if (::webView.isInitialized) webView else null)
         if (::webView.isInitialized) {
+            WebViewHostRuntime.detach(webView)
             webView.destroy()
         }
         super.onDestroy()

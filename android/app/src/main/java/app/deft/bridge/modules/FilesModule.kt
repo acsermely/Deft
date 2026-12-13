@@ -127,6 +127,9 @@ class FilesModule(
         val id = UUID.randomUUID().toString()
         val deferred = BridgePicks.registerMedia(id)
         val mime = jsonArg(request.args, "mime") ?: "image/*"
+        if (!app.deft.webview.PickedMedia.isPickMime(mime)) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "mime must be image/*, video/*, audio/* or a type under them")
+        }
         val intent = Intent(context, MediaPickActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra(MediaPickActivity.EXTRA_REQUEST_ID, id)
@@ -141,10 +144,13 @@ class FilesModule(
         return if (result.uri == null) {
             BridgeOutcome.Err(BridgeErrors.CANCELLED, "Media picker cancelled")
         } else {
+            val mime = result.mime ?: "application/octet-stream"
             BridgeOutcome.Ok(
                 buildJsonObject {
                     put("uri", JsonPrimitive(result.uri))
-                    put("mime", JsonPrimitive(result.mime ?: "application/octet-stream"))
+                    put("mime", JsonPrimitive(mime))
+                    // Same-origin URL the page can load in an <img>; the uri itself is a content:// one.
+                    put("url", JsonPrimitive(app.deft.webview.PickedMedia.register(request.webAppId, result.uri, mime)))
                 },
             )
         }

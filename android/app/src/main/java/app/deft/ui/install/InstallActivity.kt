@@ -35,9 +35,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.deft.BuildConfig
 import app.deft.DeftApp
+import app.deft.registry.InstallGate
 import app.deft.ui.OverlayGuard
 import app.deft.ui.theme.AppDeftTheme
 import app.deft.ui.workspace.WorkspaceLaunchActivity
+import app.deft.util.toHex
 import app.deft.workspace.DeftPackage
 import app.deft.workspace.InstallLink
 import app.deft.workspace.MyAppsStore
@@ -77,6 +79,9 @@ class InstallActivity : ComponentActivity() {
     internal sealed interface State {
         data object Loading : State
         data class Error(val text: String) : State
+
+        /** The play build can't run this app (it declares a full-only capability); [text] says which and where to get Deft Full. */
+        data class NeedsFull(val text: String) : State
         data class Ready(val offer: Offer) : State
         data class Downloading(val doneBytes: Long, val totalBytes: Long) : State
 
@@ -143,6 +148,7 @@ class InstallActivity : ComponentActivity() {
                                     Button(onClick = { finish() }) { Text("Close") }
                                 }
                             }
+                            is State.NeedsFull -> NeedsFullContent(s.text) { finish() }
                             is State.Ready -> OfferContent(s.offer)
                         }
                     }
@@ -231,6 +237,8 @@ class InstallActivity : ComponentActivity() {
                     State.Ready(withContext(Dispatchers.IO) { load(app, link) })
                 } catch (e: CancellationException) {
                     throw e
+                } catch (e: InstallGate.NeedsFullException) {
+                    State.NeedsFull(e.message.orEmpty())
                 } catch (e: Exception) {
                     State.Error(describeInstallError(e))
                 }
@@ -247,6 +255,8 @@ class InstallActivity : ComponentActivity() {
                 usableBytes = context.filesDir.usableSpace,
                 existingBytes = { id -> runCatching { myApps.installedFootprint(myApps.slugFor(id)) }.getOrDefault(0L) },
             )
+            // Play build: an app that declares a full-only capability is refused before anything downloads.
+            InstallGate.require(String(found.verified.manifest, Charsets.UTF_8), found.verified.parsed.name)
             val prepared = myApps.prepareInstall(found.verified, found.site)
             site = found
             val verified = found.verified
@@ -314,7 +324,7 @@ class InstallActivity : ComponentActivity() {
 
 private fun fingerprint(publicKey: String): String {
     val raw = runCatching { Base64.getDecoder().decode(publicKey) }.getOrDefault(publicKey.toByteArray())
-    return MessageDigest.getInstance("SHA-256").digest(raw).joinToString("") { "%02x".format(it) }.take(8)
+    return MessageDigest.getInstance("SHA-256").digest(raw).toHex().take(8)
 }
 
 private fun describeInstallError(e: Exception): String {

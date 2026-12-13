@@ -11,7 +11,7 @@
   "profile": "myapp",
   "start_url": "./index.html",
   "capabilities": [
-    { "id": "usage.read", "reason": "Show how long you used each app today" }
+    { "id": "sensors", "reason": "Count the steps you walk today" }
   ],
   "network": []
 }
@@ -25,9 +25,9 @@ On the device, `skill.read name=deft-design/references/recipes/bridge.md`. In Cl
 
 ## Bridge calls (FL200) during a restyle
 
-Old pages use `window.deftBridge`; lint warns FL200. The new form is in `skill.read name=js-bridge`:
+Pages that call `window.deftBridge` directly get FL200. The `call()` form is in `skill.read name=js-bridge`:
 
-| Old | New (`import { ready, call, on, has } from '/_deft/v1/bridge.js'`) |
+| Raw form | `call()` form (`import { ready, call, on, has } from '/_deft/v1/bridge.js'`) |
 |---|---|
 | `await deftBridge.ready` | `await ready()` |
 | `deftBridge.invoke('m', args)` | `call('m', args)` |
@@ -38,7 +38,7 @@ Old pages use `window.deftBridge`; lint warns FL200. The new form is in `skill.r
 
 `call(m, a)` is `deftBridge.invoke(m, a || {})` and `on(e, fn)` is `deftBridge.subscribe(e, fn)`: same promise, same payload, same event names. So a one-to-one swap changes nothing. Outside the launcher `call()` rejects with `code: 'bridge_not_ready'` (it also prints "Open in Deft") and `on()` returns a no-op.
 
-Presence guard without FL200: `inLauncher()` (the bridge exists) or `has('sms')` (a granted method starts with `sms.`), both from `bridge.js`. `if (!inLauncher()) { showBrowserPath(); return; }`. FL200 is fine to leave when the guard picks a different code path, for example a page that also runs in a plain browser: `if (!window.deftBridge) { showBrowserPath(); return; }`. The browser path itself (what each feature falls back to) is in `references/recipes/web.md`. Replace the guard when it only asks "can I call?": use `has('contacts')` or `has('contacts.list')` (`has(prefix)` is true when a granted method equals the prefix or starts with `prefix.`; it takes method names, not capability ids, so `has('contacts.read')` is always false) or catch the rejection. A small helper keeps call sites clean:
+Presence guard without FL200: `inLauncher()` (the bridge exists) or `has('contacts')` (a granted method starts with `contacts.`), both from `bridge.js`. `if (!inLauncher()) { showBrowserPath(); return; }`. FL200 is fine to leave when the guard picks a different code path, for example a page that also runs in a plain browser: `if (!window.deftBridge) { showBrowserPath(); return; }`. The browser path itself (what each feature falls back to) is in `references/recipes/web.md`. Replace the guard when it only asks "can I call?": use `has('contacts')` or `has('contacts.list')` (`has(prefix)` is true when a granted method equals the prefix or starts with `prefix.`; it takes method names, not capability ids, so `has('contacts.read')` is always false) or catch the rejection. A small helper keeps call sites clean:
 
 ```js
 import { call } from '/_deft/v1/bridge.js';
@@ -46,7 +46,7 @@ import { call } from '/_deft/v1/bridge.js';
 export const tryCall = (m, a, fallback = null) => call(m, a).catch(() => fallback);
 ```
 
-Is migrating in scope for a restyle? Yes when it is mechanical (a one-to-one swap, same method and arguments) and lint points at it. If the code stores subscription ids, polls for the bridge or branches on it being missing, leave the warning and say so. Warnings do not fail lint. Never change what a call does while restyling.
+Is replacing raw calls in scope for a restyle? Yes when it is mechanical (a one-to-one swap, same method and arguments) and lint points at it. If the code stores subscription ids, polls for the bridge or branches on it being missing, leave the warning and say so. Warnings do not fail lint. Never change what a call does while restyling.
 
 ## Wallpaper pages (manifest `wallpaper.page`)
 
@@ -60,14 +60,3 @@ A wallpaper is a canvas the launcher runs behind the home screen. Use the same t
 index.html  main.js      imports ./wallpaper/clock.js
 wallpaper/index.html  main.js  clock.js   (clock.js has the shared drawing code)
 ```
-
-## IME keyboard pages (manifest `keyboard.page`)
-
-The launcher shows this page as the phone's keyboard, in a fixed-height window. It is not an app screen.
-
-- No `.deft-app` shell, no `.deft-page`, no title, no scroll. Put `<div class="keys">` straight in `<body>`; set `html, body { height: 100%; margin: 0; overflow: hidden }` and `user-select: none`.
-- Rows are flex rows that fill the width: `.row { display: flex; flex: 1; min-height: 0; gap: 4px }`, keys `flex: 1; min-width: 0`. Wide keys use `flex: 1.5`, space `flex: 4`. Keys are `<button class="deft-btn key">`.
-- The 48px tap rule yields here: `.key { min-height: 0; padding: 0 }`. The window height (`ime.setHeight`, 240 dp) divided by the rows is the key height; keep four rows at 240 dp so each key stays near 56 dp.
-- No press haptics unless the user's Android "haptic feedback on keypress" says so: put `data-deft-haptic="off"` on `<html>`. It silences `deft.haptic()` and the automatic press haptic. Do not call `deft.haptic` yourself on the IME page.
-- Type on `pointerdown` with `preventDefault()` so the field keeps focus. Selected state (shift on): `background: var(--deft-label); color: var(--deft-bg)`.
-- The app page (the one that explains how to enable the keyboard) is a normal app page.

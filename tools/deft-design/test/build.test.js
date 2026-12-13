@@ -52,10 +52,8 @@ test("Kotlin tokens carry the same radii, springs and appearance neutrals", () =
   expect(kt).toContain(`bg = 0x${hex}L`);
 });
 
-test("black appearance keeps a true-black base and the info alias resolves to label2", () => {
+test("the info alias resolves to label2", () => {
   const tokens = loadTokens(root);
-  const black = resolveColor(tokens.appearances.black, "bg");
-  expect(black.l).toBe(0);
   const info = resolveColor(tokens.appearances.light, "info");
   const label2 = resolveColor(tokens.appearances.light, "label2");
   expect(info).toEqual(label2);

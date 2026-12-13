@@ -19,9 +19,27 @@ android {
         versionCode = 1
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Account type and sync authority follow the applicationId (debug has its own).
-        resValue("string", "fl_account_type", "app.deft.account")
-        resValue("string", "fl_sync_authority", "app.deft.sync")
+        // Account type and sync authority follow the applicationId (each flavor and build type has its own);
+        // set per variant in androidComponents below.
+    }
+
+    // Two builds of the same launcher. `play` is the Google Play build: no SMS, calls, accessibility, keyboard,
+    // notification listener, usage access, device admin, tap-to-pay, all-media or background location.
+    // `full` is play plus those, for sideloading from deft.fyi; it installs next to play (own applicationId).
+    // Code only the full build has lives in src/full; shared code reaches it through app.deft.flavor.FlavorFeatures,
+    // which both src/play and src/full define.
+    flavorDimensions += "dist"
+    productFlavors {
+        create("play") {
+            dimension = "dist"
+            buildConfigField("boolean", "FLAVOR_FULL", "false")
+        }
+        create("full") {
+            dimension = "dist"
+            applicationIdSuffix = ".full"
+            versionNameSuffix = "-full"
+            buildConfigField("boolean", "FLAVOR_FULL", "true")
+        }
     }
 
     // Release signing reads git-ignored android/local.properties (or env vars of the same name in
@@ -56,8 +74,6 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
-            resValue("string", "fl_account_type", "app.deft.debug.account")
-            resValue("string", "fl_sync_authority", "app.deft.debug.sync")
         }
     }
 
@@ -76,6 +92,21 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1,NOTICE.md,LICENSE.md,NOTICE.txt,LICENSE.txt}"
         }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        // app.deft / app.deft.debug / app.deft.full / app.deft.full.debug; DeftAccounts.accountType must match.
+        val appId = variant.applicationId.get()
+        variant.resValues.put(
+            variant.makeResValueKey("string", "fl_account_type"),
+            com.android.build.api.variant.ResValue("$appId.account"),
+        )
+        variant.resValues.put(
+            variant.makeResValueKey("string", "fl_sync_authority"),
+            com.android.build.api.variant.ResValue("$appId.sync"),
+        )
     }
 }
 

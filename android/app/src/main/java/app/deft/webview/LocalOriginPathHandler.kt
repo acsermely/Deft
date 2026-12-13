@@ -26,6 +26,8 @@ class LocalOriginPathHandler(
     private val depStore: File? = null,
     /** This app's installed asset packs ([AssetPacks.root]); null disables /_deft/packs/. */
     private val packsRoot: File? = null,
+    /** The app this handler serves; scopes `/_deft/v1/picked/` (see [PickedMedia]). Null disables it. */
+    private val webAppId: String? = null,
 ) : WebViewAssetLoader.PathHandler {
     private val tree = MergedAppTree(dir, overlay)
     private var deletedAt = Long.MIN_VALUE
@@ -63,6 +65,7 @@ class LocalOriginPathHandler(
             if (rel == TOOL_PAGE || rel.startsWith("$TOOL_PAGE?")) return toolPage()
             // The host page of an agent unit-test run (apps.test); it imports the app's *.test.js files.
             if (rel == TEST_PAGE || rel.startsWith("$TEST_PAGE?")) return toolPage(testHtml())
+            if (rel.startsWith("_deft/v1/picked/")) return servePicked(rel.removePrefix("_deft/v1/picked/").substringBefore('?'))
             if (rel.startsWith("_deft/v1/")) {
                 val name = rel.removePrefix("_deft/v1/").substringBefore('?')
                 val flat = name.isNotEmpty() && !name.contains("..") && !name.contains('/')
@@ -157,6 +160,28 @@ class LocalOriginPathHandler(
         // A pinned `.wasm` dependency only for an app whose CSP allows WebAssembly (wasm declared and granted).
         val served = DepStore.serve(store, dependencies(), rest, wasmAllowed = CspFlag.WASM in policy.flags) ?: return notFound()
         return WebResourceResponse(served.mime, "utf-8", 200, "OK", headers(served.mime), served.file.inputStream())
+    }
+
+    /**
+     * A file this app picked with `files.pickMedia`, streamed from its content URI. Only this app's own tokens
+     * resolve; the response keeps the app CSP so the page cannot run it as a script or document.
+     *
+     * DEVICE-UNCHECKED (picked media): pick a photo in the gallery sample and check it shows in the grid, also
+     * after the picker closes and after the app is reopened (a content grant may end with the picker).
+     */
+    private fun servePicked(token: String): WebResourceResponse {
+        val entry = PickedMedia.lookup(webAppId, token) ?: return notFound()
+        // Media only: a picked file must never load as a document on this origin, whatever its real content.
+        if (!PickedMedia.isServableMime(entry.mime)) return notFound()
+        val resolver = app.deft.DeftApp.instance.contentResolver
+        val stream = resolver.openInputStream(Uri.parse(entry.uri)) ?: return notFound()
+        // sandbox and nosniff: even a mislabelled file renders as inert media, never as a page on this origin.
+        val headers = mapOf(
+            "Content-Security-Policy" to "sandbox",
+            "X-Content-Type-Options" to "nosniff",
+            "Cache-Control" to "max-age=0",
+        )
+        return WebResourceResponse(entry.mime.substringBefore(';').trim().lowercase(), null, 200, "OK", headers, stream)
     }
 
     /** `<name>/<path>` of an installed asset pack the served manifest declares. */
@@ -261,11 +286,12 @@ class LocalOriginPathHandler(
             overlay: File? = null,
             depStore: File? = null,
             packsRoot: File? = null,
+            webAppId: String? = null,
         ): WebViewAssetLoader =
             WebViewAssetLoader.Builder()
                 .setDomain(host)
                 .setHttpAllowed(false)
-                .addPathHandler("/", LocalOriginPathHandler(dir, policy, overlay, depStore, packsRoot))
+                .addPathHandler("/", LocalOriginPathHandler(dir, policy, overlay, depStore, packsRoot, webAppId))
                 .build()
 
         private val ELEMENTS_REF = Regex("/_deft/v1/elements\\.js|deft-runtime/v1/elements\\.js|/_deft/v1/motion\\.js")

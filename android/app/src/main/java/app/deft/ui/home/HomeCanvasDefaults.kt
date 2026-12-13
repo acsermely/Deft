@@ -44,7 +44,10 @@ object HomeCanvasDefaults {
     <p id="date" class="deft-labelMono"></p>
     <button type="button" id="note" class="deft-chip">Ask AI to paint this home</button>
     <!-- the agent places <deft-widget app="myapp:…" size="1x1"> here -->
-    <div class="deft-widgets" id="widgets-row"></div>
+    <div class="deft-widgets" id="widgets-row">
+      <deft-widget app="bundled:steps" size="1x1"></deft-widget>
+      <deft-widget app="bundled:weather" size="1x1"></deft-widget>
+    </div>
   </main>
 </body>
 </html>

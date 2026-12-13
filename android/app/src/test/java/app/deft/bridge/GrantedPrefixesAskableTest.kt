@@ -10,7 +10,7 @@ import org.junit.Test
 class GrantedPrefixesAskableTest {
     private val app = "app-1"
     private val plain = Capability.CONTACTS_READ
-    private val special = Capability.USAGE_READ
+    private val special = Capability.ROLE_BROWSER
 
     private fun row(cap: Capability, level: String, byUser: Boolean = false) =
         GrantEntity(app, cap.id, level, deniedByUser = byUser)

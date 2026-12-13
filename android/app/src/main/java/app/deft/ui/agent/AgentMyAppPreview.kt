@@ -781,6 +781,7 @@ private fun createPreviewWebView(
         policy = network,
         overlay = tree.overlay,
         depStore = app.deft.workspace.DepStore.root(context),
+        webAppId = installed.id,
     )
     webViewClient = previewClient(installed, slug, loader, embedsActive = network.embedOrigins.isNotEmpty(), onGone = onGone) {
         applyDeftTheme(tokens())

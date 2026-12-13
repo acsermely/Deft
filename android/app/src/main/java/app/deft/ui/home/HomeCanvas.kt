@@ -46,6 +46,8 @@ import app.deft.bridge.GrantedPrefixes
 import app.deft.config.ColorTokens
 import app.deft.data.InstalledWebApp
 import app.deft.ui.host.WebViewHostActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import app.deft.ui.workspace.WorkspaceLaunchActivity
 import app.deft.ui.theme.applyDeftTheme
 import app.deft.webview.MyAppDebugLog
@@ -253,7 +255,18 @@ fun HomeCanvas(
                             )?.let { widgetServer.setupApp(it) }
                             if (target != null) {
                                 val host = this@apply.context
-                                runCatching { host.startActivity(setupIntent(host, target)) }
+                                // A bundled app's never-asked capabilities go through the consent screen first (as from the drawer):
+                                // the host activity alone asks for none, so the placeholder would stay and the app's automatic
+                                // widgets.update would be refused for want of a tap.
+                                val owner = host as? androidx.lifecycle.LifecycleOwner
+                                if (owner != null && target.workspaceSlug == null) {
+                                    owner.lifecycleScope.launch {
+                                        val intent = runCatching { bundledSetupIntent(host, target) }.getOrNull() ?: setupIntent(host, target)
+                                        runCatching { host.startActivity(intent) }
+                                    }
+                                } else {
+                                    runCatching { host.startActivity(setupIntent(host, target)) }
+                                }
                             }
                             WidgetRouting.isSetupUrl(request.url.toString())
                         },
@@ -415,6 +428,17 @@ private fun WebView.syntheticClick(x: Float, y: Float) {
 }
 
 /** The app's normal consent/launch flow: a My App goes through WorkspaceLaunchActivity (consent, then it opens). */
+/** Consent screen for the bundled [target]'s capabilities with no grant row yet; null when there are none (the host activity then handles origins and libraries). */
+private suspend fun bundledSetupIntent(context: android.content.Context, target: InstalledWebApp): android.content.Intent? {
+    val bundledId = app.deft.workspace.BundledApps.idFromWebAppId(target.id) ?: return null
+    val need = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        DeftApp.instance.repository.ungrantedCapabilities(target.id, target.requiredCapabilities)
+    }
+    if (need.isEmpty()) return null
+    val intent = app.deft.ui.consent.ConsentActivity.bundledIntent(context, bundledId, target.name, target.startUrl, target.origin, need, newCapsOnly = true)
+    return if (context is android.app.Activity) intent else intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+}
+
 private fun setupIntent(context: android.content.Context, target: InstalledWebApp): android.content.Intent {
     val slug = target.workspaceSlug
     val intent = if (slug != null) {

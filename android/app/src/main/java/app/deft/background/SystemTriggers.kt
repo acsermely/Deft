@@ -14,7 +14,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 
 // DEVICE-UNCHECKED (background triggers): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an SMS auto-reply sample works with the app closed; boot, periodic and charging triggers fire.
+// has not checked it on a real device yet. Check: boot, periodic and charging triggers fire.
 // Remove this note once checked.
 /**
  * The `network` and `charging` triggers, watched while [app.deft.bridge.BridgeService]

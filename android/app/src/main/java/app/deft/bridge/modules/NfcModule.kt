@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.flavor.FlavorFeatures
 import android.content.Context
 import android.content.Intent
 import android.nfc.NdefMessage
@@ -25,6 +26,7 @@ import app.deft.bridge.BridgeService
 import app.deft.bridge.HostSurfaces
 import app.deft.bridge.jsonArg
 import app.deft.ui.nfc.NfcReadActivity
+import app.deft.util.toHex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,10 +67,9 @@ class NfcModule(
         "nfc.hceRegister" -> hceRegister(request)
         "nfc.hceUnregister" -> hceUnregister()
         "nfc.hceRespond" -> hceRespond(request)
-        "nfc.paymentRegister" -> paymentRegister(request)
-        "nfc.paymentUnregister" -> paymentUnregister()
-        "nfc.paymentRespond" -> paymentRespond(request)
-        else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
+        // Full build: nfc.payment* (tap to pay, capability nfc.hce.payment).
+        else -> FlavorFeatures.nfcMethod(this, context, request)
+            ?: BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
     }
 
     private suspend fun readOnce(): BridgeOutcome {
@@ -113,7 +114,7 @@ class NfcModule(
         sessions[tagId] = Session(webAppId, tag)
         val payload = buildJsonObject {
             put("tagId", JsonPrimitive(tagId))
-            put("idHex", JsonPrimitive(tag.id.joinToString("") { "%02x".format(it) }))
+            put("idHex", JsonPrimitive(tag.id.toHex()))
             put("techs", buildJsonArray { tag.techList.forEach { add(JsonPrimitive(it.substringAfterLast('.'))) } })
             readNdef(tag)?.let { put("ndef", it) }
         }.toString()
@@ -302,7 +303,7 @@ class NfcModule(
     }
 
     /** `{aids: [hex]}` checked, then [register]ed (null: no card emulation); returns the normalized AIDs. */
-    private fun registerAids(request: BridgeRequest, register: (List<String>) -> Boolean?): BridgeOutcome {
+    internal fun registerAids(request: BridgeRequest, register: (List<String>) -> Boolean?): BridgeOutcome {
         val raw = (request.args["aids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "aids must be an array of hex strings")
         val aids = app.deft.nfc.HceRouting.validAids(raw)
@@ -322,7 +323,7 @@ class NfcModule(
         respondApdu(request) { id, bytes -> app.deft.nfc.DeftHostApduService.respond(request.webAppId, id, bytes) }
 
     /** `{requestId, base64}` checked, then handed to [respond] (false: unknown, expired or not this app's). */
-    private fun respondApdu(request: BridgeRequest, respond: (String, ByteArray) -> Boolean): BridgeOutcome {
+    internal fun respondApdu(request: BridgeRequest, respond: (String, ByteArray) -> Boolean): BridgeOutcome {
         val requestId = jsonArg(request.args, "requestId") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "requestId required")
         val bytes = jsonArg(request.args, "base64")?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 response required")
@@ -333,31 +334,4 @@ class NfcModule(
         else BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "unknown or expired requestId")
     }
 
-    // ---- payment-category card emulation for the app holding nfc.hce.payment (special, exclusive) ----
-
-    private fun paymentRegister(request: BridgeRequest): BridgeOutcome {
-        val outcome = registerAids(request) { aids ->
-            app.deft.nfc.DeftPaymentApduService.cardEmulation(context)?.registerAidsForService(
-                app.deft.nfc.DeftPaymentApduService.component(context),
-                android.nfc.cardemulation.CardEmulation.CATEGORY_PAYMENT,
-                app.deft.nfc.HceRouting.withPlaceholder(aids, app.deft.nfc.HceRouting.PAYMENT_PLACEHOLDER_AID),
-            )
-        }
-        if (outcome !is BridgeOutcome.Ok) return outcome
-        // Android only routes payment AIDs to the default payment app; say whether that is us.
-        val isDefault = app.deft.nfc.DeftPaymentApduService.isDefault(context)
-        val result = buildJsonObject {
-            (outcome.value as? JsonObject)?.forEach { (k, v) -> put(k, v) }
-            put("isDefault", JsonPrimitive(isDefault))
-        }
-        return BridgeOutcome.Ok(result)
-    }
-
-    private fun paymentUnregister(): BridgeOutcome {
-        app.deft.nfc.DeftPaymentApduService.clearAids(context)
-        return BridgeOutcome.Ok()
-    }
-
-    private fun paymentRespond(request: BridgeRequest): BridgeOutcome =
-        respondApdu(request) { id, bytes -> app.deft.nfc.DeftPaymentApduService.respond(request.webAppId, id, bytes) }
 }

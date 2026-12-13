@@ -2,6 +2,7 @@ package app.deft.workspace
 
 import app.deft.registry.DeftAssetPack
 import app.deft.registry.DeftManifestParser
+import app.deft.util.toHex
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,7 +32,7 @@ class AssetPacksTest {
             out.toByteArray()
         }
 
-    private fun hex(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun hex(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
 
     private fun packFor(name: String, bytes: ByteArray) =
         DeftAssetPack(name, "https://cdn.example.com/maps@1.0.0/$name.zip", hex(bytes), bytes.size.toLong())

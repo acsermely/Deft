@@ -1,13 +1,12 @@
 package app.deft.roles
 
-import android.app.admin.DevicePolicyManager
+import app.deft.flavor.FlavorFeatures
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
 import app.deft.DeftApp
-import app.deft.admin.DeftDeviceAdminReceiver
 import app.deft.catalog.Capability
 import app.deft.data.AppRepository
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-// DEVICE-UNCHECKED (extra roles (browser, assistant, IME, wallpaper, device admin)): built and unit-tested, but the developer
+// DEVICE-UNCHECKED (extra roles (browser, assistant, wallpaper)): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: each role can be granted to one origin and reverted in system settings.
 // Remove this note once checked.
 /**
@@ -26,9 +25,6 @@ import kotlinx.coroutines.sync.withLock
  * and Android then gives the role back to its default app. Re-evaluated on every special grant
  * change, uninstall, manifest change and process start, and right after a grant in the sheet
  * (before Android's role request, which needs the component enabled).
- *
- * `device.admin` has no component to switch: the receiver must stay enabled for Android's
- * activation screen. Instead, sync deactivates the launcher's device admin when no app holds the grant.
  */
 object RoleComponents {
     private const val TAG = "RoleComponents"
@@ -36,17 +32,14 @@ object RoleComponents {
     private val lock = Mutex()
 
     suspend fun sync(context: Context, repository: AppRepository) = lock.withLock {
-        val groups = RoleComponent.entries.mapNotNull { it.cap.exclusiveGroup }.distinct()
+        val groups = RoleComponent.available.mapNotNull { it.cap.exclusiveGroup }.distinct()
         val held = groups.filter { repository.specialHolder(it) != null }.toSet()
         val on = RoleSpec.enabledComponents(held)
-        // With no payment holder, the last holder's AIDs go too, so a later holder never
-        // gets commands for AIDs it did not register. Android keeps dynamic AIDs across restarts;
-        // cleared before the service is disabled, while Android still knows it.
-        if (Capability.NFC_HCE_PAYMENT.exclusiveGroup !in held) {
-            app.deft.nfc.DeftPaymentApduService.clearAids(context)
-        }
+        // Full build: with no payment holder its AIDs go (before the service is disabled, while Android still
+        // knows it), and with no `device.admin` holder the launcher's device admin goes off.
+        FlavorFeatures.onRoleSync(context, repository, held)
         val pm = context.packageManager
-        for (component in RoleComponent.entries) {
+        for (component in RoleComponent.available) {
             val name = ComponentName(context.packageName, component.className)
             val want = if (component in on) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
@@ -65,14 +58,6 @@ object RoleComponents {
                     .onFailure { Log.w(TAG, "${component.name} not updated", it) }
             }
         }
-        // With no app holding the grant, the launcher's device admin goes off.
-        val adminGroup = Capability.DEVICE_ADMIN.exclusiveGroup!!
-        if (repository.specialHolder(adminGroup) == null && DeftDeviceAdminReceiver.isActive(context)) {
-            runCatching {
-                context.getSystemService(DevicePolicyManager::class.java)
-                    ?.removeActiveAdmin(DeftDeviceAdminReceiver.component(context))
-            }.onFailure { Log.w(TAG, "device admin not removed", it) }
-        }
     }
 
     /**
@@ -82,7 +67,7 @@ object RoleComponents {
      */
     fun excludeSelf(context: Context, chooser: Intent): Intent = chooser.putExtra(
         Intent.EXTRA_EXCLUDE_COMPONENTS,
-        RoleComponent.entries.map { ComponentName(context.packageName, it.className) }.toTypedArray(),
+        RoleComponent.available.map { ComponentName(context.packageName, it.className) }.toTypedArray(),
     )
 
     /** True when [intent] would open in the launcher itself (it is the default browser). */

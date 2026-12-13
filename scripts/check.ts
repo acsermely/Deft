@@ -74,7 +74,8 @@ function gradle(): string {
   return existsSync(wrapper) ? wrapper : "gradle";
 }
 
-run("unit tests", [gradle(), ":app:testDebugUnitTest"], android);
+// Both builds: the play one (Google Play) and the full one (sideloaded from deft.fyi) share most tests.
+run("unit tests", [gradle(), ":app:testPlayDebugUnitTest", ":app:testFullDebugUnitTest"], android);
 const lintDir = join(root, "tools/deft-lint");
 run("deft-lint dependencies", ["bun", "install", "--frozen-lockfile"], lintDir);
 run("deft-lint", ["bun", "test"], lintDir);
@@ -95,7 +96,7 @@ if (!process.argv.includes("--device")) {
   console.log(`\n==> adb devices: ${devices.join(", ")}`);
   run(
     "instrumented tests",
-    [gradle(), "connectedDebugAndroidTest", "-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true"],
+    [gradle(), "connectedPlayDebugAndroidTest", "-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true"],
     android,
   );
 }
@@ -110,7 +111,7 @@ const apps = existsSync(samplesDir)
     })
   : [];
 
-const catalogPath = join(root, "android/app/src/main/assets/agent/bridge-catalog.json");
+const catalogPath = join(root, "android/app/src/play/assets/agent/bridge-catalog.json");
 if (existsSync(catalogPath)) {
   console.log("\n==> sample manifests");
   let catalog: { capabilities?: Record<string, unknown> };
@@ -329,7 +330,7 @@ function checkSampleLintSnapshot() {
       .map((finding) => finding.id as string),
   );
   const sampleRoot = join(root, "samples");
-  const catalogFile = join(root, "android/app/src/main/assets/agent/bridge-catalog.json");
+  const catalogFile = join(root, "android/app/src/play/assets/agent/bridge-catalog.json");
   let catalog: object | undefined;
   if (existsSync(catalogFile)) {
     try {

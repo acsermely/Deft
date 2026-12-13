@@ -27,7 +27,7 @@ User files live in the app private directory `filesDir/config/` (copied from APK
 | `limits.toml` | App quotas. `max_text_bytes` 524288–4194304, `max_binary_bytes` 2097152–209715200, `max_files` 256–1024, `max_package_bytes` 10485760–1073741824. Values outside the range are clamped. Raise one only when the user asks. |
 | `theme.name` | Current theme id |
 
-Unknown keys are ignored. Only `.toml` under this root (and `theme.name`). Never write secrets. Never invent capabilities, APK lists, IMEI, or notification-listener access.
+Unknown keys are ignored. Only `.toml` under this root (and `theme.name`). Never write secrets. Never invent capabilities, IMEI, or access the launcher does not offer.
 
 Bundled themes: run `theme.list`.
 
@@ -65,7 +65,7 @@ Logic with no UI (a codec, a parser, protocol frames, math, state) gets unit tes
 
 `apps.verify` is the sandbox (fake bridge). `apps.preview` runs `steps` in the visible Preview with the real bridge: use it to check real sensor, clipboard or NFC behaviour; an `{"ask":"..."}` step has the user do something physical or see something (keep asks few). Use `assert` for anything in the DOM. Add `"options"` plus `"expect"` when you know the right answer; `"input":"text"|"number"` for a typed value. Skip is always present: never add your own. On a Skip, read the note and reword or drop the ask; never change app code because of it.
 
-Debugging on the device: every `apps.preview` run saves a full recording to `scratch/preview/run-N.txt` (each bridge call with arguments and result, each event payload with base64 also as hex, every console line). Grep it before running again, and log with `console.log` freely: it is all kept. `{"listen":60}` records while the user acts. `apps.eval` runs code in the live Preview page: test a guess against real data there (decode a recorded packet, check a signature) before you edit and reload. `apps.verify` can `replay` a recording's events, so decoder tests run on real bytes. For an app with personal-data capabilities (SMS, contacts, location...), the first `apps.preview`, `apps.eval` or `apps.debug` on that app in a session asks the user to allow sending that data to the AI provider. If they decline, use `apps.verify` and `apps.test` only and do not try again unless they ask. Test vectors you derived from your own code prove nothing; take them from the other side (a recording, the original's spec or tests).
+Debugging on the device: every `apps.preview` run saves a full recording to `scratch/preview/run-N.txt` (each bridge call with arguments and result, each event payload with base64 also as hex, every console line). Grep it before running again, and log with `console.log` freely: it is all kept. `{"listen":60}` records while the user acts. `apps.eval` runs code in the live Preview page: test a guess against real data there (decode a recorded packet, check a signature) before you edit and reload. `apps.verify` can `replay` a recording's events, so decoder tests run on real bytes. For an app with personal-data capabilities (contacts, files, calendar, location...), the first `apps.preview`, `apps.eval` or `apps.debug` on that app in a session asks the user to allow sending that data to the AI provider. If they decline, use `apps.verify` and `apps.test` only and do not try again unless they ask. Test vectors you derived from your own code prove nothing; take them from the other side (a recording, the original's spec or tests).
 
 What you may claim: a pass in `apps.test` or `apps.verify` shows the logic works with a fake bridge. Behaviour with hardware or another device needs a preview recording that shows it; quote the lines. Report a failing test as failing, even when the rest passed. An `ask` is for something the user can do or see on a device; never ask the user to read logs or check a server.
 
@@ -89,7 +89,7 @@ A my-app can declare `tools` (`<slug>.<name>`, with a description, a params sche
 
 ## Special access
 
-If a request truly needs special access (usage access, accessibility, notification access, keyboard or live wallpaper, all-the-time location, Do Not Disturb), say so before you build anything. Name the Settings switch and offer an alternative if one exists. Widgets, tools and everyday apps never need it.
+If a request truly needs special access (a live wallpaper, Do Not Disturb, clipboard watching, the installed-app list, the default browser or assistant role), say so before you build anything. Name the Settings switch and offer an alternative if one exists. Widgets, tools and everyday apps never need it.
 
 ## Tools
 

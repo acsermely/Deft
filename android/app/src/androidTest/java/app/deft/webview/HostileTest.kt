@@ -170,17 +170,17 @@ class HostileTest {
         assumeTrue(DeftJsBridge.webViewSupported())
         launchBridge(allowed = "contacts.read").use { scenario ->
             awaitBridge(scenario)
-            val code = invokeOnBridge(scenario, "sms.send", """{to:'+15555550100', body:'no'}""")
+            val code = invokeOnBridge(scenario, "contacts.create", """{name:'no'}""")
             assertEquals("not_granted", code)
         }
     }
 
     @Test
-    fun highRiskDenyDoesNotSend() {
+    fun highRiskDenyDoesNotWrite() {
         assumeTrue(DeftJsBridge.webViewSupported())
-        launchBridge(allowed = "sms.send", bindService = true).use { scenario ->
+        launchBridge(allowed = "contacts.write", bindService = true).use { scenario ->
             awaitBridge(scenario)
-            val code = invokeOnBridge(scenario, "sms.send", """{to:'+15555550100', body:'no'}""")
+            val code = invokeOnBridge(scenario, "contacts.create", """{name:'no'}""")
             assertEquals("not_granted", code)
         }
     }
@@ -227,7 +227,7 @@ class HostileTest {
                 assertEquals(SpecialGrantResult.Granted, repo.grantSpecial(urlApp.id, Capability.APPS_LIST))
                 assertTrue(repo.grantLevel(urlApp.id, Capability.APPS_LIST).isGranted())
                 // An app that does not declare a capability cannot get it.
-                assertEquals(SpecialGrantResult.Refused, repo.grantSpecial(app.id, Capability.USAGE_READ))
+                assertEquals(SpecialGrantResult.Refused, repo.grantSpecial(app.id, Capability.ROLE_BROWSER))
             }
         } finally {
             runBlocking {
@@ -548,31 +548,31 @@ class HostileTest {
                     startUrl = "https://hostile-usage-a.app.deft.internal/",
                     origin = "https://hostile-usage-a.app.deft.internal",
                     manifestUrl = "https://hostile-usage-a.app.deft.internal/manifest.json",
-                    capabilities = listOf(Capability.USAGE_READ),
-                    grants = mapOf(Capability.USAGE_READ to GrantLevel.WHILE_USING),
+                    capabilities = listOf(Capability.ROLE_BROWSER),
+                    grants = mapOf(Capability.ROLE_BROWSER to GrantLevel.WHILE_USING),
                 ).also { ids += it.id }
                 val b = repo.install(
                     name = "hostile-usage-b",
                     startUrl = "https://hostile-usage-b.app.deft.internal/",
                     origin = "https://hostile-usage-b.app.deft.internal",
                     manifestUrl = "https://hostile-usage-b.app.deft.internal/manifest.json",
-                    capabilities = listOf(Capability.USAGE_READ),
-                    grants = mapOf(Capability.USAGE_READ to GrantLevel.WHILE_USING),
+                    capabilities = listOf(Capability.ROLE_BROWSER),
+                    grants = mapOf(Capability.ROLE_BROWSER to GrantLevel.WHILE_USING),
                 ).also { ids += it.id }
-                assertNull(repo.specialHolder("usage"))
-                assertEquals(SpecialGrantResult.Granted, repo.grantSpecial(a.id, Capability.USAGE_READ))
-                val refused = repo.grantSpecial(b.id, Capability.USAGE_READ)
+                assertNull(repo.specialHolder("role-browser"))
+                assertEquals(SpecialGrantResult.Granted, repo.grantSpecial(a.id, Capability.ROLE_BROWSER))
+                val refused = repo.grantSpecial(b.id, Capability.ROLE_BROWSER)
                 assertTrue("b must be refused: $refused", refused is SpecialGrantResult.HeldBy)
                 assertEquals(a.id, (refused as SpecialGrantResult.HeldBy).webAppId)
                 // The ordinary toggle must not take it over either.
-                repo.setGrant(b.id, Capability.USAGE_READ, GrantLevel.WHILE_USING)
-                assertEquals(GrantLevel.DENIED, repo.grantLevel(b.id, Capability.USAGE_READ))
-                assertTrue(repo.grantLevel(a.id, Capability.USAGE_READ).isGranted())
-                assertEquals(a.id, repo.specialHolder("usage"))
+                repo.setGrant(b.id, Capability.ROLE_BROWSER, GrantLevel.WHILE_USING)
+                assertEquals(GrantLevel.DENIED, repo.grantLevel(b.id, Capability.ROLE_BROWSER))
+                assertTrue(repo.grantLevel(a.id, Capability.ROLE_BROWSER).isGranted())
+                assertEquals(a.id, repo.specialHolder("role-browser"))
                 // Once a lets go, b can have it.
-                repo.setGrant(a.id, Capability.USAGE_READ, GrantLevel.DENIED)
-                assertEquals(SpecialGrantResult.Granted, repo.grantSpecial(b.id, Capability.USAGE_READ))
-                assertEquals(b.id, repo.specialHolder("usage"))
+                repo.setGrant(a.id, Capability.ROLE_BROWSER, GrantLevel.DENIED)
+                assertEquals(SpecialGrantResult.Granted, repo.grantSpecial(b.id, Capability.ROLE_BROWSER))
+                assertEquals(b.id, repo.specialHolder("role-browser"))
             }
         } finally {
             runBlocking {
@@ -752,39 +752,51 @@ class HostileTest {
         val probe = AtomicReference("")
         val main = Handler(Looper.getMainLooper())
         val box = AtomicReference<WebView>()
-        val created = CountDownLatch(1)
-        main.post {
-            val wv = WebView(ctx)
-            box.set(wv)
-            DeftWebViewConfig.apply(wv, geolocation = false)
-            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addDocumentStartJavaScript(wv, startScript, setOf(origin))
-            }
-            wv.webViewClient = object : android.webkit.WebViewClient() {
-                override fun shouldInterceptRequest(
-                    view: WebView,
-                    request: android.webkit.WebResourceRequest,
-                ) = loader.shouldInterceptRequest(request.url)
+        // A WebView with no window never finishes loading once the app is backgrounded (the suite runs
+        // BackgroundSessionDeviceTest first), so the probe lives in a resumed host activity's window.
+        val scenario = ActivityScenario.launch<BridgeHostTestActivity>(Intent(ctx, BridgeHostTestActivity::class.java))
+        try {
+            scenario.onActivity { activity ->
+                val wv = WebView(activity)
+                box.set(wv)
+                DeftWebViewConfig.apply(wv, geolocation = false)
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    WebViewCompat.addDocumentStartJavaScript(wv, startScript, setOf(origin))
+                }
+                wv.webViewClient = object : android.webkit.WebViewClient() {
+                    override fun shouldInterceptRequest(
+                        view: WebView,
+                        request: android.webkit.WebResourceRequest,
+                    ) = loader.shouldInterceptRequest(request.url)
 
-                override fun onPageFinished(view: WebView, url: String?) {
-                    ready.countDown()
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        ready.countDown()
+                    }
+                }
+                activity.setContentView(wv)
+                // Process-wide timers can be paused by an earlier background run; the host runtime resumes them.
+                WebViewHostRuntime.attach(wv)
+            }
+            main.post { box.get().loadUrl("$origin/") }
+            assertTrue(ready.await(15, TimeUnit.SECONDS))
+            Thread.sleep(600)
+            val done = CountDownLatch(1)
+            main.post {
+                box.get().evaluateJavascript(expr) {
+                    probe.set(it ?: "")
+                    done.countDown()
                 }
             }
-            created.countDown()
-        }
-        assertTrue(created.await(10, TimeUnit.SECONDS))
-        main.post { box.get().loadUrl("$origin/") }
-        assertTrue(ready.await(15, TimeUnit.SECONDS))
-        Thread.sleep(600)
-        val done = CountDownLatch(1)
-        main.post {
-            box.get().evaluateJavascript(expr) {
-                probe.set(it ?: "")
-                done.countDown()
+            assertTrue(done.await(10, TimeUnit.SECONDS))
+            return probe.get()
+        } finally {
+            main.post {
+                box.get()?.let {
+                    WebViewHostRuntime.detach(it)
+                    it.destroy()
+                }
             }
+            scenario.close()
         }
-        assertTrue(done.await(10, TimeUnit.SECONDS))
-        main.post { box.get().destroy() }
-        return probe.get()
     }
 }

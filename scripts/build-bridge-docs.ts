@@ -1,50 +1,151 @@
 #!/usr/bin/env bun
 /**
- * Generates the JS bridge docs the on-device agent reads, and the Kotlin shape table, from bridge-catalog.json.
+ * Generates, per build flavor (play, full), the bridge catalog the app reads, the JS bridge docs the on-device
+ * agent reads, and the Kotlin shape table, from one source: android/app/bridge/.
  *
  *   bun scripts/build-bridge-docs.ts           rewrite
  *   bun scripts/build-bridge-docs.ts --check   exit 1 if stale or the hand-written prose names an argument
  *                                              or event field the catalog does not have (also run by scripts/check.ts)
  *
- * Generated: agent/skills/js-bridge.md (the index, <= 4 KB), the block between `<!-- generated:methods -->`
- * markers at the top of each agent/skills/js-bridge/<group>.md (every method with its arguments and result,
- * every event with its payload), and app/deft/catalog/BridgeShapes.kt (argument names, required arguments,
- * result fields and event fields, read by BridgeArgs.validate and the apps.verify stub).
- * Hand-written: everything else in the group files (behaviour, limits, errors).
+ * Source: android/app/bridge/bridge-catalog.json (every capability; `"flavor": "full"` marks one only the full
+ * build has, together with its methods and events) and android/app/bridge/js-bridge/<group>.md (hand-written
+ * prose; a part between `<!-- full -->` and `<!-- /full -->` lines is kept only for the full build, one between
+ * `<!-- play -->` and `<!-- /play -->` only for the play build).
+ *
+ * Generated into android/app/src/<flavor>/: assets/agent/bridge-catalog.json (the play one has no full-only
+ * entry, so the Google Play build never offers them), assets/agent/skills/js-bridge.md (the index, <= 4 KB),
+ * assets/agent/skills/js-bridge/<group>.md (the prose with the block between `<!-- generated:methods -->`
+ * markers filled in: every method with its arguments and result, every event with its payload; full-only
+ * capabilities say "full build only"), and java/app/deft/catalog/BridgeShapes.kt (argument names, required
+ * arguments, result fields and event fields, read by BridgeArgs.validate and the apps.verify stub).
  *
  * Shapes in the catalog: `methods.<name>.args` maps each argument to a type, `?` marking an optional one;
  * `methods.<name>.returns` is the result as a short TS-like type; `events.<name>` maps each payload field
  * to a type. A shape lists every key: the bridge rejects any other argument, and a payload has no other field.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
-const skills = join(root, "android/app/src/main/assets/agent/skills");
-const shapesKt = join(root, "android/app/src/main/java/app/deft/catalog/BridgeShapes.kt");
+const sourceDir = join(root, "android/app/bridge");
+export const sourcePath = join(sourceDir, "bridge-catalog.json");
 
-export type Capability = { risk: string; methods: string[]; events: string[]; summary: string };
+export type Flavor = "play" | "full";
+export const FLAVORS: Flavor[] = ["play", "full"];
+
+export type Capability = { flavor?: string; risk: string; methods: string[]; events: string[]; summary: string };
 export type MethodShape = { args: Record<string, string>; returns: string };
 export type Catalog = {
+  minWebView?: number;
   capabilities: Record<string, Capability>;
   methods: Record<string, MethodShape>;
   events: Record<string, Record<string, string>>;
 };
 
-export const catalog = JSON.parse(readFileSync(join(root, "android/app/src/main/assets/agent/bridge-catalog.json"), "utf8")) as Catalog;
+/** The source catalog, full-only entries included. */
+export const source = JSON.parse(readFileSync(sourcePath, "utf8")) as Catalog;
 
-export const GROUPS: { file: string; what: string; caps: string[] }[] = [
-  { file: "people", what: "contacts, SMS, calls, call log", caps: ["contacts.read", "contacts.write", "sms.read", "sms.write", "sms.send", "calls.place", "calls.block", "calls.control", "telephony.ussd", "calllog.read", "calllog.write"] },
+/** Capability ids only the full build has. */
+export const fullOnly = (cat: Catalog = source): string[] =>
+  Object.entries(cat.capabilities).filter(([, c]) => c.flavor === "full").map(([id]) => id);
+
+/** The catalog one flavor ships: play drops full-only capabilities with their methods and events. */
+export function forFlavor(flavor: Flavor, cat: Catalog = source): Catalog {
+  const drop = flavor === "play" ? new Set(fullOnly(cat)) : new Set<string>();
+  const gone = (key: "methods" | "events") => new Set([...drop].flatMap((id) => cat.capabilities[id][key]));
+  const goneMethods = gone("methods");
+  const goneEvents = gone("events");
+  const capabilities: Record<string, Capability> = {};
+  for (const [id, c] of Object.entries(cat.capabilities)) {
+    if (drop.has(id)) continue;
+    const { flavor: _f, ...rest } = c;
+    capabilities[id] = rest as Capability;
+  }
+  return {
+    minWebView: cat.minWebView,
+    capabilities,
+    methods: Object.fromEntries(Object.entries(cat.methods).filter(([m]) => !goneMethods.has(m))),
+    events: Object.fromEntries(Object.entries(cat.events).filter(([e]) => !goneEvents.has(e))),
+  };
+}
+
+/** The play catalog: what the Google Play build offers (sample apps are checked against it). */
+export const catalog = forFlavor("play");
+
+/** One-line JSON with spaces, the catalog file's style. */
+function inline(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(inline).join(", ")}]`;
+  if (v && typeof v === "object") {
+    const e = Object.entries(v as Record<string, unknown>);
+    return e.length ? `{ ${e.map(([k, x]) => `${JSON.stringify(k)}: ${inline(x)}`).join(", ")} }` : "{}";
+  }
+  return JSON.stringify(v);
+}
+
+export function catalogJson(cat: Catalog): string {
+  const section = (o: Record<string, unknown>) =>
+    Object.entries(o).map(([k, v]) => `    ${JSON.stringify(k)}: ${inline(v)}`).join(",\n");
+  return `{
+  "minWebView": ${cat.minWebView ?? 124},
+  "capabilities": {
+${section(cat.capabilities)}
+  },
+  "methods": {
+${section(cat.methods)}
+  },
+  "events": {
+${section(cat.events)}
+  }
+}
+`;
+}
+
+/** Groups of the docs; `caps` lists every capability of both flavors, `whatFull` adds the full-only areas. */
+export const GROUPS: { file: string; what: string; whatFull?: string; caps: string[] }[] = [
+  { file: "people", what: "contacts", whatFull: "contacts, SMS, calls, call log", caps: ["contacts.read", "contacts.write", "sms.read", "sms.write", "sms.send", "calls.place", "calls.block", "calls.control", "telephony.ussd", "calllog.read", "calllog.write"] },
   { file: "storage", what: "phone files, photos, video, audio", caps: ["files.pick", "files.read", "files.write", "media.read"] },
   { file: "calendar-alerts", what: "calendar, reminders, notifications, tiles, widgets", caps: ["calendar.read", "calendar.write", "alarms", "notifications.post", "tiles", "widgets"] },
   { file: "intents", what: "open links, start other apps, receive shares", caps: ["intents.open", "intents.start", "share.receive"] },
-  { file: "device", what: "sensors, GPS, camera, mic, screen, torch, volume, speech, keystore, clipboard", caps: ["location", "camera", "microphone", "haptics", "sensors", "system.stats", "display", "torch", "pip", "audio.control", "dnd", "keystore", "speech.tts", "speech.recognize", "clipboard.read", "clipboard.watch", "device.id", "media.drm", "midi", "payments.request"] },
+  { file: "device", what: "sensors, camera, mic, screen, torch, volume, speech, keystore, clipboard", caps: ["camera", "microphone", "haptics", "sensors", "system.stats", "display", "torch", "pip", "audio.control", "dnd", "keystore", "speech.tts", "speech.recognize", "clipboard.read", "clipboard.watch", "device.id", "media.drm", "midi", "payments.request"] },
   { file: "connectivity", what: "NFC, USB, Bluetooth, Wi-Fi, local network, internet", caps: ["nfc.read", "nfc.write", "nfc.tech", "nfc.hce", "nfc.hce.payment", "usb", "bluetooth.serial", "bluetooth.ble.central", "bluetooth.ble.peripheral", "net.local", "wifi.scan", "wifi.control", "net.sockets", "network.open", "network.user"] },
-  { file: "system", what: "installed apps, usage stats, accounts, sign-in, passkeys, push", caps: ["apps.list", "apps.launch", "usage.read", "accounts.own", "accounts.read", "auth.session", "webauthn", "push"] },
-  { file: "special", what: "notification listener, accessibility, default roles, device admin, call screening", caps: ["notifications.listen", "accessibility", "role.browser", "role.assistant", "device.admin", "calls.screen"] },
-  { file: "background", what: "background runs, keep running, media controls, wallpaper, keyboard", caps: ["background", "foreground", "media.session", "location.background", "wallpaper", "ime"] },
+  { file: "system", what: "installed apps, accounts, sign-in, passkeys, push", whatFull: "installed apps, usage stats, accounts, sign-in, passkeys, push", caps: ["apps.list", "apps.launch", "usage.read", "accounts.own", "accounts.read", "auth.session", "webauthn", "push"] },
+  { file: "special", what: "default roles", whatFull: "notification listener, accessibility, default roles, device admin, call screening", caps: ["notifications.listen", "accessibility", "role.browser", "role.assistant", "device.admin", "calls.screen"] },
+  { file: "background", what: "background runs, keep running, media controls, GPS in the background, wallpaper", whatFull: "background runs, keep running, media controls, GPS in the background, geofences, wallpaper, keyboard", caps: ["background", "foreground", "media.session", "location", "location.background", "wallpaper", "ime"] },
   { file: "basics", what: "errors, events, raw bridge, web APIs that are not bridge calls", caps: ["wasm", "storage.large", "web.embed"] },
 ];
+
+/** The groups as one flavor has them: capabilities it lacks are left out. */
+export function groupsFor(cat: Catalog): { file: string; what: string; caps: string[] }[] {
+  const full = fullOnly(source).some((id) => cat.capabilities[id]);
+  return GROUPS.map((g) => ({
+    file: g.file,
+    what: full && g.whatFull ? g.whatFull : g.what,
+    caps: g.caps.filter((c) => cat.capabilities[c]),
+  }));
+}
+
+/** Keep the `<!-- <flavor> -->` parts of hand-written prose for [flavor], drop the other flavor's. */
+export function resolveFlavor(text: string, flavor: Flavor): string {
+  const out: string[] = [];
+  let inside: Flavor | null = null;
+  for (const line of text.split("\n")) {
+    const open = line.match(/^<!-- (play|full) -->$/);
+    const close = line.match(/^<!-- \/(play|full) -->$/);
+    if (open) {
+      if (inside) throw new Error(`nested ${line}`);
+      inside = open[1] as Flavor;
+      continue;
+    }
+    if (close) {
+      if (inside !== close[1]) throw new Error(`unmatched ${line}`);
+      inside = null;
+      continue;
+    }
+    if (inside === null || inside === flavor) out.push(line);
+  }
+  if (inside) throw new Error(`unclosed <!-- ${inside} -->`);
+  return out.join("\n");
+}
 
 /** Split [s] at top-level commas (not inside {}, [] or ()). */
 export function splitTop(s: string): string[] {
@@ -105,7 +206,8 @@ function shapeLines(c: Capability, cat: Catalog): string[] {
 
 function methodsLine(id: string, cat: Catalog): string {
   const c = cat.capabilities[id];
-  const head = `- \`${id}\` (${c.risk}): ${c.summary}.`;
+  const only = source.capabilities[id]?.flavor === "full" ? ", full build only" : "";
+  const head = `- \`${id}\` (${c.risk}${only}): ${c.summary}.`;
   if (!c.methods.length && !c.events.length) return `${head} No bridge method.`;
   return [head, ...shapeLines(c, cat)].join("\n");
 }
@@ -118,15 +220,16 @@ export function groupBlock(caps: string[], cat: Catalog = catalog): string {
   ].join("\n");
 }
 
-export function indexDoc(): string {
-  const rows = GROUPS.filter((g) => g.file !== "basics")
+export function indexDoc(cat: Catalog = catalog): string {
+  const groups = groupsFor(cat);
+  const rows = groups.filter((g) => g.file !== "basics")
     .map((g) => `- \`js-bridge/${g.file}\` (${g.what}): ${g.caps.map((c) => `\`${c}\``).join(" ")}`)
     .join("\n");
-  const noMethod = GROUPS.find((g) => g.file === "basics")!.caps.map((c) => `\`${c}\``).join(" ");
+  const noMethod = groups.find((g) => g.file === "basics")!.caps.map((c) => `\`${c}\``).join(" ");
   return `# Deft JS bridge: index
 
-GENERATED by scripts/build-bridge-docs.ts from bridge-catalog.json. Do not edit.
-
+GENERATED by scripts/build-bridge-docs.ts from android/app/bridge/. Do not edit.
+${fullOnly(source).some((id) => cat.capabilities[id]) ? "\nThis is the full build of Deft. Capabilities marked \"full build only\" in the group files are missing from the Google Play build.\n" : ""}
 Any question about what the phone can do (features, sensors, data) or any phone call from app code: read this index first, never answer from memory. Find the capability below, then read ONLY that one file: \`skill.read name=js-bridge/<file>\` (exact path, no .md). Errors, events and \`has()\`: \`skill.read name=js-bridge/basics\`.
 
 \`\`\`js
@@ -175,7 +278,7 @@ export function shapesKotlin(cat: Catalog = catalog): string {
     return `        ${kq(name)} to m(${kq(args)}, ${kq(required)}, ${result}),`;
   });
   const events = Object.entries(cat.events).map(([name, f]) => `        ${kq(name)} to e(${kq(Object.keys(f).join(" "))}),`);
-  return `// GENERATED by scripts/build-bridge-docs.ts from bridge-catalog.json (methods, events). Do not edit.
+  return `// GENERATED by scripts/build-bridge-docs.ts from android/app/bridge/bridge-catalog.json (methods, events). Do not edit.
 package app.deft.catalog
 
 /**
@@ -244,8 +347,10 @@ export function proseMismatches(text: string, caps: string[], cat: Catalog = cat
   return out;
 }
 
-export function outputs(cat: Catalog = catalog): { files: Record<string, string>; problems: string[] } {
-  const known = new Set(Object.keys(cat.capabilities));
+/** Generated files and prose problems of one flavor. */
+export function flavorOutputs(flavor: Flavor, src: Catalog = source): { files: Record<string, string>; problems: string[] } {
+  const cat = forFlavor(flavor, src);
+  const known = new Set(Object.keys(src.capabilities));
   const seen = new Set<string>();
   for (const g of GROUPS) for (const c of g.caps) {
     if (!known.has(c)) throw new Error(`group ${g.file}: unknown capability ${c}`);
@@ -257,17 +362,70 @@ export function outputs(cat: Catalog = catalog): { files: Record<string, string>
   const listed = new Set(Object.values(cat.capabilities).flatMap((c) => c.methods));
   const listedEvents = new Set(Object.values(cat.capabilities).flatMap((c) => c.events));
   const problems: string[] = [];
-  for (const m of Object.keys(cat.methods)) if (!listed.has(m)) problems.push(`methods.${m}: no capability lists it`);
-  for (const e of Object.keys(cat.events)) if (!listedEvents.has(e)) problems.push(`events.${e}: no capability lists it`);
-  const files: Record<string, string> = { [join(skills, "js-bridge.md")]: indexDoc(), [shapesKt]: shapesKotlin(cat) };
-  for (const g of GROUPS) {
-    if (g.file === "basics") continue;
+  for (const m of Object.keys(cat.methods)) if (!listed.has(m)) problems.push(`${flavor}: methods.${m}: no capability lists it`);
+  for (const e of Object.keys(cat.events)) if (!listedEvents.has(e)) problems.push(`${flavor}: events.${e}: no capability lists it`);
+  const out = join(root, "android/app/src", flavor);
+  const skills = join(out, "assets/agent/skills");
+  const files: Record<string, string> = {
+    [join(out, "assets/agent/bridge-catalog.json")]: catalogJson(cat),
+    [join(skills, "js-bridge.md")]: indexDoc(cat),
+    [join(out, "java/app/deft/catalog/BridgeShapes.kt")]: shapesKotlin(cat),
+  };
+  const prose = readdirSync(join(sourceDir, "js-bridge")).filter((f) => f.endsWith(".md"));
+  for (const f of prose) {
+    if (!GROUPS.some((g) => `${g.file}.md` === f)) throw new Error(`js-bridge/${f}: not a group in GROUPS`);
+  }
+  for (const g of groupsFor(cat)) {
+    const sourceFile = join(sourceDir, "js-bridge", `${g.file}.md`);
+    if (!existsSync(sourceFile)) throw new Error(`${sourceFile}: missing`);
+    const text = `<!-- GENERATED from android/app/bridge/js-bridge/${g.file}.md. Do not edit. -->\n${resolveFlavor(readFileSync(sourceFile, "utf8"), flavor)}`;
     const path = join(skills, "js-bridge", `${g.file}.md`);
-    const current = existsSync(path) ? readFileSync(path, "utf8") : "";
-    const next = groupDoc(g.file, current, g.caps, cat);
-    if (next === null) throw new Error(`${path}: missing generated markers`);
+    if (g.file === "basics") {
+      files[path] = text;
+      continue;
+    }
+    const next = groupDoc(g.file, text, g.caps, cat);
+    if (next === null) throw new Error(`${sourceFile}: missing generated markers`);
     files[path] = next;
-    for (const p of proseMismatches(next, g.caps, cat)) problems.push(`js-bridge/${g.file}.md: ${p}`);
+    for (const p of proseMismatches(next, g.caps, cat)) problems.push(`${flavor}: js-bridge/${g.file}.md: ${p}`);
+  }
+  return { files, problems };
+}
+
+/** The full-only ids as Kotlin: one list for both builds (main source set), read by FullOnlyCapabilities. */
+export function fullOnlyKotlin(src: Catalog = source): string {
+  const ids = fullOnly(src).map((id) => `    ${kq(id)},`);
+  return `// GENERATED by scripts/build-bridge-docs.ts from android/app/bridge/bridge-catalog.json ("flavor": "full"). Do not edit.
+package app.deft.catalog
+
+/** Capability ids only the full build has. The play build drops them, see [FullOnlyCapabilities]. */
+internal val FULL_ONLY_IDS: Set<String> = setOf(
+${ids.join("\n")}
+)
+`;
+}
+
+/** The same ids for deft-lint (tools/deft-lint/src/full-only.js), which the lint bundle includes. */
+export function fullOnlyJs(src: Catalog = source): string {
+  const ids = fullOnly(src).map((id) => `  ${kq(id)},`);
+  return `// GENERATED by scripts/build-bridge-docs.ts from android/app/bridge/bridge-catalog.json ("flavor": "full"). Do not edit.
+export const FULL_ONLY_CAPABILITIES = new Set([
+${ids.join("\n")}
+]);
+`;
+}
+
+/** Every generated file of both flavors, and the flavor-independent ones. */
+export function outputs(src: Catalog = source): { files: Record<string, string>; problems: string[] } {
+  const files: Record<string, string> = {
+    [join(root, "android/app/src/main/java/app/deft/catalog/FullOnlyIds.kt")]: fullOnlyKotlin(src),
+    [join(root, "tools/deft-lint/src/full-only.js")]: fullOnlyJs(src),
+  };
+  const problems: string[] = [];
+  for (const flavor of FLAVORS) {
+    const o = flavorOutputs(flavor, src);
+    Object.assign(files, o.files);
+    problems.push(...o.problems);
   }
   return { files, problems };
 }
@@ -283,6 +441,7 @@ if (import.meta.main) {
       stale++;
       console.error(`stale: ${path.slice(root.length + 1)}`);
     } else {
+      mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, text);
       console.log(`wrote ${path.slice(root.length + 1)}`);
     }

@@ -1,5 +1,7 @@
 package app.deft.ui.dashboard
 
+import app.deft.registry.InstallGate
+import app.deft.ui.install.openDeftFullDownload
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,6 +65,24 @@ fun InstalledAppCard(
             Text(app.name, style = MaterialTheme.typography.titleMedium)
             Text(app.origin, style = MaterialTheme.typography.bodySmall)
             Text(app.startUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Play build: an app installed before the install rule (or carried over from Deft Full) runs without
+            // its full-only capabilities. Say which, and where the full build is.
+            var fullOnly by remember(app.id) { mutableStateOf(emptyList<String>()) }
+            LaunchedEffect(app.id, app.workspaceSlug) {
+                fullOnly = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DeftApp.instance.repository.fullOnlyIdsFor(app.id, app.workspaceSlug)
+                }
+            }
+            if (fullOnly.isNotEmpty()) {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Text(InstallGate.TITLE, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    InstallGate.message(app.name, fullOnly) + " Until then it runs without them.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { openDeftFullDownload(context) }) { Text("Get Deft Full") }
+            }
             if (http) {
                 Text(
                     "This origin is HTTP. On a local network someone else could impersonate this address and use any capabilities you grant.",

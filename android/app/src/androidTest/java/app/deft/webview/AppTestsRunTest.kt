@@ -32,7 +32,7 @@ class AppTestsRunTest {
             """
             import { call } from '/_deft/v1/bridge.js';
             export const encode = (type, ttl) => new Uint8Array([1, type, ttl]);
-            export const nick = async () => (await call('store.nick')).name;
+            export const nick = async () => (await call('contacts.get', { id: 'ada' })).name;
             export function broken() { throw new Error('boom inside codec'); }
             """.trimIndent(),
         )
@@ -75,7 +75,7 @@ class AppTestsRunTest {
     }
 
     private fun run(files: List<String>, filter: String?): String {
-        val mocks = VerifyScript.parseBridge(Json.parseToJsonElement("""{"store.nick":{"name":"ada"}}"""))
+        val mocks = VerifyScript.parseBridge(Json.parseToJsonElement("""{"contacts.get":{"name":"ada"}}"""))
         val out = runBlocking {
             AppVerifier.test(
                 context,

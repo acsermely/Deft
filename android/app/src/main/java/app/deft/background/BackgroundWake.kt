@@ -9,7 +9,7 @@ import app.deft.data.AppRepository
 import app.deft.data.InstalledWebApp
 
 // DEVICE-UNCHECKED (background triggers): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an SMS auto-reply sample works with the app closed; boot, periodic and charging triggers fire.
+// has not checked it on a real device yet. Check: boot, periodic and charging triggers fire.
 // Remove this note once checked.
 /**
  * Finds the apps a trigger wakes and hands it to [BackgroundRunner.trigger]. Apps
@@ -27,7 +27,7 @@ object BackgroundWake {
         )
     }
 
-    /** The apps [name] wakes; with [only], just that app (the SMS or phone holder, an alarm's owner). */
+    /** The apps [name] wakes; with [only], just that app (an alarm's owner). */
     suspend fun targets(repository: AppRepository, name: String, only: String? = null): List<String> {
         val apps = if (only != null) listOfNotNull(repository.getApp(only)) else repository.allApps()
         val candidates = apps

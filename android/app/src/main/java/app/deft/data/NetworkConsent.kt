@@ -11,12 +11,10 @@ import app.deft.registry.DeftManifestParser
  *
  * Stored rows per app:
  * - [RECORDED]: consent has been recorded at least once (so an empty set means "none allowed").
- * - [LEGACY]: the app existed before this rule; the first read adopts its current manifest.
  * - anything else: an allowed origin.
  */
 object NetworkConsent {
     const val RECORDED = ""
-    const val LEGACY = "*legacy*"
 
     /** Row came from the consent screen (manifest `network`). */
     const val SOURCE_MANIFEST = "manifest"
@@ -36,10 +34,6 @@ object NetworkConsent {
 
     fun resolve(manifest: List<String>, stored: List<String>): Resolution {
         val declared = manifest.distinct()
-        if (LEGACY in stored) {
-            // Grandfather apps installed before consent was recorded: adopt what they declare today.
-            return Resolution(declared, emptyList(), listOf(RECORDED) + declared)
-        }
         val allowed = stored.filter { it != RECORDED }.toSet()
         val served = declared.filter { it in allowed }
         val pending = declared.filter { it !in allowed }

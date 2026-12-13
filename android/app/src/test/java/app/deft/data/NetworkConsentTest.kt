@@ -1,6 +1,5 @@
 package app.deft.data
 
-import app.deft.data.NetworkConsent.LEGACY
 import app.deft.data.NetworkConsent.RECORDED
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,14 +31,6 @@ class NetworkConsentTest {
         assertEquals(listOf(RECORDED, a), shrunk.rewrite)
         val readded = NetworkConsent.resolve(listOf(a, b), shrunk.rewrite!!)
         assertEquals(listOf(b), readded.pending)
-    }
-
-    @Test
-    fun legacyAppAdoptsItsManifestOnce() {
-        val r = NetworkConsent.resolve(listOf(a), listOf(LEGACY))
-        assertEquals(listOf(a), r.served)
-        assertEquals(emptyList<String>(), r.pending)
-        assertEquals(listOf(RECORDED, a), r.rewrite)
     }
 
     @Test

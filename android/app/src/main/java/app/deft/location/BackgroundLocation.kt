@@ -16,7 +16,7 @@ import app.deft.bridge.LocationSpec
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
 import app.deft.data.AppRepository
-import app.deft.special.SpecialUse
+import app.deft.util.toHex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,16 +24,16 @@ import kotlinx.coroutines.launch
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 
-// DEVICE-UNCHECKED (background location and geofences): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: a run tracker records with the screen off; the notification stays visible.
-// Remove this note once checked.
+// DEVICE-UNCHECKED (location fgs): built and unit-tested, but the developer has not checked it on a
+// real device yet. Check: a track records with the screen off while a location fgs session runs
+// (fgs.start type location), and the watch stops when that session ends. Remove this note once checked.
 /**
  * `location.watchBackground` watches. Each one listens to Android's own GPS and
  * network providers ([LocationManager], no Google services) and only while the app's foreground
- * service of type `location` runs: it ends when that service stops or changes type, when
- * `location` or `location.background` is turned off, and on uninstall. Fixes go to the app as
- * `location.fix`. While an app has a watch or a geofence, [SpecialUse] shows
- * "<App> is using: Your location all the time".
+ * service of type `location` runs (`fgs.start`): it ends when that service stops or changes type,
+ * when `location` is turned off, and on uninstall. Android lets a location foreground service read
+ * location with the screen off, so no "Allow all the time" permission is involved. Fixes go to the
+ * app as `location.fix`. The foreground service's own notification is the user's cue.
  */
 object BackgroundLocation {
     const val EVENT_FIX = "location.fix"
@@ -66,15 +66,14 @@ object BackgroundLocation {
         }
     }
 
-    /** The app holds both `location` and `location.background`. */
+    /** The app holds `location`. */
     suspend fun allowed(repository: AppRepository, webAppId: String): Boolean =
-        repository.grantLevel(webAppId, Capability.LOCATION).isGranted() &&
-            repository.grantLevel(webAppId, Capability.LOCATION_BACKGROUND).isGranted()
+        repository.grantLevel(webAppId, Capability.LOCATION).isGranted()
 
-    /** The app's foreground service runs with type `location`. */
+    /** The app's foreground service runs with type `location` (the only time a watch may exist). */
     fun fgsLocationActive(webAppId: String): Boolean {
-        val s = AppForegroundService.session(webAppId) ?: return false
-        return s.running && s.type == FgsType.LOCATION
+        val s = AppForegroundService.session(webAppId)
+        return LocationSpec.sessionError(s?.running == true, s?.type == FgsType.LOCATION) == null
     }
 
     fun count(webAppId: String): Int = watches.values.count { it.webAppId == webAppId }
@@ -130,7 +129,6 @@ object BackgroundLocation {
         val w = watches[watchId]?.takeIf { it.webAppId == webAppId } ?: return false
         watches.remove(watchId)
         runCatching { context.applicationContext.getSystemService(LocationManager::class.java)?.removeUpdates(w.listener) }
-        scope.launch { syncUse(context.applicationContext, webAppId) }
         return true
     }
 
@@ -141,48 +139,16 @@ object BackgroundLocation {
             watches.remove(w.id)
             runCatching { lm?.removeUpdates(w.listener) }
         }
-        scope.launch { syncUse(context.applicationContext, webAppId) }
     }
 
-    /**
-     * After a grant changed to "no", ends the app's watches and removes its
-     * geofences when it lost `location` or `location.background`.
-     */
+    /** After a grant changed to "no": ends the app's watches when it lost `location`. */
     suspend fun recheckGrants(context: Context, repository: AppRepository, webAppId: String) {
-        if (allowed(repository, webAppId)) return
-        stopAll(context, webAppId)
-        Geofences.removeAll(context, webAppId)
-        syncUse(context, webAppId)
+        if (!allowed(repository, webAppId)) stopAll(context, webAppId)
     }
 
-    /**
-     * Registers the stored geofences again and shows their "is using" notification: after boot
-     * (Android forgets proximity alerts) and when the launcher process starts (an update or a
-     * force stop drops them too). Apps that are gone or lost a grant lose their geofences.
-     */
-    suspend fun restoreGeofences(context: Context, repository: AppRepository) {
-        val ctx = context.applicationContext
-        Geofences.restoreAll(ctx) { id -> repository.getApp(id) != null && allowed(repository, id) }
-        for (id in Geofences.apps(ctx)) syncUse(ctx, id)
-    }
-
-    /** Uninstall: watches, geofences and the notification go. */
+    /** Uninstall: the app's watches go. */
     fun forgetApp(context: Context, webAppId: String) {
         stopAll(context, webAppId)
-        Geofences.removeAll(context, webAppId)
-        SpecialUse.stop(context, webAppId, Capability.LOCATION_BACKGROUND)
-    }
-
-    /** Shows the "is using" notification while the app has a watch or a geofence, else hides it. */
-    suspend fun syncUse(context: Context, webAppId: String) {
-        val ctx = context.applicationContext
-        if (count(webAppId) > 0 || Geofences.has(ctx, webAppId)) {
-            if (!SpecialUse.isActive(webAppId, Capability.LOCATION_BACKGROUND)) {
-                SpecialUse.start(ctx, webAppId, Capability.LOCATION_BACKGROUND)
-            }
-        } else {
-            SpecialUse.stop(ctx, webAppId, Capability.LOCATION_BACKGROUND)
-        }
     }
 
     private fun onFix(watch: Watch, loc: Location) {
@@ -212,9 +178,9 @@ object BackgroundLocation {
     private fun newId(): String {
         val b = ByteArray(8)
         random.nextBytes(b)
-        return "w" + b.joinToString("") { "%02x".format(it) }
+        return "w" + b.toHex()
     }
 
-    const val NO_FGS = "start fgs type location first"
+    const val NO_FGS = LocationSpec.NO_FGS
     const val NO_PERMISSION = "Android has not given Deft the location permission"
 }

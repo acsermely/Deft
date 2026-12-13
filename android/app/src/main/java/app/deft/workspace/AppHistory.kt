@@ -1,6 +1,7 @@
 package app.deft.workspace
 
 import android.content.Context
+import app.deft.util.toHex
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -211,5 +212,5 @@ object AppHistory {
     private fun sha256(bytes: ByteArray): String =
         hex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
-    private fun hex(raw: ByteArray): String = raw.joinToString("") { "%02x".format(it) }
+    private fun hex(raw: ByteArray): String = raw.toHex()
 }

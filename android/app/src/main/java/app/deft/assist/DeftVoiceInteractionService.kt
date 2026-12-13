@@ -2,7 +2,7 @@ package app.deft.assist
 
 import android.service.voice.VoiceInteractionService
 
-// DEVICE-UNCHECKED (extra roles (browser, assistant, IME, wallpaper, device admin)): built and unit-tested, but the developer
+// DEVICE-UNCHECKED (extra roles (browser, assistant, wallpaper)): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: each role can be granted to one origin and reverted in system settings.
 // Remove this note once checked.
 /**

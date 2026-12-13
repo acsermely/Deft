@@ -24,12 +24,11 @@ class BackgroundTriggersTest {
         assertEquals(listOf("a", "e"), BackgroundTriggers.targets(apps, BackgroundTriggers.NETWORK))
         assertEquals(listOf("a"), BackgroundTriggers.targets(apps, BackgroundTriggers.BOOT))
         assertEquals(listOf("d"), BackgroundTriggers.targets(apps, BackgroundTriggers.CHARGING))
-        assertEquals(emptyList<String>(), BackgroundTriggers.targets(apps, BackgroundTriggers.SMS))
     }
 
     @Test
     fun grantWithoutDeclaringTheCapabilityIsNotEnough() {
-        assertFalse(BackgroundTriggers.wants(app("x", false, true, "sms"), BackgroundTriggers.SMS))
+        assertFalse(BackgroundTriggers.wants(app("x", false, true, "network"), BackgroundTriggers.NETWORK))
     }
 
     @Test
@@ -39,7 +38,7 @@ class BackgroundTriggersTest {
         assertTrue(BackgroundTriggers.wants(a, RunnerQueue.PERIODIC))
         assertFalse(BackgroundTriggers.wants(a, "notify"))
         assertFalse(BackgroundTriggers.wants(a, "periodic:30"))
-        assertFalse(BackgroundTriggers.wants(a, BackgroundTriggers.CALLS))
+        assertFalse(BackgroundTriggers.wants(a, BackgroundTriggers.BOOT))
     }
 
     @Test

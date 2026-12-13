@@ -31,7 +31,7 @@ object InboxDelivery {
             inbox.sweep(now)
             uris.take(ShareInbox.MAX_ITEMS).mapNotNull { uri ->
                 // Only streams the sender granted to us. A file:// URI or the launcher's own provider
-                // could name its private files, and contacts, SMS or media URIs would be read with
+                // could name its private files, and contacts or media URIs would be read with
                 // the launcher's permissions ([UriIntake]).
                 if (!accepts(context, uri)) return@mapNotNull null
                 runCatching {

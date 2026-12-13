@@ -1,6 +1,7 @@
 package app.deft.ui.home
 
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import android.webkit.WebView
@@ -406,6 +407,13 @@ class WidgetBridgeRouter(
 
     /** `deft.open()`: the app's own start page or a same-origin path. Null when it opened, else why not. */
     private fun open(app: InstalledWebApp, path: String?): String? {
+        val why = tryOpen(app, path)
+        // The page swallows this error (a tap that does nothing), so the log is the only trace of why.
+        if (why != null) Log.i(TAG, "widget open refused app=${app.id}: $why")
+        return why
+    }
+
+    private fun tryOpen(app: InstalledWebApp, path: String?): String? {
         if (detached || !visible) return "Home is not showing"
         if (!WidgetRouting.gestureFresh(SystemClock.elapsedRealtime(), lastTouchAt)) return "Opening the app needs a tap"
         val url = WidgetRouting.openUrl(app.origin, path) ?: return "path must be a path of the app, starting with /"
@@ -414,9 +422,14 @@ class WidgetBridgeRouter(
         lastOpenAt = now
         return try {
             val host = view?.context ?: context
-            host.startActivity(WebViewHostActivity.intent(host, app.id, url.ifEmpty { null }))
+            // REORDER_TO_FRONT: an app that already has a task (opened before, still in Recents) must come forward
+            // too, not only a fresh one; the other "open an app from outside its task" paths set it the same way.
+            host.startActivity(
+                WebViewHostActivity.intent(host, app.id, url.ifEmpty { null }).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+            )
             null
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "widget open failed app=${app.id}", e)
             "Could not open the app"
         }
     }

@@ -124,6 +124,7 @@ class WorkspaceLaunchActivity : ComponentActivity() {
             permLauncher.launch(missing.toTypedArray())
             return
         }
+        // Full build only: an app with SMS or calls capabilities also needs Deft to be the default SMS or phone app.
         if (OsPermissionHelper.needsSmsRole(this, caps) && !askedSmsRole) {
             askedSmsRole = true
             val intent = OsPermissionHelper.smsRoleIntent(this)

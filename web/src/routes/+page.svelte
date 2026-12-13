@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PhoneMock from '$lib/components/PhoneMock.svelte';
-	import { agentTools, capabilities, sampleUrl, samples, site, steps, tryApps } from '$lib/content';
+	import { capabilities, sampleUrl, samples, site, steps, tryApps } from '$lib/content';
 	import wordmark from '$lib/assets/deft-wordmark.svg?raw';
 	import mark from '$lib/assets/deft-mark.svg';
 
@@ -9,6 +9,18 @@
 		'Let your browser install unknown apps',
 		'Open the file and install',
 		'Settings → Default apps → Home'
+	];
+
+	const buildCommands = [
+		'bun scripts/deft.ts keygen author.key',
+		'bun scripts/deft.ts site my-app site --key author.key',
+		'bun scripts/deft.ts verify https://my-app.example.com/'
+	].join('\n');
+
+	const buildNotes = [
+		'Every capability needs a reason the user reads.',
+		'Updates must match the signing key.',
+		'Lint runs on the phone before install.'
 	];
 </script>
 
@@ -19,6 +31,7 @@
 		</a>
 		<nav class="flex items-center gap-1">
 			<a class="btn btn-ghost btn-sm hidden font-medium sm:inline-flex" href="#how">How it works</a>
+			<a class="btn btn-ghost btn-sm hidden font-medium md:inline-flex" href="#build">Developers</a>
 			<a class="btn btn-ghost btn-sm hidden font-medium md:inline-flex" href="#install">Install</a>
 			<a
 				class="btn btn-sm btn-outline ml-2 border-line-strong font-medium"
@@ -46,24 +59,23 @@
 					>{@html wordmark}</span
 				>
 				<h1 class="display mt-10 text-6xl leading-[0.95] sm:text-7xl lg:text-8xl">
-					<span class="text-ink-muted">Say it.</span><br />
-					<span class="dot-text">Shape it.</span><br />
-					<span class="text-ember-text">Keep it.</span>
+					<span class="text-ink-muted">Limitless</span><br />
+					<span class="dot-text">creation</span><br />
+					<span class="text-ember-text">is back.</span>
 				</h1>
 				<p class="mt-8 max-w-md text-lg leading-relaxed text-ink-muted">
-					Deft is a home screen where every app is plain HTML. Describe what you want, shape it with the
-					agent, and keep every file on your phone.
+					Web apps with real Android powers. Build them with an agent, share them with one link. Each app is sandboxed and gets only what you allow, so your phone stays secure.
 				</p>
 				<div class="mt-10 flex flex-wrap items-center gap-3">
+					<a class="btn btn-primary btn-lg font-semibold" href="#try">Try an app</a>
 					<a
-						class="btn btn-primary btn-lg font-semibold"
+						class="btn btn-outline btn-lg border-line-strong font-medium"
 						href={site.downloadHref}
 						download="Deft.apk"
 						rel="external"
 					>
 						Download APK
 					</a>
-					<a class="btn btn-ghost btn-lg font-medium" href="#how">How it works</a>
 				</div>
 			</div>
 			<div class="flex justify-center lg:justify-end">
@@ -73,7 +85,7 @@
 	</section>
 
 	<section id="how" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
-		<h2 class="display text-4xl sm:text-5xl">Your phone, as plain text.</h2>
+		<h2 class="display text-4xl sm:text-5xl">Ship it like a website.</h2>
 		<ol class="mt-14 grid gap-px overflow-hidden rounded-box border border-line bg-line md:grid-cols-3">
 			{#each steps as step, i}
 				<li class="bg-base-100 p-8">
@@ -85,33 +97,10 @@
 		</ol>
 	</section>
 
-	<section id="agent" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
-		<div class="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
-			<div>
-				<h2 class="display text-4xl">Works inside your launcher.</h2>
-				<p class="mt-4 max-w-sm leading-relaxed text-ink-muted">
-					It builds, edits and restyles with these tools. New apps, settings and permissions wait for your Apply, and every file edit can be undone. Runs on your own OpenRouter key.
-				</p>
-			</div>
-			<div class="grid gap-3 sm:grid-cols-2">
-				{#each agentTools as group}
-					<div class="rounded-box border border-line bg-base-200 p-5">
-						<h3 class="font-semibold">{group.group}</h3>
-						<ul class="mt-3 space-y-1 font-mono text-xs text-ink-muted">
-							{#each group.items as item}
-								<li>{item}</li>
-							{/each}
-						</ul>
-					</div>
-				{/each}
-			</div>
-		</div>
-	</section>
-
 	<section class="mx-auto w-full max-w-6xl px-5 py-24">
-		<h2 class="display text-4xl">What your apps can reach.</h2>
+		<h2 class="display text-4xl">Native reach, web code.</h2>
 		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
-			Deft holds the phone roles. Each app asks before it uses any of them.
+			Each app asks. You decide.
 		</p>
 		<div class="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
 			{#each capabilities as cap}
@@ -123,32 +112,10 @@
 		</div>
 	</section>
 
-	<section id="samples" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
-		<h2 class="display text-4xl">Start from one of these.</h2>
-		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
-			Every sample ships inside Deft. Look around here, then copy one to your apps and make it yours.
-		</p>
-		<div class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-			{#each samples as app}
-				<a
-					class="group rounded-box border border-line bg-base-200 p-5 transition-colors hover:border-line-strong"
-					href={sampleUrl(app.id)}
-				>
-					<div class="flex items-center justify-between">
-						<h3 class="text-lg font-semibold">{app.name}</h3>
-						<span class="text-ink-muted transition-colors group-hover:text-bone" aria-hidden="true">↗</span>
-					</div>
-					<p class="mt-2 truncate font-mono text-xs text-ink-muted">{sampleUrl(app.id)}</p>
-				</a>
-			{/each}
-		</div>
-	</section>
-
 	<section id="try" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
 		<h2 class="display text-4xl">Try an app.</h2>
 		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
-			Install a finished app from a link. Deft shows what it asks for before anything is added.
-		</p>
+			Tap. Read what it asks. Decide.</p>
 		<div class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 			{#each tryApps as app}
 				<div class="flex flex-col rounded-box border border-line bg-base-200 p-6">
@@ -166,12 +133,65 @@
 			{/each}
 		</div>
 		<p class="mt-8 text-sm text-ink-muted">
-			Install links open Deft's install sheet. Without Deft, you'll see a preview and a download link.
-		</p>
+			No Deft? The link shows a preview and a download.</p>
+	</section>
+
+	<section id="build" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
+		<div class="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+			<div>
+				<h2 class="display text-4xl">For developers.</h2>
+				<p class="mt-4 max-w-sm leading-relaxed text-ink-muted">
+					No account. No review. No fees.</p>
+			</div>
+			<div>
+				<pre
+					class="overflow-x-auto rounded-box border border-line bg-base-200 p-5 font-mono text-xs text-ink-muted">{buildCommands}</pre>
+				<ul class="mt-6 space-y-2 leading-relaxed text-ink-muted">
+					{#each buildNotes as note}
+						<li>{note}</li>
+					{/each}
+				</ul>
+				<a
+					class="btn btn-ghost btn-sm mt-6 font-medium"
+					href="https://github.com/acsermely/Deft/blob/main/docs/writing-apps.md"
+					rel="external">Read the guide ↗</a
+				>
+			</div>
+		</div>
+	</section>
+
+	<section id="agent" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
+		<div class="max-w-xl">
+			<h2 class="display text-4xl">Or just describe it.</h2>
+			<p class="mt-4 leading-relaxed text-ink-muted">
+				The built-in agent writes the app. Nothing changes until you Apply. Bring your own OpenRouter key.
+			</p>
+		</div>
+	</section>
+
+	<section id="samples" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
+		<h2 class="display text-4xl">Start from one of these.</h2>
+		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
+			All ship inside Deft. Copy one, make it yours.</p>
+		<div class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+			{#each samples as app}
+				<a
+					class="group rounded-box border border-line bg-base-200 p-5 transition-colors hover:border-line-strong"
+					href={sampleUrl(app.id)}
+				>
+					<div class="flex items-center justify-between">
+						<h3 class="text-lg font-semibold">{app.name}</h3>
+						<span class="text-ink-muted transition-colors group-hover:text-bone" aria-hidden="true">↗</span>
+					</div>
+					<p class="mt-2 truncate font-mono text-xs text-ink-muted">{sampleUrl(app.id)}</p>
+				</a>
+			{/each}
+		</div>
 	</section>
 
 	<section id="install" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
 		<h2 class="display text-4xl">Four steps, no store.</h2>
+		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">Deft installs like its apps: from the web.</p>
 		<ol class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 			{#each install as text, i}
 				<li class="rounded-box border border-line p-6">

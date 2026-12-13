@@ -48,9 +48,9 @@ export async function start() {
     log('watch ' + state.watchId);
   } catch (e) {
     if (e.code === 'not_granted') {
-      notice = "Background location is off. Allow Location and 'Your location all the time' for Run Tracker in the launcher dashboard (Run Tracker's card > Permissions).";
+      notice = "Location is off. Allow Location for Run Tracker in the launcher dashboard (Run Tracker's card > Permissions).";
     } else if (e.code === 'os_permission_missing') {
-      notice = "Background location is off. In Android settings, set Location for Deft to 'Allow all the time'.";
+      notice = "Location is off. In Android settings, allow Location for Deft.";
     }
     log('watchBackground FAIL ' + (e.code || '') + ' ' + e.message);
     call('fgs.stop').catch(() => {});

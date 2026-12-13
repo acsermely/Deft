@@ -1,8 +1,11 @@
 // Run Tracker track: the saved points, great-circle distance and the flat route drawing.
 const STORE = 'run-tracker.track';
+// Raw localStorage on purpose: the track only grows, and store() rewrites its whole value on every save
+// (skill persistence recipe, "Append-heavy data"). The recorder caps the track.
 
 export function load() {
   try {
+    // deft-allow FL403: growing track, see above
     const list = JSON.parse(localStorage.getItem(STORE) || '[]');
     return Array.isArray(list) ? list.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)) : [];
   } catch (e) {
@@ -11,6 +14,7 @@ export function load() {
 }
 
 export function save(track) {
+  // deft-allow FL403: growing track, see above
   localStorage.setItem(STORE, JSON.stringify(track));
 }
 

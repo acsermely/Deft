@@ -62,7 +62,7 @@ Before the enter runs the children are hidden (`.deft-motion [data-deft-enter]:n
 - A press on any of those fires `deft.haptic('light')` through the native bridge. No permission is needed.
 - `deft.haptic(kind)` is rate-limited to one call per 40 ms. The kinds are `light`, `medium`, `selection`, `success` and `warning`. Use `selection` for a choice changing, `success` and `warning` for outcomes.
 - Outside the launcher `deft.haptic` is silent, so it is always safe to call.
-- `<html data-deft-haptic="off">` silences every haptic on the page (press and `deft.haptic`). For IME key pages, where Android handles keypress feedback.
+- `<html data-deft-haptic="off">` silences every haptic on the page (press and `deft.haptic`).
 
 ```js
 deft.haptic('success');

@@ -1,5 +1,6 @@
 package app.deft.special
 
+import app.deft.flavor.FlavorFeatures
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -9,8 +10,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import app.deft.DeftApp
 import app.deft.R
-import app.deft.a11y.DeftAccessibilityService
-import app.deft.bridge.A11ySpec
 import app.deft.catalog.Capability
 import app.deft.catalog.GrantLevel
 import app.deft.catalog.Risk
@@ -74,7 +73,7 @@ object SpecialReviewRunner {
                 SpecialReview.Action.NONE -> Unit
                 SpecialReview.Action.REMIND -> {
                     val name = repo.getApp(row.webAppId)?.name ?: continue
-                    postReminder(ctx, row.webAppId, name, cap, buttons = !a11yWatching())
+                    postReminder(ctx, row.webAppId, name, cap, buttons = !FlavorFeatures.a11yWatching())
                     prefs.edit().putLong(k, now).apply()
                 }
                 SpecialReview.Action.REVOKE -> {
@@ -88,19 +87,12 @@ object SpecialReviewRunner {
         }
     }
 
-    /**
-     * True while a web app holds `accessibility` and the launcher's service runs: it could press
-     * "Keep" in the shade (SystemUI windows stay usable for it), so the reminder then has no
-     * buttons and keeping happens on the dashboard, which accessibility cannot touch.
-     */
-    private suspend fun a11yWatching(): Boolean =
-        DeftAccessibilityService.instance != null &&
-            DeftApp.instance.repository.specialHolder(A11ySpec.GROUP) != null
-
     /** "Keep" from the reminder: restarts the 30/90-day clock. */
     suspend fun keep(context: Context, webAppId: String, cap: Capability) {
         if (cap.risk != Risk.SPECIAL) return
-        if (a11yWatching()) return
+        // Full build: while a web app holds `accessibility` and the launcher's service runs, it could press "Keep"
+        // in the shade, so the reminder has no buttons then and keeping happens on the dashboard.
+        if (FlavorFeatures.a11yWatching()) return
         val repo = DeftApp.instance.repository
         repo.keepGrant(webAppId, cap)
         repo.log(webAppId, "special", cap.id, null, "kept")
@@ -122,7 +114,7 @@ object SpecialReviewRunner {
     }
 
     fun forgetApp(context: Context, webAppId: String) {
-        for (cap in Capability.entries) {
+        for (cap in Capability.supported) {
             if (cap.risk == Risk.SPECIAL) forget(context, webAppId, cap)
         }
     }

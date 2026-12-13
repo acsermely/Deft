@@ -1,9 +1,9 @@
 package app.deft.bridge.modules
 
+import app.deft.flavor.FlavorFeatures
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
-import app.deft.DeftApp
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
@@ -12,8 +12,6 @@ import app.deft.bridge.BridgeService
 import app.deft.bridge.HostSurfaces
 import app.deft.bridge.UserGesture
 import app.deft.catalog.Capability
-import app.deft.catalog.isGranted
-import app.deft.ime.DeftInputMethodService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,18 +23,12 @@ import kotlinx.serialization.json.buildJsonObject
 import java.util.concurrent.ConcurrentHashMap
 
 // DEVICE-UNCHECKED (clipboard watch): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: a clipboard manager sample records copies while focused or as the IME.
+// has not checked it on a real device yet. Check: a clipboard manager sample records copies while focused.
 // Remove this note once checked.
 /**
  * `clipboard.*`. `readText` (`navigator.clipboard.readText`) works only within a few
  * seconds of a genuine tap in the app, so a page cannot poll the clipboard in the background.
  * `watchStart` / `watchStop` report each new copy while the app is on screen.
- *
- * IME mode: Android 10+ also lets the phone's chosen keyboard read the
- * clipboard. When the app holds `ime` and the launcher's keyboard is the chosen one, its keyboard
- * page may call `watchStart` too: each new copy then goes to that page only, while it listens,
- * never queued, and only while `clipboard.watch` is still granted. It ends with `watchStop` from
- * the page, when the keyboard page is closed, or when the launcher's keyboard is no longer chosen.
  */
 class ClipboardModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {
@@ -44,7 +36,9 @@ class ClipboardModule(private val context: Context) : BridgeModule {
         "clipboard.watchStart" -> watchStart(request)
         "clipboard.watchStop" -> {
             withContext(Dispatchers.Main) {
-                if (request.runCapability == Capability.IME) stopIme(request.webAppId) else stopFor(request.webAppId)
+                // Full build: the keyboard page's own watch (IME mode).
+                if (request.runCapability == Capability.IME) FlavorFeatures.clipboardStopIme(request.webAppId)
+                else stopFor(request.webAppId)
             }
             BridgeOutcome.Ok()
         }
@@ -63,7 +57,10 @@ class ClipboardModule(private val context: Context) : BridgeModule {
     }
 
     private suspend fun watchStart(request: BridgeRequest): BridgeOutcome {
-        if (request.runCapability == Capability.IME) return watchStartIme(request.webAppId)
+        // Full build: the launcher's keyboard page may watch too (IME mode); play has no `ime` grant.
+        if (request.runCapability == Capability.IME) {
+            return FlavorFeatures.clipboardWatchStartIme(context, request.webAppId)
+        }
         HostSurfaces.forRequest(request)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
         val webAppId = request.webAppId
@@ -81,26 +78,6 @@ class ClipboardModule(private val context: Context) : BridgeModule {
         return if (started) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Clipboard is not available")
     }
 
-    /** IME mode: from the keyboard page, while the launcher's keyboard is the chosen one. */
-    private suspend fun watchStartIme(webAppId: String): BridgeOutcome = withContext(Dispatchers.Main) {
-        if (DeftInputMethodService.forPage(webAppId) == null) {
-            return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The keyboard is not showing this app")
-        }
-        if (!DeftInputMethodService.isCurrent(context)) {
-            return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Deft's keyboard is not the chosen keyboard")
-        }
-        val cm = context.getSystemService(ClipboardManager::class.java)
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Clipboard is not available")
-        synchronized(imeWatchers) {
-            if (!imeWatchers.containsKey(webAppId)) {
-                val listener = ClipboardManager.OnPrimaryClipChangedListener { onChangedIme(webAppId, cm) }
-                cm.addPrimaryClipChangedListener(listener)
-                imeWatchers[webAppId] = Watcher(cm, listener)
-            }
-        }
-        BridgeOutcome.Ok()
-    }
-
     private class Watcher(
         val manager: ClipboardManager,
         val listener: ClipboardManager.OnPrimaryClipChangedListener,
@@ -109,8 +86,6 @@ class ClipboardModule(private val context: Context) : BridgeModule {
     companion object {
         private val watchers = ConcurrentHashMap<String, Watcher>()
 
-        /** IME mode: watches started by the keyboard page, apart from the on-screen ones. */
-        private val imeWatchers = ConcurrentHashMap<String, Watcher>()
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
         /** Runs on the main thread: the clipboard listener is called there. Text is never logged. */
@@ -118,33 +93,6 @@ class ClipboardModule(private val context: Context) : BridgeModule {
             val text = ClipboardWatchRules.textOf(cm.primaryClip)
             val payload = buildJsonObject { put("text", text?.let { JsonPrimitive(it) } ?: JsonNull) }.toString()
             scope.launch { BridgeService.instanceOrNull()?.emit(webAppId, "clipboard.changed", payload) }
-        }
-
-        /**
-         * IME mode: runs on the main thread. Only to the keyboard page (never queued), and
-         * only while the launcher's keyboard is still the chosen one and `clipboard.watch` is granted.
-         */
-        private fun onChangedIme(webAppId: String, cm: ClipboardManager) {
-            val context = DeftApp.instance
-            if (DeftInputMethodService.forPage(webAppId) == null || !DeftInputMethodService.isCurrent(context)) {
-                stopIme(webAppId)
-                return
-            }
-            val text = ClipboardWatchRules.textOf(cm.primaryClip)
-            val payload = buildJsonObject { put("text", text?.let { JsonPrimitive(it) } ?: JsonNull) }.toString()
-            scope.launch {
-                val granted = DeftApp.instance.repository.grantLevel(webAppId, Capability.CLIPBOARD_WATCH).isGranted()
-                withContext(Dispatchers.Main) {
-                    if (granted) DeftInputMethodService.forPage(webAppId)?.deliver(webAppId, "clipboard.changed", payload)
-                    else stopIme(webAppId)
-                }
-            }
-        }
-
-        /** IME mode: the keyboard page's watch ends (watchStop, page closed). Main thread. */
-        fun stopIme(webAppId: String) {
-            val watcher = synchronized(imeWatchers) { imeWatchers.remove(webAppId) } ?: return
-            watcher.manager.removePrimaryClipChangedListener(watcher.listener)
         }
 
         /** Leaving the app's screen (or watchStop) removes its clipboard listener. Main thread. */

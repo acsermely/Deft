@@ -15,9 +15,9 @@ class WidgetEventsTest {
     @Test
     fun inboundAndUserActionEventsNeverReachAWidget() {
         for (e in listOf(
-            "sms.received", "sms.mmsReceived", "telephony.incoming", "alarms.fired", "notify.action", "notifications.posted",
-            "push.message", "tile.clicked", "intents.shareReceived", "intents.viewReceived", "nfc.tag", "a11y.event",
-            "clipboard.changed", "background.trigger", "assist.invoked", "calls.screening", "ime.start", "media.action",
+            "alarms.fired", "notify.action",
+            "push.message", "tile.clicked", "intents.shareReceived", "intents.viewReceived", "nfc.tag",
+            "clipboard.changed", "background.trigger", "assist.invoked", "media.action",
         )) {
             assertFalse(e, WidgetEvents.allowed(e))
         }

@@ -69,6 +69,12 @@ data class AgentTabView(
  * loses nothing. A new chat is only saved on its first prompt. Home has a single session that can be cleared.
  */
 object AgentSession {
+    /**
+     * Play build: the "Needs Deft Full" text of the last agent write the install rule refused
+     * ([app.deft.registry.InstallGate]); the agent panel shows it as a dialog and clears it.
+     */
+    val needsFull = MutableStateFlow<String?>(null)
+
     private const val KEEP_LINES = 400
     private const val BUSY_CODE = "session_busy"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

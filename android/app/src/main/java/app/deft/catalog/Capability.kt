@@ -53,9 +53,12 @@ enum class Capability(
 ) {
     LOCATION(
         id = "location",
-        kind = CapabilityKind.STANDARD,
+        // BRIDGE, not STANDARD: geolocation is still the browser API (the launcher intercepts its prompt), but
+        // location.watchBackground/watchStop are bridge methods under this id, and the bridge gate only
+        // counts BRIDGE capabilities as declared.
+        kind = CapabilityKind.BRIDGE,
         title = "Your location",
-        description = "Browser geolocation API. The launcher intercepts the permission prompt.",
+        description = "Browser geolocation API, plus location.watchBackground during a location foreground session. The launcher intercepts the permission prompt.",
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.HIGH,
     ),
@@ -487,10 +490,12 @@ enum class Capability(
         id = "location.background",
         kind = CapabilityKind.BRIDGE,
         title = "Your location all the time",
-        description = "Get your location after you leave the app: follow a route while it keeps running, and know when you arrive at or leave places it marks.",
+        // Full build only. Following a route with the screen off needs only `location` and an fgs.start location
+        // session (location.watchBackground); this one is for geofences, which need "Allow all the time".
+        description = "Know when you arrive at or leave places the app marks, also when the app is closed.",
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.SPECIAL,
-        warning = "The app can follow where you go all day, not only while you look at it. You see a notification while it does this.",
+        warning = "The app learns when you arrive at or leave the places it marked, all day, not only while you look at it. You see a notification while it does this.",
         persistentWhileActive = true,
     ),
     NFC_HCE_PAYMENT(
@@ -792,44 +797,32 @@ enum class Capability(
     );
 
     companion object {
-        fun fromId(id: String): Capability? = entries.find { it.id == id }
+        /**
+         * The capabilities this build has. The play build leaves out [FullOnlyCapabilities]: for it they do not
+         * exist, the same as an id no Deft build ever had (lookups miss, lists skip them).
+         */
+        val supported: List<Capability> = entries.filter { it.inThisBuild() }
+
+        fun fromId(id: String): Capability? = supported.find { it.id == id }
 
         fun parseManifestList(ids: List<String>): Result<List<Capability>> {
             val out = mutableListOf<Capability>()
             for (id in ids) {
+                // A full-only id from a manifest is dropped here (play build), so the app keeps running without it.
+                if (FullOnlyCapabilities.droppedHere(id)) continue
                 val cap = fromId(id) ?: return Result.failure(
                     IllegalArgumentException(
-                        "Unknown capability '$id'. Allowed: ${entries.joinToString { it.id }}",
+                        "Unknown capability '$id'. Allowed: ${supported.joinToString { it.id }}",
                     ),
                 )
                 out += cap
             }
             return Result.success(out)
         }
-
-        /**
-         * One-time rewrite of coarse ids already stored on device.
-         * New manifests must use catalog ids. Unknown and removed ids expand to nothing.
-         */
-        fun migrateStoredId(id: String): List<Capability> = when (id) {
-            "contacts" -> listOf(CONTACTS_READ, CONTACTS_WRITE)
-            "sms" -> listOf(SMS_READ, SMS_WRITE, SMS_SEND)
-            "telephony" -> listOf(CALLS_PLACE, CALLS_CONTROL, CALLLOG_READ, CALLLOG_WRITE)
-            "files" -> listOf(FILES_PICK, FILES_READ, FILES_WRITE)
-            "calendar" -> listOf(CALENDAR_READ, CALENDAR_WRITE)
-            "alarms" -> listOf(ALARMS)
-            "notify" -> listOf(NOTIFICATIONS_POST)
-            "intents" -> listOf(INTENTS_OPEN, SHARE_RECEIVE)
-            "nfc" -> listOf(NFC_READ)
-            "usb" -> listOf(USB)
-            "bluetooth" -> listOf(BLUETOOTH_SERIAL, BLUETOOTH_BLE_CENTRAL, BLUETOOTH_BLE_PERIPHERAL)
-            "geolocation" -> listOf(LOCATION)
-            "media" -> listOf(CAMERA, MICROPHONE)
-            "notifications" -> listOf(NOTIFICATIONS_POST)
-            "mail", "mail.wakeup", "storage" -> emptyList()
-            else -> fromId(id)?.let { listOf(it) } ?: emptyList()
-        }
     }
 }
+
+/** False for a full-only capability in the play build ([FullOnlyCapabilities]). */
+fun Capability.inThisBuild(): Boolean = FullOnlyCapabilities.inThisBuild(id)
 
 fun Capability.methodPrefix(): String = id.substringBefore('.')

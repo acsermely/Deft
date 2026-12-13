@@ -1,5 +1,6 @@
 package app.deft.agent
 
+import app.deft.flavor.FlavorFeatures
 import android.content.Context
 import app.deft.DeftApp
 import app.deft.config.AgentConfig
@@ -600,7 +601,9 @@ class AgentHarness(
 
     private fun ensureSystem() {
         if (system != null) return
-        val skill = context.assets.open("agent/SKILL.md").bufferedReader().use { it.readText() }
+        // The play build adds a note on what it lacks (FlavorFeatures.agentSkillNote); the full build adds nothing.
+        val skill = context.assets.open("agent/SKILL.md").bufferedReader().use { it.readText() } +
+            FlavorFeatures.agentSkillNote
         system = skill
         history.add(0, ChatMessage(role = "system", content = skill))
         val slugText = AgentContext.workspaceLine(workspaceId)

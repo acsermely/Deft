@@ -14,8 +14,8 @@ class GrantedPrefixesTest {
         val declared = listOf(Capability.CONTACTS_READ)
         val rows = listOf(
             row(Capability.CONTACTS_READ, GrantLevel.WHILE_USING),
-            // Granted under an older manifest that also declared sms.read.
-            row(Capability.SMS_READ, GrantLevel.WHILE_USING),
+            // Granted under an older manifest that also declared contacts.write.
+            row(Capability.CONTACTS_WRITE, GrantLevel.WHILE_USING),
         )
         assertEquals(setOf("contacts.read"), GrantedPrefixes.of(declared, rows))
     }

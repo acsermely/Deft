@@ -117,6 +117,8 @@ class SpikeTest {
         main.post {
             val wv = WebView(ctx)
             webViewBox.set(wv)
+            // Timers are process-wide and an earlier background run may have paused them; own the view as the app does.
+            WebViewHostRuntime.ownerResumed(wv, wv)
             wv.settings.javaScriptEnabled = true
             wv.settings.domStorageEnabled = true
             if (docStart) {
@@ -179,7 +181,10 @@ class SpikeTest {
             }
         }
         assertTrue("evaluateJavascript", evalDone.await(10, TimeUnit.SECONDS))
-        main.post { webViewBox.get().destroy() }
+        main.post {
+            WebViewHostRuntime.ownerPaused(webViewBox.get(), webViewBox.get())
+            webViewBox.get().destroy()
+        }
 
         val parsed = decodeProbe(probe.get())
         val cspOk = parsed.optBoolean("docStart") &&

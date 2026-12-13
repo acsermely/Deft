@@ -10,6 +10,7 @@ import app.deft.DeftApp
 import app.deft.bridge.BridgeAccessoryPicks
 import app.deft.ui.theme.applyDeftChrome
 import app.deft.bridge.NfcReadResult
+import app.deft.util.toHex
 
 class NfcReadActivity : ComponentActivity() {
     private var nfcAdapter: NfcAdapter? = null
@@ -55,7 +56,7 @@ class NfcReadActivity : ComponentActivity() {
 
     private fun onTag(tag: Tag) {
         if (completed) return
-        val idHex = tag.id.joinToString("") { b -> "%02x".format(b) }
+        val idHex = tag.id.toHex()
         val ndefText = readNdefText(tag)
         finishWith(NfcReadResult(idHex, ndefText))
     }

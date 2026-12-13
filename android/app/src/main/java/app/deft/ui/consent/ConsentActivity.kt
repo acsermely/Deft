@@ -240,8 +240,8 @@ class ConsentActivity : ComponentActivity() {
                         }
                         if (normalCaps.isNotEmpty()) {
                             Text(
-                                if (slug != null) "Bridge capabilities can read SMS, contacts, or files."
-                                else "This is not a normal browser install. Bridge capabilities can read SMS, contacts, or files.",
+                                if (slug != null) "Bridge capabilities can read contacts or files."
+                                else "This is not a normal browser install. Bridge capabilities can read contacts or files.",
                             )
                         }
                         normalCaps.forEach { cap ->
@@ -557,6 +557,7 @@ class ConsentActivity : ComponentActivity() {
             permLauncher.launch(missing.toTypedArray())
             return
         }
+        // Full build only: an app with SMS or calls capabilities also needs Deft to be the default SMS or phone app.
         if (OsPermissionHelper.needsSmsRole(this, caps) && !askedSmsRole) {
             askedSmsRole = true
             val intent = OsPermissionHelper.smsRoleIntent(this)

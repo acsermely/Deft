@@ -1,21 +1,13 @@
 package app.deft.bridge
 
-import android.app.PendingIntent
+import app.deft.flavor.FlavorFeatures
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
 import android.os.Binder
-import android.os.Build
 import android.os.IBinder
 import android.util.Log
-import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.ServiceCompat
 import app.deft.DeftApp
-import app.deft.R
-import app.deft.bridge.modules.A11yModule
 import app.deft.bridge.modules.AccountsModule
 import app.deft.bridge.modules.AlarmsModule
 import app.deft.bridge.modules.LocationModule
@@ -30,7 +22,6 @@ import app.deft.background.BackgroundWake
 import app.deft.background.SystemTriggers
 import app.deft.bridge.modules.AppsModule
 import app.deft.bridge.modules.DeviceModule
-import app.deft.bridge.modules.UsageModule
 import app.deft.bridge.modules.AudioModule
 import app.deft.bridge.modules.BluetoothModule
 import app.deft.bridge.modules.CalendarModule
@@ -38,13 +29,10 @@ import app.deft.bridge.modules.ContactsModule
 import app.deft.bridge.modules.FilesModule
 import app.deft.bridge.modules.IntentsModule
 import app.deft.bridge.modules.KeystoreModule
-import app.deft.bridge.modules.MediaModule
+import app.deft.bridge.modules.MediaSessionModule
 import app.deft.bridge.modules.NetModule
-import app.deft.bridge.modules.NotificationsModule
 import app.deft.bridge.modules.NfcModule
 import app.deft.bridge.modules.NotifyModule
-import app.deft.bridge.modules.SmsModule
-import app.deft.bridge.modules.TelephonyModule
 import app.deft.bridge.modules.UsbModule
 import app.deft.bridge.modules.ClipboardModule
 import app.deft.bridge.modules.DisplayModule
@@ -65,9 +53,7 @@ import app.deft.catalog.isGranted
 import app.deft.data.AppRepository
 import app.deft.data.InstalledWebApp
 import app.deft.data.canonicalOrigin
-import app.deft.ime.ImeSpec
 import app.deft.catalog.CapabilityKind
-import app.deft.ui.home.HomeActivity
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -125,7 +111,8 @@ class BridgeService : Service() {
     override fun onCreate() {
         super.onCreate()
         repository = DeftApp.instance.repository
-        startAsForeground()
+        // Full build: the hosting notification (BridgeService is a foreground service there).
+        FlavorFeatures.onServiceStarted(this)
         instance = this
         scope.launch {
             ensureModules()
@@ -151,17 +138,15 @@ class BridgeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startAsForeground()
+        FlavorFeatures.onServiceStarted(this)
         scope.launch {
             ensureModules()
             maybeObserveContacts()
             when (intent?.action) {
-                ACTION_INCOMING_SMS -> handleIncomingSms(intent)
-                ACTION_INCOMING_MMS -> handleIncomingMms(intent)
-                ACTION_COMPOSE -> handleCompose(intent)
-                ACTION_TELEPHONY_EVENT -> handleTelephonyEvent(intent)
-                ACTION_ALARM -> handleAlarm(intent)
                 ACTION_BACKGROUND_TRIGGER -> handleBackgroundTrigger(intent)
+                // Full build: incoming SMS, MMS, compose requests and call events.
+                null -> Unit
+                else -> FlavorFeatures.handleServiceIntent(this@BridgeService, intent)
             }
         }
         return START_STICKY
@@ -198,9 +183,7 @@ class BridgeService : Service() {
             if (modules.isNotEmpty()) return
             modules["contacts"] = ContactsModule(this)
             modules["calendar"] = CalendarModule(this)
-            modules["telephony"] = TelephonyModule(this)
             modules["files"] = FilesModule(this)
-            modules["sms"] = SmsModule(this)
             modules["intents"] = IntentsModule(this)
             modules["notify"] = NotifyModule(this)
             modules["alarms"] = AlarmsModule(this)
@@ -218,12 +201,11 @@ class BridgeService : Service() {
             modules["audio"] = AudioModule(this)
             modules["dnd"] = DndModule(this)
             modules["keystore"] = KeystoreModule(this)
-            modules["media"] = MediaModule(this)
+            modules["media"] = MediaSessionModule(this)
             modules["widgets"] = WidgetsModule(this)
             modules["net"] = NetModule(this)
             modules["wifi"] = WifiModule(this)
             modules["apps"] = AppsModule(this)
-            modules["usage"] = UsageModule(this)
             modules["device"] = DeviceModule(this)
             modules["auth"] = AuthModule(this)
             modules["passkeys"] = app.deft.bridge.modules.PasskeysModule(this)
@@ -232,11 +214,8 @@ class BridgeService : Service() {
             modules["push"] = PushModule(this)
             modules["location"] = LocationModule(this)
             modules["accounts"] = AccountsModule(this)
-            modules["notifications"] = NotificationsModule(this)
-            modules["a11y"] = A11yModule(this)
-            modules["admin"] = app.deft.bridge.modules.AdminModule(this)
-            modules["ime"] = app.deft.bridge.modules.ImeModule()
-            modules["calls"] = app.deft.bridge.modules.CallsModule()
+            // Full build: sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
+            FlavorFeatures.registerModules(this, modules)
         }
     }
 
@@ -280,7 +259,7 @@ class BridgeService : Service() {
 
     /**
      * Hands trigger [name] to the runner for every app that declares it and holds
-     * `background` ([only]: just that app, e.g. the SMS holder). Extra to the UI event, never
+     * `background` ([only]: just that app). Extra to the UI event, never
      * instead of it.
      */
     fun wakeBackground(name: String, payloadJson: String, only: String? = null) {
@@ -317,7 +296,7 @@ class BridgeService : Service() {
         args: JsonObject,
         webViewOrigin: String?,
         background: Boolean = false,
-        /** The grant a [background] page needs on every call (`wallpaper` for the live wallpaper, `ime` for the keyboard page). */
+        /** The grant a [background] page needs on every call (`wallpaper` for the live wallpaper). */
         runCapability: Capability = Capability.BACKGROUND,
         /** Widget frame or agent tool run; never decided by a page and never a capability (see [RunContext]). */
         context: RunContext = RunContext.RUN,
@@ -336,11 +315,10 @@ class BridgeService : Service() {
             repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Use the standard web API for ${capability.id}")
         }
-        // Ime.* only from the keyboard page the launcher's keyboard shows, never from the
-        // app's own pages, its background runs or its wallpaper page.
-        if (!ImeSpec.methodAllowed(method, background && runCapability == Capability.IME)) {
+        // Full build: ime.* only from the keyboard page the launcher's keyboard shows.
+        FlavorFeatures.methodRefusal(method, background, runCapability)?.let { why ->
             repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Only the app's keyboard page can do this")
+            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, why)
         }
         val invalid = BridgeArgs.validate(method, args)
         if (invalid != null) {
@@ -444,13 +422,8 @@ class BridgeService : Service() {
             is BridgeOutcome.Ok -> "ok"
             is BridgeOutcome.Err -> result.code
         }
-        // Typing is one call per key; successful key calls are logged at most once a
-        // minute per app, so the audit log does not become a record of when each key was pressed.
-        if (outcome == "ok" && method in ImeSpec.TYPING_METHODS) {
-            val now = System.currentTimeMillis()
-            if (!ImeSpec.shouldLogTyping(imeTypingLogged[app.id], now)) return result
-            imeTypingLogged[app.id] = now
-        }
+        // Full build: keyboard typing is logged at most once a minute per app.
+        if (FlavorFeatures.skipAudit(app.id, method, outcome)) return result
         repository.log(app.id, source, capability.id, method, outcome, (result as? BridgeOutcome.Ok)?.metadata)
         return result
     }
@@ -490,9 +463,6 @@ class BridgeService : Service() {
         repository.log(app.id, source, capId, method, outcome, (result as? BridgeOutcome.Ok)?.metadata)
         return result
     }
-
-    /** When a typing call of each app was last written to the audit log. */
-    private val imeTypingLogged = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
 
     suspend fun emit(webAppId: String, event: String, payloadJson: String) {
@@ -549,155 +519,11 @@ class BridgeService : Service() {
         }
     }
 
-    private suspend fun handleIncomingSms(intent: Intent) {
-        val from = intent.getStringExtra(EXTRA_FROM).orEmpty()
-        val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
-        val holder = repository.smsHolderId()
-        repository.log(
-            webAppId = holder,
-            source = "inbound",
-            capability = Capability.SMS_READ.id,
-            method = "sms.received",
-            outcome = if (holder == null) "webAppId=none" else "ok",
-        )
-        val payload = buildJsonObject {
-            put("from", JsonPrimitive(from))
-            put("body", JsonPrimitive(body))
-            put("timestamp", JsonPrimitive(System.currentTimeMillis()))
-        }.toString()
-        if (holder != null) {
-            emit(holder, "sms.received", payload)
-            SmsNotifications.notify(this, holder, from)
-            wakeBackground(BackgroundTriggers.SMS, payload, only = holder)
-        }
-    }
-
-    private suspend fun handleIncomingMms(intent: Intent) {
-        val from = intent.getStringExtra(EXTRA_FROM).orEmpty()
-        val subject = intent.getStringExtra(EXTRA_SUBJECT).orEmpty()
-        val holder = repository.smsHolderId()
-        repository.log(
-            webAppId = holder,
-            source = "inbound",
-            capability = Capability.SMS_READ.id,
-            method = "sms.mmsReceived",
-            outcome = if (holder == null) "webAppId=none" else "ok",
-        )
-        val payload = buildJsonObject {
-            put("from", JsonPrimitive(from))
-            put("subject", JsonPrimitive(subject))
-            put("timestamp", JsonPrimitive(System.currentTimeMillis()))
-        }.toString()
-        if (holder != null) {
-            emit(holder, "sms.mmsReceived", payload)
-            SmsNotifications.notifyMms(this, holder, from)
-            wakeBackground(BackgroundTriggers.SMS, payload, only = holder)
-        }
-    }
-
-    private suspend fun handleTelephonyEvent(intent: Intent) {
-        val event = intent.getStringExtra(EXTRA_TELEPHONY_EVENT).orEmpty()
-        val payload = intent.getStringExtra(EXTRA_TELEPHONY_PAYLOAD).orEmpty()
-        val holder = repository.telephonyHolderId()
-        repository.log(
-            webAppId = holder,
-            source = "inbound",
-            capability = Capability.CALLS_CONTROL.id,
-            method = event,
-            outcome = if (holder == null) "webAppId=none" else "ok",
-        )
-        if (holder != null) {
-            emit(holder, event, payload.ifBlank { "{}" })
-            if (event == "telephony.incoming") {
-                val from = runCatching {
-                    BridgeJson.parseToJsonElement(payload).jsonObject["handle"]?.jsonPrimitive?.content
-                }.getOrNull().orEmpty()
-                OriginNotifications.post(
-                    this,
-                    holder,
-                    "Incoming call",
-                    if (from.isBlank()) "Open the phone web app" else "From $from",
-                )
-                wakeBackground(BackgroundTriggers.CALLS, payload.ifBlank { "{}" }, only = holder)
-            }
-        }
-    }
-
-    private suspend fun handleCompose(intent: Intent) {
-        val holder = repository.smsHolderId() ?: return
-        val to = intent.getStringExtra(EXTRA_TO).orEmpty()
-        val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
-        val payload = buildJsonObject {
-            put("to", JsonPrimitive(to))
-            put("body", JsonPrimitive(body))
-        }.toString()
-        emit(holder, "sms.composeRequested", payload)
-    }
-
-    private suspend fun handleAlarm(intent: Intent) {
-        val webAppId = intent.getStringExtra(EXTRA_ALARM_WEB_APP_ID).orEmpty()
-        val alarmId = intent.getStringExtra(EXTRA_ALARM_ID).orEmpty()
-        if (webAppId.isBlank() || alarmId.isBlank()) return
-        val alarm = repository.getAlarm(alarmId) ?: return
-        if (alarm.webAppId != webAppId) return
-        val payload = buildJsonObject {
-            put("id", JsonPrimitive(alarm.id))
-            put("title", JsonPrimitive(alarm.title))
-            put("body", JsonPrimitive(alarm.body))
-            if (alarm.url != null) put("url", JsonPrimitive(alarm.url))
-            put("triggerAt", JsonPrimitive(alarm.triggerAt))
-        }.toString()
-        emit(webAppId, "alarms.fired", payload)
-        OriginNotifications.post(this, webAppId, alarm.title, alarm.body, alarm.url)
-        wakeBackground(BackgroundTriggers.ALARMS, payload, only = webAppId)
-        repository.log(
-            webAppId = webAppId,
-            source = "inbound",
-            capability = Capability.ALARMS.id,
-            method = "alarms.fired",
-            outcome = "ok",
-        )
-        repository.deleteAlarm(alarmId)
-        app.deft.alarms.AlarmScheduler.cancel(this, alarmId)
-    }
-
     private fun handleBackgroundTrigger(intent: Intent) {
         val webAppId = intent.getStringExtra(EXTRA_BACKGROUND_WEB_APP_ID).orEmpty()
         val name = intent.getStringExtra(EXTRA_BACKGROUND_TRIGGER).orEmpty()
         if (webAppId.isBlank() || name.isBlank()) return
         background.trigger(webAppId, name, intent.getStringExtra(EXTRA_BACKGROUND_PAYLOAD) ?: "{}")
-    }
-
-    private fun startAsForeground() {
-        val channel = NotificationChannelCompat.Builder(FGS_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
-            .setName(getString(R.string.fgs_channel))
-            .build()
-        NotificationManagerCompat.from(this).createNotificationChannel(channel)
-        val pending = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, HomeActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = NotificationCompat.Builder(this, FGS_CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.fgs_title))
-            .setContentText(getString(R.string.fgs_text))
-            .setContentIntent(pending)
-            .setOngoing(true)
-            .build()
-        val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
-            if (Build.VERSION.SDK_INT >= 34) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-            } else {
-                0
-            }
-        ServiceCompat.startForeground(
-            this,
-            FGS_ID,
-            notification,
-            types,
-        )
     }
 
     companion object {
@@ -706,21 +532,6 @@ class BridgeService : Service() {
 
         fun instanceOrNull(): BridgeService? = instance
 
-        const val FGS_CHANNEL = "hosting"
-        const val FGS_ID = 1
-        const val ACTION_INCOMING_SMS = "app.deft.INCOMING_SMS"
-        const val ACTION_INCOMING_MMS = "app.deft.INCOMING_MMS"
-        const val ACTION_COMPOSE = "app.deft.SMS_COMPOSE"
-        const val ACTION_TELEPHONY_EVENT = "app.deft.TELEPHONY_EVENT"
-        const val ACTION_ALARM = "app.deft.ALARM"
-        const val EXTRA_FROM = "from"
-        const val EXTRA_TO = "to"
-        const val EXTRA_BODY = "body"
-        const val EXTRA_SUBJECT = "subject"
-        const val EXTRA_TELEPHONY_EVENT = "telephonyEvent"
-        const val EXTRA_TELEPHONY_PAYLOAD = "telephonyPayload"
-        const val EXTRA_ALARM_WEB_APP_ID = "alarmWebAppId"
-        const val EXTRA_ALARM_ID = "alarmId"
         const val ACTION_BACKGROUND_TRIGGER = "app.deft.BACKGROUND_TRIGGER"
         const val EXTRA_BACKGROUND_WEB_APP_ID = "backgroundWebAppId"
         const val EXTRA_BACKGROUND_TRIGGER = "backgroundTrigger"
@@ -730,10 +541,9 @@ class BridgeService : Service() {
          * Wakes the service (if needed) and hands [name] to [BackgroundRunner.trigger].
          * For callers without a service reference: the dashboard's "Run now", and the receivers that fire triggers.
          *
-         * A running service gets the trigger directly. Otherwise the service is
-         * started, which Android 12+ allows from the background only in exempt moments (boot,
-         * an exact alarm, a notification action, an incoming SMS or call, the home screen on
-         * show); when Android refuses, the trigger is dropped with the audit outcome
+         * A running service gets the trigger directly. Otherwise the service is started with
+         * [startPlain]; Android refuses that from the background outside broadcast receivers
+         * and similar exempt moments, and then the trigger is dropped with the audit outcome
          * [BackgroundRunner.OUTCOME_SERVICE_BLOCKED].
          *
          * Returns false when Android refused to start the service.
@@ -749,71 +559,47 @@ class BridgeService : Service() {
                 putExtra(EXTRA_BACKGROUND_TRIGGER, name)
                 putExtra(EXTRA_BACKGROUND_PAYLOAD, payloadJson)
             }
-            return try {
-                context.startForegroundService(i)
-                true
-            } catch (e: IllegalStateException) {
-                // ForegroundServiceStartNotAllowedException (API 31+) is an IllegalStateException.
-                Log.w("BridgeService", "background trigger $name not started: ${e.javaClass.simpleName}")
-                BackgroundRunner.auditBlocked(webAppId, name)
-                false
-            }
+            val started = startPlain(context, i)
+            if (!started) BackgroundRunner.auditBlocked(webAppId, name)
+            return started
         }
 
         fun start(context: Context) {
-            ContextCompatStart(context)
+            startPlain(context, Intent(context, BridgeService::class.java))
         }
 
-        fun incomingSms(context: Context, from: String, body: String) {
-            val i = Intent(context, BridgeService::class.java).apply {
-                action = ACTION_INCOMING_SMS
-                putExtra(EXTRA_FROM, from)
-                putExtra(EXTRA_BODY, body)
-            }
-            context.startForegroundService(i)
-        }
-
-        fun incomingMms(context: Context, from: String, subject: String) {
-            val i = Intent(context, BridgeService::class.java).apply {
-                action = ACTION_INCOMING_MMS
-                putExtra(EXTRA_FROM, from)
-                putExtra(EXTRA_SUBJECT, subject)
-            }
-            context.startForegroundService(i)
-        }
-
-        fun telephonyEvent(context: Context, event: String, payloadJson: String) {
-            val i = Intent(context, BridgeService::class.java).apply {
-                action = ACTION_TELEPHONY_EVENT
-                putExtra(EXTRA_TELEPHONY_EVENT, event)
-                putExtra(EXTRA_TELEPHONY_PAYLOAD, payloadJson)
-            }
-            context.startForegroundService(i)
-        }
-
-        fun compose(context: Context, to: String, body: String) {
-            val i = Intent(context, BridgeService::class.java).apply {
-                action = ACTION_COMPOSE
-                putExtra(EXTRA_TO, to)
-                putExtra(EXTRA_BODY, body)
-            }
-            context.startForegroundService(i)
-        }
-
-        fun alarmFired(context: Context, webAppId: String, alarmId: String) {
-            val i = Intent(context, BridgeService::class.java).apply {
-                action = ACTION_ALARM
-                putExtra(EXTRA_ALARM_WEB_APP_ID, webAppId)
-                putExtra(EXTRA_ALARM_ID, alarmId)
-            }
-            context.startForegroundService(i)
+        /**
+         * In the play build BridgeService is a plain started service, not a foreground one (Google Play
+         * wants a special declaration for the foreground types it would need); the foreground service there
+         * is [app.deft.background.AppForegroundService] for `fgs.start` sessions. So play must never use
+         * startForegroundService here (the service would never call startForeground and the app would crash
+         * with ForegroundServiceDidNotStartInTimeException). The full build runs this service in the
+         * foreground (specialUse, see src/full/AndroidManifest.xml) so incoming SMS and calls reach it, and
+         * [FlavorFeatures.startService] uses startForegroundService there.
+         *
+         * The visible launcher may start a plain service. From a background moment (even a
+         * receiver, for an inexact alarm on Android 12+) Android 8+ throws IllegalStateException
+         * (BackgroundServiceStartNotAllowedException on 12+); that is caught here. So receivers
+         * never depend on the service: alarms, push, notification actions and boot do their
+         * work in-process (goAsync) and queue events for the next open; only [backgroundTrigger]
+         * (background JS) needs the service and is audited as blocked when it is refused.
+         *
+         * DEVICE-UNCHECKED (bridge no fgs): with Deft in the background and no service running,
+         * set a Clock reminder (inexact alarm): its notification must post and `alarms.fired`
+         * must arrive on next open, with no BackgroundServiceStartNotAllowedException lost
+         * work. Also check that push messages arrive, a BLE peripheral keeps advertising during
+         * a connectedDevice fgs.start session, USB/NFC/step events reach an open app, and
+         * nothing logs ForegroundServiceDidNotStartInTime. Without a session the process (and
+         * the BLE server, USB connections, HCE routing) may be killed in the background.
+         */
+        private fun startPlain(context: Context, intent: Intent): Boolean = try {
+            FlavorFeatures.startService(context, intent)
+            true
+        } catch (e: IllegalStateException) {
+            Log.w("BridgeService", "service start refused: ${e.javaClass.simpleName}")
+            false
         }
     }
-}
-
-private fun ContextCompatStart(context: Context) {
-    val i = Intent(context, BridgeService::class.java)
-    context.startForegroundService(i)
 }
 
 fun jsonArg(obj: JsonObject, key: String): String? = obj[key]?.jsonPrimitive?.contentOrNull

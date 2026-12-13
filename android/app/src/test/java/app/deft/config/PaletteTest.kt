@@ -77,15 +77,12 @@ class PaletteTest {
     }
 
     @Test
-    fun cssPublishesAccentAppearanceAndShim() {
+    fun cssPublishesAccentAndAppearance() {
         val css = Palette.css(resolve(DeftTokens.DEFAULT_ACCENT, "dark"))
         assertTrue(css.contains("--deft-accent: oklch(0.657 0.179 40.4);"))
         assertTrue(css.contains("--deft-appearance: dark;"))
         assertTrue(css.contains("color-scheme: dark;"))
         assertFalse(css.contains("light-dark("))
-        assertTrue(css.contains("--deft-color-primary: var(--deft-accent);"))
-        assertTrue(css.contains("--deft-muted: var(--deft-label-2);"))
-        assertEquals(1, Regex("--deft-muted:").findAll(css).count())
     }
 
     @Test

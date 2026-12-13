@@ -16,7 +16,7 @@ data class BridgeRequest(
     val background: Boolean = false,
     /**
      * For a [background] call, the grant that page runs under (`background` for a run,
-     * `wallpaper`, `ime` for the keyboard page); null for the app on screen.
+     * `wallpaper` for the live wallpaper); null for the app on screen.
      */
     val runCapability: app.deft.catalog.Capability? = null,
     /** Set by the host for a background call only; [RunContext.RUN] for the app on screen and for ordinary background runs. */
@@ -29,7 +29,7 @@ data class BridgeRequest(
  * grant, and an app that holds any capability gains nothing from this value.
  */
 enum class RunContext {
-    /** The app on screen, or a background run / wallpaper / keyboard page under the grant in [BridgeRequest.runCapability]. */
+    /** The app on screen, or a background run or wallpaper page under the grant in [BridgeRequest.runCapability]. */
     RUN,
 
     /** One `<deft-widget>` frame of the home canvas. */

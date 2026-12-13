@@ -80,14 +80,12 @@ class RoleSpecTest {
             RoleSpec.enabledComponents(setOf("role-assistant")),
         )
         assertEquals(setOf(RoleComponent.WALLPAPER_SERVICE), RoleSpec.enabledComponents(setOf("role-wallpaper")))
-        assertEquals(setOf(RoleComponent.IME_SERVICE), RoleSpec.enabledComponents(setOf("role-ime")))
-        assertEquals(setOf(RoleComponent.CALL_SCREENING_SERVICE), RoleSpec.enabledComponents(setOf("role-call-screening")))
-        assertTrue(RoleSpec.enabledComponents(setOf("a11y", "sms")).isEmpty())
     }
 
     @Test
     fun everyRoleComponentBelongsToAnExclusiveSpecialCapability() {
-        for (component in RoleComponent.entries) {
+        // [RoleComponent.available]: the keyboard, call screening and payment components exist only in the full build.
+        for (component in RoleComponent.available) {
             assertEquals(Risk.SPECIAL, component.cap.risk)
             assertTrue(component.name, component.cap.exclusiveGroup != null)
             assertEquals(component, RoleComponent.forClassName(component.className))
@@ -130,46 +128,6 @@ class RoleSpecTest {
             assertEquals(source, payload["source"]!!.jsonPrimitive.content)
         }
         assertTrue(runCatching { RoleSpec.assistPayload("screen") }.isFailure)
-    }
-
-    @Test
-    fun lockIsLimitedToOnceEvery30Seconds() {
-        val t = 1_700_000_000_000L
-        assertTrue(RoleSpec.lockAllowed(null, t))
-        assertFalse(RoleSpec.lockAllowed(t, t))
-        assertFalse(RoleSpec.lockAllowed(t, t + 29_999))
-        assertTrue(RoleSpec.lockAllowed(t, t + 30_000))
-        assertTrue("clock went back", RoleSpec.lockAllowed(t, t - 1))
-    }
-
-    @Test
-    fun deviceAdminDeclaresOnlyForceLock() {
-        val file = File("src/main/res/xml/device_admin.xml")
-        assertTrue("missing ${file.absolutePath}", file.isFile)
-        val text = file.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
-        val policies = Regex("<([a-z-]+)\\s*/>").findAll(text.substringAfter("<uses-policies>").substringBefore("</uses-policies>"))
-            .map { it.groupValues[1] }.toList()
-        assertEquals(listOf("force-lock"), policies)
-        assertFalse("wipe-data" in text)
-    }
-
-    @Test
-    fun deviceAdminIsExclusiveSpecial() {
-        assertEquals(Risk.SPECIAL, Capability.DEVICE_ADMIN.risk)
-        assertEquals("device-admin", Capability.DEVICE_ADMIN.exclusiveGroup)
-        assertTrue(RoleComponent.entries.none { it.cap == Capability.DEVICE_ADMIN })
-    }
-
-    @Test
-    fun keyboardServiceIsDisabledUntilAHolderExists() {
-        val manifest = File("src/main/AndroidManifest.xml").readText()
-        val service = manifest.substringAfter("android:name=\".ime.DeftInputMethodService\"").substringBefore("</service>")
-        assertTrue("android:enabled=\"false\"" in service)
-        assertTrue("android.permission.BIND_INPUT_METHOD" in service)
-        assertTrue("@xml/method" in service)
-        assertTrue(File("src/main/res/xml/method.xml").exists())
-        assertEquals(Capability.IME, RoleComponent.IME_SERVICE.cap)
-        assertEquals("app.deft.ime.DeftInputMethodService", RoleComponent.IME_SERVICE.className)
     }
 
     @Test

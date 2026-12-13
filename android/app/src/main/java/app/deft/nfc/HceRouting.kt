@@ -17,7 +17,7 @@ object HceRouting {
     /** Placeholder AID in the static service XML ("FL" in the proprietary F0 range). */
     const val PLACEHOLDER_AID = "F0464C00000001"
 
-    /** Placeholder AID of the payment service's static XML; never the same as [PLACEHOLDER_AID]. */
+    /** Placeholder AID of the full build's payment service XML; never the same as [PLACEHOLDER_AID]. */
     const val PAYMENT_PLACEHOLDER_AID = "F0464C00000002"
 
     /** Smallest response: just the 2-byte status word. */
@@ -44,7 +44,7 @@ object HceRouting {
      */
     fun withPlaceholder(aids: List<String>, placeholder: String): List<String> = (aids + placeholder).distinct()
 
-    /** `nfc.hceDeactivated` / `nfc.paymentDeactivated` reason for Android's deactivation code. */
+    /** `nfc.hceDeactivated` / `nfc.paymentDeactivated` (full build) reason for Android's deactivation code. */
     fun deactivationReason(linkLoss: Boolean): String = if (linkLoss) "linkLoss" else "deselected"
 }
 

@@ -1,10 +1,9 @@
 package app.deft
 
+import app.deft.flavor.FlavorFeatures
 import android.app.Application
 import android.content.res.Configuration
 import androidx.room.Room
-import androidx.room.RoomDatabase
-import androidx.sqlite.db.SupportSQLiteDatabase
 import app.deft.agent.AgentSession
 import app.deft.config.ConfigStore
 import app.deft.data.AppDatabase
@@ -14,7 +13,7 @@ import app.deft.ui.home.NativeDrawer
 import app.deft.workspace.AgentWorkspace
 import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
-import app.deft.workspace.StorageMigration
+import app.deft.workspace.WorkspaceDirs
 import java.io.File
 
 class DeftApp : Application() {
@@ -51,32 +50,14 @@ class DeftApp : Application() {
         super.onCreate()
         instance = this
         lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        // Lets the accessibility service know when a grant or confirm screen shows.
-        app.deft.a11y.A11yGuard.install(this)
+        // Full build: the accessibility guard (it learns when a grant or confirm screen shows).
+        FlavorFeatures.onAppCreate(this)
         // Shows the home-app prompt each time Deft is opened while it isn't the home app.
         app.deft.ui.setup.OpenTracker.install(this)
         // Step totals keep counting after a reboot or a process death (a no-op until an app asked once).
         app.deft.bridge.StepStore.get(this).start()
         database = Room.databaseBuilder(this, AppDatabase::class.java, "deft.db")
-            .addMigrations(
-                AppDatabase.MIGRATION_1_2,
-                AppDatabase.MIGRATION_2_3,
-                AppDatabase.MIGRATION_3_4,
-                AppDatabase.MIGRATION_4_5,
-                AppDatabase.MIGRATION_5_6,
-                AppDatabase.MIGRATION_6_7,
-                AppDatabase.MIGRATION_7_8,
-                AppDatabase.MIGRATION_8_9,
-                AppDatabase.MIGRATION_9_10,
-                AppDatabase.MIGRATION_10_11,
-                AppDatabase.MIGRATION_11_12,
-            )
-            .addCallback(object : RoomDatabase.Callback() {
-                // A brand-new database never held URL apps, so MIGRATION_6_7's notice does not apply.
-                override fun onCreate(db: SupportSQLiteDatabase) {
-                    StorageMigration.markUrlAppsNoticeSeen(this@DeftApp)
-                }
-            })
+            .fallbackToDestructiveMigration()
             .build()
         repository = AppRepository(database)
         app.deft.webview.LocalOriginPathHandler.assets = assets
@@ -103,17 +84,13 @@ class DeftApp : Application() {
         Thread { runCatching { app.deft.agent.AgentKeyStore.importProvisioned(this) } }.start()
         // Before any WebView loads a profile: profiles of deleted apps that were in use when they were removed.
         runCatching { app.deft.webview.DeftWebViewConfig.deletePendingProfiles(this) }
-        StorageMigration.run(this)
+        WorkspaceDirs.ensure(this)
         myApps = MyAppsStore(this)
         BundledApps.sync(this, repository)
         Thread { runCatching { app.deft.workspace.DepStore.sweep(this) } }.start()
         // An install the process died in the middle of: put the old version back before anything cleans staging.
         Thread { runCatching { myApps.recoverInterruptedInstalls() } }.start()
-        kotlinx.coroutines.runBlocking {
-            repository.migrateLegacyIds()
-            repository.migrateFirstUseGrants()
-        }
-        homeCanvas = HomeCanvasStore(StorageMigration.canvasRoot(this)).also { it.ensureSeeded() }
+        homeCanvas = HomeCanvasStore(WorkspaceDirs.canvasRoot(this)).also { it.ensureSeeded() }
         agentWorkspace = AgentWorkspace(File(filesDir, "config/agent.recents"))
         AgentSession.syncPreviewSlug()
         NativeDrawer.warm(this)
@@ -131,14 +108,8 @@ class DeftApp : Application() {
                 }
             }
         }.start()
-        // Geofences are proximity alerts, which an update or a force stop drops.
-        Thread {
-            runCatching {
-                kotlinx.coroutines.runBlocking {
-                    app.deft.location.BackgroundLocation.restoreGeofences(this@DeftApp, repository)
-                }
-            }
-        }.start()
+        // Full build: geofences are proximity alerts, which an update or a force stop drops.
+        FlavorFeatures.onAppStarted(this, repository)
         // "Open with" aliases follow the installed apps' `handles` (bundled apps after an update, overlay edits).
         app.deft.ui.handlers.HandlerAliases.syncSoon(this)
         // Role components follow the special role grants.

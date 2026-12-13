@@ -1,5 +1,6 @@
 package app.deft.bridge
 
+import app.deft.flavor.FlavorFeatures
 import android.content.Context
 import app.deft.DeftApp
 import app.deft.bridge.modules.AudioRoute
@@ -43,7 +44,7 @@ object RevokeStops {
             withContext(Dispatchers.Main) {
                 if (Live.CLIPBOARD_WATCH in live) {
                     ClipboardModule.stopFor(webAppId)
-                    ClipboardModule.stopIme(webAppId)
+                    FlavorFeatures.clipboardStopIme(webAppId)
                 }
                 if (Live.SPEECH in live) SpeechModule.stopListeningFor(webAppId)
             }

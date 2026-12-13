@@ -18,7 +18,7 @@
   src: url("/_deft/v1/fonts/doto.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
   unicode-range: U+0020,U+0025,U+002D-003A,U+0041-005A,U+00B0;
 }
 @layer deft.theme {

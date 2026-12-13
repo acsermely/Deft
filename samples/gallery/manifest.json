@@ -6,7 +6,7 @@
   "profile": "myapp",
   "start_url": "./index.html",
   "capabilities": [
-    { "id": "media.read", "reason": "Show the photos on this phone in a grid" },
+    { "id": "files.pick", "reason": "Pick photos from this phone with the system photo picker" },
     { "id": "share.receive", "reason": "Show pictures you open with Gallery from other apps" }
   ],
   "network": [],

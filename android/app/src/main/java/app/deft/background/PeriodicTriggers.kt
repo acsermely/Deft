@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 // DEVICE-UNCHECKED (background triggers): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an SMS auto-reply sample works with the app closed; boot, periodic and charging triggers fire.
+// has not checked it on a real device yet. Check: boot, periodic and charging triggers fire.
 // Remove this note once checked.
 /**
  * The `periodic:N` trigger. One unique WorkManager periodic work per app, named

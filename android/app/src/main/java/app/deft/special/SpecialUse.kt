@@ -69,7 +69,7 @@ object SpecialUse {
     }
 
     fun stopAll(context: Context, webAppId: String) {
-        for (cap in Capability.entries) {
+        for (cap in Capability.supported) {
             if (cap.persistentWhileActive) stop(context, webAppId, cap)
         }
     }

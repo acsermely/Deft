@@ -1,5 +1,6 @@
 package app.deft.data
 
+import app.deft.flavor.FlavorFeatures
 import app.deft.webview.CspFlag
 import app.deft.webview.CspPolicy
 import androidx.room.withTransaction
@@ -166,6 +167,8 @@ class AppRepository(private val db: AppDatabase) {
         if (cap.id.startsWith("net.")) BridgeService.instanceOrNull()?.releaseNetwork(webAppId)
         // The grant toggle is the kill switch; a run in progress ends now.
         if (cap == Capability.BACKGROUND) BridgeService.instanceOrNull()?.cancelBackground(webAppId)
+        // Picked media is served back on the app's origin; it goes with the grant to pick it.
+        if (cap == Capability.FILES_PICK) app.deft.webview.PickedMedia.clear(webAppId)
         // Revoking `push` unregisters the app's push endpoint.
         if (cap == Capability.PUSH) {
             runCatching { app.deft.push.PushRegistry.unregister(DeftApp.instance, webAppId) }
@@ -178,8 +181,7 @@ class AppRepository(private val db: AppDatabase) {
 
     /**
      * A running `fgs.start` ends when `foreground` or the grant its type needs is gone.
-     * Background location watches and geofences end when `location` or
-     * `location.background` is gone. Accounts go with `accounts.own`.
+     * Background location watches end when `location` is gone. Accounts go with `accounts.own`.
      * Review: the live listeners in [app.deft.bridge.RevokeStops] and the `nfc.hce` AIDs too.
      */
     private suspend fun recheckForeground(webAppId: String) {
@@ -195,10 +197,10 @@ class AppRepository(private val db: AppDatabase) {
         }
         // Review: clipboard watch, sensors, listening and the torch end with their grant.
         runCatching { app.deft.bridge.RevokeStops.recheck(webAppId) }
-        // With no `nfc.hce` holder, its AIDs go, as they do for payment AIDs.
+        // With no `nfc.hce` holder, its AIDs go.
         if (hceHolderId() == null) runCatching { app.deft.nfc.DeftHostApduService.clearAids(DeftApp.instance) }
-        // Review: the same for payment AIDs now, not only in the later RoleComponents sync.
-        if (paymentHolderId() == null) runCatching { app.deft.nfc.DeftPaymentApduService.clearAids(DeftApp.instance) }
+        // Full build: payment AIDs, geofences and the keyboard's state end with their holder too.
+        runCatching { FlavorFeatures.afterGrantsChanged(DeftApp.instance, this, webAppId) }
     }
 
     /** Catalog Update: missing grant or previous DENIED still needs a consent sheet. */
@@ -327,42 +329,6 @@ class AppRepository(private val db: AppDatabase) {
         return getApp(installed.id) ?: installed
     }
 
-    suspend fun migrateLegacyIds() {
-        for (app in db.webApps().all()) {
-            val ids = runCatching {
-                capsJson.parseToJsonElement(app.requiredCapabilitiesJson).jsonArray.map { it.jsonPrimitive.content }
-            }.getOrDefault(emptyList())
-            val expanded = ids.flatMap { Capability.migrateStoredId(it) }.distinct()
-            val originId: String = app.originId ?: when {
-                app.tier == "bundled" -> {
-                    val bundledId = BundledApps.idFromWebAppId(app.id)
-                    bundledId?.let { BundledApps.originId(it) } ?: app.id
-                }
-                app.workspaceSlug != null -> app.workspaceSlug!!
-                else -> app.id.takeLast(12)
-            }
-            if (expanded.map { it.id } != ids || app.originId != originId) {
-                db.webApps().upsert(
-                    app.copy(
-                        requiredCapabilitiesJson = JsonArray(expanded.map { JsonPrimitive(it.id) }).toString(),
-                        originId = originId,
-                        filesAllAccess = false,
-                    ),
-                )
-            } else if (app.filesAllAccess) {
-                db.webApps().upsert(app.copy(filesAllAccess = false))
-            }
-            for (row in db.grants().forApp(app.id)) {
-                val next = Capability.migrateStoredId(row.capability)
-                if (next.size == 1 && next[0].id == row.capability) continue
-                db.grants().delete(app.id, row.capability)
-                for (cap in next) {
-                    db.grants().upsert(GrantEntity(app.id, cap.id, row.level, deniedByUser = row.deniedByUser))
-                }
-            }
-        }
-    }
-
     fun reasonFor(app: InstalledWebApp, cap: Capability): String = reasonFor(app.id, app.workspaceSlug, cap)
 
     /** The manifest `reason` for [cap], or its catalog description when there is none. */
@@ -401,6 +367,40 @@ class AppRepository(private val db: AppDatabase) {
         return runCatching { ConsentBinding.hash(file.readBytes()) }.getOrNull()
     }
 
+    /**
+     * What the served manifest declares that only Deft Full has ([app.deft.registry.InstallGate]); empty on the
+     * full build and for an app without such ids. The play build drops those ids when it parses the manifest, so
+     * the app runs without them; its dashboard page says so.
+     */
+    fun fullOnlyIdsFor(webAppId: String, workspaceSlug: String?): List<String> {
+        if (FlavorFeatures.FULL) return emptyList()
+        val dir = when {
+            workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
+            else -> {
+                val id = BundledApps.idFromWebAppId(webAppId) ?: return emptyList()
+                BundledApps.dir(DeftApp.instance, id)
+            }
+        }
+        val file = app.deft.workspace.MergedAppTree.of(DeftApp.instance, dir, webAppId).manifestFile()
+        if (!file.isFile) {
+            fullOnlyCache.remove(webAppId)
+            return emptyList()
+        }
+        // The dashboard asks on every composition of an app card; parse the manifest again only when it changed.
+        val stamp = file.lastModified() to file.length()
+        fullOnlyCache[webAppId]?.takeIf { it.lastModified == stamp.first && it.length == stamp.second }?.let { return it.ids }
+        val ids = runCatching {
+            val root = kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as kotlinx.serialization.json.JsonObject
+            app.deft.registry.InstallGate.fullOnlyIds(root)
+        }.getOrDefault(emptyList())
+        fullOnlyCache[webAppId] = FullOnlyEntry(stamp.first, stamp.second, ids)
+        return ids
+    }
+
+    private class FullOnlyEntry(val lastModified: Long, val length: Long, val ids: List<String>)
+
+    private val fullOnlyCache = java.util.concurrent.ConcurrentHashMap<String, FullOnlyEntry>()
+
     /** The merged manifest (overlay wins), the same one the host serves; null when unreadable. */
     private fun servedManifest(webAppId: String, workspaceSlug: String?): app.deft.registry.DeftManifest? {
         val dir = when {
@@ -423,7 +423,7 @@ class AppRepository(private val db: AppDatabase) {
     fun wallpaperFor(app: InstalledWebApp): app.deft.registry.DeftWallpaper? =
         servedManifest(app.id, app.workspaceSlug)?.wallpaper
 
-    /** The manifest `keyboard` the host serves, or null (URL apps have none). */
+    /** The manifest `keyboard` the host serves, or null (URL apps have none; the play build never parses one). */
     fun keyboardFor(app: InstalledWebApp): app.deft.registry.DeftKeyboard? =
         servedManifest(app.id, app.workspaceSlug)?.keyboard
 
@@ -830,7 +830,7 @@ class AppRepository(private val db: AppDatabase) {
                 }
             }
         }
-        // Review: the old holder's queued SMS / call events must not reach it later, and what it
+        // Review: the old holder's queued events must not reach it later, and what it
         // started with the group (listeners, services) ends. Runs before the new holder's row is
         // written, so the `nfc.hce` AIDs go too.
         for (id in displaced) {
@@ -844,15 +844,16 @@ class AppRepository(private val db: AppDatabase) {
         if (displaced.isNotEmpty()) syncRoles()
     }
 
+    /** The one app granted NFC card emulation. */
+    suspend fun hceHolderId(): String? = holderOfGroup("nfc.hce")
+
+    // The SMS, calls and payment groups exist only in the full build; in play no grant names them, so these are null.
     suspend fun replaceSmsHolder(newHolderId: String) = replaceGroupHolder("sms", newHolderId)
 
     suspend fun smsHolderId(): String? = holderOfGroup("sms")
 
-    /** The one app granted NFC card emulation. */
-    suspend fun hceHolderId(): String? = holderOfGroup("nfc.hce")
-
     /** The one app granted payment card emulation. */
-    private suspend fun paymentHolderId(): String? = Capability.NFC_HCE_PAYMENT.exclusiveGroup?.let { holderOfGroup(it) }
+    suspend fun paymentHolderId(): String? = Capability.NFC_HCE_PAYMENT.exclusiveGroup?.let { holderOfGroup(it) }
 
     suspend fun replaceTelephonyHolder(newHolderId: String) = replaceGroupHolder("calls", newHolderId)
 
@@ -969,8 +970,7 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     /**
-     * The one app holding a special exclusive group, or null. Unlike the SMS role,
-     * a special group is never taken over: [grantSpecial] refuses while someone holds it.
+     * The one app holding a special exclusive group, or null. Unlike a shared group, a special group is never taken over: [grantSpecial] refuses while someone holds it.
      */
     suspend fun specialHolder(group: String): String? = holderOfGroup(group)
 
@@ -1007,12 +1007,6 @@ class AppRepository(private val db: AppDatabase) {
     /** "Keep" on the review reminder. */
     suspend fun keepGrant(webAppId: String, capability: Capability) {
         db.grants().touch(webAppId, capability.id, System.currentTimeMillis())
-    }
-
-    /** One-time cleanup of grant rows written by the removed first-use prompt. */
-    suspend fun migrateFirstUseGrants() {
-        db.grants().askToGranted()
-        db.grants().deleteOnce()
     }
 
     suspend fun log(
@@ -1060,9 +1054,13 @@ class AppRepository(private val db: AppDatabase) {
         if (drop.isNotEmpty()) db.pendingEvents().deleteIds(drop)
     }
 
+    /**
+     * Reads the app's queued events and removes exactly those rows, in one statement. A row inserted while this runs
+     * has a new id and is left for the next take.
+     */
     suspend fun takePendingEvents(webAppId: String): List<PendingEventEntity> {
         val rows = db.pendingEvents().forApp(webAppId)
-        for (row in rows) db.pendingEvents().delete(row.id)
+        if (rows.isNotEmpty()) db.pendingEvents().deleteIds(rows.map { it.id })
         return rows
     }
 
@@ -1085,7 +1083,8 @@ class AppRepository(private val db: AppDatabase) {
         runCatching { app.deft.push.PushRegistry.unregister(ctx, id) }
         runCatching { app.deft.special.SpecialUse.stopAll(ctx, id) }
         runCatching { app.deft.background.AppForegroundService.stop(ctx, id, null) }
-        // Background location watches and geofences (proximity alerts) go.
+        runCatching { app.deft.webview.PickedMedia.clear(id) }
+        // Background location watches go.
         runCatching { app.deft.location.BackgroundLocation.forgetApp(ctx, id) }
         // The app's accounts in system Settings go, with their syncs.
         runCatching { app.deft.account.DeftAccounts.forgetOwner(ctx, row?.originId ?: id) }
@@ -1110,7 +1109,8 @@ class AppRepository(private val db: AppDatabase) {
         // Review: live listeners end with the app; with no `nfc.hce` holder left its AIDs go too.
         runCatching { app.deft.bridge.RevokeStops.recheck(id) }
         if (hceHolderId() == null) runCatching { app.deft.nfc.DeftHostApduService.clearAids(ctx) }
-        if (paymentHolderId() == null) runCatching { app.deft.nfc.DeftPaymentApduService.clearAids(ctx) }
+        runCatching { FlavorFeatures.afterGrantsChanged(ctx, this, id) }
+        runCatching { FlavorFeatures.onUninstall(ctx, id) }
         db.networkConsent().deleteForApp(id)
         runCatching { app.deft.bridge.OriginNotifications.removeAll(ctx, id) }
         runCatching { app.deft.tiles.TileSlots.release(ctx, id) }

@@ -10,34 +10,9 @@ import org.junit.Test
 
 class BridgeArgsTest {
     @Test
-    fun smsSendRequiresToAndBody() {
-        val missing = BridgeArgs.validate("sms.send", buildJsonObject { put("to", JsonPrimitive("+1")) })
-        assertNotNull(missing)
-        val ok = BridgeArgs.validate(
-            "sms.send",
-            buildJsonObject {
-                put("to", JsonPrimitive("+15551212"))
-                put("body", JsonPrimitive("hi"))
-            },
-        )
-        assertNull(ok)
-    }
-
-    @Test
-    fun bulkListLimitAndOffsetAreBounded() {
-        val ok = BridgeArgs.validate(
-            "sms.listMessages",
-            buildJsonObject {
-                put("limit", JsonPrimitive(50_000))
-                put("offset", JsonPrimitive(1_000))
-            },
-        )
-        assertNull(ok)
-        val tooLong = BridgeArgs.validate(
-            "telephony.listCalls",
-            buildJsonObject { put("limit", JsonPrimitive("1234567890")) },
-        )
-        assertNotNull(tooLong)
+    fun createRequiresAName() {
+        assertNotNull(BridgeArgs.validate("contacts.create", buildJsonObject { put("phone", JsonPrimitive("+1")) }))
+        assertNull(BridgeArgs.validate("contacts.create", buildJsonObject { put("name", JsonPrimitive("Ann")) }))
     }
 
     @Test
@@ -67,7 +42,7 @@ class BridgeArgsTest {
     fun requiredArgumentsComeFromTheCatalogShape() {
         // calendar.listEvents never worked without start and end; the old limits table did not say so.
         assertEquals("missing start", BridgeArgs.validate("calendar.listEvents", obj("""{"end":1}""")))
-        assertEquals("missing hold", BridgeArgs.validate("telephony.hold", obj("{}")))
+        assertEquals("missing name", BridgeArgs.validate("contacts.create", obj("""{"phone":"1"}""")))
         assertEquals("missing deviceId", BridgeArgs.validate("bluetooth.bleConnect", obj("{}")))
         assertNull(BridgeArgs.validate("files.rename", obj("""{"path":"a.txt","name":"b.txt"}""")))
         assertEquals("missing path", BridgeArgs.validate("files.rename", obj("""{"name":"b.txt"}""")))

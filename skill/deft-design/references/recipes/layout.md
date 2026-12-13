@@ -63,7 +63,6 @@ A row with several actions (Open, Clear, a reply field) puts them under the text
 - Rows the user reads or taps, or settings: `.deft-group` holding `.deft-cell`. This is the default for any list of items.
 - A tappable row: `<a class="deft-cell" href>` for navigation, `<button class="deft-cell" type="button">` for an action. `button.deft-cell` is reset by the runtime (full width, no border, transparent, start-aligned): add `data-deft-press` for the press scale and haptic, and a trailing `<deft-icon name="chevron-right">` if it navigates.
 - `.deft-row`: the same row without the inset card, only when the list sits directly on the page background (a long feed, a chat).
-- `.deft-list` is deprecated. It is plain text with hairlines and is only for non-interactive content such as a bullet list inside a card or a cover. For anything the user selects, use `.deft-group`.
 - An empty group renders as a thin bar. Hide it until filled: `#rows:empty { display: none; }` in `@layer deft.components`.
 
 ## `<deft-number>` with non-digit text

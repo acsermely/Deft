@@ -3,6 +3,7 @@ package app.deft.workspace
 import android.content.Context
 import app.deft.registry.DeftAssetPack
 import app.deft.registry.DeftManifestParser
+import app.deft.util.toHex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.io.File
@@ -104,7 +105,7 @@ object AssetPacks {
             }
         }
         if (total != pack.size) throw IllegalArgumentException("asset pack ${pack.name} is $total bytes, not the declared ${pack.size}")
-        val hex = digest.digest().joinToString("") { "%02x".format(it) }
+        val hex = digest.digest().toHex()
         if (hex != pack.sha256) throw IllegalArgumentException("asset pack ${pack.name} does not match its sha256")
     }
 

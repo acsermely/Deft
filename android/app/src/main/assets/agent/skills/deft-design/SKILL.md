@@ -46,7 +46,7 @@ The accent marks the primary action and one active indicator per screen. Nothing
 | badges, unread dots | `--deft-accent` |
 | errors | `--deft-error` with icon and text (`.deft-alert`, `.deft-toast`) |
 
-Text `--deft-label`, `-2`, `-3`, `-4`; surfaces `--deft-bg`, `--deft-bg-grouped`, `--deft-bg-elevated`; fills `--deft-fill`..`--deft-fill-4`; `--deft-separator`; status `--deft-success|warning|error`. No old shims (`--deft-fg`, `--deft-muted`: FL619).
+Text `--deft-label`, `-2`, `-3`, `-4`; surfaces `--deft-bg`, `--deft-bg-grouped`, `--deft-bg-elevated`; fills `--deft-fill`..`--deft-fill-4`; `--deft-separator`; status `--deft-success|warning|error`.
 
 ## Hard rules (lint enforces most)
 
@@ -77,7 +77,7 @@ Text `--deft-label`, `-2`, `-3`, `-4`; surfaces `--deft-bg`, `--deft-bg-grouped`
 
 - `references/structure.md`: page structure rules (tab bar vs none, FAB placement, sheets, persistence detail), type classes, icons, motion behaviours.
 - `references/components.md`: layout, type, buttons, switches, sliders. `references/components/screens.md`: lists/cells, cards, bars, tab bar, sheets, alerts, inputs, hook properties.
-- `references/recipes.md`: index of `recipes/bridge.md` (manifest, bridge, wallpaper, IME), `recipes/persistence.md` (store, state modules, FL502), `recipes/layout.md` (patterns), `recipes/widgets.md` (home widget with live data, `net.fetch`, sizes, states), `recipes/tools.md` (tool app: `tools` manifest, handlers, limits), `recipes/web.md` (the app outside Deft: browser fallbacks, wide screens, sharing).
+- `references/recipes.md`: index of `recipes/bridge.md` (manifest, bridge, wallpaper), `recipes/persistence.md` (store, state modules, FL502), `recipes/layout.md` (patterns), `recipes/widgets.md` (home widget with live data, `net.fetch`, sizes, states), `recipes/tools.md` (tool app: `tools` manifest, handlers, limits), `recipes/web.md` (the app outside Deft: browser fallbacks, wide screens, sharing).
 - `references/runtime-api.md`: `html`, `render`, `repeat`, `dialog`, `confirm`, `prompt`, `toast`, `routes`.
 - `references/motion.md`: morphs, sheets, toasts. `references/lint.md`: every FL rule (FL634 to FL636 for canvas and widget packages).
 - `references/tokens.md`, `references/icons.md`: generated; never edit.

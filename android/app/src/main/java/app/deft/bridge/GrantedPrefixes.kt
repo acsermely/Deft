@@ -10,7 +10,7 @@ import app.deft.data.InstalledWebApp
 
 /**
  * The capability ids a page's bridge allow-list holds (host, agent preview, background run,
- * live wallpaper, keyboard). Review: only capabilities the manifest still declares; a grant row
+ * live wallpaper). Review: only capabilities the manifest still declares; a grant row
  * left from an older manifest adds nothing. [BridgeService.invoke] checks the same on every call.
  */
 object GrantedPrefixes {

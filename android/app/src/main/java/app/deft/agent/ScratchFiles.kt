@@ -1,5 +1,6 @@
 package app.deft.agent
 
+import app.deft.util.toHex
 import app.deft.workspace.WorkspaceFiles
 import java.io.File
 import java.security.MessageDigest
@@ -168,7 +169,7 @@ class ScratchFiles(private val root: File) {
         }
 
         private fun shortHash(s: String): String =
-            MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).take(4).joinToString("") { "%02x".format(it) }
+            MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).take(4).toByteArray().toHex()
 
         private val DEFINITION = Regex(
             """^\s*(?:(?:public|private|internal|fileprivate|open|final|static|override|export|default|async|abstract|protected|@\w+)\s+)*""" +

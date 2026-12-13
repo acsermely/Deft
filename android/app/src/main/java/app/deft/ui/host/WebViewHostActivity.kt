@@ -533,6 +533,7 @@ class WebViewHostActivity : ComponentActivity() {
                     overlay = OverlayStore.dir(this, installed.id),
                     depStore = DepStore.root(this),
                     packsRoot = AssetPacks.root(this, installed.id),
+                    webAppId = installed.id,
                 )
             }
             servedPolicy = policy

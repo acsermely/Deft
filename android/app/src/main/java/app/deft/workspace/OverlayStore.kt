@@ -1,5 +1,6 @@
 package app.deft.workspace
 
+import app.deft.util.toHex
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -113,7 +114,7 @@ object OverlayStore {
         return hex(digest.digest())
     }
 
-    private fun hex(raw: ByteArray): String = raw.joinToString("") { "%02x".format(it) }
+    private fun hex(raw: ByteArray): String = raw.toHex()
 
     private fun save(overlayDir: File, meta: Meta) {
         val files = JSONObject()

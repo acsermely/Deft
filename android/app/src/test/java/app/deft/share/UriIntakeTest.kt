@@ -22,7 +22,7 @@ class UriIntakeTest {
 
     @Test
     fun protectedProviderWithoutAGrantIsRefused() {
-        // Contacts / SMS / call log: guarded by a permission the launcher holds.
+        // Contacts: guarded by a permission the launcher holds.
         assertFalse(UriIntake.allowed("content", provider(pkg = "com.android.providers.contacts", readProtected = true, system = true), own, granted = false))
         assertFalse(UriIntake.allowed("content", provider(readProtected = true), own, granted = false))
     }

@@ -105,20 +105,16 @@ fun parseLimits(map: Map<String, String>): DeftPaths.Limits = DeftPaths.clampLim
     pkg = Toml.int(map, "max_package_bytes", DeftPaths.HARD_PACKAGE_BYTES.toInt()).toLong(),
 )
 
-/**
- * Reads agent.toml. The agent talks only to OpenRouter, so an `api_base` left by an older version is ignored.
- * A `:nitro` suffix from an older version becomes the plain id with [AgentConfig.fast] on.
- */
+/** Reads agent.toml. The agent talks only to OpenRouter, so there is no `api_base` key. */
 fun parseAgent(map: Map<String, String>): AgentConfig {
     val rawModel = Toml.str(map, "model", AgentModelChoices.DEFAULT_MODEL).trim()
-    val nitro = rawModel.endsWith(":nitro")
     val effort = Toml.str(map, "effort", AgentModelChoices.DEFAULT_EFFORT)
     return AgentConfig(
-        model = rawModel.removeSuffix(":nitro").ifBlank { AgentModelChoices.DEFAULT_MODEL },
+        model = rawModel.ifBlank { AgentModelChoices.DEFAULT_MODEL },
         maxTokens = Toml.int(map, "max_tokens", 16384).coerceIn(256, 32_768),
         contextWindow = Toml.int(map, "context_window", 128_000).coerceIn(8_000, 2_000_000),
         webRead = Toml.bool(map, "web_read", false),
-        fast = nitro || Toml.bool(map, "fast", true),
+        fast = Toml.bool(map, "fast", true),
         effort = effort.takeIf { it in AgentModelChoices.EFFORTS }
             ?: AgentModelChoices.DEFAULT_EFFORT,
     )

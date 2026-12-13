@@ -1,5 +1,6 @@
 package app.deft.registry
 
+import app.deft.flavor.FlavorFeatures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -27,6 +28,22 @@ class DeftManifestTest {
         assertEquals("notes", parsed.id)
         assertEquals(1, parsed.capabilities.size)
         assertEquals("files.read", parsed.capabilities[0].first.id)
+    }
+
+    @Test
+    fun dropsRemovedCapabilities() {
+        val parsed = DeftManifestParser.parse(
+            """
+            {"deft":1,"id":"old","name":"Old","version":"1.0.0","start_url":"./index.html",
+             "capabilities":[
+               {"id":"sms.send","reason":"Send a text message"},
+               {"id":"location.background","reason":"Track runs in the background"},
+               {"id":"files.read","reason":"Open notes the user picked"}]}
+            """.trimIndent(),
+        )
+        // The play build drops full-only ids at parse time; the full build keeps them.
+        val expected = if (FlavorFeatures.FULL) listOf("sms.send", "location.background", "files.read") else listOf("files.read")
+        assertEquals(expected, parsed.capabilities.map { it.first.id })
     }
 
     @Test
@@ -198,10 +215,10 @@ class DeftManifestTest {
     @Test
     fun parsesBackground() {
         val parsed = DeftManifestParser.parse(
-            withBackground("""{"module":"./bg.js","triggers":["sms","periodic:30","sms","notify.action"]}"""),
+            withBackground("""{"module":"./bg.js","triggers":["boot","periodic:30","boot","notify.action"]}"""),
         )
         assertEquals("/bg.js", parsed.background?.module)
-        assertEquals(listOf("sms", "periodic:30", "notify.action"), parsed.background?.triggers)
+        assertEquals(listOf("boot", "periodic:30", "notify.action"), parsed.background?.triggers)
         assertEquals(null, DeftManifestParser.parse(withBackground("null")).background)
         assertEquals("/jobs/run.mjs", DeftManifestParser.parse(withBackground("""{"module":"/jobs/run.mjs","triggers":[]}""")).background?.module)
     }
@@ -231,11 +248,15 @@ class DeftManifestTest {
 
     @Test
     fun backgroundTriggerRule() {
-        for (good in listOf("alarms", "sms", "calls", "notify.action", "boot", "network", "charging", "push", "geofence", "sync", "notification", "screening", "periodic:15", "periodic:10080")) {
+        for (good in listOf("alarms", "notify.action", "boot", "network", "charging", "push", "sync", "periodic:15", "periodic:10080")) {
             assertTrue(good, DeftManifestParser.validBackgroundTrigger(good))
         }
         for (bad in listOf("periodic:14", "periodic:0", "periodic:", "periodic", "periodic:10081", "periodic:-5", "periodic:1.5", "manual", "SMS", "")) {
             assertFalse(bad, DeftManifestParser.validBackgroundTrigger(bad))
+        }
+        // Triggers of full-only capabilities are valid only in the full build.
+        for (fullOnly in listOf("sms", "calls", "geofence", "notification", "screening")) {
+            assertEquals(fullOnly, FlavorFeatures.FULL, DeftManifestParser.validBackgroundTrigger(fullOnly))
         }
     }
 
@@ -243,13 +264,13 @@ class DeftManifestTest {
     fun rejectsBadBackground() {
         fun error(raw: String) = runCatching { DeftManifestParser.parse(raw) }.exceptionOrNull()?.message.orEmpty()
         assertTrue(error(withBackground("\"./bg.js\"")).contains("background must be"))
-        assertTrue(error(withBackground("""{"triggers":["sms"]}""")).contains("background.module"))
-        assertTrue(error(withBackground("""{"module":"../bg.js","triggers":["sms"]}""")).contains("background.module"))
+        assertTrue(error(withBackground("""{"triggers":["boot"]}""")).contains("background.module"))
+        assertTrue(error(withBackground("""{"module":"../bg.js","triggers":["boot"]}""")).contains("background.module"))
         assertTrue(error(withBackground("""{"module":"./bg.js"}""")).contains("background.triggers"))
         assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["periodic:5"]}""")).contains("periodic"))
         assertTrue(error(withBackground("""{"module":"./bg.js","triggers":[7]}""")).contains("background.triggers"))
         assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["periodic:15","periodic:30"]}""")).contains("one periodic"))
-        assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["sms"]}""", profile = "canvas")).contains("canvas"))
+        assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["boot"]}""", profile = "canvas")).contains("canvas"))
     }
 
     // Manifest wallpaper {page}.
@@ -275,22 +296,6 @@ class DeftManifestTest {
             "/<x>.html", "", "/" + "a".repeat(260) + ".html",
         )
         for (b in bad) assertFalse(b, DeftManifestParser.validWallpaperPage(b))
-    }
-
-    // Manifest keyboard {page}.
-    @Test
-    fun parsesKeyboard() {
-        fun withKeyboard(keyboard: String, profile: String = "myapp") =
-            """{"deft":1,"id":"kb","name":"Kb","profile":"$profile","keyboard":$keyboard}"""
-        assertEquals("/keyboard/index.html", DeftManifestParser.parse(withKeyboard("""{"page":"./keyboard/index.html"}""")).keyboard?.page)
-        assertEquals(null, DeftManifestParser.parse(withKeyboard("null")).keyboard)
-        assertEquals(null, DeftManifestParser.parse("""{"deft":1,"id":"kb","name":"Kb"}""").keyboard)
-        fun error(raw: String) = runCatching { DeftManifestParser.parse(raw) }.exceptionOrNull()?.message.orEmpty()
-        assertTrue(error(withKeyboard("\"./k.html\"")).contains("keyboard must be"))
-        assertTrue(error(withKeyboard("""{}""")).contains("keyboard.page"))
-        assertTrue(error(withKeyboard("""{"page":"../k.html"}""")).contains("keyboard.page"))
-        assertTrue(error(withKeyboard("""{"page":"/_deft/k.html"}""")).contains("keyboard.page"))
-        assertTrue(error(withKeyboard("""{"page":"./k.html"}""", profile = "canvas")).contains("canvas"))
     }
 
     @Test

@@ -1,5 +1,5 @@
 /**
- * Design-system rules : accent placement, legacy tokens,
+ * Design-system rules : accent placement,
  * raw motion, unlayered CSS, glyph icons, error colour without icon and text, one primary per screen, dialog or [hidden] view.
  * Hand-written scanners, same style as index.js and extra.js. Called from afterCss and afterHtml.
  */
@@ -7,34 +7,6 @@
 // Accent tokens may only colour these (8.1 component colour map): the primary button, the tab bar's
 // selected dot, badges and live signals. A primary FAB is a primary action too.
 const ACCENT_SELECTORS = /\[data-primary\]|\.deft-btn-primary|\.deft-tabbar|\.deft-badge|\[data-live\]/;
-
-// Shim tokens emitted by theme.css for older apps. New code uses the semantic name.
-const LEGACY = {
-  "color-base-100": "--deft-bg",
-  "color-base-200": "--deft-bg-grouped",
-  "color-base-300": "--deft-bg-elevated",
-  "color-base-content": "--deft-label",
-  "color-primary": "--deft-accent",
-  "color-primary-content": "--deft-on-accent",
-  "color-secondary": "--deft-fill-2",
-  "color-secondary-content": "--deft-label",
-  "color-accent": "--deft-accent",
-  "color-accent-content": "--deft-on-accent",
-  "color-neutral": "--deft-fill",
-  "color-neutral-content": "--deft-label",
-  "color-info": "--deft-label-2",
-  "color-info-content": "--deft-label",
-  "color-success": "--deft-success",
-  "color-success-content": "--deft-label",
-  "color-warning": "--deft-warning",
-  "color-warning-content": "--deft-label",
-  "color-error": "--deft-error",
-  "color-error-content": "--deft-label",
-  fg: "--deft-label",
-  surface: "--deft-bg-grouped",
-  muted: "--deft-label-2",
-  red: "--deft-error",
-};
 
 import { ICONS } from "../../deft-design/icon-list.js";
 // The runtime CSS is the source of truth for token names: every `--deft-x:` it declares is a real token. The bundler inlines the text.
@@ -54,7 +26,6 @@ const HOOKS = ["--deft-min", "--deft-gap", "--deft-density", "--deft-side", "--d
 const DECLARED = /(--deft-[a-z0-9-]+)\s*:/g;
 const KNOWN_TOKENS = new Set([...THEME_TOKENS, ...HOOKS]);
 for (const css of [baseCss, tokensCss, componentsCss]) for (const m of css.matchAll(DECLARED)) KNOWN_TOKENS.add(m[1]);
-const LEGACY_NAME = /^--deft-(color-[a-z0-9-]+|fg|surface|muted|red)$/;
 
 function editDistance(a, b) {
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -89,7 +60,6 @@ function nearestToken(name) {
   let best = "";
   let bestScore = Infinity;
   for (const known of KNOWN_TOKENS) {
-    if (LEGACY_NAME.test(known)) continue;
     // A shared prefix (--deft-space-2 vs --deft-space-s) beats raw distance.
     const score = editDistance(name, known) - (known.startsWith(name.slice(0, name.length - 1)) ? 2 : 0);
     if (score < bestScore || (score === bestScore && known < best)) { best = known; bestScore = score; }
@@ -105,7 +75,7 @@ export function designTokens(path, source, out) {
   const at = locate(source);
   for (const m of text.matchAll(/var\(\s*(--deft-[a-z0-9-]*)(?![a-z0-9-]|\$\{|["'`])/g)) {
     const name = m[1];
-    if (KNOWN_TOKENS.has(name) || local.has(name) || LEGACY_NAME.test(name)) continue;
+    if (KNOWN_TOKENS.has(name) || local.has(name)) continue;
     const pos = at(m.index);
     out.push(issue("FL638", "error", path, pos.line, pos.col,
       `${name} is not a design token, so the value silently falls back; did you mean var(${nearestToken(name)})? (tokens: references/tokens.md)`));
@@ -183,7 +153,7 @@ function unlayeredPreludes(css) {
   return found;
 }
 
-/** CSS rules: accent placement, legacy tokens, raw motion, oklch literals, unlayered rules. */
+/** CSS rules: accent placement, raw motion, oklch literals, unlayered rules. */
 export function designCss(path, source, out) {
   designTokens(path, source, out);
   const at = locate(source);
@@ -198,15 +168,7 @@ export function designCss(path, source, out) {
     }
   }
 
-  const legacy = /var\(\s*--deft-(color-[a-z0-9-]+|fg|surface|muted|red)\b/g;
   let m;
-  while ((m = legacy.exec(css))) {
-    const name = m[1];
-    const pos = at(m.index);
-    out.push(issue("FL619", "warn", path, pos.line, pos.col,
-      `deprecated token --deft-${name}; use ${LEGACY[name] || "a semantic token"}`));
-  }
-
   const keyframes = /@keyframes\b/gi;
   while ((m = keyframes.exec(css))) {
     const pos = at(m.index);

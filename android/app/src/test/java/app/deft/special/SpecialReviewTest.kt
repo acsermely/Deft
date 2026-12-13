@@ -3,6 +3,7 @@ package app.deft.special
 import app.deft.catalog.Capability
 import app.deft.catalog.GrantLevel
 import app.deft.catalog.Risk
+import app.deft.flavor.FlavorFeatures
 import app.deft.special.SpecialReview.Action
 import app.deft.special.SpecialReview.DAY_MS
 import org.junit.Assert.assertEquals
@@ -77,18 +78,12 @@ class SpecialReviewTest {
     fun firstSpecialCapabilitiesMatchThePlan() {
         val expected = mapOf(
             "apps.list" to null,
-            "usage.read" to "usage",
-            "notifications.listen" to "notif-listener",
-            "accessibility" to "a11y",
             "clipboard.watch" to null,
             "accounts.read" to null,
-            "location.background" to null,
-            "nfc.hce.payment" to "hce-payment",
         )
         // Every capability in this list has a module.
         val live = setOf(
-            "apps.list", "usage.read", "clipboard.watch", "location.background", "accounts.read", "notifications.listen",
-            "accessibility", "nfc.hce.payment",
+            "apps.list", "clipboard.watch", "accounts.read",
         )
         for ((id, group) in expected) {
             val cap = Capability.fromId(id)!!
@@ -96,29 +91,10 @@ class SpecialReviewTest {
             assertEquals(id, group, cap.exclusiveGroup)
             assertEquals("$id module state", id in live, cap.available)
         }
-        val persistent = Capability.entries.filter { it.persistentWhileActive }.map { it.id }.toSet()
-        assertEquals(setOf("notifications.listen", "accessibility", "location.background"), persistent)
-    }
-
-    @Test
-    fun imeWarningSaysTheAppSeesWhatYouType() {
-        // Plain words: everything typed, the password exception, and the app being typed in.
-        val warning = Capability.IME.warning
-        assertTrue("sees everything you type" in warning)
-        assertTrue("Password fields are the exception" in warning)
-        assertTrue("which app you are typing in" in warning)
-    }
-
-    @Test
-    fun paymentWarningSaysTappingMayPay() {
-        // Plain words: a card at payment terminals, tapping may pay, one app, how to undo it.
-        val cap = Capability.NFC_HCE_PAYMENT
-        assertTrue("act as a contactless card at payment terminals" in cap.warning)
-        assertTrue("tapping your phone may pay with it" in cap.warning)
-        assertTrue("Only one app at a time" in cap.warning)
-        assertTrue("Contactless payments" in cap.warning)
-        assertEquals(SystemAccess.PAYMENT_DEFAULT, SystemAccess.forCapability(cap))
-        assertTrue(SystemAccess.PAYMENT_DEFAULT.asksInPlace)
+        // Those three are full-only; the play build has no capability that stays "in use" while active.
+        val persistent = Capability.supported.filter { it.persistentWhileActive }.map { it.id }.toSet()
+        val expectedPersistent = if (FlavorFeatures.FULL) setOf("notifications.listen", "accessibility", "location.background") else emptySet()
+        assertEquals(expectedPersistent, persistent)
     }
 
     @Test
@@ -127,10 +103,7 @@ class SpecialReviewTest {
         val expected = mapOf(
             "role.browser" to "role-browser",
             "role.assistant" to "role-assistant",
-            "device.admin" to "device-admin",
             "wallpaper" to "role-wallpaper",
-            "ime" to "role-ime",
-            "calls.screen" to "role-call-screening",
         )
         for ((id, group) in expected) {
             val cap = Capability.fromId(id)!!
@@ -140,21 +113,9 @@ class SpecialReviewTest {
             assertFalse(id, cap.persistentWhileActive)
             assertTrue(
                 "$id says how to undo it in Android",
-                "Default apps" in cap.warning || "Device admin apps" in cap.warning || "under Wallpaper" in cap.warning ||
-                    "under Keyboard" in cap.warning,
+                "Default apps" in cap.warning || "under Wallpaper" in cap.warning,
             )
         }
-    }
-
-    @Test
-    fun callScreeningWarningSaysWhatTheAppCanDo() {
-        // Plain words: who calls, silent rejection, the number rule, the 4 seconds, emergency calls.
-        val warning = Capability.CALLS_SCREEN.warning
-        assertTrue("sees who calls you" in warning)
-        assertTrue("silently reject calls" in warning)
-        assertTrue("contacts or call log" in warning)
-        assertTrue("4 seconds" in warning)
-        assertTrue("Emergency calls are never sent to it" in warning)
     }
 
     @Test

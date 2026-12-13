@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { run } from "../src/index.js";
+import { readFileSync } from "node:fs";
+import { run, FULL_ONLY_CAPABILITIES, BACKGROUND_TRIGGERS } from "../src/index.js";
 import "../src/browser.js";
 
 const catalog = {
@@ -254,6 +255,26 @@ test("FL702 flags capability ids absent from the catalog", () => {
   expect(hits).toHaveLength(1);
   expect(hits[0].severity).toBe("error");
   expect(hits[0].message).toBe('unknown capability "camera"');
+});
+
+test("FL702 warns (not errors) about full-only ids a play catalog lacks", () => {
+  const body = JSON.stringify({
+    deft: 1, id: "notes", name: "Notes", start_url: "./index.html",
+    capabilities: [{ id: "sms.send", reason: "Send a text message" }],
+  });
+  const hits = ofId(lint({ "manifest.json": body }, { catalog }), "FL702");
+  expect(hits).toHaveLength(1);
+  expect(hits[0].severity).toBe("warn");
+  expect(hits[0].message).toBe("sms.send works only in Deft Full; this build will not install an app that declares it");
+  // A full catalog lists it: no finding.
+  const full = { capabilities: { ...catalog.capabilities, "sms.send": { methods: [], events: [] } } };
+  expect(ofId(lint({ "manifest.json": body }, { catalog: full }), "FL702")).toHaveLength(0);
+});
+
+test("FULL_ONLY_CAPABILITIES matches the flavor marks of the source catalog", () => {
+  const source = JSON.parse(readFileSync(new URL("../../../android/app/bridge/bridge-catalog.json", import.meta.url), "utf8"));
+  const marked = Object.entries(source.capabilities).filter(([, c]) => c.flavor === "full").map(([id]) => id).sort();
+  expect([...FULL_ONLY_CAPABILITIES].sort()).toEqual(marked);
 });
 
 test("FL702 is silent without a catalog and for known ids", () => {
@@ -1633,11 +1654,12 @@ test("FL616 warns on accent tokens outside the allowed selectors", () => {
   expect(hits.map((d) => [d.line, d.severity])).toEqual([[3, "warn"]]);
 });
 
-test("FL619 flags legacy shim tokens and names the replacement", () => {
+test("FL638 treats retired shim names as unknown tokens and suggests the current one", () => {
   const diags = lint({ "app.css": "@layer deft.components {\n  .a { color: var(--deft-color-primary); background: var(--deft-surface); }\n}\n" });
-  expect(ofId(diags, "FL619").map((d) => d.message)).toEqual([
-    "deprecated token --deft-color-primary; use --deft-accent",
-    "deprecated token --deft-surface; use --deft-bg-grouped",
+  expect(ofId(diags, "FL619")).toHaveLength(0);
+  expect(ofId(diags, "FL638").map((d) => d.message.split(";")[0])).toEqual([
+    "--deft-color-primary is not a design token, so the value silently falls back",
+    "--deft-surface is not a design token, so the value silently falls back",
   ]);
 });
 
@@ -1662,8 +1684,19 @@ test("FL638 also covers HTML and JS strings, and a --deft-x declared in the same
 test("FL638 theme token list matches Palette.kt", async () => {
   const { THEME_TOKENS } = await import("../src/design.js");
   const kt = await Bun.file(new URL("../../../android/app/src/main/java/app/deft/config/Palette.kt", import.meta.url)).text();
-  const names = [...kt.matchAll(/"(--deft-[a-z0-9-]+):/g)].map((m) => m[1]).filter((n) => !/^--deft-(color-|fg|surface|muted|red)/.test(n));
+  const names = [...kt.matchAll(/"(--deft-[a-z0-9-]+):/g)].map((m) => m[1]);
   for (const n of names) expect(THEME_TOKENS).toContain(n);
+});
+
+test("background trigger names match DeftManifest.kt and FullOnlyCapabilities.kt", async () => {
+  const kotlin = (path) => Bun.file(new URL(`../../../android/app/src/main/java/app/deft/${path}`, import.meta.url)).text();
+  const manifest = await kotlin("registry/DeftManifest.kt");
+  const full = await kotlin("catalog/FullOnlyCapabilities.kt");
+  const base = manifest.match(/val BACKGROUND_TRIGGERS: Set<String> =\s*setOf\(([^)]*)\)/)[1];
+  const names = new Set([...base.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+  const fullTriggers = full.match(/val triggers: Map<String, String> = mapOf\(([^)]*)\)/)[1];
+  for (const m of fullTriggers.matchAll(/"([^"]+)" to/g)) names.add(m[1]);
+  expect([...BACKGROUND_TRIGGERS].sort()).toEqual([...names].sort());
 });
 
 test("FL617 wants an icon and text next to the error colour", () => {
@@ -1755,11 +1788,10 @@ test("FL303 treats the manifest background module as an entry point", () => {
   expect(ofId(lint(files), "FL303").map((d) => d.path)).toEqual(["stray.js"]);
 });
 
-test("FL403 accepts a try-guarded legacy getItem read but not writes", () => {
-  const ok = "function legacy() {\n  try { return JSON.parse(localStorage.getItem('notes')) ?? []; } catch (e) { return []; }\n}\n";
-  expect(ofId(lint({ "main.js": ok }), "FL403")).toHaveLength(0);
-  const bad = ok + "localStorage.setItem('notes', '[]');\n";
-  expect(ofId(lint({ "main.js": bad }), "FL403").map((d) => d.line)).toEqual([4]);
+test("FL403 flags raw localStorage reads and writes, guarded or not", () => {
+  const guarded = "function load() {\n  try { return JSON.parse(localStorage.getItem('notes')) ?? []; } catch (e) { return []; }\n}\n";
+  expect(ofId(lint({ "main.js": guarded }), "FL403").map((d) => d.line)).toEqual([2]);
+  expect(ofId(lint({ "main.js": guarded + "localStorage.setItem('notes', '[]');\n" }), "FL403").map((d) => d.line)).toEqual([2, 4]);
   expect(ofId(lint({ "main.js": "const v = localStorage.getItem('x');\n" }), "FL403")).toHaveLength(1);
 });
 

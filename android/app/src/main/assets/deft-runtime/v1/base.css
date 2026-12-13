@@ -47,8 +47,8 @@
     --deft-press: color-mix(in srgb, currentColor 12%, transparent);
   }
   body {
-    background: var(--deft-color-base-100);
-    color: var(--deft-color-base-content);
+    background: var(--deft-bg);
+    color: var(--deft-label);
     font-family: var(--deft-font-ui, system-ui, sans-serif);
     font-size: calc(var(--deft-text-m) * var(--deft-density, 1));
     line-height: 1.45;
@@ -59,12 +59,12 @@
   h4, h5, h6 { font-size: calc(var(--deft-text-m) * var(--deft-density, 1)); }
   h1, h2, h3, h4, h5, h6, p { margin: 0 0 var(--deft-space-s); }
   a { color: var(--deft-label); text-decoration: underline; }
-  ::selection { background: var(--deft-color-primary); color: var(--deft-color-primary-content); }
+  ::selection { background: var(--deft-accent); color: var(--deft-on-accent); }
   :focus-visible { outline: 2px solid var(--deft-focus); outline-offset: 2px; }
   /* Unstyled buttons and links still answer a press: they dim, like iOS text buttons. Styled ones use data-deft-press. */
   :where(a, button):not([class]) { transition: opacity var(--deft-duration-m) var(--deft-ease); }
   :where(a, button):not([class], :disabled):active { opacity: .6; transition-duration: 0s; }
-  button, input, select, textarea { font: inherit; color: inherit; background: var(--deft-color-base-100); }
+  button, input, select, textarea { font: inherit; color: inherit; background: var(--deft-bg); }
   button, input, select, textarea, nav a { min-height: var(--deft-tap); }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: var(--deft-space-xs); text-align: start; border-bottom: var(--deft-border, 1px) solid var(--deft-line); }

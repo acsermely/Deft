@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Steps: today's step count from the phone's step counter, with a simple goal bar. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Steps</title>
+  <link rel="stylesheet" href="/_deft/v1/base.css" />
+  <link rel="stylesheet" href="/_deft/v1/tokens.css" />
+  <link rel="stylesheet" href="/_deft/v1/components.css" />
+  <link rel="stylesheet" href="/_deft/v1/theme.css" />
+</head>
+<body>
+  <div class="deft-app">
+    <main class="deft-scroll">
+      <section class="deft-page" data-large-title aria-labelledby="title">
+        <h1 id="title" class="deft-largeTitle">Steps</h1>
+        <div class="deft-tile">
+          <span class="deft-labelMono">Steps today</span>
+          <span class="deft-tile-value" id="big" aria-live="polite">--</span>
+          <div class="deft-progress" id="bar" data-live role="progressbar" aria-label="Progress to goal" aria-valuemin="0" aria-valuemax="10000" aria-valuenow="0"></div>
+          <span class="deft-footnote" id="note">Loading</span>
+        </div>
+        <p class="deft-footnote">Counting starts the first time this app reads your steps, so earlier days show 0.</p>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

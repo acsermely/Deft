@@ -1,14 +1,12 @@
 package app.deft.special
 
+import app.deft.flavor.FlavorFeatures
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import app.deft.a11y.DeftAccessibilityService
-import app.deft.notifications.DeftNotificationListener
 
 /**
  * One screen to try for a special access, with the extra that points it at this app or component.
@@ -144,8 +142,10 @@ object SpecialAccessFlow {
     /** The screens for [access] that resolve on this phone, deepest first. Empty when none does. */
     fun intents(context: Context, access: SystemAccess): List<Intent> {
         val pkg = context.packageName
-        val listener = DeftNotificationListener.component(context).flattenToString()
-        val a11y = ComponentName(context, DeftAccessibilityService::class.java).flattenToString()
+        // Full build only: the launcher's notification listener and accessibility service ("" in play, which
+        // never asks for either).
+        val listener = FlavorFeatures.notificationListenerComponent(context)
+        val a11y = FlavorFeatures.accessibilityComponent(context)
         return targets(access, Build.VERSION.SDK_INT, pkg, listener, a11y).map { it.toIntent(pkg) }
             .filter { it.resolveActivity(context.packageManager) != null }
     }

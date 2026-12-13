@@ -1,5 +1,6 @@
 package app.deft.data
 
+import app.deft.util.toHex
 import java.security.MessageDigest
 
 /**
@@ -11,7 +12,7 @@ import java.security.MessageDigest
  */
 object ConsentBinding {
     fun hash(manifestBytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(manifestBytes).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(manifestBytes).toHex()
 
     /** True only when both are known and equal: a screen that never read the manifest cannot grant. */
     fun stillShown(shownHash: String?, currentHash: String?): Boolean =

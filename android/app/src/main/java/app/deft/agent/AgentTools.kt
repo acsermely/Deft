@@ -684,7 +684,7 @@ class AgentTools(
     /**
      * The personal-data capabilities app [slug] may reach: what its working manifest declares now, what the
      * installed app declares, and what it declared earlier in this session. The agent edits manifest.json without an
-     * Apply, so the working manifest alone is not enough: dropping sms.read from it would not empty the page's storage
+     * Apply, so the working manifest alone is not enough: dropping a capability from it would not empty the page's storage
      * of messages an earlier real run put there. With [strict], an unreadable manifest is an error for the agent
      * instead of reading as no capabilities.
      */
@@ -823,7 +823,13 @@ class AgentTools(
      * verdict and findings, with the file's path for the rest.
      */
     suspend fun execute(name: String, argsJson: String): String {
-        val result = executeRaw(name, argsJson)
+        val result = try {
+            executeRaw(name, argsJson)
+        } catch (e: app.deft.registry.InstallGate.NeedsFullException) {
+            // The model gets the message as the tool error; the user sees it in the panel too.
+            AgentSession.needsFull.value = e.message
+            throw e
+        }
         if (name !in REPORT_TOOLS) return result
         val files = scratch ?: return result
         val path = runCatching { withContext(Dispatchers.IO) { files.saveReport(name, result) } }.getOrNull() ?: return result

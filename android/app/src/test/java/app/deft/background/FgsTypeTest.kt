@@ -48,7 +48,7 @@ class FgsTypeTest {
     @Test
     fun locationNeedsLocation() {
         assertFalse(FgsType.LOCATION.allowedWith(emptySet()))
-        assertFalse(FgsType.LOCATION.allowedWith(setOf(Capability.MICROPHONE, Capability.LOCATION_BACKGROUND)))
+        assertFalse(FgsType.LOCATION.allowedWith(setOf(Capability.MICROPHONE, Capability.CAMERA)))
         assertTrue(FgsType.LOCATION.allowedWith(setOf(Capability.LOCATION)))
     }
 

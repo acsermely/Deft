@@ -1,8 +1,7 @@
 export const site = {
 	title: 'Deft',
-	tagline: 'Say it. Shape it. Keep it.',
-	description:
-		'Deft is an Android home screen where every app is plain HTML. Say what you want, shape it with the agent, keep every file. Sideload, not on Play.',
+	tagline: 'Limitless creation is back.',
+	description: 'Web apps with real Android powers. Build them with an agent, share them with one link. Each app is sandboxed and gets only what you allow, so your phone stays secure.',
 	version: '0.1.0',
 	android: 'Android 11+',
 	downloadHref: '/deft.apk',
@@ -10,30 +9,31 @@ export const site = {
 };
 
 export const steps = [
-	{ title: 'Say it.', body: 'Tell the agent what you want: a notes app, a quieter clock, a new home screen.' },
-	{ title: 'Shape it.', body: 'It writes ordinary HTML and runs it in a live preview. Keep talking until it feels right.' },
-	{ title: 'Keep it.', body: 'Your apps live on your phone as plain files. Publish them as plain sites, take them anywhere.' }
+	{
+		title: 'Build it.',
+		body: 'HTML, JS and a manifest. Or describe it to the agent.'
+	},
+	{
+		title: 'Host it.',
+		body: 'One command. Any static host.'
+	},
+	{
+		title: 'Share the link.',
+		body: 'Users see what it asks for, then install.'
+	}
 ];
 
 export const capabilities = [
-	{ title: 'SMS', note: 'As default Messages' },
-	{ title: 'Calls', note: 'As default Phone' },
-	{ title: 'Contacts', note: 'Address book' },
+	{ title: 'Contacts', note: 'Read and edit' },
 	{ title: 'Files', note: 'Folders you pick' },
-	{ title: 'Calendar', note: 'Device events' },
-	{ title: 'Alarms', note: 'Fire when closed' },
-	{ title: 'Camera & mic', note: 'getUserMedia' },
-	{ title: 'Location', note: 'geolocation' },
-	{ title: 'NFC / BT / USB', note: 'Read, connect, open' },
-	{ title: 'Notify', note: 'Native, not FCM' }
-];
-
-export const agentTools = [
-	{ group: 'Your apps', items: ['apps.create', 'apps.preview', 'apps.verify', 'files.write', 'files.edit', 'history.undo'] },
-	{ group: 'Home & look', items: ['canvas.write', 'canvas.edit', 'theme.set', 'config.write'] },
-	{ group: 'Installed apps', items: ['webapps.list', 'webapps.grants', 'webapps.uninstall'] },
-	{ group: 'Device', items: ['alarms.schedule', 'notify.post', 'intents.open', 'system.androidSettings'] },
-	{ group: 'Harness', items: ['skill.read', 'sessions.open', 'web.fetch', 'question'] }
+	{ title: 'Calendar', note: 'Events on the device' },
+	{ title: 'Alarms', note: 'Ring when the app is closed' },
+	{ title: 'Camera & mic', note: 'Photos, video, voice' },
+	{ title: 'Location', note: 'Where you are' },
+	{ title: 'NFC / BT / USB', note: 'Tags, devices, accessories' },
+	{ title: 'Notify', note: 'Real Android notifications' },
+	{ title: 'Background', note: 'Runs on triggers you allow' },
+	{ title: 'Secure keys', note: 'Kept in the phone’s hardware' }
 ];
 
 export const samples = [

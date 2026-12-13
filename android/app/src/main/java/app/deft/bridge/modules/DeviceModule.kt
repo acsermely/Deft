@@ -15,8 +15,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import java.security.SecureRandom
 
-// DEVICE-UNCHECKED (app list, launch, usage stats and per-app device id): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an app granted apps.list, usage.read and device.id lists apps, launches one, shows per-app usage for today and gets a stable device id.
+// DEVICE-UNCHECKED (app list, launch and per-app device id): built and unit-tested, but the developer
+// has not checked it on a real device yet. Check: an app granted apps.list and device.id lists apps, launches one and gets a stable device id.
 // Remove this note once checked.
 /**
  * `device.id`: a per-origin id derived from the launcher's secret. Works in the

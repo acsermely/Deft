@@ -67,7 +67,7 @@ class UsbModule(
         val device = usbManager.deviceList.values.firstOrNull { it.deviceName == deviceName }
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "device not attached")
         if (!usbManager.hasPermission(device)) {
-            // Review: asking shows a screen; a background run, wallpaper or keyboard page may not.
+            // Review: asking shows a screen; a background run or wallpaper page may not.
             if (request.background) {
                 return BridgeOutcome.Err(BridgeErrors.NEEDS_FOREGROUND, "Open the app to do this")
             }

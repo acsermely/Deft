@@ -9,8 +9,6 @@ import org.junit.Test
 class ConsentTextTest {
     @Test
     fun replacesLineNamesTheHolderAndTheGroup() {
-        assertEquals("This replaces Mail as your text messages app.", ConsentText.replacesHolder("Mail", "sms"))
-        assertEquals("This replaces Dialer as your phone calls app.", ConsentText.replacesHolder("Dialer", "calls"))
         assertEquals("This replaces Wallet as your NFC card app.", ConsentText.replacesHolder("Wallet", "nfc.hce"))
     }
 

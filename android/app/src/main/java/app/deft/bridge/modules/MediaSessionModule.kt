@@ -34,8 +34,7 @@ import java.net.URL
 /**
  * `media.setMetadata`, `media.setState`, `media.setActions`, `media.release`: the
  * app's media session for lock-screen, headset and Bluetooth controls. Works only while the app's
- * foreground service of type `mediaPlayback` runs, on screen or not. Reached through
- * [MediaModule], which owns the `media` prefix.
+ * foreground service of type `mediaPlayback` runs, on screen or not.
  */
 class MediaSessionModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {

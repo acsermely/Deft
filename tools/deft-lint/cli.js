@@ -1,4 +1,4 @@
-// Usage: bun tools/deft-lint/cli.js <appDir> [--profile app|canvas] [--json]
+// Usage: bun tools/deft-lint/cli.js <appDir> [--profile app|canvas] [--flavor play|full] [--json]
 // Lints every text file under appDir with the same rules the launcher runs on the device.
 // Prints "path:line:col severity ID message", then a count line. Exit 1 if any error, else 0.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -11,9 +11,12 @@ const args = process.argv.slice(2);
 const json = args.includes("--json");
 const pi = args.indexOf("--profile");
 const profile = pi >= 0 ? args[pi + 1] : undefined;
-const dir = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--profile");
+// Which build's catalog to lint against: play (default, the Google Play build) or full.
+const fi = args.indexOf("--flavor");
+const flavor = fi >= 0 ? args[fi + 1] : "play";
+const dir = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--profile" && args[i - 1] !== "--flavor");
 if (!dir || !statSync(dir, { throwIfNoEntry: false })?.isDirectory()) {
-  console.error("usage: bun tools/deft-lint/cli.js <appDir> [--profile app|canvas] [--json]");
+  console.error("usage: bun tools/deft-lint/cli.js <appDir> [--profile app|canvas] [--flavor play|full] [--json]");
   process.exit(2);
 }
 
@@ -29,7 +32,12 @@ const walk = (d) => {
 walk(root);
 
 // The device passes the bridge catalog too (DeftLintEngine): FL201-FL203 and FL208-FL209 need it.
-const catalogPath = join(dirname(fileURLToPath(import.meta.url)), "../../android/app/src/main/assets/agent/bridge-catalog.json");
+// Each build ships its own (scripts/build-bridge-docs.ts writes android/app/src/<flavor>/assets/agent/).
+if (flavor !== "play" && flavor !== "full") {
+  console.error("--flavor must be play or full");
+  process.exit(2);
+}
+const catalogPath = join(dirname(fileURLToPath(import.meta.url)), `../../android/app/src/${flavor}/assets/agent/bridge-catalog.json`);
 const catalog = existsSync(catalogPath) ? JSON.parse(readFileSync(catalogPath, "utf8")) : undefined;
 const diags = run({ files, profile, catalog });
 const errors = diags.filter((d) => d.severity === "error").length;

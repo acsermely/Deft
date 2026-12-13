@@ -29,7 +29,7 @@ data class ThemeSettings(
         const val WALLPAPER = "wallpaper"
         val APPEARANCES = listOf("auto", "light", "dark")
 
-        /** Accent presets: the default Deft ember, the earlier signal red and the nearest accents of the retired terminal themes (8.3). */
+        /** Accent presets: the default Deft ember, the signal red and a few named accents. */
         val PRESETS: Map<String, String> = linkedMapOf(
             "ember" to DeftTokens.DEFAULT_ACCENT,
             "red" to "oklch(0.58 0.21 27)",
@@ -41,9 +41,8 @@ data class ThemeSettings(
             "amber" to "#e0a33a",
         )
 
-        /** The retired `black` appearance opens as dark. */
         fun normalizeAppearance(raw: String?): String =
-            raw?.trim()?.lowercase()?.let { if (it == "black") "dark" else it }?.takeIf { it in APPEARANCES } ?: "auto"
+            raw?.trim()?.lowercase()?.takeIf { it in APPEARANCES } ?: "auto"
 
         /** A preset name, `wallpaper`, or a parseable `#hex` / `oklch(...)` value. Null when none of these. */
         fun normalizeAccent(raw: String?): String? {

@@ -17,8 +17,8 @@ object AgentNotify {
     const val CHANNEL = "agent"
 
     /**
-     * Its own group: ungrouped, the agent's notification was auto-bundled by Android with the always-on hosting
-     * notification, and the bundle's status-bar icon replaced the agent's own, so news from the agent looked like
+     * Its own group: ungrouped, Android auto-bundled the agent's notification with other Deft foreground notifications
+     * (an app's fgs.start notice), and the bundle's status-bar icon replaced the agent's own, so news from the agent looked like
      * any other Deft notification. A group key alone is not enough: Android 15 (and One UI) also bundle a group that
      * has no summary, so the agent posts its own summary ([SUMMARY_ID]) with the send-button icon.
      */
@@ -90,8 +90,9 @@ object AgentNotify {
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
-        // DEVICE-UNCHECKED (agent notify): with the hosting notification showing, an agent notification should put
-        // the lone send-button disc in the status bar on its own and stay there, not fold into the Deft bundle.
+        // DEVICE-UNCHECKED (agent notify): with an app's foreground notification showing (fgs.start), an agent
+        // notification should put the lone send-button disc in the status bar on its own and stay there, not fold
+        // into the Deft bundle.
         runCatching {
             nm.notify(id ?: idForTab(tabId), n)
             nm.notify(SUMMARY_ID, summary(app, pending))

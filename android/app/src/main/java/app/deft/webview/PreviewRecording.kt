@@ -1,6 +1,7 @@
 package app.deft.webview
 
 import app.deft.bridge.BridgeTap
+import app.deft.util.toHex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -189,7 +190,7 @@ class PreviewRecording(private val clock: () -> Long = { System.nanoTime() / 1_0
             val b64 = BASE64_FIELD.find(json)?.groupValues?.get(1) ?: return null
             val bytes = runCatching { java.util.Base64.getDecoder().decode(b64) }
                 .recoverCatching { java.util.Base64.getUrlDecoder().decode(b64) }.getOrNull() ?: return null
-            val shown = bytes.take(MAX_HEX_BYTES).joinToString("") { "%02x".format(it) }
+            val shown = bytes.take(MAX_HEX_BYTES).toByteArray().toHex()
             return if (bytes.size > MAX_HEX_BYTES) "$shown… (${bytes.size} bytes)" else shown
         }
 

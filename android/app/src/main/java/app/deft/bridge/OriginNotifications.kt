@@ -18,17 +18,15 @@ import app.deft.ui.host.WebViewHostActivity
  * settings; channel ids and notification tags carry the app id, so apps only see their own.
  */
 object OriginNotifications {
-    private const val LEGACY_CHANNEL = "webapp_notify"
     const val EXTRA_NOTIFY_EVENT = "deft.notifyEvent"
 
-    /** Simple post used by alarms and older callers. */
-    fun post(context: Context, webAppId: String, title: String, body: String, url: String? = null) {
+    /** A plain notification on the app's default channel, for alarms and incoming calls. */
+    fun post(context: Context, webAppId: String, appName: String, title: String, body: String, url: String? = null) {
         val nm = NotificationManagerCompat.from(context)
-        nm.createNotificationChannel(
-            NotificationChannelCompat.Builder(LEGACY_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                .setName(context.getString(R.string.notify_channel))
-                .build(),
-        )
+        val channelId = NotifySpec.androidChannelId(webAppId, NotifySpec.DEFAULT_CHANNEL)
+        if (nm.getNotificationChannelCompat(channelId) == null) {
+            createChannel(context, webAppId, appName, NotifySpec.Channel(NotifySpec.DEFAULT_CHANNEL, "Notifications", NotifySpec.Importance.DEFAULT, null))
+        }
         val open = WebViewHostActivity.intent(context, webAppId, url)
         val pending = PendingIntent.getActivity(
             context,
@@ -36,7 +34,7 @@ object OriginNotifications {
             open,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(context, LEGACY_CHANNEL)
+        val n = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)

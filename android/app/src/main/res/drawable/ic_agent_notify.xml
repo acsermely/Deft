@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Agent news (status bar): the Deft mark's send button alone, a disc with the chevron cut out. Paths from
-     ic_notification.xml, moved so the disc (r 10) sits centred in the 24 box. The hosting notification shows the
-     full dot grid, so a lone send button in the status bar means the agent has finished or needs you. -->
+     ic_notification.xml, moved so the disc (r 10) sits centred in the 24 box. The ordinary mark is the full dot
+     grid, so a lone send button in the status bar means the agent has finished or needs you. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">

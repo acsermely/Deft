@@ -31,7 +31,6 @@ Severity: E error, W warning, I info.
 | FL616 | W | Accent token only in `[data-primary]`, `.deft-btn-primary`, `.deft-tabbar`, `.deft-badge`, `[data-live]`. In JS, reading `--deft-accent` (for SVG or canvas) needs `data-live` in the same file. |
 | FL617 | W | Error colour needs an icon and text on an `.deft-alert` or `.deft-toast` (a destructive button uses `data-tone=destructive` instead). An alert whose text JS fills later passes with `data-deft-text` or `aria-live` on it (or on its text element), or with default text in the markup. |
 | FL618 | W | Glyph (`‹ ✕ ☰ + ×`) used as a button icon; use `<deft-icon>`. |
-| FL619 | W | Deprecated token (`--deft-color-*`, `--deft-fg`, `--deft-surface`, `--deft-muted`, `--deft-red`); the message names the replacement. |
 | FL620 | E | `<img>` without `alt`. |
 | FL621 | E | Button without text or `aria-label`. |
 | FL622 | E | Input, select or textarea without a label. |
@@ -81,7 +80,7 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL112 | E | Line over 400 characters (publish mode). |
 | FL113 | E | Access to host internals (`__deft*`). |
 | FL114 | E | SVG contains script, foreignObject, an `on*` attribute or an external href. |
-| FL200 | W | Direct `deftBridge`; use `call()` from `/_deft/v1/bridge.js`. Mapping and when to migrate: `references/recipes/bridge.md`. |
+| FL200 | W | Direct `deftBridge`; use `call()` from `/_deft/v1/bridge.js`. Mapping and when to switch: `references/recipes/bridge.md`. |
 | FL201 | E | Unknown bridge method or event. |
 | FL202 | E | Capability used but not declared in the manifest. |
 | FL203 | W | Capability declared but unused. |
@@ -97,7 +96,7 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL302 | I | Unknown `deft-btn-*` modifier; check `references/components.md`. |
 | FL400 | W | `async` callback in `forEach`; use `for...of`. |
 | FL402 | W | Unkeyed `.map()` of a template; use `repeat(items, key, tpl)`. |
-| FL403 | W | Raw `localStorage` write, or `JSON.parse` outside `try`; use `store()` (see SKILL.md section 3). A `try`-guarded `localStorage.getItem` read of a legacy key is accepted. |
+| FL403 | W | Raw `localStorage` read or write, or `JSON.parse` outside `try`; use `store()` (see SKILL.md section 3). |
 | FL500 | W | `var`; use `const`/`let`. |
 | FL501 | W | `==` or `!=`; use `===`/`!==`. |
 | FL502 | W | `main.js` over 80 lines, or any file over 200. Split into modules. |
@@ -118,7 +117,7 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL009 | W | Suppression without a reason. |
 | FL700 | E | Too many files, empty or too deep path, bad segment or file type. |
 | FL701 | E | `manifest.json` invalid or missing `deft`, `id`, `name`, `start_url`. |
-| FL702 | E | Unknown capability id. |
+| FL702 | E | Unknown capability id. A capability only Deft Full has (SMS, calls, accessibility, and so on) is a W when linting for the Google Play build, which will not install the app. |
 | FL703 | E | `version` missing or not semver. |
 | FL704 | E | `network` must be an array of https origins. |
 | FL705 | W | Unknown manifest field. |
@@ -132,7 +131,7 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL713 | E | Bad `background`. |
 | FL714 | E/W | Bad `handles`. |
 | FL715 | E | Bad `wallpaper`. |
-| FL716 | E | Bad `keyboard`. |
+| FL716 | E | Bad `keyboard` (Deft Full only). |
 | FL717 | E | Bad `widget` (page or sizes; canvas forbids it). |
 | FL718 | E/W | Bad `tools` (name, description, params schema subset, handler ref; canvas forbids them), or a handler file that is missing, does not export its function (W), or, for an `isolate` handler, is not a plain synchronous script. |
 | FL719 | E | Bad `passkeys` (rpIds: 1–4 lowercase domains, no IP, localhost, .internal, .local, .localhost, .test; canvas forbids it), `passkeys` without `webauthn`, or `webauthn` without `passkeys`. |

@@ -14,7 +14,7 @@ import kotlin.math.abs
 /**
  * Accent x appearance (proposal 3.1, 3.2, 8.1). [resolve] turns the user's [ThemeSettings] into an
  * accent with a contrast-checked on-accent colour, and [css] writes theme.css: the accent, the
- * appearance neutrals and status colours, and the compatibility shim for bundled apps (section 6).
+ * appearance neutrals and status colours.
  */
 object Palette {
     const val MIN_ON_ACCENT_CONTRAST = 4.5
@@ -127,39 +127,13 @@ object Palette {
             "--deft-info: ${neutral { it.info }};",
             "--deft-tier: ${r.tier.cssName};",
         ) + materialLines(r)
-        val shim = listOf(
-            "--deft-color-base-100: var(--deft-bg);",
-            "--deft-color-base-200: var(--deft-bg-grouped);",
-            "--deft-color-base-300: var(--deft-bg-elevated);",
-            "--deft-color-base-content: var(--deft-label);",
-            "--deft-color-primary: var(--deft-accent);",
-            "--deft-color-primary-content: var(--deft-on-accent);",
-            "--deft-color-secondary: var(--deft-label-2);",
-            "--deft-color-secondary-content: var(--deft-bg);",
-            "--deft-color-accent: var(--deft-label-2);",
-            "--deft-color-accent-content: var(--deft-bg);",
-            "--deft-color-neutral: var(--deft-label-2);",
-            "--deft-color-neutral-content: var(--deft-bg);",
-            "--deft-color-info: var(--deft-info);",
-            "--deft-color-info-content: var(--deft-bg);",
-            "--deft-color-success: var(--deft-success);",
-            "--deft-color-success-content: var(--deft-bg);",
-            "--deft-color-warning: var(--deft-warning);",
-            "--deft-color-warning-content: var(--deft-bg);",
-            "--deft-color-error: var(--deft-error);",
-            "--deft-color-error-content: var(--deft-bg);",
-            "--deft-fg: var(--deft-label);",
-            "--deft-surface: var(--deft-bg-grouped);",
-            "--deft-muted: var(--deft-label-2);",
-            "--deft-red: var(--deft-error);",
-        )
         val body = (lines + listOf(
             "--deft-border: 1px;",
             "--deft-density: 1;",
             "--deft-radius-box: var(--deft-radius-lg);",
             "--deft-radius-field: var(--deft-radius-md);",
             "--deft-radius-selector: 999px;",
-        ) + shim).joinToString("\n") { "    $it" }
+        )).joinToString("\n") { "    $it" }
         return """
             @layer deft.theme {
               :root, [data-theme] {

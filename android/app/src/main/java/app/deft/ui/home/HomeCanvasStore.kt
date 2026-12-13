@@ -12,7 +12,6 @@ import java.io.File
  * Agent tools write here; [revision] bumps so the WebView reloads.
  */
 class HomeCanvasStore(private val root: File) {
-    @Volatile private var upgradeChecked = false
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
@@ -28,45 +27,8 @@ class HomeCanvasStore(private val root: File) {
 
     fun ensureSeeded() {
         val index = File(dir(), HomeCanvasDefaults.INDEX)
-        if (index.isFile) {
-            upgradeLegacyStyles()
-            return
-        }
+        if (index.isFile) return
         writeBundled()
-    }
-
-    /**
-     * Swaps in the bundled files only when the stored copy is byte-identical to a previous bundled default.
-     * A file the user edited is never touched.
-     */
-    private fun upgradeLegacyStyles() {
-        if (upgradeChecked) return
-        upgradeChecked = true
-        for (name in HomeCanvasDefaults.files.keys) {
-            runCatching { upgradeLegacyFile(name) }
-                .onFailure { android.util.Log.w("HomeCanvasStore", "upgrade skipped: $name", it) }
-        }
-    }
-
-    private fun upgradeLegacyFile(name: String) {
-        val known = LEGACY_SHA256[name] ?: return
-        val file = File(dir(), name)
-        if (!file.isFile || file.length() > MAX_BYTES) return
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes())
-        if (digest.joinToString("") { "%02x".format(it) } !in known) return
-        val next = HomeCanvasDefaults.files.getValue(name)
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        try {
-            tmp.writeText(next.trimIndent() + "\n")
-            java.nio.file.Files.move(
-                tmp.toPath(),
-                file.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-            )
-        } finally {
-            tmp.delete()
-        }
     }
 
     fun reset() {
@@ -260,20 +222,6 @@ class HomeCanvasStore(private val root: File) {
     }
 
     companion object {
-        /** SHA-256 of earlier bundled defaults (blur-era styles, and the pre-design-runtime files). Only untouched copies match. */
-        private val LEGACY_SHA256: Map<String, Set<String>> = mapOf(
-            HomeCanvasDefaults.INDEX to setOf(
-                "6b782dd7ed886a29a5ebdfe04be20358fdbce49ad7d372eb0e8b44aa76942a5e",
-                "aff087cf30aa3d024c664590dfeb9aa0cf2d6291c4f677eac8381592c656692a", // Deft 0.2.0: no widget row
-            ),
-            HomeCanvasDefaults.STYLES to setOf(
-                "a58c511d00794cc2b4738ae8ff72cfd08dcfdf85f98afda7ed53601239d7c2dc",
-                "9b5f5d705d02bdc551ec57fa9ac2f4de6aa232b5c0abc693a508ae1a087012d3",
-                "b8323e610f946b77d1d2f11c7c548d7f8b5b74b133955db5651dfcf0f4300bf4", // Deft 0.2.0: big clock at the bottom
-                "945ec744009ecee6bce332378d7b786427a0f70ba8b857a7aacb5168c2ae7e2a", // fixed 240px clearance plus env() inset
-            ),
-            HomeCanvasDefaults.MAIN to setOf("86a34428561659cca3ace6afcdf7e613cc9a8431db1bce06c022a8aafe4778a5"),
-        )
         const val SLUG = "home-canvas"
         const val ORIGIN = "https://home.app.deft.internal"
         val MAX_BYTES: Long get() = DeftPaths.active.maxTextBytes

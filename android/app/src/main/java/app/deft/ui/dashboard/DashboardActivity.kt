@@ -1,5 +1,6 @@
 package app.deft.ui.dashboard
 
+import app.deft.flavor.FlavorFeatures
 import android.content.Intent
 import android.os.Bundle
 import android.webkit.GeolocationPermissions
@@ -62,7 +63,6 @@ import app.deft.agent.AgentSession
 import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import app.deft.workspace.OverlayStore
-import app.deft.workspace.StorageMigration
 import app.deft.workspace.ProjectInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -316,19 +316,17 @@ class DashboardActivity : ComponentActivity() {
                                             },
                                             onRemove = { if (row != null) removeWorkspace = row },
                                             onDelete = { deleteProject = proj },
-                                            onExport = {
-                                                if (!StorageMigration.canReadShared()) {
-                                                    // Same switch the agent panel's folder picker opens.
-                                                    startActivity(
-                                                        android.content.Intent(
-                                                            android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                                            android.net.Uri.parse("package:$packageName"),
-                                                        ),
-                                                    )
-                                                } else {
-                                                    work {
-                                                        val dest = myApps.exportFolder(proj.slug)
-                                                        "Exported to Documents/deft-export/${dest.name}"
+                                            // Full build only: All files access is needed to write to Documents.
+                                            onExport = FlavorFeatures.sharedFolders?.let { folders ->
+                                                {
+                                                    if (!folders.canRead()) {
+                                                        // Same switch the agent panel's folder picker opens.
+                                                        startActivity(folders.allFilesAccessIntent(this@DashboardActivity))
+                                                    } else {
+                                                        work {
+                                                            val dest = folders.export(myApps, proj.slug)
+                                                            "Exported to Documents/deft-export/${dest.name}"
+                                                        }
                                                     }
                                                 }
                                             },
@@ -494,7 +492,7 @@ private fun WorkspaceCard(
     onClearFolder: (() -> Unit)?,
     onRemove: () -> Unit,
     onDelete: () -> Unit,
-    onExport: () -> Unit,
+    onExport: (() -> Unit)?,
     onFork: () -> Unit,
     onResetOverlay: () -> Unit,
     onResetGrants: () -> Unit,
@@ -534,7 +532,7 @@ private fun WorkspaceCard(
             TextButton(onClick = onKeepMine) { Text("Keep mine") }
             TextButton(onClick = onTakeUpstream) { Text("Take upstream") }
         }
-        TextButton(onClick = onExport) { Text("Export folder") }
+        if (onExport != null) TextButton(onClick = onExport) { Text("Export folder") }
         TextButton(onClick = onFork) { Text("Fork") }
         TextButton(onClick = onResetOverlay) { Text("Reset my edits") }
         // Debug builds only: every capability is asked again on its next use.

@@ -8,11 +8,7 @@ import { row } from './row.js';
 const $ = (id) => document.getElementById(id);
 const MAX_ITEMS = 50;
 
-// The old raw key is read once as the start value; the new value is kept by store().
-function legacyLast() {
-  try { return localStorage.getItem('rss.lastFeed') || ''; } catch (e) { return ''; }
-}
-const last = store('rss.lastFeed', legacyLast(), { version: 1 });
+const last = store('rss.lastFeed', '', { version: 1 });
 
 function status(text, error) {
   const box = $('status');

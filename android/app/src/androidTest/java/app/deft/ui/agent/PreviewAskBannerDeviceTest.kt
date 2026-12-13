@@ -139,7 +139,7 @@ class PreviewAskBannerDeviceTest {
                 VerifyScript.Mode.PREVIEW,
             )!!
             var report: String? = null
-            val run = Thread { report = runBlocking { PreviewRun.run(slug, steps) } }
+            val run = Thread { report = runBlocking { PreviewRun.run(slug, steps).text } }
             run.start()
             assertTrue("ask shown for run", waitUntil { PreviewLink.ask.value != null })
             click("No")
@@ -152,7 +152,7 @@ class PreviewAskBannerDeviceTest {
                 VerifyScript.Mode.PREVIEW,
             )!!
             var skipReport: String? = null
-            val skipRun = Thread { skipReport = runBlocking { PreviewRun.run(slug, skipSteps) } }
+            val skipRun = Thread { skipReport = runBlocking { PreviewRun.run(slug, skipSteps).text } }
             skipRun.start()
             assertTrue("ask shown for skip run", waitUntil { PreviewLink.ask.value != null })
             click("Skip")

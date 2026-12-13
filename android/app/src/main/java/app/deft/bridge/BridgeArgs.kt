@@ -1,7 +1,7 @@
 package app.deft.bridge
 
+import app.deft.flavor.FlavorFeatures
 import app.deft.catalog.BridgeShapes
-import app.deft.ime.ImeSpec
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -33,29 +33,6 @@ object BridgeArgs {
             stringMax = mapOf("id" to SHORT, "name" to SHORT, "phone" to 32, "email" to SHORT, "org" to SHORT),
         ),
         "contacts.delete" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "sms.listThreads" to ArgSchema(stringMax = mapOf("limit" to 8, "offset" to 12)),
-        "sms.listMessages" to ArgSchema(stringMax = mapOf("threadId" to SHORT, "limit" to 8, "offset" to 12)),
-        "sms.send" to ArgSchema(
-            stringMax = mapOf("to" to 32, "body" to BODY, "subscriptionId" to 12),
-        ),
-        "sms.sendMms" to ArgSchema(
-            stringMax = mapOf("to" to 32, "body" to BODY, "base64" to 400_000, "mime" to 80),
-        ),
-        "sms.markRead" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "sms.delete" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "telephony.call" to ArgSchema(stringMax = mapOf("e164" to 32, "subscriptionId" to 12)),
-        "telephony.listSims" to ArgSchema(),
-        "telephony.blockedList" to ArgSchema(),
-        "telephony.block" to ArgSchema(stringMax = mapOf("e164" to 32)),
-        "telephony.unblock" to ArgSchema(stringMax = mapOf("e164" to 32)),
-        "telephony.ussd" to ArgSchema(stringMax = mapOf("code" to 32, "subscriptionId" to 12)),
-        "telephony.answer" to ArgSchema(),
-        "telephony.reject" to ArgSchema(),
-        "telephony.end" to ArgSchema(),
-        "telephony.hold" to ArgSchema(),
-        "telephony.dtmf" to ArgSchema(stringMax = mapOf("digit" to 1)),
-        "telephony.listCalls" to ArgSchema(stringMax = mapOf("limit" to 8, "offset" to 12)),
-        "telephony.deleteCall" to ArgSchema(stringMax = mapOf("id" to SHORT)),
         "files.pickTree" to ArgSchema(),
         "files.pickMedia" to ArgSchema(stringMax = mapOf("mime" to SHORT)),
         "files.listVolumes" to ArgSchema(),
@@ -160,11 +137,6 @@ object BridgeArgs {
         ),
         "keystore.list" to ArgSchema(),
         "keystore.delete" to ArgSchema(stringMax = mapOf("alias" to KeystoreAliases.MAX_LENGTH)),
-        "media.query" to ArgSchema(
-            stringMax = mapOf("kind" to 8, "since" to 20, "limit" to 8, "offset" to 12),
-        ),
-        "media.thumbnail" to ArgSchema(stringMax = mapOf("id" to 20, "kind" to 8, "size" to 4)),
-        "media.read" to ArgSchema(stringMax = mapOf("id" to 20, "kind" to 8)),
         "speech.speak" to ArgSchema(
             stringMax = mapOf("text" to 4_000, "lang" to 35, "rate" to 8, "pitch" to 8, "id" to SHORT),
         ),
@@ -179,9 +151,6 @@ object BridgeArgs {
         "nfc.hceRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
         "nfc.hceUnregister" to ArgSchema(),
         "nfc.hceRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
-        "nfc.paymentRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
-        "nfc.paymentUnregister" to ArgSchema(),
-        "nfc.paymentRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
         "nfc.makeReadOnly" to ArgSchema(stringMax = mapOf("tagId" to SHORT)),
         "nfc.transceive" to ArgSchema(stringMax = mapOf("tagId" to SHORT, "tech" to 32, "base64" to 6_000)),
         "usb.list" to ArgSchema(),
@@ -210,11 +179,10 @@ object BridgeArgs {
         "wifi.info" to ArgSchema(),
         "wifi.openPanel" to ArgSchema(),
         "wifi.suggest" to ArgSchema(stringMax = mapOf("ssid" to 128, "passphrase" to 64)),
-        // Package names are at most 255 characters; usage times are epoch milliseconds.
+        // Package names are at most 255 characters.
         "apps.list" to ArgSchema(),
         "apps.icon" to ArgSchema(stringMax = mapOf("package" to 256)),
         "apps.launch" to ArgSchema(stringMax = mapOf("package" to 256)),
-        "usage.stats" to ArgSchema(stringMax = mapOf("sinceMs" to 20, "untilMs" to 20)),
         "device.id" to ArgSchema(),
         // A sign-in URL is at most 8 KiB; the nonce is 32 hex characters.
         "auth.prepare" to ArgSchema(),
@@ -233,13 +201,6 @@ object BridgeArgs {
         // Numbers are checked in LocationSpec; ids are short names.
         "location.watchBackground" to ArgSchema(stringMax = mapOf("intervalMs" to 24, "minDistanceM" to 24)),
         "location.watchStop" to ArgSchema(stringMax = mapOf("watchId" to 32)),
-        "location.geofenceAdd" to ArgSchema(
-            stringMax = mapOf(
-                "id" to LocationSpec.ID_MAX, "lat" to 32, "lng" to 32, "radiusM" to 24, "expiresMs" to 24,
-            ),
-        ),
-        "location.geofenceRemove" to ArgSchema(stringMax = mapOf("id" to LocationSpec.ID_MAX)),
-        "location.geofenceList" to ArgSchema(),
         "accounts.add" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
         "accounts.list" to ArgSchema(),
         "accounts.remove" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
@@ -248,42 +209,6 @@ object BridgeArgs {
             stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2, "seconds" to 16),
         ),
         "accounts.listAll" to ArgSchema(),
-        // No arguments.
-        "admin.lockNow" to ArgSchema(),
-        "admin.status" to ArgSchema(),
-        // Action and flags checked in ScreeningSpec.parseRespond.
-        "calls.screenRespond" to ArgSchema(
-            stringMax = mapOf(
-                "callId" to app.deft.telephony.ScreeningSpec.CALL_ID_MAX,
-                "action" to 16, "skipLog" to 8, "skipNotification" to 8,
-            ),
-        ),
-        // Only from the keyboard page; numbers and key names checked in ImeSpec.
-        "ime.commitText" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
-        "ime.deleteBefore" to ArgSchema(stringMax = mapOf("n" to 8)),
-        "ime.sendKey" to ArgSchema(stringMax = mapOf("key" to 16)),
-        "ime.setComposing" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
-        "ime.finishComposing" to ArgSchema(),
-        "ime.hide" to ArgSchema(),
-        "ime.switchKeyboard" to ArgSchema(),
-        "ime.setHeight" to ArgSchema(stringMax = mapOf("dp" to 8)),
-        // Android notification keys are "<user>|<package>|<id>|<tag>|<uid>"; replies at most 1000 characters.
-        "notifications.active" to ArgSchema(),
-        "notifications.dismiss" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
-        "notifications.reply" to ArgSchema(
-            stringMax = mapOf("key" to NotificationsSpec.KEY_MAX, "actionIndex" to 4, "text" to NotificationsSpec.REPLY_MAX),
-        ),
-        "notifications.open" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
-        // Numbers are short; setText at most A11ySpec.SET_TEXT_MAX; a path has at most 50 points.
-        "a11y.windowTree" to ArgSchema(stringMax = mapOf("maxDepth" to 8, "maxNodes" to 8)),
-        "a11y.perform" to ArgSchema(
-            stringMax = mapOf("nodeId" to A11ySpec.NODE_ID_MAX, "action" to 32, "text" to A11ySpec.SET_TEXT_MAX),
-        ),
-        "a11y.gesture" to ArgSchema(
-            stringMax = mapOf("durationMs" to 8),
-            arrayMax = mapOf("path" to A11ySpec.MAX_POINTS),
-        ),
-        "a11y.global" to ArgSchema(stringMax = mapOf("action" to 32)),
         // ArtworkUrl may be a data: image (MediaSessionSpec.ARTWORK_URL_MAX); eight action names.
         "media.setMetadata" to ArgSchema(
             stringMax = mapOf(
@@ -294,7 +219,8 @@ object BridgeArgs {
         "media.setState" to ArgSchema(stringMax = mapOf("state" to 16, "positionMs" to 16, "rate" to 16)),
         "media.setActions" to ArgSchema(arrayMax = mapOf("actions" to 8)),
         "media.release" to ArgSchema(),
-    )
+        // Full build: sms.*, telephony.*, media.query/thumbnail/read, usage, geofences, admin, calls, ime, notifications, a11y.
+    ) + FlavorFeatures.argSchemas
 
     /** The limits of [method] ([schemas]), for BridgeArgsTest. */
     internal fun limitsFor(method: String): ArgSchema? = schemas[method]
@@ -322,6 +248,13 @@ object BridgeArgs {
                 if (args[key] == null) return "missing $key"
             }
         }
+        // Picked files are served back on the app's origin, so only media types may be asked for (see PickedMedia).
+        if (method == "files.pickMedia") {
+            val mime = args["mime"]
+            if (mime != null && (mime as? JsonPrimitive)?.contentOrNull?.let { app.deft.webview.PickedMedia.isPickMime(it) } != true) {
+                return "mime must be image/*, video/*, audio/* or a type under them, such as image/png"
+            }
+        }
         for ((key, value) in args) {
             val max = spec.stringMax[key] ?: if (value is JsonPrimitive) DEFAULT_STRING else null
             if (max != null && value is JsonPrimitive) {
@@ -338,15 +271,13 @@ object BridgeArgs {
     }
 
     /** Irreversible methods: confirmed every time, even right after a tap. */
-    val ALWAYS_CONFIRM: Set<String> = setOf("nfc.makeReadOnly", "keystore.delete", "telephony.ussd", "wifi.suggest")
+    val ALWAYS_CONFIRM: Set<String> =
+        setOf("nfc.makeReadOnly", "keystore.delete", "wifi.suggest") + FlavorFeatures.alwaysConfirm
 
     fun confirmSummary(method: String, args: JsonObject): String {
         fun s(key: String) = (args[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        FlavorFeatures.confirmSummary(method, args)?.let { return it }
         return when (method) {
-            "sms.send" -> "Send SMS to ${s("to")}:\n${s("body")}"
-            "sms.sendMms" -> "Send MMS to ${s("to")}\n${s("body")}"
-            "telephony.call" -> "Place a call to ${s("e164")}"
-            "telephony.ussd" -> "Send code ${s("code")} to your carrier"
             "nfc.makeReadOnly" -> "Lock this NFC tag read-only. This cannot be undone."
             "keystore.delete" -> "Delete the key ${s("alias")}. Anything locked with it can no longer be opened. This cannot be undone."
             "wifi.suggest" -> "Suggest the Wi-Fi network ${s("ssid")} for this phone to join" +

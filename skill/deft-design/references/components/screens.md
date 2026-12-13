@@ -10,7 +10,6 @@
 - `.deft-cell-title`, `.deft-cell-sub`, `.deft-cell-value`: row text parts. `<span class="deft-subhead deft-cell-value">On</span>`
 - `.deft-cell` with a trailing control (`.deft-switch`, `.deft-slider`, `.deft-stepper`, a button): use `<div class="deft-cell">` or `<label class="deft-cell">`, not `a` or `button`. `<div class="deft-cell"><span class="deft-cell-body"><span class="deft-body deft-cell-title">Wi-Fi only</span></span><input class="deft-switch" type="checkbox" role="switch" aria-label="Wi-Fi only" /></div>`
 - `.deft-row`, `.deft-row[href]`: the same row outside a group (no inset card). `<a class="deft-row" href="#item">...</a>`
-- `.deft-list` (deprecated; use `.deft-group` and `.deft-cell`): plain list with hairline separators. `<ul class="deft-list"><li class="deft-cluster">...</li></ul>`
 - `.deft-menu`: popover menu of tappable rows. `<div class="deft-menu" popover><button>Rename</button></div>`
 
 ## Cards, hero, empty and skeleton

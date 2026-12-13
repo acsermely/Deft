@@ -115,8 +115,8 @@ class ShareInboxTest {
     }
 
     @Test
-    fun legacyRawIdDirectoriesExpireInTheSweep() {
-        val root = tmp.newFolder("legacy")
+    fun unknownDirectoriesExpireInTheSweep() {
+        val root = tmp.newFolder("stale")
         val old = File(File(root, "bundled-old").apply { mkdirs() }, "11111111-1111-1111-1111-111111111111")
         File(old.path + ".bin").writeText("stale")
         File(old.path + ".meta").writeText("0\ntext/plain\na.txt")

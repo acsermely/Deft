@@ -199,10 +199,7 @@ export function afterJs(path, source, tokens, at, out, mode) {
           out.push(issue("FL400", "warn", path, pos.line, pos.col, "async callback in forEach; use for...of + await"));
         }
       }
-      // A try-guarded getItem is the legacy-key read (recipes: localStorage to store()); writes still warn.
-      const legacyRead = t.value === "localStorage" && tokens[i + 1] && tokens[i + 1].value === "." &&
-        tokens[i + 2] && tokens[i + 2].value === "getItem" && nearTry(source, t.index);
-      if (t.value === "localStorage" && !legacyRead) {
+      if (t.value === "localStorage") {
         const pos = at(t.index);
         out.push(issue("FL403", "warn", path, pos.line, pos.col, "raw localStorage; use store()"));
       }

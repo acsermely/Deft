@@ -1,5 +1,7 @@
 package app.deft.catalog
 
+import app.deft.flavor.FlavorFeatures
+
 object BridgeCatalog {
     data class CapInfo(
         val id: String,
@@ -25,15 +27,6 @@ object BridgeCatalog {
         }
         add(Capability.CONTACTS_READ, "contacts.list", "contacts.search", "contacts.get")
         add(Capability.CONTACTS_WRITE, "contacts.create", "contacts.update", "contacts.delete")
-        add(Capability.SMS_READ, "sms.listThreads", "sms.listMessages")
-        add(Capability.SMS_WRITE, "sms.markRead", "sms.delete")
-        add(Capability.SMS_SEND, "sms.send", "sms.sendMms")
-        add(Capability.CALLS_PLACE, "telephony.call", "telephony.listSims")
-        add(Capability.CALLS_BLOCK, "telephony.blockedList", "telephony.block", "telephony.unblock")
-        add(Capability.USSD, "telephony.ussd")
-        add(Capability.CALLS_CONTROL, "telephony.answer", "telephony.reject", "telephony.end", "telephony.hold", "telephony.dtmf")
-        add(Capability.CALLLOG_READ, "telephony.listCalls")
-        add(Capability.CALLLOG_WRITE, "telephony.deleteCall")
         add(
             Capability.FILES_PICK,
             "files.pickTree",
@@ -86,10 +79,8 @@ object BridgeCatalog {
         add(Capability.WIFI_CONTROL, "wifi.openPanel", "wifi.suggest")
         add(Capability.APPS_LIST, "apps.list", "apps.icon")
         add(Capability.APPS_LAUNCH, "apps.launch")
-        add(Capability.USAGE_READ, "usage.stats")
         add(Capability.DEVICE_ID, "device.id")
         add(Capability.KEYSTORE, "keystore.generate", "keystore.sign", "keystore.encrypt", "keystore.decrypt", "keystore.list", "keystore.delete")
-        add(Capability.MEDIA_READ, "media.query", "media.thumbnail", "media.read")
         add(Capability.TTS, "speech.speak", "speech.stop", "speech.voices")
         add(Capability.SPEECH_RECOGNIZE, "speech.recognize", "speech.cancel")
         add(Capability.CLIPBOARD_READ, "clipboard.readText")
@@ -99,28 +90,12 @@ object BridgeCatalog {
         add(Capability.FOREGROUND, "fgs.start", "fgs.update", "fgs.stop")
         add(Capability.MEDIA_SESSION, "media.setMetadata", "media.setState", "media.setActions", "media.release")
         add(Capability.PUSH, "push.register", "push.unregister", "push.status")
-        add(
-            Capability.LOCATION_BACKGROUND,
-            "location.watchBackground", "location.watchStop",
-            "location.geofenceAdd", "location.geofenceRemove", "location.geofenceList",
-        )
+        add(Capability.LOCATION, "location.watchBackground", "location.watchStop")
         add(
             Capability.ACCOUNTS_OWN,
             "accounts.add", "accounts.list", "accounts.remove", "accounts.requestSync", "accounts.setPeriodicSync",
         )
         add(Capability.ACCOUNTS_READ, "accounts.listAll")
-        add(
-            Capability.NOTIFICATIONS_LISTEN,
-            "notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open",
-        )
-        add(Capability.ACCESSIBILITY, "a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global")
-        add(Capability.DEVICE_ADMIN, "admin.lockNow", "admin.status")
-        add(
-            Capability.IME,
-            "ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing",
-            "ime.hide", "ime.switchKeyboard", "ime.setHeight",
-        )
-        add(Capability.CALLS_SCREEN, "calls.screenRespond")
         add(Capability.CLIPBOARD_WATCH, "clipboard.watchStart", "clipboard.watchStop")
         add(Capability.TILES, "tiles.request", "tiles.update", "tiles.release")
         add(Capability.WIDGETS, "widgets.update", "widgets.remove", "widgets.list")
@@ -129,7 +104,6 @@ object BridgeCatalog {
         add(Capability.NFC_WRITE, "nfc.writeNdef", "nfc.makeReadOnly")
         add(Capability.NFC_TECH, "nfc.transceive")
         add(Capability.NFC_HCE, "nfc.hceRegister", "nfc.hceUnregister", "nfc.hceRespond")
-        add(Capability.NFC_HCE_PAYMENT, "nfc.paymentRegister", "nfc.paymentUnregister", "nfc.paymentRespond")
         add(
             Capability.USB,
             "usb.list", "usb.requestPermission", "usb.open", "usb.close",
@@ -164,6 +138,8 @@ object BridgeCatalog {
             "bluetooth.bleReliableWriteBegin", "bluetooth.bleReliableWriteExecute", "bluetooth.bleReliableWriteAbort",
         )
         for (m in bleCentral) put(m, Capability.BLUETOOTH_BLE_CENTRAL)
+        // Full build: the methods of the full-only capabilities (and location.background's geofences).
+        for ((cap, methods) in FlavorFeatures.methodCaps) add(cap, *methods.toTypedArray())
     }
 
     /**
@@ -176,8 +152,6 @@ object BridgeCatalog {
             for (e in events) getOrPut(e) { mutableSetOf() }.add(cap)
         }
         add(Capability.CONTACTS_READ, "contacts.changed")
-        add(Capability.SMS_READ, "sms.received", "sms.mmsReceived", "sms.composeRequested")
-        add(Capability.CALLS_CONTROL, "telephony.incoming", "telephony.state", "telephony.ended")
         add(Capability.ALARMS, "alarms.fired")
         add(Capability.NOTIFICATIONS_POST, "notify.action")
         add(Capability.SHARE_RECEIVE, "intents.shareReceived", "intents.viewReceived")
@@ -196,16 +170,11 @@ object BridgeCatalog {
             "bluetooth.bleServerReadRequest", "bluetooth.bleServerWriteRequest", "bluetooth.bleServerSubscription",
             "bluetooth.bleServerExecuteWrite", "bluetooth.bleServerMtu",
         )
-        add(Capability.NOTIFICATIONS_LISTEN, "notifications.posted", "notifications.removed")
-        add(Capability.ACCESSIBILITY, "a11y.event")
         add(Capability.CLIPBOARD_WATCH, "clipboard.changed")
-        add(Capability.LOCATION_BACKGROUND, "location.fix", "location.geofence")
-        add(Capability.NFC_HCE_PAYMENT, "nfc.paymentCommand", "nfc.paymentDeactivated")
+        add(Capability.LOCATION, "location.fix")
         add(Capability.ROLE_BROWSER, "intents.viewReceived")
         add(Capability.ROLE_ASSISTANT, "assist.invoked")
         add(Capability.WALLPAPER, "wallpaper.touch", "wallpaper.offsets")
-        add(Capability.IME, "ime.start", "ime.finish")
-        add(Capability.CALLS_SCREEN, "calls.screening")
         add(Capability.PIP, "pip.changed")
         add(Capability.SENSORS, "sensors.reading")
         add(Capability.TTS, "speech.done", "speech.error")
@@ -216,6 +185,7 @@ object BridgeCatalog {
         add(Capability.FOREGROUND, "fgs.stopped")
         add(Capability.MEDIA_SESSION, "media.action")
         add(Capability.PUSH, "push.message", "push.endpointChanged", "push.unregistered")
+        for ((cap, events) in FlavorFeatures.eventCaps) add(cap, *events.toTypedArray())
     }
 
     /**

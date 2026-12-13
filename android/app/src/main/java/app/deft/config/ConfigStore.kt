@@ -5,7 +5,6 @@ import android.content.res.Configuration
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -109,7 +108,7 @@ class ConfigStore(private val context: Context) {
     }
 
     private fun writeTheme(settings: ThemeSettings) {
-        // Write-then-rename so a crash never leaves a half-written theme.toml (its presence ends the migration).
+        // Write-then-rename so a crash never leaves a half-written theme.toml .
         val target = File(root, "theme.toml")
         val tmp = File(root, "theme.toml.tmp")
         tmp.writeText(
@@ -175,12 +174,11 @@ class ConfigStore(private val context: Context) {
         if (!root.exists()) {
             copyAssets("config", root)
         } else {
-            migrateLegacyTheme()
             seedMissing("config", root)
         }
     }
 
-    /** Copies asset files that a newer launcher added, without replacing files the user edited. */
+    /** Copies asset files that a newer release added, without replacing files the user edited. */
     private fun seedMissing(assetDir: String, dest: File) {
         dest.mkdirs()
         val names = context.assets.list(assetDir) ?: return
@@ -227,33 +225,7 @@ class ConfigStore(private val context: Context) {
         }.also { it.startWatching() }
     }
 
-    /**
-     * Moves the retired terminal-theme files (theme.name, colors.toml, palette.json) to theme.toml once.
-     * The old files are kept as theme.name.legacy, colors.toml.legacy and palette.legacy.json. Runs before seedMissing, which then adds defaults.
-     */
-    private fun migrateLegacyTheme() {
-        if (File(root, "theme.toml").isFile) return
-        val themeFile = File(root, "theme.name")
-        val paletteFile = File(root, "palette.json")
-        val colorsFile = File(root, "colors.toml")
-        if (!themeFile.isFile && !paletteFile.isFile && !colorsFile.isFile) return
-        val colors = if (colorsFile.isFile) Toml.parse(colorsFile.readText()) else emptyMap()
-        val result = ThemeMigration.migrate(
-            themeName = themeFile.takeIf { it.isFile }?.readText(),
-            paletteJson = paletteFile.takeIf { it.isFile }?.readText(),
-            colorsMode = colors["mode"],
-            colorsAccent = colors["accent"],
-        )
-        writeTheme(result.settings)
-        result.warnings.forEach { Log.w(TAG, it) }
-        // Keep everything the user may have customised: rename, never delete.
-        if (themeFile.isFile) themeFile.renameTo(File(root, "theme.name.legacy"))
-        if (colorsFile.isFile) colorsFile.renameTo(File(root, "colors.toml.legacy"))
-        if (paletteFile.isFile) paletteFile.renameTo(File(root, "palette.legacy.json"))
-    }
-
     companion object {
-        private const val TAG = "ConfigStore"
 
         fun defaults() = DeftConfig(
             colors = Palette.colors(Palette.resolve(ThemeSettings(), null, false)),

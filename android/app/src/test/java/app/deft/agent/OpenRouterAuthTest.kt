@@ -75,16 +75,6 @@ class OpenRouterAuthTest {
     }
 
     @Test
-    fun oldNitroModelBecomesFastAndApiBaseIsIgnored() {
-        val cfg = parseAgent(
-            mapOf("api_base" to "https://example.test/v1", "model" to "z-ai/glm-5.3-flash:nitro", "fast" to "false"),
-        )
-        assertEquals("z-ai/glm-5.3-flash", cfg.model)
-        assertTrue(cfg.fast)
-        assertFalse(cfg.toToml().contains("api_base"))
-    }
-
-    @Test
     fun defaultsAreFastAndMinimalEffort() {
         val cfg = parseAgent(emptyMap())
         assertEquals(AgentModelChoices.DEFAULT_MODEL, cfg.model)

@@ -9,8 +9,8 @@ import org.junit.Test
 
 class SpecialAskTest {
     private val app = "app-1"
-    private val cap = Capability.USAGE_READ
-    private val message = "usage.read is revoked"
+    private val cap = Capability.ROLE_BROWSER
+    private val message = "role.browser is revoked"
     private val code = BridgeErrors.NOT_GRANTED
     private val satisfied = SpecialAsk.Outcome.Satisfied
     private val ran = SpecialAsk.Outcome.SheetRan
@@ -260,8 +260,8 @@ class SpecialAskTest {
 
     @Test
     fun aSpecialOrDeniedCapabilityInTheSetAsksNothing() {
-        val special = ConsentEnv(mutableMapOf(camera to never, Capability.USAGE_READ to never))
-        assertTrue(consentAsk(special, listOf(camera, Capability.USAGE_READ)) is SpecialAsk.Outcome.Refused)
+        val special = ConsentEnv(mutableMapOf(camera to never, Capability.ROLE_BROWSER to never))
+        assertTrue(consentAsk(special, listOf(camera, Capability.ROLE_BROWSER)) is SpecialAsk.Outcome.Refused)
         assertEquals(0, special.sheets)
         val denied = ConsentEnv(mutableMapOf(camera to never, mic to never.copy(deniedByUser = true)))
         assertTrue(consentAsk(denied, listOf(camera, mic)) is SpecialAsk.Outcome.Refused)

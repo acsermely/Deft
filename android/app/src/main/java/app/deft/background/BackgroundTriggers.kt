@@ -1,10 +1,11 @@
 package app.deft.background
 
+import app.deft.flavor.FlavorFeatures
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 // DEVICE-UNCHECKED (background triggers): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an SMS auto-reply sample works with the app closed; boot, periodic and charging triggers fire.
+// has not checked it on a real device yet. Check: boot, periodic and charging triggers fire.
 // Remove this note once checked.
 /**
  * Which apps a system event wakes, and the payloads of the events that have no UI
@@ -13,8 +14,6 @@ import kotlinx.serialization.json.buildJsonObject
  */
 object BackgroundTriggers {
     const val ALARMS = "alarms"
-    const val SMS = "sms"
-    const val CALLS = "calls"
     const val NOTIFY_ACTION = "notify.action"
     const val BOOT = "boot"
     const val NETWORK = "network"
@@ -23,11 +22,15 @@ object BackgroundTriggers {
     /** A UnifiedPush message for a closed app; payload `{base64}`. */
     const val PUSH = "push"
 
-    /** One of the app's geofences was entered or left; payload `{id, entering}`. */
-    const val GEOFENCE = "geofence"
-
     /** Android runs a sync for one of the app's accounts; payload `{account}`. */
     const val SYNC = "sync"
+
+    // Full build only (app.deft.catalog.FullOnlyCapabilities.triggers): the play build never parses these.
+    const val SMS = "sms"
+    const val CALLS = "calls"
+
+    /** One of the app's geofences was entered or left; payload `{id, entering}`. */
+    const val GEOFENCE = "geofence"
 
     /**
      * Another app posted a (not ongoing) notification while the `notifications.listen`
@@ -44,10 +47,10 @@ object BackgroundTriggers {
     /**
      * How long an urgent trigger may wait to start, or null for an ordinary one. An
      * urgent trigger goes ahead of the waiting ones, joins a run already going (see
-     * `BackgroundRunner`) and is dropped, not run, once its time is up.
+     * `BackgroundRunner`) and is dropped, not run, once its time is up. Only the full build's
+     * `screening` is urgent.
      */
-    fun urgentMs(name: String): Long? =
-        if (name == SCREENING) app.deft.telephony.ScreeningSpec.DEADLINE_MS else null
+    fun urgentMs(name: String): Long? = FlavorFeatures.urgentMs(name)
 
     /** Shortest `periodic:N` interval; WorkManager does not run periodic work more often. */
     const val MIN_PERIODIC_MINUTES = 15

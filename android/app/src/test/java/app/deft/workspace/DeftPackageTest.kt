@@ -1,5 +1,6 @@
 package app.deft.workspace
 
+import app.deft.util.toHex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -434,5 +435,5 @@ class DeftPackageTest {
     }
 
     private fun sha(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
 }

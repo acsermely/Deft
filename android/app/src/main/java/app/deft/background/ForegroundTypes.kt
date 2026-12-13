@@ -33,6 +33,12 @@ enum class FgsType(
         setOf(Capability.MICROPHONE),
         listOf(Manifest.permission.RECORD_AUDIO),
     ),
+    // Option for later: accept Capability.NET_LOCAL here too. Today a LAN app (UDP multicast discovery, TCP
+    // transfer, like LocalSend) can only stay alive off-screen with dataSync, which Android 15+ caps at about
+    // 6 hours a day and won't start from the background. Android lets connectedDevice start with
+    // CHANGE_WIFI_MULTICAST_STATE or CHANGE_NETWORK_STATE (normal permissions the launcher already holds), and
+    // Play's connectedDevice policy covers network connections to external devices. Left out so far to keep
+    // the Play foreground-service declaration to Bluetooth, USB and NFC.
     CONNECTED_DEVICE(
         "connectedDevice",
         ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,

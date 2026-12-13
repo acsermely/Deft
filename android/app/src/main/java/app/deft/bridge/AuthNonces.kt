@@ -1,5 +1,6 @@
 package app.deft.bridge
 
+import app.deft.util.toHex
 import java.net.URI
 import java.security.SecureRandom
 
@@ -24,8 +25,7 @@ class AuthNonces(
     @Synchronized
     fun issue(webAppId: String): String {
         prune()
-        val bytes = ByteArray(BYTES).also { random.nextBytes(it) }
-        val nonce = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        val nonce = randomHex(random)
         entries[nonce] = Entry(webAppId, clock() + TTL_MS)
         val mine = entries.filterValues { it.webAppId == webAppId }.keys.toList()
         if (mine.size > MAX_PER_APP) mine.take(mine.size - MAX_PER_APP).forEach { entries.remove(it) }
@@ -84,6 +84,12 @@ class AuthNonces(
         const val BYTES = 16
         const val TTL_MS = 10 * 60 * 1000L
         const val MAX_PER_APP = 8
+
+        /** [byteCount] random bytes from [random] as lowercase hex; the generator for nonces and picked-media tokens. */
+        fun randomHex(random: SecureRandom, byteCount: Int = BYTES): String {
+            val bytes = ByteArray(byteCount).also { random.nextBytes(it) }
+            return bytes.toHex()
+        }
 
         val shared = AuthNonces()
     }

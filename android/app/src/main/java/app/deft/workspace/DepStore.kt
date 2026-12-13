@@ -3,6 +3,7 @@ package app.deft.workspace
 import android.content.Context
 import app.deft.registry.DeftDependency
 import app.deft.registry.DeftManifestParser
+import app.deft.util.toHex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -47,7 +48,7 @@ object DepStore {
             else -> 64
         }
         require(raw.size == expected) { "${m.groupValues[1]} digest must be $expected bytes" }
-        return m.groupValues[1] + "-" + raw.joinToString("") { "%02x".format(it) }
+        return m.groupValues[1] + "-" + raw.toHex()
     }
 
     fun fileIn(storeRoot: File, integrity: String): File = File(storeRoot, storeName(integrity))
@@ -127,8 +128,8 @@ object DepStore {
                 if (child.isDirectory) manifests += File(child, "manifest.json")
             }
         }
-        appsUnder(StorageMigration.localRoot(context))
-        appsUnder(StorageMigration.bundledRoot(context))
+        appsUnder(WorkspaceDirs.localRoot(context))
+        appsUnder(WorkspaceDirs.bundledRoot(context))
         appsUnder(File(context.filesDir, "deft/overlay"))
         appsUnder(File(context.filesDir, "deft/rollback"))
         return manifests.flatMap { dependenciesIn(it) }.mapNotNull { it.integrity }.toSet()

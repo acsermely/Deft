@@ -1,6 +1,7 @@
 package app.deft.workspace
 
 import android.content.Context
+import app.deft.registry.InstallGate
 import app.deft.catalog.Capability
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +15,7 @@ class MyAppsStore(private val context: Context) {
     private val _previewRevision = MutableStateFlow(0)
     val previewRevision: StateFlow<Int> = _previewRevision.asStateFlow()
 
-    fun root(): File = StorageMigration.localRoot(context)
+    fun root(): File = WorkspaceDirs.localRoot(context)
 
     fun projectDir(slug: String): File = File(root(), requireSlug(slug)).canonicalFile
 
@@ -254,6 +255,8 @@ class MyAppsStore(private val context: Context) {
 
     fun write(relative: String, content: String, slug: String) {
         val rel = DeftPaths.parse(relative)
+        // Play build: the agent (or anything else) may not give an app a capability only Deft Full has.
+        if (rel.normalized == "manifest.json") InstallGate.require(content, slug)
         val overlay = overlayDirIfPackaged(slug)
         if (overlay != null) {
             val bytes = content.toByteArray(Charsets.UTF_8)
@@ -287,44 +290,6 @@ class MyAppsStore(private val context: Context) {
             app.deft.background.PeriodicTriggers.syncSlugSoon(context, slug)
             // `handles` may have changed.
             app.deft.ui.handlers.HandlerAliases.syncSoon(context)
-        }
-    }
-
-    /**
-     * Copies the app, with any edits made on top of an installed one, to `Documents/deft-export/<slug>`
-     * (or `<slug>-2`, `-3`… when that folder exists), for copying to a computer. It is not under
-     * `Documents/myapps`, so the agent panel's folder picker never offers it as an app to import.
-     * Needs All files access. Returns the folder.
-     */
-    // DEVICE-UNCHECKED (export): Export folder writes Documents/deft-export/<slug> with All files access on, and the agent panel picker does not list it
-    fun exportFolder(slug: String): File {
-        val clean = requireSlug(slug)
-        if (!hasProject(clean)) throw IllegalArgumentException("unknown app $clean")
-        if (!StorageMigration.canReadShared()) throw IllegalStateException("Turn on All files access for Deft")
-        val root = StorageMigration.exportRoot()
-        root.mkdirs()
-        // Copy into a hidden temp folder and rename at the end, so a failed copy never leaves a
-        // half-written `<slug>` folder that the next export would then skip over as "taken".
-        val tmp = File(root, ".$clean-tmp-${System.nanoTime()}")
-        try {
-            for ((rel, src) in tree(clean).files()) {
-                // Overlay bookkeeping is not part of the app.
-                if (runCatching { DeftPaths.parse(rel) }.isFailure) continue
-                val out = File(tmp, rel)
-                out.parentFile?.mkdirs()
-                src.copyTo(out)
-            }
-            if (!File(tmp, "manifest.json").isFile) throw IllegalStateException("could not write the export of $clean")
-            var dest = File(root, clean)
-            var n = 2
-            while (dest.exists()) {
-                dest = File(root, "$clean-$n")
-                n++
-            }
-            if (!tmp.renameTo(dest)) throw IllegalStateException("could not write ${dest.path}")
-            return dest
-        } finally {
-            tmp.deleteRecursively()
         }
     }
 
@@ -383,6 +348,8 @@ class MyAppsStore(private val context: Context) {
      * It runs before the app's files download, so a refused update costs no download.
      */
     fun prepareInstall(verified: DeftPackage.Verified, site: String): PreparedInstall {
+        // Play build: never install an app that declares a capability only Deft Full has.
+        app.deft.registry.InstallGate.require(String(verified.manifest, Charsets.UTF_8), verified.parsed.name)
         val slug = slugFor(verified.id)
         // The manifest parser already limits ids to folder-safe names; this guards against ever installing under another name.
         if (slug != verified.id) throw IllegalArgumentException("app id ${verified.id} can't be used as a folder name")
@@ -532,7 +499,15 @@ class MyAppsStore(private val context: Context) {
         val manifest = org.json.JSONObject(manifestFile.readText())
         manifest.put("id", destSlug)
         manifest.put("forked_from", org.json.JSONObject().put("id", clean))
-        manifestFile.writeText(manifest.toString(2))
+        val text = manifest.toString(2)
+        // Same gate as write and edit: a fork of a full-only app is refused on the play build, and leaves nothing behind.
+        try {
+            InstallGate.require(text, destSlug)
+        } catch (e: Exception) {
+            dest.deleteRecursively()
+            throw e
+        }
+        manifestFile.writeText(text)
         bumpPreview()
         return destSlug
     }
@@ -547,6 +522,8 @@ class MyAppsStore(private val context: Context) {
         val clean = requireSlug(slug)
         val backup = File(context.filesDir, "deft/rollback/$clean")
         if (!backup.isDirectory) throw IllegalArgumentException("nothing to roll back")
+        // Same gate as write and edit, before anything is replaced.
+        File(backup, "manifest.json").takeIf { it.isFile }?.let { InstallGate.require(it.readText(), clean) }
         val dir = projectDir(clean)
         dir.deleteRecursively()
         backup.copyRecursively(dir, overwrite = true)
@@ -605,7 +582,9 @@ class MyAppsStore(private val context: Context) {
             )
         }
         val next = text.replaceFirst(old, new)
-        DeftPaths.requireContentSize(DeftPaths.parse(relative), next.toByteArray(Charsets.UTF_8).size.toLong())
+        val rel = DeftPaths.parse(relative)
+        DeftPaths.requireContentSize(rel, next.toByteArray(Charsets.UTF_8).size.toLong())
+        if (rel.normalized == "manifest.json") InstallGate.require(next, slug)
         file.writeText(next)
         bumpPreview()
     }
@@ -712,7 +691,7 @@ class MyAppsStore(private val context: Context) {
 
         fun webAppId(slug: String): String = ID_PREFIX + requireSlug(slug)
 
-        /** Legacy slug origin; only for rows created before and the throwaway verifier. */
+        /** Origin of a slug-named app (its id is the slug). */
         fun origin(slug: String): String = "https://${requireSlug(slug)}$HOST_SUFFIX"
 
         fun originFor(originId: String): String = "https://$originId$HOST_SUFFIX"

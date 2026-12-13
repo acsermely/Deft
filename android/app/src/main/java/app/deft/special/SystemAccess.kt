@@ -1,9 +1,9 @@
 package app.deft.special
 
+import app.deft.flavor.FlavorFeatures
 import android.Manifest
 import android.app.AppOpsManager
 import android.app.NotificationManager
-import android.app.admin.DevicePolicyManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -17,6 +17,10 @@ import app.deft.catalog.Capability
  * Android's own special-access switches that the launcher must hold before a
  * special capability can work. The FL grant is per app; this switch is launcher-wide, so the
  * grant sheet opens the system screen once and reads the state back.
+ *
+ * Accessibility, notification access, usage access, all-the-time location, device admin, keyboard, call
+ * screening and default payment app serve the full build's capabilities only
+ * ([app.deft.catalog.FullOnlyCapabilities]); the play build never asks for them.
  */
 enum class SystemAccess(
     val label: String,
@@ -102,18 +106,13 @@ enum class SystemAccess(
      * does not offer the role.
      */
     fun requestIntent(context: Context): Intent? = when (this) {
-        DEVICE_ADMIN -> Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, app.deft.admin.DeftDeviceAdminReceiver.component(context))
-            .putExtra(
-                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "Deft only uses this to lock the screen for the one app you chose. It cannot erase the phone or change your screen lock.",
-            )
+        // Full build only: the device admin activation and the default payment app question.
+        DEVICE_ADMIN, PAYMENT_DEFAULT -> FlavorFeatures.systemAccessRequestIntent(context, this)
         WALLPAPER -> Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
             .putExtra(
                 android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
                 app.deft.wallpaper.DeftWallpaperService.component(context),
             )
-        PAYMENT_DEFAULT -> app.deft.nfc.DeftPaymentApduService.requestDefaultIntent(context)
         else -> roleRequestIntent(context)
     }
 
@@ -131,17 +130,10 @@ enum class SystemAccess(
             return context.getSystemService(RoleManager::class.java)?.isRoleHeld(name) == true
         }
         return when (this) {
-            // The launcher's own service component, not just any service of this package.
-            ACCESSIBILITY -> app.deft.bridge.A11ySpec.enabledIn(
-                Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
-                pkg,
-                app.deft.a11y.DeftAccessibilityService::class.java.name,
-            )
-            // The launcher's own listener component, not just any listener of this package.
-            NOTIFICATION_LISTENER -> context.getSystemService(NotificationManager::class.java)
-                ?.isNotificationListenerAccessGranted(
-                    app.deft.notifications.DeftNotificationListener.component(context),
-                ) == true
+            // Full build only: the launcher's own accessibility service, notification listener, device admin,
+            // keyboard and payment service. The play build has none of these components, so never granted.
+            ACCESSIBILITY, NOTIFICATION_LISTENER, DEVICE_ADMIN, IME, PAYMENT_DEFAULT ->
+                FlavorFeatures.systemAccessGranted(context, this)
             USAGE_ACCESS -> {
                 val ops = context.getSystemService(AppOpsManager::class.java) ?: return false
                 ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), pkg) ==
@@ -154,10 +146,7 @@ enum class SystemAccess(
                 Manifest.permission.ACCESS_BACKGROUND_LOCATION,
             ) == PackageManager.PERMISSION_GRANTED
             ROLE_BROWSER, ROLE_ASSISTANT, CALL_SCREENING -> false // handled above
-            DEVICE_ADMIN -> app.deft.admin.DeftDeviceAdminReceiver.isActive(context)
             WALLPAPER -> app.deft.wallpaper.DeftWallpaperService.isCurrent(context)
-            IME -> app.deft.ime.DeftInputMethodService.isCurrent(context)
-            PAYMENT_DEFAULT -> app.deft.nfc.DeftPaymentApduService.isDefault(context)
         }
     }
 

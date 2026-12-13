@@ -1,8 +1,8 @@
 package app.deft.ui.agent
 
+import app.deft.flavor.FlavorFeatures
 import android.Manifest
 import android.os.Build
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
@@ -138,7 +138,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.deft.DeftApp
-import app.deft.a11y.A11yGuard
 import app.deft.agent.AgentDictation
 import app.deft.agent.AgentAttachment
 import app.deft.agent.AgentAttachments
@@ -159,7 +158,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import app.deft.workspace.StorageMigration
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -191,6 +189,8 @@ fun HomeAgentOverlay(
     var attachments by remember { mutableStateOf(mapOf<String, List<AgentAttachment>>()) }
     val imageScope = rememberCoroutineScope()
     val tabs by AgentSession.tabs.collectAsState()
+    val needsFull by AgentSession.needsFull.collectAsState()
+    needsFull?.let { text -> app.deft.ui.install.NeedsFullDialog(text) { AgentSession.needsFull.value = null } }
     val selectedId by AgentSession.selectedId.collectAsState()
     val selected = tabs.find { it.id == selectedId } ?: tabs.firstOrNull()
     val drafts by AgentSession.drafts.collectAsState()
@@ -206,11 +206,11 @@ fun HomeAgentOverlay(
     DisposableEffect(dictation) {
         onDispose { dictation.destroy() }
     }
-    // While the panel shows, the home screen is a guarded screen for accessibility:
+    // Full build: while the panel shows, the home screen is a guarded screen for accessibility:
     // a holder must not read the conversation or press Send / Apply.
     DisposableEffect(Unit) {
-        A11yGuard.agentPanelShown(true)
-        onDispose { A11yGuard.agentPanelShown(false) }
+        FlavorFeatures.agentPanelShown(true)
+        onDispose { FlavorFeatures.agentPanelShown(false) }
     }
     val draftSnapshot = rememberUpdatedState(agentDraft)
     val dictationSnapshot = rememberUpdatedState(dictation)
@@ -274,8 +274,10 @@ fun HomeAgentOverlay(
     LaunchedEffect(tabs, agentBusy) {
         projects = withContext(Dispatchers.IO) { myApps.listProjects() }
     }
-    // Folders in Documents/myapps without a workspace yet: listed with the rest, copied in when picked.
-    var shared by remember { mutableStateOf(emptyList<StorageMigration.SharedApp>()) }
+    // Full build: folders in Documents/myapps without a workspace yet, listed with the rest and copied in when
+    // picked. The play build has no All files access, so [sharedFolders] is null and the list stays empty.
+    val sharedFolders = FlavorFeatures.sharedFolders
+    var shared by remember { mutableStateOf(emptyList<app.deft.flavor.SharedFolders.SharedApp>()) }
     // Bumped on resume: the user may have turned on All files access or added folders to Documents/myapps meanwhile.
     var sharedTick by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -285,14 +287,16 @@ fun HomeAgentOverlay(
         onDispose { lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(projects, sharedTick) {
-        shared = withContext(Dispatchers.IO) { runCatching { StorageMigration.listShared(context) }.getOrDefault(emptyList()) }
+        if (sharedFolders == null) return@LaunchedEffect
+        shared = withContext(Dispatchers.IO) { runCatching { sharedFolders.list(context) }.getOrDefault(emptyList()) }
     }
     fun openShared(slug: String) {
+        val folders = sharedFolders ?: return
         val tabId = selectedId
         imageScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    StorageMigration.importShared(context, slug).also {
+                    folders.import(context, slug).also {
                         runCatching { DeftApp.instance.repository.ensureWorkspaceApp(it) }
                     }
                 }
@@ -307,7 +311,7 @@ fun HomeAgentOverlay(
         val slug = pendingShared
         pendingShared = null
         sharedTick++
-        if (slug != null && StorageMigration.canReadShared()) openShared(slug)
+        if (slug != null && sharedFolders?.canRead() == true) openShared(slug)
     }
     val selectedEmpty = selected?.empty == true
     val recents = remember(projects, tabs) {
@@ -420,17 +424,15 @@ fun HomeAgentOverlay(
             }.exceptionOrNull()?.message
         },
         shared = shared,
+        sharedRoot = sharedFolders?.root(),
         onPickShared = { slug ->
-            if (StorageMigration.canReadShared()) openShared(slug)
+            val folders = sharedFolders
+            if (folders == null) Unit
+            else if (folders.canRead()) openShared(slug)
             else {
                 // Android hides the files of folders this install did not create; only All files access shows them.
                 pendingShared = slug
-                allFilesAccess.launch(
-                    Intent(
-                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:${context.packageName}"),
-                    ),
-                )
+                allFilesAccess.launch(folders.allFilesAccessIntent(context))
             }
         },
         session = selected,
@@ -492,7 +494,8 @@ fun AgentPanel(
     allProjects: List<ProjectInfo> = emptyList(),
     onPickWorkspace: (String) -> Unit = {},
     onCreateWorkspace: (String) -> String? = { null },
-    shared: List<StorageMigration.SharedApp> = emptyList(),
+    shared: List<app.deft.flavor.SharedFolders.SharedApp> = emptyList(),
+    sharedRoot: java.io.File? = null,
     onPickShared: (String) -> Unit = {},
     session: AgentTabView? = null,
     onPickSession: (String) -> Unit = {},
@@ -724,6 +727,7 @@ fun AgentPanel(
                     onPick = onPickWorkspace,
                     onCreate = onCreateWorkspace,
                     shared = shared,
+                    sharedRoot = sharedRoot,
                     onPickShared = onPickShared,
                     modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
                 )
@@ -1324,18 +1328,19 @@ private fun WorkspaceWelcome(
     all: List<ProjectInfo>,
     onPick: (String) -> Unit,
     onCreate: (String) -> String?,
-    shared: List<StorageMigration.SharedApp>,
+    shared: List<app.deft.flavor.SharedFolders.SharedApp>,
+    sharedRoot: java.io.File?,
     onPickShared: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Open by default when there is no Recent list or when phone-storage folders wait to be picked up.
+    // Open by default when there is no Recent list or when phone-storage folders (full build) wait to be picked up.
     // The user's own open/closed choice wins; `shared` loads late and must not reopen a list they collapsed.
     var userShowAll by remember { mutableStateOf<Boolean?>(null) }
     val showAll = userShowAll ?: (recents.isEmpty() || shared.isNotEmpty())
     val rest = all.filter { project -> recents.none { it.slug == project.slug } }
     // Phone-storage folders sit in the same list; their path says where they come from.
     val restRows = (rest.map { ProjectInfo(it.slug, it.name, it.dir) to false } +
-        shared.map { ProjectInfo(it.slug, it.name, StorageMigration.sharedRoot()) to true })
+        (if (sharedRoot == null) emptyList() else shared.map { ProjectInfo(it.slug, it.name, sharedRoot) to true }))
         .sortedBy { it.first.name.lowercase() }
     var naming by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }

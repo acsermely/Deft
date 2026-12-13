@@ -35,10 +35,11 @@ Optional extras, each needing its own capability where it gives the app more pow
 
 | Field | What it adds |
 | --- | --- |
-| `background` | A script that runs when something happens while the app is closed, such as an incoming text. |
+| `background` | A script that runs when something happens while the app is closed, such as a due alarm. |
 | `shortcuts` | Up to 8 entries in the icon's long-press menu. |
 | `handles` | File types and link types the app can open from other apps (`samples/gallery`). |
-| `widget`, `wallpaper`, `keyboard` | A home-screen widget, a live wallpaper or a keyboard, each its own HTML page. |
+| `widget`, `wallpaper` | A home-screen widget or a live wallpaper, each its own HTML page. |
+| `keyboard` | A keyboard page (Deft Full only, with the `ime` capability). |
 | `dependencies` | Libraries from a CDN, each pinned to a hash so a changed file is refused (`samples/three-tps`). |
 | `embeds` | Third-party sites the app may frame, such as a payment form. |
 | `passkeys` | Websites the app may use passkeys for. |
@@ -48,9 +49,11 @@ Optional extras, each needing its own capability where it gives the app more pow
 
 ## Capabilities
 
-A capability is one kind of access, such as reading contacts or sending texts. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/main/assets/agent/skills/js-bridge.md). It is generated from the launcher's own catalog, so it matches the build. The catalog lists every argument each method takes and every field each event carries: the launcher refuses any other argument, an event has no other field, and the linter flags both in your code.
+A capability is one kind of access, such as reading contacts or opening files. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/play/assets/agent/skills/js-bridge.md) for Deft (the Google Play build) and [the full build's](../android/app/src/full/assets/agent/skills/js-bridge.md) for Deft Full. Both are generated from one catalog, `android/app/bridge/bridge-catalog.json`, so they match each build. The catalog lists every argument each method takes and every field each event carries: the launcher refuses any other argument, an event has no other field, and the linter flags both in your code.
 
-Roughly, there are capabilities for people (contacts, texts, calls, call history), files and media, calendar, alarms and notifications, opening other apps, device features (sensors, torch, haptics, clipboard, keys stored in the phone's secure hardware, speech), radios (NFC, Bluetooth, USB, local network, Wi-Fi), the system (installed apps, accounts, sign-in, passkeys, push), and running in the background.
+Roughly, there are capabilities for people (contacts), files and media, calendar, alarms and notifications, opening other apps, device features (sensors, torch, haptics, clipboard, keys stored in the phone's secure hardware, speech), radios (NFC, Bluetooth, USB, local network, Wi-Fi), the system (installed apps, accounts, sign-in, passkeys, push), and running in the background.
+
+Deft Full adds texts, calls and call history, notification access, accessibility, a keyboard, usage stats, device admin (screen lock only), tap to pay, reading the photo library, and geofences. The Google Play build refuses to install an app that declares any of these and tells the user it needs Deft Full, so declare them only in an app meant for Deft Full.
 
 Location, camera and microphone are capabilities too, but your code uses the normal web APIs for them: `navigator.geolocation` and `navigator.mediaDevices.getUserMedia`.
 
@@ -61,7 +64,7 @@ import { ready, call, on } from '/_deft/v1/bridge.js';
 
 await ready();
 const people = await call('contacts.list', { limit: 50 });
-const stop = on('sms.received', (message) => { /* ... */ });
+const stop = on('alarms.fired', (alarm) => { /* ... */ });
 ```
 
 Every call returns a promise. When it fails, check `error.code`, not the message:
@@ -77,7 +80,7 @@ Every call returns a promise. When it fails, check `error.code`, not the message
 | `needs_foreground` | Only works while the app is on screen. |
 | `bridge_not_ready` | The page isn't running inside Deft, for example in a desktop browser. |
 
-Sending a text or placing a call right after the user taps something goes straight through. Otherwise the launcher asks the user to confirm.
+Some calls, such as reading the clipboard or starting speech recognition, work only right after the user taps something in the app.
 
 ## The runtime
 
@@ -107,7 +110,7 @@ How to build screens with it (templates, components, colour, motion) is in [skil
 The linter runs the same checks as the phone does when it installs an app:
 
 ```bash
-bun tools/deft-lint/cli.js samples/clock
+bun tools/deft-lint/cli.js samples/clock    # --flavor full to lint against Deft Full's catalog
 ```
 
 It prints `file:line:column severity rule message` and exits with an error if anything must be fixed. Every rule is explained in [lint.md](../skill/deft-design/references/lint.md).
@@ -115,7 +118,7 @@ It prints `file:line:column severity rule message` and exits with an error if an
 ## Getting it onto the phone
 
 - **Ask the agent.** It writes the app on the phone and checks it as it goes.
-- **Edit on your computer.** `bun scripts/deft-link.ts pull <id> <folder>` copies an app from the phone (debug build only), and `push <id> <folder>` copies it back. On the phone, the dashboard's **Export folder** copies an app to `Documents/deft-export/<slug>` (this needs Android's All files access, which the button turns on for you) so you can copy it to a computer. To bring a folder back onto the phone, put it in `Documents/myapps` and pick it from the agent panel's **+**.
+- **Edit on your computer.** `bun scripts/deft-link.ts pull <id> <folder>` copies an app from the phone (play debug build only), and `push <id> <folder>` copies it back. In Deft Full, the dashboard's **Export folder** copies an app to `Documents/deft-export/<slug>` (this needs Android's All files access, which the button turns on for you) so you can copy it to a computer. To bring a folder back onto the phone, put it in `Documents/myapps` and pick it from the agent panel's **+**.
 - **Share it as a site.** `bun scripts/deft.ts site <folder> <out>` builds a folder you can host on any static host. Add `--key <keyfile>` to sign it. Make a key once with `bun scripts/deft.ts keygen <keyfile>`, and keep it: signed updates must come from the same key. `bun scripts/deft.ts verify <folder or https URL>` checks a site.
 - **Add it to the launcher itself.** Folders in `samples/` are built into the APK as read-only sample apps.
 

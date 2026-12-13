@@ -86,7 +86,9 @@ export function fontFaceCss(faces) {
     `  src: url("/_deft/v1/fonts/${f.file}") format("woff2");`,
     `  font-weight: ${f.weight};`,
     "  font-style: normal;",
-    "  font-display: swap;",
+    // The dot-matrix face (the only one with a unicode-range) blocks briefly instead of swapping: a swap shows the
+    // numerals in sans-serif first, which reads as a glitch on a home tile that loads in its own frame.
+    `  font-display: ${f.unicodeRange ? "block" : "swap"};`,
     ...(f.unicodeRange ? [`  unicode-range: ${f.unicodeRange};`] : []),
     "}",
   ]);

@@ -4,6 +4,7 @@ import android.content.Context
 import app.deft.BuildConfig
 import app.deft.DeftApp
 import app.deft.data.AppRepository
+import app.deft.util.toHex
 import java.io.File
 import java.security.MessageDigest
 
@@ -15,7 +16,7 @@ object BundledApps {
 
     fun originId(id: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest("bundled/$id".toByteArray(Charsets.UTF_8))
-        return digest.take(8).joinToString("") { "%02x".format(it) }
+        return digest.take(8).toByteArray().toHex()
     }
     const val ASSET_DIR = "deft-apps"
 
@@ -26,10 +27,10 @@ object BundledApps {
     fun idFromWebAppId(webAppId: String): String? =
         webAppId.takeIf { it.startsWith(ID_PREFIX) }?.removePrefix(ID_PREFIX)
 
-    fun dir(context: Context, id: String): File = File(StorageMigration.bundledRoot(context), id)
+    fun dir(context: Context, id: String): File = File(WorkspaceDirs.bundledRoot(context), id)
 
     fun listIds(context: Context): List<String> {
-        val root = StorageMigration.bundledRoot(context)
+        val root = WorkspaceDirs.bundledRoot(context)
         if (!root.isDirectory) return emptyList()
         return root.listFiles()
             ?.filter { it.isDirectory && File(it, "manifest.json").isFile }
@@ -39,7 +40,7 @@ object BundledApps {
     }
 
     fun sync(context: Context, repository: AppRepository) {
-        val destRoot = StorageMigration.bundledRoot(context)
+        val destRoot = WorkspaceDirs.bundledRoot(context)
         destRoot.mkdirs()
         val stamp = File(destRoot, ".apk-version")
         // versionCode alone does not change between dev builds or every release, so the

@@ -10,7 +10,7 @@ import org.junit.Test
 
 class DeftJsBridgeAskableTest {
     private val app = "app-1"
-    private val special = Capability.LOCATION_BACKGROUND
+    private val special = Capability.APPS_LIST
     private val methods = BridgeCatalog.methodsFor(special).toSet()
 
     private fun gates(byUser: Boolean) = GrantedPrefixes.gatesOf(

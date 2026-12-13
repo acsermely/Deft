@@ -27,9 +27,7 @@ import app.deft.ui.theme.AppDeftTheme
  * another app is the home app ([OpenTracker]). It closes as soon as Deft is the home app; Not now
  * closes it for this open only.
  *
- * There is no SMS or Phone step: taking the default SMS role costs the user RCS in their messages
- * app, so it is asked only when an app that needs it is opened (ConsentActivity). Other access is
- * asked the same way, the first time an app needs it, so this screen does not explain it up front.
+ * Other access is asked the first time an app needs it, so this screen does not explain it up front.
  */
 class SetupActivity : ComponentActivity() {
     private val roleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {

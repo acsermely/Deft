@@ -24,8 +24,7 @@ class ShareInbox(
     /**
      * The directory of one app, named by the SHA-256 hex of its full id. App ids carry a prefix and
      * a colon ("bundled:...", "myapp:..."), which a file name cannot hold, and hashing keeps every id
-     * apart. Every lookup goes through here, so reads and writes always agree. Directories written
-     * under the old raw-id names expire under the normal TTL sweep.
+     * apart. Every lookup goes through here, so reads and writes always agree.
      */
     private fun appDir(webAppId: String): File {
         require(webAppId.isNotEmpty()) { "empty app id" }

@@ -8,7 +8,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Real taps on an app's WebView, seen natively by the host (page code cannot fake them).
- * A confirm-each action (SMS send, call) right after a tap needs no dialog; each tap covers
+ * A confirm-each action (a confirm-each send) right after a tap needs no dialog; each tap covers
  * one action, so a tap on "Practice" cannot be spent on a burst of messages.
  *
  * Only a genuine tap counts: one finger, released within [ViewConfiguration.getLongPressTimeout]

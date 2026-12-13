@@ -1,11 +1,11 @@
 package app.deft.alarms
 
+import app.deft.flavor.FlavorFeatures
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import app.deft.DeftApp
-import app.deft.bridge.BridgeService
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,19 +25,19 @@ class BootReceiver : BroadcastReceiver() {
                 // Alarms do not survive a reboot; re-arm the daily special-access review.
                 // The process start that delivered this broadcast has already run today's check.
                 step("special review") { app.deft.special.SpecialReviewRunner.ensureScheduled(appContext) }
-                // One failing alarm (or a refused service start) does not cost the others or the steps below.
+                // One failing alarm does not cost the others or the steps below.
                 val rows = step("alarms") { repo.pendingAlarms() }.orEmpty()
                 for (row in rows) {
-                    step("alarm") {
+                    stepSuspend("alarm") {
                         if (row.triggerAt > now) {
                             AlarmScheduler.schedule(appContext, row)
                         } else {
-                            BridgeService.alarmFired(appContext, row.webAppId, row.id)
+                            AlarmDelivery.deliver(appContext, row.webAppId, row.id)
                         }
                     }
                 }
-                // Android forgets proximity alerts on reboot; register the geofences again.
-                step("geofences") { app.deft.location.BackgroundLocation.restoreGeofences(appContext, repo) }
+                // Full build: Android forgets proximity alerts on reboot; register the geofences again.
+                stepSuspend("flavor") { FlavorFeatures.onBoot(appContext, repo) }
                 // `boot` trigger. BOOT_COMPLETED is exempt from Android 12+ background
                 // start limits, so the service may be started from here.
                 step("boot trigger") {
@@ -50,6 +50,16 @@ class BootReceiver : BroadcastReceiver() {
             } finally {
                 pending.finish()
             }
+        }
+    }
+
+    private suspend fun stepSuspend(name: String, block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "boot step $name failed", e)
         }
     }
 

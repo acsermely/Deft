@@ -85,7 +85,7 @@ class BackgroundRunner(
     @Volatile private var closed = false
 
     /**
-     * Entry point for triggers (alarms, SMS, calls, notification actions, boot,
+     * Entry point for triggers (alarms, notification actions, boot,
      * network, charging, periodic and push are wired here). [name] is a trigger name as in the manifest
      * (`periodic` for any `periodic:N`); [payloadJson] reaches the module as `payload`.
      */

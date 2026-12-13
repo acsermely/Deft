@@ -19,7 +19,7 @@ class ConsentBindingTest {
 
     @Test
     fun anEditWhileTheScreenWasOpenAsksAgain() {
-        val edited = """{"deft":1,"id":"notes","capabilities":[{"id":"haptics","reason":"Buzz"},{"id":"sms.send","reason":"x"}]}""".toByteArray()
+        val edited = """{"deft":1,"id":"notes","capabilities":[{"id":"haptics","reason":"Buzz"},{"id":"contacts.write","reason":"x"}]}""".toByteArray()
         assertNotEquals(ConsentBinding.hash(shown), ConsentBinding.hash(edited))
         assertFalse(ConsentBinding.stillShown(ConsentBinding.hash(shown), ConsentBinding.hash(edited)))
         // Even whitespace counts: the screen showed exactly those bytes.

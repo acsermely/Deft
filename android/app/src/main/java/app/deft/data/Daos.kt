@@ -56,14 +56,6 @@ interface GrantDao {
     @Query("DELETE FROM grants WHERE webAppId = :webAppId AND capability = :capability")
     suspend fun delete(webAppId: String, capability: String)
 
-    /** Rows from the removed first-use prompt: ASK was a consent tick, so it is a grant. */
-    @Query("UPDATE grants SET level = 'WHILE_USING' WHERE level = 'ASK'")
-    suspend fun askToGranted()
-
-    /** "Only this time" no longer exists; the consent screen asks again for these. */
-    @Query("DELETE FROM grants WHERE level = 'ONCE'")
-    suspend fun deleteOnce()
-
     @Query("DELETE FROM grants WHERE webAppId = :webAppId")
     suspend fun deleteForApp(webAppId: String)
 

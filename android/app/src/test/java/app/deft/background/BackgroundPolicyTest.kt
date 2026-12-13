@@ -23,9 +23,6 @@ class BackgroundPolicyTest {
     @Test
     fun promptsNeedTheForeground() {
         // confirm-each capabilities
-        assertTrue(needs("sms.send"))
-        assertTrue(needs("telephony.call"))
-        assertTrue(needs("telephony.ussd"))
         // always confirmed
         assertTrue(needs("nfc.makeReadOnly"))
         assertTrue(needs("keystore.delete"))
@@ -56,29 +53,20 @@ class BackgroundPolicyTest {
     }
 
     @Test
-    fun largeExportsNeedTheForeground() {
-        assertFalse(needs("sms.listMessages"))
-        assertFalse(needs("sms.listMessages", JsonObject(mapOf("limit" to JsonPrimitive(500)))))
-        assertTrue(needs("sms.listMessages", JsonObject(mapOf("limit" to JsonPrimitive(501)))))
-        assertTrue(needs("telephony.listCalls", JsonObject(mapOf("limit" to JsonPrimitive("5000")))))
-        assertFalse(needs("sms.listThreads"))
-    }
-
-    @Test
     fun everyUiMethodIsARealMethod() {
         for (m in BackgroundPolicy.UI_METHODS) assertNotNull(m, BridgeCatalog.capabilityFor(m))
     }
 
     @Test
     fun declaredTriggers() {
-        val triggers = listOf("sms", "periodic:30")
-        assertTrue(BackgroundPolicy.declares(triggers, "sms"))
+        val triggers = listOf("boot", "periodic:30")
+        assertTrue(BackgroundPolicy.declares(triggers, "boot"))
         assertTrue(BackgroundPolicy.declares(triggers, RunnerQueue.PERIODIC))
-        assertFalse(BackgroundPolicy.declares(triggers, "boot"))
-        assertFalse(BackgroundPolicy.declares(listOf("sms"), RunnerQueue.PERIODIC))
+        assertFalse(BackgroundPolicy.declares(triggers, "network"))
+        assertFalse(BackgroundPolicy.declares(listOf("boot"), RunnerQueue.PERIODIC))
         assertFalse(BackgroundPolicy.declares(triggers, "periodic:30"))
         assertEquals(30, BackgroundPolicy.periodicMinutes(triggers))
-        assertNull(BackgroundPolicy.periodicMinutes(listOf("sms")))
+        assertNull(BackgroundPolicy.periodicMinutes(listOf("boot")))
     }
 
     @Test

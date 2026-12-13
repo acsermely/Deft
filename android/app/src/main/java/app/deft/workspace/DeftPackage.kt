@@ -2,6 +2,7 @@ package app.deft.workspace
 
 import app.deft.registry.DeftManifest
 import app.deft.registry.DeftManifestParser
+import app.deft.util.toHex
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -353,5 +354,5 @@ object DeftPackage {
             sig.verify(Base64.getDecoder().decode(signatureB64))
         }.getOrDefault(false)
 
-    private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+    private fun hex(bytes: ByteArray): String = bytes.toHex()
 }

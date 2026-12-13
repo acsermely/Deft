@@ -1,21 +1,5 @@
 # Recipes: storage, shared state, long files
 
-## localStorage to store() without orphaning data
-
-`store('key', init)` keeps `{ v, data }` under `deft:key`. It never reads your old raw key, so a plain swap hides what users already saved. Read the old key once as the initial value; the first save then writes the new key and the old one is simply left behind:
-
-```js
-import { store } from '/_deft/v1/store.js';
-function legacy() {
-  try { return JSON.parse(localStorage.getItem('notes')) ?? []; } catch (e) { return []; }
-}
-const notes = store('notes', legacy(), { version: 1 });
-```
-
-FL403 does not fire on this read: a `localStorage.getItem(...)` inside a `try` is the legacy-read pattern. Writes (`setItem`, `removeItem`) and an unguarded `JSON.parse` still warn.
-
-Keep reading the old key until you are sure no install still has it. Leave raw `localStorage` (and the FL403 warning) in place for data whose exact bytes matter, for example ciphertext or IVs the user cannot regenerate (a vault): say so in the report instead of migrating.
-
 ## Append-heavy data with store()
 
 `store()` rewrites its whole value on every save (250 ms after a change). That is right for settings and lists of a few hundred small items. A value that only grows (a GPS track, a log, a history of thousands of rows) makes every save slower and can hit the storage quota. Choose one:
