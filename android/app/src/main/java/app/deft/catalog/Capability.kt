@@ -797,19 +797,14 @@ enum class Capability(
     );
 
     companion object {
-        /**
-         * The capabilities this build has. The play build leaves out [FullOnlyCapabilities]: for it they do not
-         * exist, the same as an id no Deft build ever had (lookups miss, lists skip them).
-         */
-        val supported: List<Capability> = entries.filter { it.inThisBuild() }
+        /** Every capability the build has. */
+        val supported: List<Capability> = entries.toList()
 
         fun fromId(id: String): Capability? = supported.find { it.id == id }
 
         fun parseManifestList(ids: List<String>): Result<List<Capability>> {
             val out = mutableListOf<Capability>()
             for (id in ids) {
-                // A full-only id from a manifest is dropped here (play build), so the app keeps running without it.
-                if (FullOnlyCapabilities.droppedHere(id)) continue
                 val cap = fromId(id) ?: return Result.failure(
                     IllegalArgumentException(
                         "Unknown capability '$id'. Allowed: ${supported.joinToString { it.id }}",
@@ -821,8 +816,5 @@ enum class Capability(
         }
     }
 }
-
-/** False for a full-only capability in the play build ([FullOnlyCapabilities]). */
-fun Capability.inThisBuild(): Boolean = FullOnlyCapabilities.inThisBuild(id)
 
 fun Capability.methodPrefix(): String = id.substringBefore('.')

@@ -5,7 +5,7 @@
  *   bun scripts/deft-link.ts pull clock ./tmp/clock
  *   bun scripts/deft-link.ts push clock ./tmp/clock
  *
- * Uses `adb exec-out run-as` against app.deft.debug. Release
+ * Uses `adb exec-out run-as` against app.barebone.debug. Release
  * installs are not reachable this way.
  */
 import { spawnSync } from "node:child_process";
@@ -18,7 +18,7 @@ const props = existsSync(join(android, "local.properties"))
   : "";
 const sdk = props.match(/^sdk\.dir=(.+)$/m)?.[1]?.trim();
 const adb = sdk ? join(sdk, "platform-tools", "adb") : "adb";
-const pkg = "app.deft.debug";
+const pkg = "app.barebone.debug";
 const [, , cmd, slug, dest] = process.argv;
 if (!cmd || !slug || !dest) {
   console.error("usage: deft-link.ts pull|push <slug> <dir>");

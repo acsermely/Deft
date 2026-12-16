@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Deft</string>
+    <string name="app_name">Barebone</string>
     <string name="share_to_label">Share to web app</string>
     <string name="handler_open_label">Open in web app</string>
     <string name="agent_channel">Agent</string>

@@ -9,7 +9,7 @@ import app.deft.agent.AgentNotify
 /**
  * Debug builds only: posts the agent's "finished" notification without running the agent, to see its status-bar
  * icon and shade card on a real phone.
- * adb shell am broadcast -n app.deft.debug/app.deft.webview.DebugAgentNotifyReceiver --es body "Done. Renamed the app."
+ * adb shell am broadcast -n app.barebone.debug/app.deft.webview.DebugAgentNotifyReceiver --es body "Done. Renamed the app."
  */
 class DebugAgentNotifyReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

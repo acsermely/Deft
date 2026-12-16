@@ -36,7 +36,7 @@ class BootReceiver : BroadcastReceiver() {
                         }
                     }
                 }
-                // Full build: Android forgets proximity alerts on reboot; register the geofences again.
+                // Android forgets proximity alerts on reboot; register the geofences again.
                 stepSuspend("flavor") { FlavorFeatures.onBoot(appContext, repo) }
                 // `boot` trigger. BOOT_COMPLETED is exempt from Android 12+ background
                 // start limits, so the service may be started from here.

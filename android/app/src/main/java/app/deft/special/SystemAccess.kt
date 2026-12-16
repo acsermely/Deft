@@ -20,7 +20,7 @@ import app.deft.catalog.Capability
  *
  * Accessibility, notification access, usage access, all-the-time location, device admin, keyboard, call
  * screening and default payment app serve the full build's capabilities only
- * ([app.deft.catalog.FullOnlyCapabilities]); the play build never asks for them.
+ * (SMS, calls, accessibility, keyboard and so on).
  */
 enum class SystemAccess(
     val label: String,
@@ -106,7 +106,7 @@ enum class SystemAccess(
      * does not offer the role.
      */
     fun requestIntent(context: Context): Intent? = when (this) {
-        // Full build only: the device admin activation and the default payment app question.
+        // the device admin activation and the default payment app question.
         DEVICE_ADMIN, PAYMENT_DEFAULT -> FlavorFeatures.systemAccessRequestIntent(context, this)
         WALLPAPER -> Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
             .putExtra(
@@ -130,7 +130,7 @@ enum class SystemAccess(
             return context.getSystemService(RoleManager::class.java)?.isRoleHeld(name) == true
         }
         return when (this) {
-            // Full build only: the launcher's own accessibility service, notification listener, device admin,
+            // the launcher's own accessibility service, notification listener, device admin,
             // keyboard and payment service. The play build has none of these components, so never granted.
             ACCESSIBILITY, NOTIFICATION_LISTENER, DEVICE_ADMIN, IME, PAYMENT_DEFAULT ->
                 FlavorFeatures.systemAccessGranted(context, this)

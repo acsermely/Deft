@@ -825,9 +825,9 @@ class AgentTools(
     suspend fun execute(name: String, argsJson: String): String {
         val result = try {
             executeRaw(name, argsJson)
-        } catch (e: app.deft.registry.InstallGate.NeedsFullException) {
+        } catch (e: app.deft.registry.InstallGate.InstallRefusedException) {
             // The model gets the message as the tool error; the user sees it in the panel too.
-            AgentSession.needsFull.value = e.message
+            AgentSession.refused.value = e.message
             throw e
         }
         if (name !in REPORT_TOOLS) return result

@@ -7,8 +7,8 @@ import { defineConfig, type Plugin } from 'vite';
 
 const apkCandidates = [
 	// Deft Full: the build deft.fyi offers (the play build goes to Google Play).
-	resolve(import.meta.dirname, '../android/app/build/outputs/apk/full/release/app-full-release.apk'),
-	resolve(import.meta.dirname, '../android/app/build/outputs/apk/full/debug/app-full-debug.apk')
+	resolve(import.meta.dirname, '../android/app/build/outputs/apk/release/app-release.apk'),
+	resolve(import.meta.dirname, '../android/app/build/outputs/apk/debug/app-debug.apk')
 ];
 
 function localApkDev(): Plugin {
@@ -21,7 +21,7 @@ function localApkDev(): Plugin {
 				if (!file) {
 					res.statusCode = 404;
 					res.setHeader('content-type', 'text/plain; charset=utf-8');
-					res.end('No APK on this machine yet. Build one with ./gradlew :app:assembleFullDebug');
+					res.end('No APK on this machine yet. Build one with ./gradlew :app:assembleDebug');
 					return;
 				}
 				res.statusCode = 200;

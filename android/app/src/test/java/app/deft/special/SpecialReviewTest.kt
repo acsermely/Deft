@@ -3,7 +3,6 @@ package app.deft.special
 import app.deft.catalog.Capability
 import app.deft.catalog.GrantLevel
 import app.deft.catalog.Risk
-import app.deft.flavor.FlavorFeatures
 import app.deft.special.SpecialReview.Action
 import app.deft.special.SpecialReview.DAY_MS
 import org.junit.Assert.assertEquals
@@ -91,9 +90,8 @@ class SpecialReviewTest {
             assertEquals(id, group, cap.exclusiveGroup)
             assertEquals("$id module state", id in live, cap.available)
         }
-        // Those three are full-only; the play build has no capability that stays "in use" while active.
         val persistent = Capability.supported.filter { it.persistentWhileActive }.map { it.id }.toSet()
-        val expectedPersistent = if (FlavorFeatures.FULL) setOf("notifications.listen", "accessibility", "location.background") else emptySet()
+        val expectedPersistent = setOf("notifications.listen", "accessibility", "location.background")
         assertEquals(expectedPersistent, persistent)
     }
 

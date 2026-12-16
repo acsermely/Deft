@@ -50,7 +50,7 @@ class LocationModule(private val context: Context) : BridgeModule {
                 if (BackgroundLocation.stop(context, request.webAppId, id)) BridgeOutcome.Ok()
                 else BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "no such watch")
             }
-            // Full build: geofences (location.background).
+            // geofences (location.background).
             else -> FlavorFeatures.locationMethod(context, request)
                 ?: BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }

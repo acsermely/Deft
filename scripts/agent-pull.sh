@@ -2,7 +2,7 @@
 # Pull on-device agent session logs (JSONL) for bug hunting. Does not start or reset chats.
 set -euo pipefail
 
-PKG="${PKG:-app.deft.debug}"
+PKG="${PKG:-app.barebone.debug}"
 ADB="${ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/agent-pull}"

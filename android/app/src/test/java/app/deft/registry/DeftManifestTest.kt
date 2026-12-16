@@ -1,6 +1,5 @@
 package app.deft.registry
 
-import app.deft.flavor.FlavorFeatures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,8 +40,7 @@ class DeftManifestTest {
                {"id":"files.read","reason":"Open notes the user picked"}]}
             """.trimIndent(),
         )
-        // The play build drops full-only ids at parse time; the full build keeps them.
-        val expected = if (FlavorFeatures.FULL) listOf("sms.send", "location.background", "files.read") else listOf("files.read")
+        val expected = listOf("sms.send", "location.background", "files.read")
         assertEquals(expected, parsed.capabilities.map { it.first.id })
     }
 
@@ -254,9 +252,8 @@ class DeftManifestTest {
         for (bad in listOf("periodic:14", "periodic:0", "periodic:", "periodic", "periodic:10081", "periodic:-5", "periodic:1.5", "manual", "SMS", "")) {
             assertFalse(bad, DeftManifestParser.validBackgroundTrigger(bad))
         }
-        // Triggers of full-only capabilities are valid only in the full build.
-        for (fullOnly in listOf("sms", "calls", "geofence", "notification", "screening")) {
-            assertEquals(fullOnly, FlavorFeatures.FULL, DeftManifestParser.validBackgroundTrigger(fullOnly))
+        for (name in listOf("sms", "calls", "geofence", "notification", "screening")) {
+            assertTrue(name, DeftManifestParser.validBackgroundTrigger(name))
         }
     }
 

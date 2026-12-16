@@ -80,8 +80,8 @@ class InstallActivity : ComponentActivity() {
         data object Loading : State
         data class Error(val text: String) : State
 
-        /** The play build can't run this app (it declares a full-only capability); [text] says which and where to get Deft Full. */
-        data class NeedsFull(val text: String) : State
+        /** This build cannot install the app (it declares a capability the catalog lacks); [text] says which. */
+        data class Refused(val text: String) : State
         data class Ready(val offer: Offer) : State
         data class Downloading(val doneBytes: Long, val totalBytes: Long) : State
 
@@ -148,7 +148,7 @@ class InstallActivity : ComponentActivity() {
                                     Button(onClick = { finish() }) { Text("Close") }
                                 }
                             }
-                            is State.NeedsFull -> NeedsFullContent(s.text) { finish() }
+                            is State.Refused -> InstallRefusedContent(s.text) { finish() }
                             is State.Ready -> OfferContent(s.offer)
                         }
                     }
@@ -237,8 +237,8 @@ class InstallActivity : ComponentActivity() {
                     State.Ready(withContext(Dispatchers.IO) { load(app, link) })
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: InstallGate.NeedsFullException) {
-                    State.NeedsFull(e.message.orEmpty())
+                } catch (e: InstallGate.InstallRefusedException) {
+                    State.Refused(e.message.orEmpty())
                 } catch (e: Exception) {
                     State.Error(describeInstallError(e))
                 }
@@ -255,7 +255,7 @@ class InstallActivity : ComponentActivity() {
                 usableBytes = context.filesDir.usableSpace,
                 existingBytes = { id -> runCatching { myApps.installedFootprint(myApps.slugFor(id)) }.getOrDefault(0L) },
             )
-            // Play build: an app that declares a full-only capability is refused before anything downloads.
+            // An app that declares a capability this build lacks is refused before anything downloads.
             InstallGate.require(String(found.verified.manifest, Charsets.UTF_8), found.verified.parsed.name)
             val prepared = myApps.prepareInstall(found.verified, found.site)
             site = found

@@ -1,6 +1,6 @@
 // Tests for scripts/build-bridge-docs.ts: shape lines in the docs, the Kotlin table, and the prose check.
 import { expect, test } from "bun:test";
-import { catalog, fieldsText, flavorOutputs, forFlavor, fullOnly, groupBlock, outputs, proseMismatches, resolveFlavor, resultFields, shapesKotlin, source, type Catalog } from "./build-bridge-docs.ts";
+import { fieldsText, groupBlock, outputs, proseMismatches, resultFields, shapesKotlin, source, type Catalog } from "./build-bridge-docs.ts";
 
 const fake: Catalog = {
   capabilities: {
@@ -68,48 +68,15 @@ test("proseMismatches flags a key the shape does not have and accepts values, al
   ]);
 });
 
-test("the real catalog has a shape for every listed method and event, and each flavor's docs match it", () => {
+test("the real catalog has a shape for every listed method and event, and the docs match it", () => {
   for (const c of Object.values(source.capabilities)) {
     for (const m of c.methods) expect(source.methods[m]).toBeDefined();
     for (const e of c.events) expect(source.events[e]).toBeDefined();
   }
-  const { problems } = outputs();
+  const { files, problems } = outputs();
   expect(problems).toEqual([]);
-  for (const flavor of ["play", "full"] as const) {
-    const cat = forFlavor(flavor);
-    const { files } = flavorOutputs(flavor);
-    const docs = Object.entries(files).filter(([p]) => p.includes("/js-bridge/")).map(([, t]) => t).join("\n");
-    for (const m of Object.keys(cat.methods)) expect(docs).toContain(`\`${m}\` \``);
-    for (const e of Object.keys(cat.events)) expect(docs).toContain(`event \`${e}\``);
-  }
-});
-
-test("the play catalog has no full-only capability, method or event; the full one has them all", () => {
-  const ids = fullOnly();
-  expect(ids.length).toBeGreaterThan(0);
-  const play = catalog;
-  const full = forFlavor("full");
-  for (const id of ids) {
-    expect(play.capabilities[id]).toBeUndefined();
-    expect(full.capabilities[id]).toBeDefined();
-    for (const m of source.capabilities[id].methods) {
-      expect(play.methods[m]).toBeUndefined();
-      expect(full.methods[m]).toBeDefined();
-    }
-    for (const e of source.capabilities[id].events) expect(play.events[e]).toBeUndefined();
-  }
-  // The shipped catalogs carry no flavor marks.
-  expect(JSON.stringify(full)).not.toContain('"flavor"');
-  // Play docs never name a full-only method; full docs mark the capabilities.
-  const playDocs = Object.values(flavorOutputs("play").files).join("\n");
-  for (const id of ids) for (const m of source.capabilities[id].methods) expect(playDocs).not.toContain(`\`${m}\``);
-  expect(Object.values(flavorOutputs("full").files).join("\n")).toContain("(high, full build only)");
-});
-
-test("resolveFlavor keeps one flavor's parts and refuses broken markers", () => {
-  const text = ["a", "<!-- full -->", "f", "<!-- /full -->", "<!-- play -->", "p", "<!-- /play -->", "b"].join("\n");
-  expect(resolveFlavor(text, "play")).toBe("a\np\nb");
-  expect(resolveFlavor(text, "full")).toBe("a\nf\nb");
-  expect(() => resolveFlavor("<!-- full -->\nx", "play")).toThrow("unclosed");
-  expect(() => resolveFlavor("<!-- full -->\n<!-- /play -->", "play")).toThrow("unmatched");
+  const docs = Object.entries(files).filter(([p]) => p.includes("/js-bridge/")).map(([, t]) => t).join("\n");
+  for (const m of Object.keys(source.methods)) expect(docs).toContain(`\`${m}\` \``);
+  for (const e of Object.keys(source.events)) expect(docs).toContain(`event \`${e}\``);
+  expect(JSON.stringify(source)).not.toContain('"flavor"');
 });

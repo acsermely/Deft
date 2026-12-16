@@ -142,7 +142,7 @@ class WifiModule(private val context: Context) : BridgeModule {
         // `location.background`).
         val backgroundOk = request.background && (
             app.deft.location.BackgroundLocation.fgsLocationActive(webAppId) ||
-                (FlavorFeatures.FULL && repo.grantLevel(webAppId, Capability.LOCATION_BACKGROUND).isGranted())
+                (repo.grantLevel(webAppId, Capability.LOCATION_BACKGROUND).isGranted())
             )
         if (HostSurfaces.forRequest(request) == null && !backgroundOk) {
             return BridgeOutcome.Err(BridgeErrors.NEEDS_FOREGROUND, "Open the app to see Wi-Fi networks")

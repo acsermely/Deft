@@ -219,7 +219,7 @@ object BridgeArgs {
         "media.setState" to ArgSchema(stringMax = mapOf("state" to 16, "positionMs" to 16, "rate" to 16)),
         "media.setActions" to ArgSchema(arrayMax = mapOf("actions" to 8)),
         "media.release" to ArgSchema(),
-        // Full build: sms.*, telephony.*, media.query/thumbnail/read, usage, geofences, admin, calls, ime, notifications, a11y.
+        // sms.*, telephony.*, media.query/thumbnail/read, usage, geofences, admin, calls, ime, notifications, a11y.
     ) + FlavorFeatures.argSchemas
 
     /** The limits of [method] ([schemas]), for BridgeArgsTest. */

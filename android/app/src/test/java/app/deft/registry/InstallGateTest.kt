@@ -1,6 +1,5 @@
 package app.deft.registry
 
-import app.deft.flavor.FlavorFeatures
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -17,64 +16,45 @@ class InstallGateTest {
         ""","capabilities":[{"id":"files.read","reason":"Open notes"},{"id":"sms.send","reason":"Send a text"},""" +
             """{"id":"location.background","reason":"Geofences"}]""",
     )
+    private val unknown = manifest(
+        ""","capabilities":[{"id":"files.read","reason":"Open notes"},{"id":"teleport.now","reason":"Beam"},""" +
+            """{"id":"mind.read","reason":"Read minds"},{"id":"teleport.now","reason":"Again"}]""",
+    )
 
     @Test
-    fun playRefusesFullOnlyCapabilitiesAndFullLetsThemThrough() {
-        assertNull(InstallGate.refusal(plain, full = false))
-        assertEquals(listOf("sms.send", "location.background"), InstallGate.refusal(sms, full = false)?.ids)
-        assertNull(InstallGate.refusal(sms, full = true))
-        // This build's own gate follows its flavor.
-        val expected = if (FlavorFeatures.FULL) null else listOf("sms.send", "location.background")
-        assertEquals(expected, InstallGate.refusal(sms)?.ids)
-    }
-
-    @Test
-    fun triggersKeyboardAndRepeats() {
-        val trigger = manifest(""","capabilities":[{"id":"background","reason":"Run on a trigger"}],"background":{"module":"./bg.js","triggers":["boot","geofence","sms"]}""")
-        assertEquals(listOf("location.background", "sms.read"), InstallGate.refusal(trigger, full = false)?.ids)
-        val keyboard = manifest(""","keyboard":{"page":"./k.html"}""")
-        assertEquals(listOf("ime"), InstallGate.refusal(keyboard, full = false)?.ids)
-        // No repeats: the id and its trigger name the same capability once.
-        val both = manifest(""","capabilities":[{"id":"sms.read","reason":"Read texts"}],"background":{"module":"./bg.js","triggers":["sms"]}""")
-        assertEquals(listOf("sms.read"), InstallGate.fullOnlyIds(Json.parseToJsonElement(both).jsonObject))
+    fun refusesOnlyCapabilitiesTheCatalogLacks() {
+        assertNull(InstallGate.refusal(plain))
+        assertNull(InstallGate.refusal(sms))
+        assertEquals(listOf("teleport.now", "mind.read"), InstallGate.refusal(unknown)?.ids)
+        assertEquals(listOf("teleport.now", "mind.read"), InstallGate.unknownIds(Json.parseToJsonElement(unknown).jsonObject))
     }
 
     @Test
     fun brokenManifestIsLeftToTheParser() {
-        assertNull(InstallGate.refusal("not json", full = false))
-        assertNull(InstallGate.refusal("[]", full = false))
+        assertNull(InstallGate.refusal("not json"))
+        assertNull(InstallGate.refusal("[]"))
     }
 
     @Test
-    fun messageNamesTheAppAndCapabilitiesInPlainWords() {
+    fun messageNamesTheAppAndIds() {
+        assertEquals("Texter uses teleport.now, which this build does not have.", InstallGate.message("Texter", listOf("teleport.now")))
         assertEquals(
-            "Texter uses Send SMS, which only the full version of Deft supports. Download Deft Full from deft.fyi.",
-            InstallGate.message("Texter", listOf("sms.send")),
+            "Texter uses a.b and c.d, which this build does not have.",
+            InstallGate.message("Texter", listOf("a.b", "c.d")),
         )
-        assertEquals(
-            "Texter uses Send SMS, Your location all the time and Be your keyboard, which only the full version of Deft supports. " +
-                "Download Deft Full from deft.fyi.",
-            InstallGate.message("Texter", listOf("sms.send", "location.background", "ime")),
-        )
-        assertTrue(InstallGate.message("", listOf("ime")).startsWith("This app uses Be your keyboard, which"))
-        assertEquals("Needs Deft Full", InstallGate.TITLE)
-        assertEquals("https://deft.fyi", InstallGate.DOWNLOAD_URL)
+        assertTrue(InstallGate.message("", listOf("x.y")).startsWith("This app uses x.y,"))
     }
 
     @Test
-    fun requireThrowsWithTheManifestNameOnlyWhenBlocked() {
-        if (FlavorFeatures.FULL) {
-            InstallGate.require(sms, "fallback")
-            return
-        }
+    fun requireThrowsWithTheManifestNameOnlyWhenRefused() {
         InstallGate.require(plain, "fallback")
-        val e = runCatching { InstallGate.require(sms, "fallback") }.exceptionOrNull()
-        assertTrue(e is InstallGate.NeedsFullException)
-        e as InstallGate.NeedsFullException
+        InstallGate.require(sms, "fallback")
+        val e = runCatching { InstallGate.require(unknown, "fallback") }.exceptionOrNull()
+        assertTrue(e is InstallGate.InstallRefusedException)
+        e as InstallGate.InstallRefusedException
         assertEquals("Texter", e.appName)
-        assertTrue(e.message!!.startsWith("Texter uses Send SMS and Your location all the time,"))
-        val nameless = manifest(""","capabilities":[{"id":"ime","reason":"Type"}]""").replace(""""name":"Texter",""", "")
-        val n = runCatching { InstallGate.require(nameless, "kb-folder") }.exceptionOrNull() as InstallGate.NeedsFullException
+        val nameless = manifest(""","capabilities":[{"id":"x.y","reason":"Type"}]""").replace(""""name":"Texter",""", "")
+        val n = runCatching { InstallGate.require(nameless, "kb-folder") }.exceptionOrNull() as InstallGate.InstallRefusedException
         assertEquals("kb-folder", n.appName)
     }
 }

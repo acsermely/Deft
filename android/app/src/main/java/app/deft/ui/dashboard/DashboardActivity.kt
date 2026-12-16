@@ -316,7 +316,7 @@ class DashboardActivity : ComponentActivity() {
                                             },
                                             onRemove = { if (row != null) removeWorkspace = row },
                                             onDelete = { deleteProject = proj },
-                                            // Full build only: All files access is needed to write to Documents.
+                                            // All files access is needed to write to Documents.
                                             onExport = FlavorFeatures.sharedFolders?.let { folders ->
                                                 {
                                                     if (!folders.canRead()) {

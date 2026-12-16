@@ -199,7 +199,7 @@ class AppRepository(private val db: AppDatabase) {
         runCatching { app.deft.bridge.RevokeStops.recheck(webAppId) }
         // With no `nfc.hce` holder, its AIDs go.
         if (hceHolderId() == null) runCatching { app.deft.nfc.DeftHostApduService.clearAids(DeftApp.instance) }
-        // Full build: payment AIDs, geofences and the keyboard's state end with their holder too.
+        // payment AIDs, geofences and the keyboard's state end with their holder too.
         runCatching { FlavorFeatures.afterGrantsChanged(DeftApp.instance, this, webAppId) }
     }
 
@@ -366,40 +366,6 @@ class AppRepository(private val db: AppDatabase) {
         if (!file.isFile) return null
         return runCatching { ConsentBinding.hash(file.readBytes()) }.getOrNull()
     }
-
-    /**
-     * What the served manifest declares that only Deft Full has ([app.deft.registry.InstallGate]); empty on the
-     * full build and for an app without such ids. The play build drops those ids when it parses the manifest, so
-     * the app runs without them; its dashboard page says so.
-     */
-    fun fullOnlyIdsFor(webAppId: String, workspaceSlug: String?): List<String> {
-        if (FlavorFeatures.FULL) return emptyList()
-        val dir = when {
-            workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
-            else -> {
-                val id = BundledApps.idFromWebAppId(webAppId) ?: return emptyList()
-                BundledApps.dir(DeftApp.instance, id)
-            }
-        }
-        val file = app.deft.workspace.MergedAppTree.of(DeftApp.instance, dir, webAppId).manifestFile()
-        if (!file.isFile) {
-            fullOnlyCache.remove(webAppId)
-            return emptyList()
-        }
-        // The dashboard asks on every composition of an app card; parse the manifest again only when it changed.
-        val stamp = file.lastModified() to file.length()
-        fullOnlyCache[webAppId]?.takeIf { it.lastModified == stamp.first && it.length == stamp.second }?.let { return it.ids }
-        val ids = runCatching {
-            val root = kotlinx.serialization.json.Json.parseToJsonElement(file.readText()) as kotlinx.serialization.json.JsonObject
-            app.deft.registry.InstallGate.fullOnlyIds(root)
-        }.getOrDefault(emptyList())
-        fullOnlyCache[webAppId] = FullOnlyEntry(stamp.first, stamp.second, ids)
-        return ids
-    }
-
-    private class FullOnlyEntry(val lastModified: Long, val length: Long, val ids: List<String>)
-
-    private val fullOnlyCache = java.util.concurrent.ConcurrentHashMap<String, FullOnlyEntry>()
 
     /** The merged manifest (overlay wins), the same one the host serves; null when unreadable. */
     private fun servedManifest(webAppId: String, workspaceSlug: String?): app.deft.registry.DeftManifest? {
@@ -847,8 +813,7 @@ class AppRepository(private val db: AppDatabase) {
     /** The one app granted NFC card emulation. */
     suspend fun hceHolderId(): String? = holderOfGroup("nfc.hce")
 
-    // The SMS, calls and payment groups exist only in the full build; in play no grant names them, so these are null.
-    suspend fun replaceSmsHolder(newHolderId: String) = replaceGroupHolder("sms", newHolderId)
+        suspend fun replaceSmsHolder(newHolderId: String) = replaceGroupHolder("sms", newHolderId)
 
     suspend fun smsHolderId(): String? = holderOfGroup("sms")
 

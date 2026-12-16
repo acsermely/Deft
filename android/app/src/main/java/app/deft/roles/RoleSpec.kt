@@ -1,7 +1,6 @@
 package app.deft.roles
 
 import app.deft.catalog.Capability
-import app.deft.catalog.inThisBuild
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -31,7 +30,6 @@ enum class RoleComponent(val className: String, val cap: Capability) {
     /** The live wallpaper; while it is disabled Android cannot show it and falls back to its default wallpaper. */
     WALLPAPER_SERVICE("app.deft.wallpaper.DeftWallpaperService", Capability.WALLPAPER),
 
-    // Full build only: the play manifest has none of these components ([available] leaves them out there).
     /**
      * The keyboard (input method); while it is disabled Android does not list it under keyboards,
      * and disabling it while it is the keyboard makes Android switch to another one.
@@ -56,7 +54,7 @@ enum class RoleComponent(val className: String, val cap: Capability) {
         fun forClassName(name: String?): RoleComponent? = available.firstOrNull { it.className == name }
 
         /** The components this build's manifest declares. */
-        val available: List<RoleComponent> by lazy { entries.filter { it.cap.inThisBuild() } }
+        val available: List<RoleComponent> by lazy { entries.toList() }
     }
 }
 

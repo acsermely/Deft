@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Deft is a stock-Android HOME launcher (one APK, no root, no custom ROM) that runs ordinary HTML/JS web apps as first-class apps. The launcher holds the OS permissions and roles. Web apps get them only through `window.deftBridge` / `/_deft/v1/bridge.js`, per capability, after the user consents. Camera, mic and geolocation stay standard WebView APIs. The goal is native parity: a web app should be able to do anything a sideloaded Android app can, once declared and granted.
 
-Two product flavors (dimension `dist`) build two APKs from the same code: `play` (Google Play: no SMS, calls, call log, accessibility, notification listener, keyboard, usage stats, device admin, tap to pay, media reads, background location or All files access) and `full` (`applicationIdSuffix .full`, everything). Shared code reaches full-only code only through `app.deft.flavor.FlavorFeatures`, defined in both `src/play/java` (stubs) and `src/full/java`; full-only Kotlin, res and manifest entries live in `src/full/`, their tests in `src/testFull/`. Play behaviour must not change when full code is added. On play, `registry/InstallGate` refuses to install or save an app that declares a full-only capability (`catalog/FullOnlyCapabilities`).
+One build (the former `full` flavor), applicationId `app.barebone` (debug `app.barebone.debug`), Kotlin namespace `app.deft`. Shared code reaches the heavier modules (SMS, calls, accessibility, keyboard, ...) through `app.deft.flavor.FlavorFeatures`. `registry/InstallGate` refuses to install or save an app that declares a capability that is not in the catalog.
 
 Docs are for people: `README.md`, `docs/GETTING_STARTED.md`, `docs/how-it-works.md`, `docs/writing-apps.md`. Keep them plain and true to the code, with no plan ids, step numbers or status lines; update them in the same change that changes the behaviour they describe. There is no plan document. Record why a piece of code is the way it is in a comment next to it. Code that only a real phone can prove gets a `DEVICE-UNCHECKED (<area>): ...` note saying what to check (`grep -rn DEVICE-UNCHECKED android/`).
 
@@ -23,10 +23,10 @@ bun scripts/deft.ts site samples/clock build/clock-site [--key secrets/author.ke
 Android (run from `android/`):
 
 ```bash
-./gradlew :app:assemblePlayDebug :app:assembleFullDebug
-./gradlew installPlayDebug                               # debug package app.deft.debug; installFullDebug -> app.deft.full.debug
-./gradlew :app:testPlayDebugUnitTest --tests 'app.deft.bridge.KeystoreAliasesTest'   # and :app:testFullDebugUnitTest
-./gradlew connectedPlayDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.deft.webview.HostileTest
+./gradlew :app:assembleDebug
+./gradlew installDebug                                   # debug package app.barebone.debug
+./gradlew :app:testDebugUnitTest --tests 'app.deft.bridge.KeystoreAliasesTest'
+./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.deft.webview.HostileTest
 ```
 
 JS tools (each has its own `bun test`; pass a file path or `-t <name>` to run one test):
@@ -35,14 +35,14 @@ JS tools (each has its own `bun test`; pass a file path or `-t <name>` to run on
 cd tools/deft-lint && bun test                 # lint rules (test/rules.test.js)
 cd tools/deft-runtime && bun test              # /_deft/v1 runtime tests
 cd tools/deft-design && bun test
-bun tools/deft-lint/cli.js samples/clock [--profile app|canvas] [--flavor play|full] [--json]   # lint one app like the device does
+bun tools/deft-lint/cli.js samples/clock [--profile app|canvas] [] [--json]   # lint one app like the device does
 ```
 
 Regenerators (`check.ts` runs each with `--check` and fails if output is stale):
 
 ```bash
 bun tools/deft-design/build.js        # design/tokens/*.json -> tokens.css, Tokens.kt, docs/design/tokens.md, skill tokens.md + APK skill copy
-bun scripts/build-bridge-docs.ts      # android/app/bridge/ -> per flavor: assets/agent/bridge-catalog.json, agent/skills/js-bridge*.md, catalog/BridgeShapes.kt
+bun scripts/build-bridge-docs.ts      # android/app/bridge/ -> src/main: assets/agent/bridge-catalog.json, agent/skills/js-bridge*.md, catalog/BridgeShapes.kt
 cd tools/deft-lint && bun run build   # -> android/app/src/main/assets/lint/deft-lint.js (bundles components.css)
 ```
 
@@ -64,7 +64,7 @@ Node and `npx` are not required. Run wrangler as `bunx --bun wrangler …`, or `
 | `samples/deft-bridge.js` | `assets/bridge/deft-bridge.js` (git-ignored) |
 | `skill/deft-design/` (also symlinked as `.claude/skills/deft-design`) | `assets/agent/skills/deft-design/` via `tools/deft-design/build.js` |
 | `design/tokens/*.json` | `deft-runtime/v1/tokens.css`, `ui/theme/Tokens.kt`, token docs |
-| `android/app/bridge/bridge-catalog.json` (`"flavor": "full"` marks full-only capabilities) and `android/app/bridge/js-bridge/*.md` (prose; `<!-- full -->` / `<!-- play -->` line blocks) | `src/play/` and `src/full/`: `assets/agent/bridge-catalog.json`, `assets/agent/skills/js-bridge.md` + `js-bridge/`, `java/app/deft/catalog/BridgeShapes.kt` via `scripts/build-bridge-docs.ts` |
+| `android/app/bridge/bridge-catalog.json` and `android/app/bridge/js-bridge/*.md` (prose) | `src/main/`: `assets/agent/bridge-catalog.json`, `assets/agent/skills/js-bridge.md` + `js-bridge/`, `java/app/deft/catalog/BridgeShapes.kt` via `scripts/build-bridge-docs.ts` |
 | `deft-runtime/v1/components.css`, `tools/deft-lint/src` | `assets/lint/deft-lint.js` (committed bundle; must match a fresh build) |
 
 ## Architecture
@@ -84,7 +84,7 @@ HomeActivity (web apps + Android app drawer + Settings + home canvas)
 - **Roles:** the launcher holds HOME and offers the browser and assistant roles. At most one web origin holds `role.browser` and one holds `role.assistant`. The full build can also be the default SMS app and dialer; at most one web origin holds `sms` and one holds `calls`.
 - **Theming:** `filesDir/config/*.toml` via `ConfigStore` (defaults in `assets/config/`) styles the launcher UI. `config/Palette.kt` injects it into apps as `--deft-*` variables (`theme.css`).
 - **Agent:** endpoint and model in `assets/config/agent.toml`, API key in EncryptedSharedPreferences. It never sets grants. App edits go through Apply and are linted on device by `DeftLintEngine`, which runs the bundled `deft-lint.js`. Its instructions are `assets/agent/SKILL.md` and `assets/agent/skills/`.
-- Kotlin code is in `android/app/src/main/java/app/deft/`, one package per area (`bridge/`, `webview/`, `agent/`, `background/`, `location/`, `ui/`, ...); full-only areas (`sms/`, `telephony/`, `a11y/`, `ime/`, `notifications/`, `admin/`, ...) are in `src/full/java/app/deft/`. Debug-only test hosts and receivers are in `src/debug/`.
+- Kotlin code is in `android/app/src/main/java/app/deft/`, one package per area (`bridge/`, `webview/`, `agent/`, `background/`, `location/`, `ui/`, ...). Debug-only test hosts and receivers are in `src/debug/`.
 
 ## Runtime (`/_deft/v1/`) and design system
 

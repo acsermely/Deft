@@ -49,7 +49,7 @@ Optional extras, each needing its own capability where it gives the app more pow
 
 ## Capabilities
 
-A capability is one kind of access, such as reading contacts or opening files. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/play/assets/agent/skills/js-bridge.md) for Deft (the Google Play build) and [the full build's](../android/app/src/full/assets/agent/skills/js-bridge.md) for Deft Full. Both are generated from one catalog, `android/app/bridge/bridge-catalog.json`, so they match each build. The catalog lists every argument each method takes and every field each event carries: the launcher refuses any other argument, an event has no other field, and the linter flags both in your code.
+A capability is one kind of access, such as reading contacts or opening files. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/main/assets/agent/skills/js-bridge.md), generated from one catalog, `android/app/bridge/bridge-catalog.json`. The catalog lists every argument each method takes and every field each event carries: the launcher refuses any other argument, an event has no other field, and the linter flags both in your code.
 
 Roughly, there are capabilities for people (contacts), files and media, calendar, alarms and notifications, opening other apps, device features (sensors, torch, haptics, clipboard, keys stored in the phone's secure hardware, speech), radios (NFC, Bluetooth, USB, local network, Wi-Fi), the system (installed apps, accounts, sign-in, passkeys, push), and running in the background.
 
@@ -110,7 +110,7 @@ How to build screens with it (templates, components, colour, motion) is in [skil
 The linter runs the same checks as the phone does when it installs an app:
 
 ```bash
-bun tools/deft-lint/cli.js samples/clock    # --flavor full to lint against Deft Full's catalog
+bun tools/deft-lint/cli.js samples/clock
 ```
 
 It prints `file:line:column severity rule message` and exits with an error if anything must be fixed. Every rule is explained in [lint.md](../skill/deft-design/references/lint.md).

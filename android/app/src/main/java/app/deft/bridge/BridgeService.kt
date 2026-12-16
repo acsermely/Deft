@@ -111,7 +111,7 @@ class BridgeService : Service() {
     override fun onCreate() {
         super.onCreate()
         repository = DeftApp.instance.repository
-        // Full build: the hosting notification (BridgeService is a foreground service there).
+        // the hosting notification (BridgeService is a foreground service there).
         FlavorFeatures.onServiceStarted(this)
         instance = this
         scope.launch {
@@ -144,7 +144,7 @@ class BridgeService : Service() {
             maybeObserveContacts()
             when (intent?.action) {
                 ACTION_BACKGROUND_TRIGGER -> handleBackgroundTrigger(intent)
-                // Full build: incoming SMS, MMS, compose requests and call events.
+                // incoming SMS, MMS, compose requests and call events.
                 null -> Unit
                 else -> FlavorFeatures.handleServiceIntent(this@BridgeService, intent)
             }
@@ -214,7 +214,7 @@ class BridgeService : Service() {
             modules["push"] = PushModule(this)
             modules["location"] = LocationModule(this)
             modules["accounts"] = AccountsModule(this)
-            // Full build: sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
+            // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
             FlavorFeatures.registerModules(this, modules)
         }
     }
@@ -315,7 +315,7 @@ class BridgeService : Service() {
             repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Use the standard web API for ${capability.id}")
         }
-        // Full build: ime.* only from the keyboard page the launcher's keyboard shows.
+        // ime.* only from the keyboard page the launcher's keyboard shows.
         FlavorFeatures.methodRefusal(method, background, runCapability)?.let { why ->
             repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, why)
@@ -422,7 +422,7 @@ class BridgeService : Service() {
             is BridgeOutcome.Ok -> "ok"
             is BridgeOutcome.Err -> result.code
         }
-        // Full build: keyboard typing is logged at most once a minute per app.
+        // keyboard typing is logged at most once a minute per app.
         if (FlavorFeatures.skipAudit(app.id, method, outcome)) return result
         repository.log(app.id, source, capability.id, method, outcome, (result as? BridgeOutcome.Ok)?.metadata)
         return result
@@ -569,13 +569,8 @@ class BridgeService : Service() {
         }
 
         /**
-         * In the play build BridgeService is a plain started service, not a foreground one (Google Play
-         * wants a special declaration for the foreground types it would need); the foreground service there
-         * is [app.deft.background.AppForegroundService] for `fgs.start` sessions. So play must never use
-         * startForegroundService here (the service would never call startForeground and the app would crash
-         * with ForegroundServiceDidNotStartInTimeException). The full build runs this service in the
-         * foreground (specialUse, see src/full/AndroidManifest.xml) so incoming SMS and calls reach it, and
-         * [FlavorFeatures.startService] uses startForegroundService there.
+         * BridgeService runs in the foreground (specialUse, see AndroidManifest.xml) so incoming SMS and calls
+         * reach it, and [FlavorFeatures.startService] uses startForegroundService.
          *
          * The visible launcher may start a plain service. From a background moment (even a
          * receiver, for an inexact alarm on Android 12+) Android 8+ throws IllegalStateException

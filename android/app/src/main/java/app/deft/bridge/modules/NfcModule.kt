@@ -67,7 +67,7 @@ class NfcModule(
         "nfc.hceRegister" -> hceRegister(request)
         "nfc.hceUnregister" -> hceUnregister()
         "nfc.hceRespond" -> hceRespond(request)
-        // Full build: nfc.payment* (tap to pay, capability nfc.hce.payment).
+        // nfc.payment* (tap to pay, capability nfc.hce.payment).
         else -> FlavorFeatures.nfcMethod(this, context, request)
             ?: BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
     }

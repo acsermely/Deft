@@ -70,10 +70,10 @@ data class AgentTabView(
  */
 object AgentSession {
     /**
-     * Play build: the "Needs Deft Full" text of the last agent write the install rule refused
+     * The text of the last agent write the install rule refused
      * ([app.deft.registry.InstallGate]); the agent panel shows it as a dialog and clears it.
      */
-    val needsFull = MutableStateFlow<String?>(null)
+    val refused = MutableStateFlow<String?>(null)
 
     private const val KEEP_LINES = 400
     private const val BUSY_CODE = "session_busy"

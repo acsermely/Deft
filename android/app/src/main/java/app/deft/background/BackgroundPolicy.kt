@@ -33,7 +33,7 @@ object BackgroundPolicy {
     /** True when [method] would show the user something; a run gets `needs_foreground` instead. */
     fun needsForeground(method: String, args: JsonObject, capability: Capability): Boolean {
         if (capability.confirmEach || method in BridgeArgs.ALWAYS_CONFIRM || method in UI_METHODS) return true
-        // Full build: notifications.open, and SMS / call log lists large enough to ask first.
+        // notifications.open, and SMS / call log lists large enough to ask first.
         return method in FlavorFeatures.uiMethods || FlavorFeatures.bulkNeedsConfirm(method, args)
     }
 

@@ -189,8 +189,8 @@ fun HomeAgentOverlay(
     var attachments by remember { mutableStateOf(mapOf<String, List<AgentAttachment>>()) }
     val imageScope = rememberCoroutineScope()
     val tabs by AgentSession.tabs.collectAsState()
-    val needsFull by AgentSession.needsFull.collectAsState()
-    needsFull?.let { text -> app.deft.ui.install.NeedsFullDialog(text) { AgentSession.needsFull.value = null } }
+    val refused by AgentSession.refused.collectAsState()
+    refused?.let { text -> app.deft.ui.install.InstallRefusedDialog(text) { AgentSession.refused.value = null } }
     val selectedId by AgentSession.selectedId.collectAsState()
     val selected = tabs.find { it.id == selectedId } ?: tabs.firstOrNull()
     val drafts by AgentSession.drafts.collectAsState()
@@ -206,7 +206,7 @@ fun HomeAgentOverlay(
     DisposableEffect(dictation) {
         onDispose { dictation.destroy() }
     }
-    // Full build: while the panel shows, the home screen is a guarded screen for accessibility:
+    // while the panel shows, the home screen is a guarded screen for accessibility:
     // a holder must not read the conversation or press Send / Apply.
     DisposableEffect(Unit) {
         FlavorFeatures.agentPanelShown(true)
@@ -274,7 +274,7 @@ fun HomeAgentOverlay(
     LaunchedEffect(tabs, agentBusy) {
         projects = withContext(Dispatchers.IO) { myApps.listProjects() }
     }
-    // Full build: folders in Documents/myapps without a workspace yet, listed with the rest and copied in when
+    // folders in Documents/myapps without a workspace yet, listed with the rest and copied in when
     // picked. The play build has no All files access, so [sharedFolders] is null and the list stays empty.
     val sharedFolders = FlavorFeatures.sharedFolders
     var shared by remember { mutableStateOf(emptyList<app.deft.flavor.SharedFolders.SharedApp>()) }

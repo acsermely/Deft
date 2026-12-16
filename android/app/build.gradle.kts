@@ -13,33 +13,14 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.deft"
+        applicationId = "app.barebone"
         minSdk = 30
         targetSdk = 35
         versionCode = 1
         versionName = "0.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Account type and sync authority follow the applicationId (each flavor and build type has its own);
+        // Account type and sync authority follow the applicationId (each build type has its own);
         // set per variant in androidComponents below.
-    }
-
-    // Two builds of the same launcher. `play` is the Google Play build: no SMS, calls, accessibility, keyboard,
-    // notification listener, usage access, device admin, tap-to-pay, all-media or background location.
-    // `full` is play plus those, for sideloading from deft.fyi; it installs next to play (own applicationId).
-    // Code only the full build has lives in src/full; shared code reaches it through app.deft.flavor.FlavorFeatures,
-    // which both src/play and src/full define.
-    flavorDimensions += "dist"
-    productFlavors {
-        create("play") {
-            dimension = "dist"
-            buildConfigField("boolean", "FLAVOR_FULL", "false")
-        }
-        create("full") {
-            dimension = "dist"
-            applicationIdSuffix = ".full"
-            versionNameSuffix = "-full"
-            buildConfigField("boolean", "FLAVOR_FULL", "true")
-        }
     }
 
     // Release signing reads git-ignored android/local.properties (or env vars of the same name in
@@ -97,7 +78,7 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        // app.deft / app.deft.debug / app.deft.full / app.deft.full.debug; DeftAccounts.accountType must match.
+        // app.barebone / app.barebone.debug; DeftAccounts.accountType must match.
         val appId = variant.applicationId.get()
         variant.resValues.put(
             variant.makeResValueKey("string", "fl_account_type"),

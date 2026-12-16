@@ -2,7 +2,6 @@ package app.deft.bridge
 
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
-import app.deft.flavor.FlavorFeatures
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,8 +71,8 @@ class LocationSpecTest {
             assertEquals(m, Capability.LOCATION, BridgeCatalog.capabilityFor(m))
         }
         assertEquals(setOf(Capability.LOCATION), BridgeCatalog.capabilitiesForEvent("location.fix"))
-        // Geofences are `location.background`, which only the full build has.
-        val background = if (FlavorFeatures.FULL) Capability.LOCATION_BACKGROUND else null
+        // Geofences are `location.background`.
+        val background = Capability.LOCATION_BACKGROUND
         assertEquals(background, Capability.fromId("location.background"))
         for (m in listOf("location.geofenceAdd", "location.geofenceRemove", "location.geofenceList")) {
             assertEquals(m, background, BridgeCatalog.capabilityFor(m))

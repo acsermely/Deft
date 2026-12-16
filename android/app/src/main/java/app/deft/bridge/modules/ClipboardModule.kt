@@ -36,7 +36,7 @@ class ClipboardModule(private val context: Context) : BridgeModule {
         "clipboard.watchStart" -> watchStart(request)
         "clipboard.watchStop" -> {
             withContext(Dispatchers.Main) {
-                // Full build: the keyboard page's own watch (IME mode).
+                // the keyboard page's own watch (IME mode).
                 if (request.runCapability == Capability.IME) FlavorFeatures.clipboardStopIme(request.webAppId)
                 else stopFor(request.webAppId)
             }
@@ -57,7 +57,7 @@ class ClipboardModule(private val context: Context) : BridgeModule {
     }
 
     private suspend fun watchStart(request: BridgeRequest): BridgeOutcome {
-        // Full build: the launcher's keyboard page may watch too (IME mode); play has no `ime` grant.
+        // the launcher's keyboard page may watch too (IME mode); play has no `ime` grant.
         if (request.runCapability == Capability.IME) {
             return FlavorFeatures.clipboardWatchStartIme(context, request.webAppId)
         }

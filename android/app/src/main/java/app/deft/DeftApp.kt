@@ -50,7 +50,7 @@ class DeftApp : Application() {
         super.onCreate()
         instance = this
         lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        // Full build: the accessibility guard (it learns when a grant or confirm screen shows).
+        // the accessibility guard (it learns when a grant or confirm screen shows).
         FlavorFeatures.onAppCreate(this)
         // Shows the home-app prompt each time Deft is opened while it isn't the home app.
         app.deft.ui.setup.OpenTracker.install(this)
@@ -108,7 +108,7 @@ class DeftApp : Application() {
                 }
             }
         }.start()
-        // Full build: geofences are proximity alerts, which an update or a force stop drops.
+        // geofences are proximity alerts, which an update or a force stop drops.
         FlavorFeatures.onAppStarted(this, repository)
         // "Open with" aliases follow the installed apps' `handles` (bundled apps after an update, overlay edits).
         app.deft.ui.handlers.HandlerAliases.syncSoon(this)

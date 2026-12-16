@@ -2,7 +2,6 @@ package app.deft.nfc
 
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
-import app.deft.flavor.FlavorFeatures
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -55,12 +54,11 @@ class HceRoutingTest {
     }
 
     @Test
-    fun noPaymentCardEmulationIsDeclared() {
+    fun paymentCardEmulationIsDeclared() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
-        assertFalse("DeftPaymentApduService" in manifest)
-        assertFalse(File("src/main/res/xml/apduservice_payment.xml").exists())
-        // Payment card emulation is declared only in src/full/AndroidManifest.xml.
-        val payment = if (FlavorFeatures.FULL) Capability.NFC_HCE_PAYMENT else null
+        assertTrue("DeftPaymentApduService" in manifest)
+        assertTrue(File("src/main/res/xml/apduservice_payment.xml").exists())
+        val payment = Capability.NFC_HCE_PAYMENT
         assertEquals(payment, Capability.fromId("nfc.hce.payment"))
         assertEquals(payment, BridgeCatalog.capabilityFor("nfc.paymentRegister"))
         assertEquals(Capability.NFC_HCE, BridgeCatalog.capabilityFor("nfc.hceRegister"))

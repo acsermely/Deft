@@ -13,7 +13,7 @@ import java.io.File
 /**
  * Debug builds only: registers my-apps pushed into files/deft/local and consents every capability they declare,
  * and replaces the home canvas index.html from a file under files/.
- * adb shell am broadcast -n app.deft.debug/app.deft.webview.DebugWidgetReceiver --es slugs a,b --es canvas w8/index.html
+ * adb shell am broadcast -n app.barebone.debug/app.deft.webview.DebugWidgetReceiver --es slugs a,b --es canvas w8/index.html
  */
 class DebugWidgetReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

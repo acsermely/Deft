@@ -27,25 +27,17 @@ off()
 ```
 
 **Web APIs, not bridge:** `location` → `navigator.geolocation` (indoors GPS can be tens of metres off: use `coords.accuracy`, and do not count small moves as distance); origin storage is always on; `camera` / `microphone` → `getUserMedia`. There is no `geolocation.*` bridge method. `location.watchBackground` (under `location`) reports fixes after the user leaves the app, but only while the app holds a location foreground session (`fgs.start` with type `location`). Web Notification API is denied; use `notify.post` (`notifications.post`).
-<!-- full -->
-Full build only: `location.background` adds geofences that wake the app (`skill.read name=js-bridge/background`).
-<!-- /full -->
+`location.background` adds geofences that wake the app (`skill.read name=js-bridge/background`).
 
 **Bridge capability ids:** `contacts.read`, `contacts.write`, `files.pick`, `files.read`, `files.write`, `calendar.read`, `calendar.write`, `alarms`, `notifications.post`, `intents.open`, `intents.start`, `share.receive`, `nfc.read`, `nfc.write`, `nfc.tech`, `nfc.hce`, `usb`, `bluetooth.serial`, `bluetooth.ble.central`, `bluetooth.ble.peripheral`, `apps.list`, `clipboard.watch`, `accounts.read`, `role.browser`, `role.assistant`, `wallpaper`, `haptics`, `display`, `torch`, `pip`, `sensors`, `system.stats`, `keystore`, `audio.control`, `dnd`, `speech.tts`, `speech.recognize`, `tiles`, `widgets`, `clipboard.read`, `media.drm`, `midi`, `payments.request`, `net.local`, `wifi.scan`, `wifi.control`, `apps.launch`, `auth.session`, `webauthn`, `background`, `foreground`, `media.session`, `push`, `accounts.own`, `device.id`, `net.sockets`, `network.open`, `network.user`, `wasm`, `storage.large`, `web.embed`.
-<!-- full -->
-Full build only: `sms.read`, `sms.write`, `sms.send`, `calls.place`, `calls.control`, `calls.block`, `telephony.ussd`, `calllog.read`, `calllog.write`, `calls.screen`, `media.read`, `usage.read`, `notifications.listen`, `accessibility`, `location.background`, `nfc.hce.payment`, `device.admin`, `ime`.
-<!-- /full -->
+`sms.read`, `sms.write`, `sms.send`, `calls.place`, `calls.control`, `calls.block`, `telephony.ussd`, `calllog.read`, `calllog.write`, `calls.screen`, `media.read`, `usage.read`, `notifications.listen`, `accessibility`, `location.background`, `nfc.hce.payment`, `device.admin`, `ime`.
 
 Grants come from the consent screen; there is no separate first-use prompt. Some calls, such as `clipboard.read` and `speech.recognize`, work only within a few seconds of a genuine tap (scrolls, long-presses and pinches are not taps), and calls from timers, radio events or loops do not get that window. Check the method's own notes in its group file.
-<!-- full -->
-Full build only: call `sms.send`, `sms.sendMms` and `telephony.call` directly from a tap handler (the user's Send or Call button): a call within 5 seconds of a genuine tap goes straight out, one per tap. Calls from timers, radio events or loops show a launcher confirmation every time.
-<!-- /full -->
+call `sms.send`, `sms.sendMms` and `telephony.call` directly from a tap handler (the user's Send or Call button): a call within 5 seconds of a genuine tap goes straight out, one per tap. Calls from timers, radio events or loops show a launcher confirmation every time.
 
 **Standard ids:** `location`, `camera`, `microphone`.
 
-<!-- full -->
-Only one web app at a time can hold the `sms` or `calls` groups (full build only); Deft must be the default SMS app / default dialer for those roles.
-<!-- /full -->
+Only one web app at a time can hold the `sms` or `calls` groups; Deft must be the default SMS app / default dialer for those roles.
 OS permission dialogs still appear. GATT clients may overlap. Scan, advertise, GATT server, and bonding are one web app at a time (`in_use`).
 
 Agent tools `files.*`, `alarms.schedule`, and `notify.post` act on **launcher config / my-app source**. In app JS, phone files are `call('files.listDir', …)`.
@@ -62,9 +54,7 @@ Codes: `not_granted` (method or origin not allowed; also sent by the page itself
 ## subscribe
 
 `contacts.changed`, `alarms.fired`, `notify.action`, `intents.shareReceived`, `intents.viewReceived`, `nfc.tag`, `nfc.hceCommand`, `nfc.hceDeactivated`, `usb.disconnected`, `bluetooth.sppData`, `bluetooth.sppConnection`, `bluetooth.bleScanResult`, `bluetooth.bleConnection`, `bluetooth.bleCharacteristic`, `bluetooth.bleMtu`, `bluetooth.blePhy`, `bluetooth.bleAdapter`, `bluetooth.bleBond`, `bluetooth.bleAdvertise`, `bluetooth.bleServerConnection`, `bluetooth.bleServerService`, `bluetooth.bleServerReadRequest`, `bluetooth.bleServerWriteRequest`, `bluetooth.bleServerSubscription`, `bluetooth.bleServerExecuteWrite`, `bluetooth.bleServerMtu`, `clipboard.changed`, `location.fix`, `assist.invoked`, `wallpaper.touch`, `wallpaper.offsets`, `pip.changed`, `sensors.reading`, `speech.done`, `speech.error`, `speech.partial`, `tile.clicked`, `net.found`, `net.lost`, `net.data`, `net.closed`, `background.trigger`, `fgs.stopped`, `media.action`, `push.message`, `push.endpointChanged`, `push.unregistered`. Bluetooth payloads: `skill.read name=js-bridge/connectivity`.
-<!-- full -->
-Full build only: `sms.received`, `sms.mmsReceived`, `sms.composeRequested`, `telephony.incoming`, `telephony.state` `{state}`, `telephony.ended`, `calls.screening`, `notifications.posted`, `notifications.removed`, `a11y.event`, `location.geofence`, `nfc.paymentCommand`, `nfc.paymentDeactivated`, `ime.start`, `ime.finish`.
-<!-- /full -->
+`sms.received`, `sms.mmsReceived`, `sms.composeRequested`, `telephony.incoming`, `telephony.state` `{state}`, `telephony.ended`, `calls.screening`, `notifications.posted`, `notifications.removed`, `a11y.event`, `location.geofence`, `nfc.paymentCommand`, `nfc.paymentDeactivated`, `ime.start`, `ime.finish`.
 
 Optional: `window.__deftOnBack` returning true if you handled system back (close a sheet).
 

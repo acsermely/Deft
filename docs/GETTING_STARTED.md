@@ -36,7 +36,7 @@ Typical paths: Linux `~/Android/Sdk`, macOS `~/Library/Android/sdk`.
 From a terminal:
 
 ```bash
-cd android && ./gradlew :app:assemblePlayDebug    # or :app:assembleFullDebug
+cd android && ./gradlew :app:assembleDebug
 ```
 
 If the terminal build picks the wrong JDK, set `org.gradle.java.home=/path/to/jdk-21` in `~/.gradle/gradle.properties`.
@@ -62,7 +62,7 @@ You want `device`, not `unauthorized`. (`adb` is in `platform-tools/` under your
 Click **Run** (▶) with the `app` configuration, or:
 
 ```bash
-adb install -r android/app/build/outputs/apk/play/debug/app-play-debug.apk    # full: apk/full/debug/app-full-debug.apk
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The debug package is `app.deft.debug` for the play build and `app.deft.full.debug` for the full one.

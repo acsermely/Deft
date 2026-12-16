@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { run, FULL_ONLY_CAPABILITIES, BACKGROUND_TRIGGERS } from "../src/index.js";
+import { run, BACKGROUND_TRIGGERS } from "../src/index.js";
 import "../src/browser.js";
 
 const catalog = {
@@ -255,26 +255,6 @@ test("FL702 flags capability ids absent from the catalog", () => {
   expect(hits).toHaveLength(1);
   expect(hits[0].severity).toBe("error");
   expect(hits[0].message).toBe('unknown capability "camera"');
-});
-
-test("FL702 warns (not errors) about full-only ids a play catalog lacks", () => {
-  const body = JSON.stringify({
-    deft: 1, id: "notes", name: "Notes", start_url: "./index.html",
-    capabilities: [{ id: "sms.send", reason: "Send a text message" }],
-  });
-  const hits = ofId(lint({ "manifest.json": body }, { catalog }), "FL702");
-  expect(hits).toHaveLength(1);
-  expect(hits[0].severity).toBe("warn");
-  expect(hits[0].message).toBe("sms.send works only in Deft Full; this build will not install an app that declares it");
-  // A full catalog lists it: no finding.
-  const full = { capabilities: { ...catalog.capabilities, "sms.send": { methods: [], events: [] } } };
-  expect(ofId(lint({ "manifest.json": body }, { catalog: full }), "FL702")).toHaveLength(0);
-});
-
-test("FULL_ONLY_CAPABILITIES matches the flavor marks of the source catalog", () => {
-  const source = JSON.parse(readFileSync(new URL("../../../android/app/bridge/bridge-catalog.json", import.meta.url), "utf8"));
-  const marked = Object.entries(source.capabilities).filter(([, c]) => c.flavor === "full").map(([id]) => id).sort();
-  expect([...FULL_ONLY_CAPABILITIES].sort()).toEqual(marked);
 });
 
 test("FL702 is silent without a catalog and for known ids", () => {
@@ -1688,14 +1668,11 @@ test("FL638 theme token list matches Palette.kt", async () => {
   for (const n of names) expect(THEME_TOKENS).toContain(n);
 });
 
-test("background trigger names match DeftManifest.kt and FullOnlyCapabilities.kt", async () => {
+test("background trigger names match DeftManifest.kt", async () => {
   const kotlin = (path) => Bun.file(new URL(`../../../android/app/src/main/java/app/deft/${path}`, import.meta.url)).text();
   const manifest = await kotlin("registry/DeftManifest.kt");
-  const full = await kotlin("catalog/FullOnlyCapabilities.kt");
   const base = manifest.match(/val BACKGROUND_TRIGGERS: Set<String> =\s*setOf\(([^)]*)\)/)[1];
   const names = new Set([...base.matchAll(/"([^"]+)"/g)].map((m) => m[1]));
-  const fullTriggers = full.match(/val triggers: Map<String, String> = mapOf\(([^)]*)\)/)[1];
-  for (const m of fullTriggers.matchAll(/"([^"]+)" to/g)) names.add(m[1]);
   expect([...BACKGROUND_TRIGGERS].sort()).toEqual([...names].sort());
 });
 

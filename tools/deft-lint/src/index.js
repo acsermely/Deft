@@ -4,7 +4,6 @@
  */
 
 import { designHandlers } from "./design.js";
-import { FULL_ONLY_CAPABILITIES } from "./full-only.js";
 import { afterCss, afterHtml, afterJs, normalizeModulePath, reservedPath, scanProject, setDependencies } from "./extra.js";
 import { flagShapes } from "./shapes.js";
 
@@ -1276,13 +1275,6 @@ function scanManifest(path, source, profile, catalog, out, mode) {
     for (const entry of data.capabilities) {
       const id = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.id : undefined;
       if (typeof id === "string" && known.has(id)) continue;
-      if (typeof id === "string" && FULL_ONLY_CAPABILITIES.has(id)) {
-        // A Play-build catalog leaves these out; the id is real, the build just cannot run it.
-        const index = source.indexOf(id);
-        const pos = at(index < 0 ? 0 : index);
-        out.push(issue("FL702", "warn", path, pos.line, pos.col, `${id} works only in Deft Full; this build will not install an app that declares it`));
-        continue;
-      }
       const shown = typeof id === "string" ? id : "";
       const index = shown ? source.indexOf(shown) : findKey(source, "capabilities");
       const pos = at(index < 0 ? 0 : index);
@@ -1290,10 +1282,6 @@ function scanManifest(path, source, profile, catalog, out, mode) {
     }
   }
 }
-
-// FULL_ONLY_CAPABILITIES (capability ids only the full build has) comes from full-only.js, generated from
-// android/app/bridge/bridge-catalog.json by scripts/build-bridge-docs.ts.
-export { FULL_ONLY_CAPABILITIES };
 
 function validShortcut(sc) {
   if (!sc || typeof sc !== "object") return false;

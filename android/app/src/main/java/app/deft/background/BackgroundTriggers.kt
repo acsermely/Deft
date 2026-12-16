@@ -25,7 +25,6 @@ object BackgroundTriggers {
     /** Android runs a sync for one of the app's accounts; payload `{account}`. */
     const val SYNC = "sync"
 
-    // Full build only (app.deft.catalog.FullOnlyCapabilities.triggers): the play build never parses these.
     const val SMS = "sms"
     const val CALLS = "calls"
 

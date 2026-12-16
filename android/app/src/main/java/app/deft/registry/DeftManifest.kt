@@ -2,7 +2,6 @@ package app.deft.registry
 
 import app.deft.flavor.FlavorFeatures
 import app.deft.catalog.Capability
-import app.deft.catalog.FullOnlyCapabilities
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -196,7 +195,6 @@ object DeftManifestParser {
                 val obj = item as? JsonObject ?: throw IllegalArgumentException("capability must be {id, reason}")
                 val capId = obj["id"]?.jsonPrimitive?.content.orEmpty()
                 val reason = obj["reason"]?.jsonPrimitive?.content.orEmpty()
-                if (FullOnlyCapabilities.droppedHere(capId)) continue
                 val cap = Capability.fromId(capId)
                     ?: throw IllegalArgumentException("unknown capability '$capId'")
                 if (reason.length !in 10..140) {
@@ -233,8 +231,7 @@ object DeftManifestParser {
         if (profile == "canvas" && wallpaper != null) {
             throw IllegalArgumentException("canvas forbids wallpaper")
         }
-        // The play build has no keyboard; the key is ignored there, like any key it does not know.
-        val keyboard = if (FlavorFeatures.FULL) parseKeyboard(root["keyboard"]) else null
+        val keyboard = parseKeyboard(root["keyboard"])
         if (profile == "canvas" && keyboard != null) {
             throw IllegalArgumentException("canvas forbids keyboard")
         }
@@ -281,8 +278,10 @@ object DeftManifestParser {
 
     /** Trigger names a manifest may declare, besides `periodic:N`. */
     val BACKGROUND_TRIGGERS: Set<String> =
-        setOf("alarms", "notify.action", "boot", "network", "charging", "push", "sync") +
-            FullOnlyCapabilities.triggers.keys.filter { FullOnlyCapabilities.triggerInThisBuild(it) }
+        setOf(
+            "alarms", "notify.action", "boot", "network", "charging", "push", "sync",
+            "sms", "calls", "geofence", "notification", "screening",
+        )
     const val MIN_PERIODIC_MINUTES = 15
     const val MAX_PERIODIC_MINUTES = 10_080
     private val periodic = Regex("^periodic:([0-9]{1,5})$")
@@ -335,8 +334,6 @@ object DeftManifestParser {
         val triggers = list.mapNotNull { el ->
             val value = (el as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
                 ?: throw IllegalArgumentException("background.triggers must be an array of names")
-            // Like full-only capability ids: dropped on the play build, so an app installed earlier still runs.
-            if (!FullOnlyCapabilities.triggerInThisBuild(value)) return@mapNotNull null
             if (!validBackgroundTrigger(value)) {
                 throw IllegalArgumentException(
                     "unknown background trigger '$value' (periodic needs at least $MIN_PERIODIC_MINUTES minutes)",

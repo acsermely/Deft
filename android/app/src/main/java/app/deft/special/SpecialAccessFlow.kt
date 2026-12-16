@@ -142,7 +142,7 @@ object SpecialAccessFlow {
     /** The screens for [access] that resolve on this phone, deepest first. Empty when none does. */
     fun intents(context: Context, access: SystemAccess): List<Intent> {
         val pkg = context.packageName
-        // Full build only: the launcher's notification listener and accessibility service ("" in play, which
+        // the launcher's notification listener and accessibility service ("" in play, which
         // never asks for either).
         val listener = FlavorFeatures.notificationListenerComponent(context)
         val a11y = FlavorFeatures.accessibilityComponent(context)

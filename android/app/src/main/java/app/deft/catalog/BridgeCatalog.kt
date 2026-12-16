@@ -138,7 +138,7 @@ object BridgeCatalog {
             "bluetooth.bleReliableWriteBegin", "bluetooth.bleReliableWriteExecute", "bluetooth.bleReliableWriteAbort",
         )
         for (m in bleCentral) put(m, Capability.BLUETOOTH_BLE_CENTRAL)
-        // Full build: the methods of the full-only capabilities (and location.background's geofences).
+        // the methods of the full-only capabilities (and location.background's geofences).
         for ((cap, methods) in FlavorFeatures.methodCaps) add(cap, *methods.toTypedArray())
     }
 

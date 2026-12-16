@@ -389,7 +389,7 @@ class SpecialGrantActivity : ComponentActivity() {
         return when (result) {
             SpecialGrantResult.Granted -> {
                 withContext(Dispatchers.IO) { repo.log(s.app.id, "special", s.cap.id, null, "granted") }
-                // Full build: a connected notification listener or accessibility service starts forwarding and
+                // a connected notification listener or accessibility service starts forwarding and
                 // shows "in use" now.
                 FlavorFeatures.onSpecialGranted(this, s.cap)
                 // The role's launcher component must be on before Android's role request.

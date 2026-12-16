@@ -11,7 +11,7 @@
 # The key goes over stdin, never on a command line.
 set -euo pipefail
 
-PKG="${PKG:-app.deft.debug}"
+PKG="${PKG:-app.barebone.debug}"
 ADB="${ADB:-$(command -v adb || echo "$HOME/Android/Sdk/platform-tools/adb")}"
 KEY_FILE="${KEY_FILE:-$HOME/.config/deft/openrouter.key}"
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Upload the assembled full-build APK (Deft Full, the one deft.fyi offers) to R2 so the Cloudflare Pages
-# landing can serve it. Pages will not host a 25 MB+ file as a static asset. The play build goes to Google Play.
+# Upload the assembled APK to R2 so the Cloudflare Pages landing can serve it. Pages will not host a 25 MB+
+# file as a static asset.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-RELEASE="$ROOT/android/app/build/outputs/apk/full/release/app-full-release.apk"
-DEBUG="$ROOT/android/app/build/outputs/apk/full/debug/app-full-debug.apk"
+RELEASE="$ROOT/android/app/build/outputs/apk/release/app-release.apk"
+DEBUG="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 
 if [[ -f "$RELEASE" ]]; then
   FILE="$RELEASE"
@@ -16,7 +16,7 @@ elif [[ -f "$DEBUG" ]]; then
   echo "Using debug APK (no release build found): $FILE"
 else
   echo "No APK found. Build one first:" >&2
-  echo "  cd android && ./gradlew :app:assembleFullRelease   (or :app:assembleFullDebug)" >&2
+  echo "  cd android && ./gradlew :app:assembleRelease   (or :app:assembleDebug)" >&2
   exit 1
 fi
 
