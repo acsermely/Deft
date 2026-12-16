@@ -1,6 +1,6 @@
 // Tests for scripts/build-bridge-docs.ts: shape lines in the docs, the Kotlin table, and the prose check.
 import { expect, test } from "bun:test";
-import { fieldsText, groupBlock, mergedCatalog, mergeFragments, moduleKotlin, moduleNames, outputs, proseMismatches, resultFields, source, type Catalog } from "./build-bridge-docs.ts";
+import { fieldsText, groupBlock, mergedCatalog, mergeFragments, moduleKotlin, moduleNames, outputs, platformProblem, proseMismatches, resultFields, source, type Catalog } from "./build-bridge-docs.ts";
 
 const fake: Catalog = {
   capabilities: {
@@ -105,4 +105,14 @@ test("the real catalog has a shape for every listed method and event, and the do
   for (const m of Object.keys(source.methods)) expect(docs).toContain(`\`${m}\` \``);
   for (const e of Object.keys(source.events)) expect(docs).toContain(`event \`${e}\``);
   expect(JSON.stringify(source)).not.toContain('"flavor"');
+});
+
+test("every method and event of the build names its platforms, android true", () => {
+  for (const [m, s] of Object.entries(source.methods)) expect(s.platforms?.android).toBe(true);
+  for (const e of Object.keys(source.events)) expect(source.eventPlatforms?.[e]?.android).toBe(true);
+  expect(platformProblem("x", { android: true, ios: false })).toBeNull();
+  expect(platformProblem("x", { ios: true })).toContain("android must be true");
+  expect(platformProblem("x", { android: true, beos: true })).toContain('unknown platform "beos"');
+  expect(platformProblem("x", { android: "yes" })).toContain("true or false");
+  expect(platformProblem("x", undefined)).toContain("must be an object");
 });

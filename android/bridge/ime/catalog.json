@@ -3,17 +3,17 @@
     "android.ime": { "kind": "system", "risk": "special", "methods": ["android.ime.commitText", "android.ime.deleteBefore", "android.ime.sendKey", "android.ime.setComposing", "android.ime.finishComposing", "android.ime.hide", "android.ime.switchKeyboard", "android.ime.setHeight"], "events": ["android.ime.start", "android.ime.finish"], "summary": "Be the phone's keyboard: the manifest keyboard page types into other apps (android.ime.* only from that page); never sees password fields or the text around the cursor; gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to turn on and choose the keyboard)", "doc": "background" }
   },
   "methods": {
-    "android.ime.commitText": { "args": { "text": "string" }, "returns": "null" },
-    "android.ime.deleteBefore": { "args": { "n": "number" }, "returns": "null" },
-    "android.ime.sendKey": { "args": { "key": "string" }, "returns": "null" },
-    "android.ime.setComposing": { "args": { "text": "string" }, "returns": "null" },
-    "android.ime.finishComposing": { "args": {}, "returns": "null" },
-    "android.ime.hide": { "args": {}, "returns": "null" },
-    "android.ime.switchKeyboard": { "args": {}, "returns": "{switched}" },
-    "android.ime.setHeight": { "args": { "dp": "number" }, "returns": "{dp}" }
+    "android.ime.commitText": { "args": { "text": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.ime.deleteBefore": { "args": { "n": "number" }, "returns": "null", "platforms": { "android": true } },
+    "android.ime.sendKey": { "args": { "key": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.ime.setComposing": { "args": { "text": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.ime.finishComposing": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "android.ime.hide": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "android.ime.switchKeyboard": { "args": {}, "returns": "{switched}", "platforms": { "android": true } },
+    "android.ime.setHeight": { "args": { "dp": "number" }, "returns": "{dp}", "platforms": { "android": true } }
   },
   "events": {
-    "android.ime.start": { "inputType": "string", "action": "string", "package": "string" },
-    "android.ime.finish": {}
+    "android.ime.start": { "payload": { "inputType": "string", "action": "string", "package": "string" }, "platforms": { "android": true } },
+    "android.ime.finish": { "payload": {}, "platforms": { "android": true } }
   }
 }

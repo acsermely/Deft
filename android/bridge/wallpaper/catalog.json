@@ -4,7 +4,7 @@
   },
   "methods": {},
   "events": {
-    "android.wallpaper.touch": { "x": "number", "y": "number", "action": "string" },
-    "android.wallpaper.offsets": { "xOffset": "number", "yOffset": "number" }
+    "android.wallpaper.touch": { "payload": { "x": "number", "y": "number", "action": "string" }, "platforms": { "android": true } },
+    "android.wallpaper.offsets": { "payload": { "xOffset": "number", "yOffset": "number" }, "platforms": { "android": true } }
   }
 }

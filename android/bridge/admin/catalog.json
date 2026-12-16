@@ -3,8 +3,8 @@
     "android.admin": { "kind": "system", "risk": "special", "methods": ["android.admin.lockNow", "android.admin.status"], "events": [], "summary": "Lock the screen now, also from background runs, through the launcher's lock-only device admin; never wipe (special, one app at a time, asks later; Android also asks to activate the device admin)", "doc": "special" }
   },
   "methods": {
-    "android.admin.lockNow": { "args": {}, "returns": "{locked}" },
-    "android.admin.status": { "args": {}, "returns": "{active}" }
+    "android.admin.lockNow": { "args": {}, "returns": "{locked}", "platforms": { "android": true } },
+    "android.admin.status": { "args": {}, "returns": "{active}", "platforms": { "android": true } }
   },
   "events": {}
 }

@@ -216,7 +216,9 @@ function checkHandler(path, tokens, i, at, events, out) {
   if (t.value === "on" && isPunct(prev, ".")) return;
   const name = tokens[i + 2];
   if (!name || name.type !== "string" || name.tmpl) return;
-  const fields = events[name.value];
+  // bridge-catalog.json: events.<name> = {payload: {field: type}, platforms: {android: true}}.
+  const entry = events[name.value];
+  const fields = entry && entry.payload;
   if (!fields || typeof fields !== "object") return;
   if (!isPunct(tokens[i + 3], ",")) return;
   const callEnd = closing(tokens, i + 1);

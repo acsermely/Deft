@@ -3,13 +3,13 @@
     "android.notifications.listen": { "kind": "read", "risk": "special", "methods": ["android.notifications.active", "android.notifications.dismiss", "android.notifications.reply", "android.notifications.open"], "events": ["android.notifications.posted", "android.notifications.removed"], "summary": "Read, dismiss, reply to and open other apps' notifications (special, one app at a time, asks later; needs Notification access)", "doc": "special" }
   },
   "methods": {
-    "android.notifications.active": { "args": {}, "returns": "{key, package, appLabel, title, text, subText?, time, category?, ongoing, redacted, actions}[]" },
-    "android.notifications.dismiss": { "args": { "key": "string" }, "returns": "null" },
-    "android.notifications.reply": { "args": { "key": "string", "actionIndex": "number", "text": "string" }, "returns": "null" },
-    "android.notifications.open": { "args": { "key": "string" }, "returns": "null" }
+    "android.notifications.active": { "args": {}, "returns": "{key, package, appLabel, title, text, subText?, time, category?, ongoing, redacted, actions}[]", "platforms": { "android": true } },
+    "android.notifications.dismiss": { "args": { "key": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.notifications.reply": { "args": { "key": "string", "actionIndex": "number", "text": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.notifications.open": { "args": { "key": "string" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
-    "android.notifications.posted": { "key": "string", "package": "string", "appLabel": "string", "title": "string|null", "text": "string|null", "subText": "string?", "time": "number", "category": "string?", "ongoing": "boolean", "redacted": "boolean", "actions": "{index, title, reply}[]" },
-    "android.notifications.removed": { "key": "string", "reason": "string?" }
+    "android.notifications.posted": { "payload": { "key": "string", "package": "string", "appLabel": "string", "title": "string|null", "text": "string|null", "subText": "string?", "time": "number", "category": "string?", "ongoing": "boolean", "redacted": "boolean", "actions": "{index, title, reply}[]" }, "platforms": { "android": true } },
+    "android.notifications.removed": { "payload": { "key": "string", "reason": "string?" }, "platforms": { "android": true } }
   }
 }

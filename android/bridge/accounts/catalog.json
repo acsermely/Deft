@@ -4,12 +4,12 @@
     "android.accounts.own": { "kind": "system", "risk": "medium", "methods": ["android.accounts.add", "android.accounts.list", "android.accounts.remove", "android.accounts.requestSync", "android.accounts.setPeriodicSync"], "events": [], "summary": "The app's own accounts in system Settings, with a sync that wakes it (background trigger sync)", "doc": "system" }
   },
   "methods": {
-    "android.accounts.listAll": { "args": {}, "returns": "{name, type}[]" },
-    "android.accounts.add": { "args": { "name": "string" }, "returns": "{name, shownAs}" },
-    "android.accounts.list": { "args": {}, "returns": "{name, periodicSeconds}[]" },
-    "android.accounts.remove": { "args": { "name": "string" }, "returns": "null" },
-    "android.accounts.requestSync": { "args": { "name": "string" }, "returns": "null" },
-    "android.accounts.setPeriodicSync": { "args": { "name": "string", "seconds": "number" }, "returns": "null" }
+    "android.accounts.listAll": { "args": {}, "returns": "{name, type}[]", "platforms": { "android": true } },
+    "android.accounts.add": { "args": { "name": "string" }, "returns": "{name, shownAs}", "platforms": { "android": true } },
+    "android.accounts.list": { "args": {}, "returns": "{name, periodicSeconds}[]", "platforms": { "android": true } },
+    "android.accounts.remove": { "args": { "name": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.accounts.requestSync": { "args": { "name": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.accounts.setPeriodicSync": { "args": { "name": "string", "seconds": "number" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {}
 }

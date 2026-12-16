@@ -3,12 +3,12 @@
     "audio.control": { "kind": "system", "risk": "medium", "methods": ["audio.getVolumes", "audio.setVolume", "audio.getRingerMode", "audio.setRingerMode", "audio.devices", "audio.route"], "events": [], "summary": "Volumes, ringer mode and speaker or earpiece routing while the app is open", "doc": "device" }
   },
   "methods": {
-    "audio.getVolumes": { "args": {}, "returns": "{music: {value, max}, ring: {value, max}, alarm: {value, max}, notification: {value, max}, voiceCall: {value, max}}" },
-    "audio.setVolume": { "args": { "stream": "string", "value": "number" }, "returns": "{value, max}" },
-    "audio.getRingerMode": { "args": {}, "returns": "{mode}" },
-    "audio.setRingerMode": { "args": { "mode": "string" }, "returns": "{mode}" },
-    "audio.devices": { "args": {}, "returns": "{id, type, name}[]" },
-    "audio.route": { "args": { "target": "string" }, "returns": "{target}" }
+    "audio.getVolumes": { "args": {}, "returns": "{music: {value, max}, ring: {value, max}, alarm: {value, max}, notification: {value, max}, voiceCall: {value, max}}", "platforms": { "android": true } },
+    "audio.setVolume": { "args": { "stream": "string", "value": "number" }, "returns": "{value, max}", "platforms": { "android": true } },
+    "audio.getRingerMode": { "args": {}, "returns": "{mode}", "platforms": { "android": true } },
+    "audio.setRingerMode": { "args": { "mode": "string" }, "returns": "{mode}", "platforms": { "android": true } },
+    "audio.devices": { "args": {}, "returns": "{id, type, name}[]", "platforms": { "android": true } },
+    "audio.route": { "args": { "target": "string" }, "returns": "{target}", "platforms": { "android": true } }
   },
   "events": {}
 }

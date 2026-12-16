@@ -2054,8 +2054,8 @@ const shapeCatalog = {
     "ble.scanStop": { args: {}, returns: "null" },
   },
   events: {
-    "ble.serverSubscription": { deviceId: "string", service: "string", characteristic: "string", subscribed: "boolean", mode: "string?" },
-    "android.sms.received": { from: "string", body: "string", timestamp: "number" },
+    "ble.serverSubscription": { payload: { deviceId: "string", service: "string", characteristic: "string", subscribed: "boolean", mode: "string?" }, platforms: { android: true } },
+    "android.sms.received": { payload: { from: "string", body: "string", timestamp: "number" }, platforms: { android: true } },
   },
 };
 

@@ -4,6 +4,6 @@
   },
   "methods": {},
   "events": {
-    "android.role.assistant.invoked": { "source": "string" }
+    "android.role.assistant.invoked": { "payload": { "source": "string" }, "platforms": { "android": true } }
   }
 }

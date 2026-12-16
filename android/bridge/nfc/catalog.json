@@ -6,19 +6,19 @@
     "nfc.hce": { "kind": "system", "risk": "high", "methods": ["nfc.hceRegister", "nfc.hceUnregister", "nfc.hceRespond"], "events": ["nfc.hceCommand", "nfc.hceDeactivated"], "summary": "Emulate an NFC card (one app)", "doc": "connectivity" }
   },
   "methods": {
-    "nfc.read": { "args": {}, "returns": "{idHex, ndefText?}" },
-    "nfc.scanStart": { "args": {}, "returns": "null" },
-    "nfc.scanStop": { "args": {}, "returns": "null" },
-    "nfc.writeNdef": { "args": { "tagId": "string", "records": "{recordType, text?, lang?, url?, mediaType?, type?, payloadBase64?}[]" }, "returns": "{bytes, formatted?}" },
-    "nfc.makeReadOnly": { "args": { "tagId": "string" }, "returns": "null" },
-    "nfc.transceive": { "args": { "tagId": "string", "tech": "string", "base64": "string", "timeout": "number?" }, "returns": "{base64}" },
-    "nfc.hceRegister": { "args": { "aids": "string[]" }, "returns": "{aids}" },
-    "nfc.hceUnregister": { "args": {}, "returns": "null" },
-    "nfc.hceRespond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null" }
+    "nfc.read": { "args": {}, "returns": "{idHex, ndefText?}", "platforms": { "android": true } },
+    "nfc.scanStart": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "nfc.scanStop": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "nfc.writeNdef": { "args": { "tagId": "string", "records": "{recordType, text?, lang?, url?, mediaType?, type?, payloadBase64?}[]" }, "returns": "{bytes, formatted?}", "platforms": { "android": true } },
+    "nfc.makeReadOnly": { "args": { "tagId": "string" }, "returns": "null", "platforms": { "android": true } },
+    "nfc.transceive": { "args": { "tagId": "string", "tech": "string", "base64": "string", "timeout": "number?" }, "returns": "{base64}", "platforms": { "android": true } },
+    "nfc.hceRegister": { "args": { "aids": "string[]" }, "returns": "{aids}", "platforms": { "android": true } },
+    "nfc.hceUnregister": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "nfc.hceRespond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
-    "nfc.tag": { "tagId": "string", "idHex": "string", "techs": "string[]", "ndef": "{writable, maxSize, canMakeReadOnly, records}?" },
-    "nfc.hceCommand": { "requestId": "string", "base64": "string" },
-    "nfc.hceDeactivated": { "reason": "string" }
+    "nfc.tag": { "payload": { "tagId": "string", "idHex": "string", "techs": "string[]", "ndef": "{writable, maxSize, canMakeReadOnly, records}?" }, "platforms": { "android": true } },
+    "nfc.hceCommand": { "payload": { "requestId": "string", "base64": "string" }, "platforms": { "android": true } },
+    "nfc.hceDeactivated": { "payload": { "reason": "string" }, "platforms": { "android": true } }
   }
 }

@@ -3,9 +3,9 @@
     "passkeys": { "kind": "system", "risk": "medium", "methods": ["passkeys.status", "passkeys.create", "passkeys.get"], "events": [], "summary": "Passkeys for the app's own website through Android's passkey sheet, after that website allows the app, while the app is open (Android 14+)", "doc": "system" }
   },
   "methods": {
-    "passkeys.status": { "args": {}, "returns": "{supported, origin}" },
-    "passkeys.create": { "args": { "requestJson": "string" }, "returns": "{responseJson}" },
-    "passkeys.get": { "args": { "requestJson": "string" }, "returns": "{responseJson}" }
+    "passkeys.status": { "args": {}, "returns": "{supported, origin}", "platforms": { "android": true } },
+    "passkeys.create": { "args": { "requestJson": "string" }, "returns": "{responseJson}", "platforms": { "android": true } },
+    "passkeys.get": { "args": { "requestJson": "string" }, "returns": "{responseJson}", "platforms": { "android": true } }
   },
   "events": {}
 }

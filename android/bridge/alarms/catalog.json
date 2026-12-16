@@ -3,11 +3,11 @@
     "alarms": { "kind": "system", "risk": "medium", "methods": ["alarms.schedule", "alarms.cancel", "alarms.list"], "events": ["alarms.fired"], "summary": "Schedule reminders", "doc": "calendar-alerts" }
   },
   "methods": {
-    "alarms.schedule": { "args": { "triggerAt": "number", "title": "string", "body": "string", "url": "string?" }, "returns": "{id, exact, warning?}" },
-    "alarms.cancel": { "args": { "id": "string" }, "returns": "null" },
-    "alarms.list": { "args": {}, "returns": "{id, triggerAt, title, body, url?}[]" }
+    "alarms.schedule": { "args": { "triggerAt": "number", "title": "string", "body": "string", "url": "string?" }, "returns": "{id, exact, warning?}", "platforms": { "android": true } },
+    "alarms.cancel": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true } },
+    "alarms.list": { "args": {}, "returns": "{id, triggerAt, title, body, url?}[]", "platforms": { "android": true } }
   },
   "events": {
-    "alarms.fired": { "id": "string", "title": "string", "body": "string", "url": "string?", "triggerAt": "number" }
+    "alarms.fired": { "payload": { "id": "string", "title": "string", "body": "string", "url": "string?", "triggerAt": "number" }, "platforms": { "android": true } }
   }
 }

@@ -4,6 +4,6 @@
   },
   "methods": {},
   "events": {
-    "share.viewReceived": { "type": "string", "url": "string?", "items": "{id, name, mime, size}[]" }
+    "share.viewReceived": { "payload": { "type": "string", "url": "string?", "items": "{id, name, mime, size}[]" }, "platforms": { "android": true } }
   }
 }

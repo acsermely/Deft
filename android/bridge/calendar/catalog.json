@@ -4,11 +4,11 @@
     "calendar.write": { "kind": "write", "risk": "high", "methods": ["calendar.create", "calendar.update", "calendar.delete"], "events": [], "summary": "Change calendar", "doc": "calendar-alerts" }
   },
   "methods": {
-    "calendar.listCalendars": { "args": {}, "returns": "{id, name}[]" },
-    "calendar.listEvents": { "args": { "start": "number", "end": "number", "calendarId": "string|number?", "limit": "number?" }, "returns": "{eventId, title, dtStart, dtEnd, calendarId, description}[]" },
-    "calendar.create": { "args": { "calendarId": "string|number", "title": "string", "dtStart": "number", "dtEnd": "number", "description": "string?" }, "returns": "{eventId}" },
-    "calendar.update": { "args": { "eventId": "string|number", "title": "string?", "dtStart": "number?", "dtEnd": "number?", "description": "string?" }, "returns": "{eventId}" },
-    "calendar.delete": { "args": { "eventId": "string|number" }, "returns": "null" }
+    "calendar.listCalendars": { "args": {}, "returns": "{id, name}[]", "platforms": { "android": true } },
+    "calendar.listEvents": { "args": { "start": "number", "end": "number", "calendarId": "string|number?", "limit": "number?" }, "returns": "{eventId, title, dtStart, dtEnd, calendarId, description}[]", "platforms": { "android": true } },
+    "calendar.create": { "args": { "calendarId": "string|number", "title": "string", "dtStart": "number", "dtEnd": "number", "description": "string?" }, "returns": "{eventId}", "platforms": { "android": true } },
+    "calendar.update": { "args": { "eventId": "string|number", "title": "string?", "dtStart": "number?", "dtEnd": "number?", "description": "string?" }, "returns": "{eventId}", "platforms": { "android": true } },
+    "calendar.delete": { "args": { "eventId": "string|number" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {}
 }

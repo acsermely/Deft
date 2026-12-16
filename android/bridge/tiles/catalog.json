@@ -3,11 +3,11 @@
     "android.tiles": { "kind": "system", "risk": "low", "methods": ["android.tiles.request", "android.tiles.update", "android.tiles.release"], "events": ["android.tiles.clicked"], "summary": "Quick Settings tile", "doc": "calendar-alerts" }
   },
   "methods": {
-    "android.tiles.request": { "args": { "label": "string" }, "returns": "{slot, added}" },
-    "android.tiles.update": { "args": { "label": "string?", "subtitle": "string?", "active": "boolean?", "open": "boolean?" }, "returns": "null" },
-    "android.tiles.release": { "args": {}, "returns": "null" }
+    "android.tiles.request": { "args": { "label": "string" }, "returns": "{slot, added}", "platforms": { "android": true } },
+    "android.tiles.update": { "args": { "label": "string?", "subtitle": "string?", "active": "boolean?", "open": "boolean?" }, "returns": "null", "platforms": { "android": true } },
+    "android.tiles.release": { "args": {}, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
-    "android.tiles.clicked": { "active": "boolean" }
+    "android.tiles.clicked": { "payload": { "active": "boolean" }, "platforms": { "android": true } }
   }
 }

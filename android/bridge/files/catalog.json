@@ -5,20 +5,20 @@
     "files.write": { "kind": "write", "risk": "high", "methods": ["files.write", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"], "events": [], "summary": "Write files", "doc": "storage" }
   },
   "methods": {
-    "files.pickTree": { "args": {}, "returns": "{uri}" },
-    "files.pickMedia": { "args": { "mime": "string?" }, "returns": "{uri, mime, url}" },
-    "files.listVolumes": { "args": {}, "returns": "{path, name, uri?}[]" },
-    "files.listDir": { "args": { "path": "string" }, "returns": "{name, path, isDir, size}[]" },
-    "files.stat": { "args": { "path": "string" }, "returns": "{path, exists, isDir, size}" },
-    "files.read": { "args": { "path": "string" }, "returns": "{base64, mime}" },
-    "files.write": { "args": { "path": "string", "base64": "string?", "content": "string?" }, "returns": "null" },
-    "files.copy": { "args": { "from": "string", "to": "string" }, "returns": "null" },
-    "files.move": { "args": { "from": "string", "to": "string" }, "returns": "null" },
-    "files.rename": { "args": { "path": "string", "name": "string" }, "returns": "null" },
-    "files.delete": { "args": { "path": "string" }, "returns": "null" },
-    "files.share": { "args": { "path": "string" }, "returns": "null" },
-    "files.openWith": { "args": { "path": "string" }, "returns": "null" },
-    "files.saveAs": { "args": { "name": "string", "base64": "string", "mime": "string?" }, "returns": "{name}" }
+    "files.pickTree": { "args": {}, "returns": "{uri}", "platforms": { "android": true } },
+    "files.pickMedia": { "args": { "mime": "string?" }, "returns": "{uri, mime, url}", "platforms": { "android": true } },
+    "files.listVolumes": { "args": {}, "returns": "{path, name, uri?}[]", "platforms": { "android": true } },
+    "files.listDir": { "args": { "path": "string" }, "returns": "{name, path, isDir, size}[]", "platforms": { "android": true } },
+    "files.stat": { "args": { "path": "string" }, "returns": "{path, exists, isDir, size}", "platforms": { "android": true } },
+    "files.read": { "args": { "path": "string" }, "returns": "{base64, mime}", "platforms": { "android": true } },
+    "files.write": { "args": { "path": "string", "base64": "string?", "content": "string?" }, "returns": "null", "platforms": { "android": true } },
+    "files.copy": { "args": { "from": "string", "to": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.move": { "args": { "from": "string", "to": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.rename": { "args": { "path": "string", "name": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.delete": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.share": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.openWith": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.saveAs": { "args": { "name": "string", "base64": "string", "mime": "string?" }, "returns": "{name}", "platforms": { "android": true } }
   },
   "events": {}
 }

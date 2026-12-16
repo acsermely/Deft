@@ -4,12 +4,12 @@
     "payments.request": { "kind": "system", "risk": "medium", "methods": [], "events": [], "summary": "Web Payment Request to installed payment apps", "doc": "device" }
   },
   "methods": {
-    "android.nfc.payment.register": { "args": { "aids": "string[]" }, "returns": "{aids, isDefault}" },
-    "android.nfc.payment.unregister": { "args": {}, "returns": "null" },
-    "android.nfc.payment.respond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null" }
+    "android.nfc.payment.register": { "args": { "aids": "string[]" }, "returns": "{aids, isDefault}", "platforms": { "android": true } },
+    "android.nfc.payment.unregister": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "android.nfc.payment.respond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
-    "android.nfc.payment.command": { "requestId": "string", "base64": "string" },
-    "android.nfc.payment.deactivated": { "reason": "string" }
+    "android.nfc.payment.command": { "payload": { "requestId": "string", "base64": "string" }, "platforms": { "android": true } },
+    "android.nfc.payment.deactivated": { "payload": { "reason": "string" }, "platforms": { "android": true } }
   }
 }

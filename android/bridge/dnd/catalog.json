@@ -3,9 +3,9 @@
     "dnd": { "kind": "system", "risk": "high", "methods": ["dnd.state", "dnd.set", "dnd.requestAccess"], "events": [], "summary": "Do Not Disturb on or off and whether it is on, while the app is open", "doc": "device" }
   },
   "methods": {
-    "dnd.state": { "args": {}, "returns": "{filter, accessGranted}" },
-    "dnd.set": { "args": { "filter": "string" }, "returns": "{filter}" },
-    "dnd.requestAccess": { "args": {}, "returns": "{accessGranted}" }
+    "dnd.state": { "args": {}, "returns": "{filter, accessGranted}", "platforms": { "android": true } },
+    "dnd.set": { "args": { "filter": "string" }, "returns": "{filter}", "platforms": { "android": true } },
+    "dnd.requestAccess": { "args": {}, "returns": "{accessGranted}", "platforms": { "android": true } }
   },
   "events": {}
 }

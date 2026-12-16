@@ -3,9 +3,9 @@
     "widgets": { "kind": "system", "risk": "low", "methods": ["widgets.update", "widgets.remove", "widgets.list"], "events": [], "summary": "Home screen widget cards", "doc": "calendar-alerts" }
   },
   "methods": {
-    "widgets.update": { "args": { "title": "string", "id": "string?", "text": "string?", "value": "string?", "url": "string?" }, "returns": "null" },
-    "widgets.remove": { "args": { "id": "string?" }, "returns": "null" },
-    "widgets.list": { "args": {}, "returns": "{id, title}[]" }
+    "widgets.update": { "args": { "title": "string", "id": "string?", "text": "string?", "value": "string?", "url": "string?" }, "returns": "null", "platforms": { "android": true } },
+    "widgets.remove": { "args": { "id": "string?" }, "returns": "null", "platforms": { "android": true } },
+    "widgets.list": { "args": {}, "returns": "{id, title}[]", "platforms": { "android": true } }
   },
   "events": {}
 }

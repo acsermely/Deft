@@ -4,8 +4,8 @@
     "device.id": { "kind": "read", "risk": "medium", "methods": ["device.id"], "events": [], "summary": "A device id for the app that other apps cannot see; the same app gets the same id", "doc": "device" }
   },
   "methods": {
-    "system.stats": { "args": {}, "returns": "{memory: {total, available, low}, thermal: {status, headroom}, battery: {level, charging, tempC, currentMa}, storage: {total, free}, cpuFreq?: number[]}" },
-    "device.id": { "args": {}, "returns": "string" }
+    "system.stats": { "args": {}, "returns": "{memory: {total, available, low}, thermal: {status, headroom}, battery: {level, charging, tempC, currentMa}, storage: {total, free}, cpuFreq?: number[]}", "platforms": { "android": true } },
+    "device.id": { "args": {}, "returns": "string", "platforms": { "android": true } }
   },
   "events": {}
 }

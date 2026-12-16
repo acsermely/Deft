@@ -9,25 +9,25 @@
     "android.calls.screen": { "kind": "system", "risk": "special", "methods": ["android.calls.screenRespond"], "events": ["android.calls.screening"], "summary": "Screen incoming calls before they ring: allow, silence or reject each one within 4 seconds (else it rings), also from background runs; the number only with android.calllog.read or contacts.read; emergency calls never (special, one app at a time, asks later; if the launcher is not the phone app, Android also asks to make it the caller ID and spam app)", "doc": "special" }
   },
   "methods": {
-    "android.calls.place": { "args": { "e164": "string", "subscriptionId": "number?" }, "returns": "null" },
-    "android.calls.listSims": { "args": {}, "returns": "{subscriptionId, displayName, carrierName, slot}[]" },
-    "android.calls.blockedList": { "args": {}, "returns": "{number}[]" },
-    "android.calls.block": { "args": { "e164": "string" }, "returns": "null" },
-    "android.calls.unblock": { "args": { "e164": "string" }, "returns": "null" },
-    "android.telephony.ussd": { "args": { "code": "string", "subscriptionId": "number?" }, "returns": "{response}" },
-    "android.calls.answer": { "args": {}, "returns": "null" },
-    "android.calls.reject": { "args": {}, "returns": "null" },
-    "android.calls.end": { "args": {}, "returns": "null" },
-    "android.calls.hold": { "args": { "hold": "boolean" }, "returns": "null" },
-    "android.calls.dtmf": { "args": { "digit": "string" }, "returns": "null" },
-    "android.calllog.list": { "args": { "limit": "number?", "offset": "number?" }, "returns": "{id, number, type, date, duration}[]" },
-    "android.calllog.delete": { "args": { "id": "string" }, "returns": "null" },
-    "android.calls.screenRespond": { "args": { "callId": "string", "action": "string", "skipLog": "boolean?", "skipNotification": "boolean?" }, "returns": "{action, applied, late?}" }
+    "android.calls.place": { "args": { "e164": "string", "subscriptionId": "number?" }, "returns": "null", "platforms": { "android": true } },
+    "android.calls.listSims": { "args": {}, "returns": "{subscriptionId, displayName, carrierName, slot}[]", "platforms": { "android": true } },
+    "android.calls.blockedList": { "args": {}, "returns": "{number}[]", "platforms": { "android": true } },
+    "android.calls.block": { "args": { "e164": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.calls.unblock": { "args": { "e164": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.telephony.ussd": { "args": { "code": "string", "subscriptionId": "number?" }, "returns": "{response}", "platforms": { "android": true } },
+    "android.calls.answer": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "android.calls.reject": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "android.calls.end": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "android.calls.hold": { "args": { "hold": "boolean" }, "returns": "null", "platforms": { "android": true } },
+    "android.calls.dtmf": { "args": { "digit": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.calllog.list": { "args": { "limit": "number?", "offset": "number?" }, "returns": "{id, number, type, date, duration}[]", "platforms": { "android": true } },
+    "android.calllog.delete": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true } },
+    "android.calls.screenRespond": { "args": { "callId": "string", "action": "string", "skipLog": "boolean?", "skipNotification": "boolean?" }, "returns": "{action, applied, late?}", "platforms": { "android": true } }
   },
   "events": {
-    "android.calls.incoming": { "handle": "string", "e164": "string" },
-    "android.calls.state": { "state": "string" },
-    "android.calls.ended": {},
-    "android.calls.screening": { "callId": "string", "number": "string|null", "verified": "boolean", "direction": "string" }
+    "android.calls.incoming": { "payload": { "handle": "string", "e164": "string" }, "platforms": { "android": true } },
+    "android.calls.state": { "payload": { "state": "string" }, "platforms": { "android": true } },
+    "android.calls.ended": { "payload": {}, "platforms": { "android": true } },
+    "android.calls.screening": { "payload": { "callId": "string", "number": "string|null", "verified": "boolean", "direction": "string" }, "platforms": { "android": true } }
   }
 }

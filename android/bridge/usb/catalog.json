@@ -3,17 +3,17 @@
     "usb": { "kind": "system", "risk": "high", "methods": ["usb.list", "usb.requestPermission", "usb.open", "usb.close", "usb.claimInterface", "usb.releaseInterface", "usb.controlTransfer", "usb.bulkTransfer", "usb.interruptTransfer"], "events": ["usb.disconnected"], "summary": "USB host devices: open, claim, transfer", "doc": "connectivity" }
   },
   "methods": {
-    "usb.list": { "args": {}, "returns": "{deviceName, vendorId, productId, deviceClass, productName?, manufacturerName?, interfaces}[]" },
-    "usb.requestPermission": { "args": { "deviceName": "string" }, "returns": "{granted}" },
-    "usb.open": { "args": { "deviceName": "string" }, "returns": "{opened}" },
-    "usb.close": { "args": { "deviceName": "string?" }, "returns": "null" },
-    "usb.claimInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null" },
-    "usb.releaseInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null" },
-    "usb.controlTransfer": { "args": { "deviceName": "string", "requestType": "number", "request": "number", "value": "number?", "index": "number?", "base64": "string?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, base64?}" },
-    "usb.bulkTransfer": { "args": { "deviceName": "string", "endpoint": "number", "base64": "string?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, base64?}" },
-    "usb.interruptTransfer": { "args": { "deviceName": "string", "endpoint": "number", "base64": "string?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, base64?}" }
+    "usb.list": { "args": {}, "returns": "{deviceName, vendorId, productId, deviceClass, productName?, manufacturerName?, interfaces}[]", "platforms": { "android": true } },
+    "usb.requestPermission": { "args": { "deviceName": "string" }, "returns": "{granted}", "platforms": { "android": true } },
+    "usb.open": { "args": { "deviceName": "string" }, "returns": "{opened}", "platforms": { "android": true } },
+    "usb.close": { "args": { "deviceName": "string?" }, "returns": "null", "platforms": { "android": true } },
+    "usb.claimInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null", "platforms": { "android": true } },
+    "usb.releaseInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null", "platforms": { "android": true } },
+    "usb.controlTransfer": { "args": { "deviceName": "string", "requestType": "number", "request": "number", "value": "number?", "index": "number?", "base64": "string?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, base64?}", "platforms": { "android": true } },
+    "usb.bulkTransfer": { "args": { "deviceName": "string", "endpoint": "number", "base64": "string?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, base64?}", "platforms": { "android": true } },
+    "usb.interruptTransfer": { "args": { "deviceName": "string", "endpoint": "number", "base64": "string?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, base64?}", "platforms": { "android": true } }
   },
   "events": {
-    "usb.disconnected": { "deviceName": "string" }
+    "usb.disconnected": { "payload": { "deviceName": "string" }, "platforms": { "android": true } }
   }
 }

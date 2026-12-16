@@ -3,9 +3,9 @@
     "media.read": { "kind": "read", "risk": "high", "methods": ["media.query", "media.thumbnail", "media.read"], "events": [], "summary": "Photos, videos and audio files on this phone, while the app is open", "doc": "storage" }
   },
   "methods": {
-    "media.query": { "args": { "kind": "string", "since": "number?", "limit": "number?", "offset": "number?" }, "returns": "{id, name, mime, size, width?, height?, durationMs?, dateTaken?, album?}[]" },
-    "media.thumbnail": { "args": { "id": "string", "kind": "string", "size": "number?" }, "returns": "{base64}" },
-    "media.read": { "args": { "id": "string", "kind": "string" }, "returns": "{base64, mime}" }
+    "media.query": { "args": { "kind": "string", "since": "number?", "limit": "number?", "offset": "number?" }, "returns": "{id, name, mime, size, width?, height?, durationMs?, dateTaken?, album?}[]", "platforms": { "android": true } },
+    "media.thumbnail": { "args": { "id": "string", "kind": "string", "size": "number?" }, "returns": "{base64}", "platforms": { "android": true } },
+    "media.read": { "args": { "id": "string", "kind": "string" }, "returns": "{base64, mime}", "platforms": { "android": true } }
   },
   "events": {}
 }

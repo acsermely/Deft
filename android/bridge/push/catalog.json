@@ -3,13 +3,13 @@
     "push": { "kind": "system", "risk": "medium", "methods": ["push.register", "push.unregister", "push.status"], "events": ["push.message", "push.endpointChanged", "push.unregistered"], "summary": "Push messages from the app's server through a UnifiedPush distributor such as ntfy (no Google services); a closed app gets them as a background run, a notification or on next open", "doc": "system" }
   },
   "methods": {
-    "push.register": { "args": {}, "returns": "{endpoint}" },
-    "push.unregister": { "args": {}, "returns": "null" },
-    "push.status": { "args": {}, "returns": "{registered, endpoint?, distributor?}" }
+    "push.register": { "args": {}, "returns": "{endpoint}", "platforms": { "android": true } },
+    "push.unregister": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "push.status": { "args": {}, "returns": "{registered, endpoint?, distributor?}", "platforms": { "android": true } }
   },
   "events": {
-    "push.message": { "base64": "string" },
-    "push.endpointChanged": { "endpoint": "string" },
-    "push.unregistered": {}
+    "push.message": { "payload": { "base64": "string" }, "platforms": { "android": true } },
+    "push.endpointChanged": { "payload": { "endpoint": "string" }, "platforms": { "android": true } },
+    "push.unregistered": { "payload": {}, "platforms": { "android": true } }
   }
 }

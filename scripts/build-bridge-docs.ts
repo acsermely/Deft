@@ -25,8 +25,13 @@
  * provider hands to BridgeModules; BridgeArgs.validate, BridgeCatalog and the apps.verify stub read the merged result.
  *
  * Shapes in the catalog: `methods.<name>.args` maps each argument to a type, `?` marking an optional one;
- * `methods.<name>.returns` is the result as a short TS-like type; `events.<name>` maps each payload field
+ * `methods.<name>.returns` is the result as a short TS-like type; `events.<name>.payload` maps each payload field
  * to a type. A shape lists every key: the bridge rejects any other argument, and a payload has no other field.
+ *
+ * Availability: every method and event carries `platforms`, one boolean per platform (`android`, `ios`, `linux`,
+ * `windows`, `macos`); a platform left out is unknown and counts as absent. The catalog describes the contract, so
+ * other hosts can implement it later; the modules here are the Android host, so `android` must be true (--check
+ * fails otherwise). `deftBridge.supports(id)` answers from the build's catalog.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -37,12 +42,19 @@ export const modulesFile = join(root, "android/app/bridge/modules.txt");
 const docHeadDir = join(root, "android/app/bridge/js-bridge");
 
 export type Capability = { kind?: string; risk: string; methods: string[]; events: string[]; summary: string; doc?: string };
-export type MethodShape = { args: Record<string, string>; returns: string };
+/** Where a method or event exists: one flag per platform; a platform left out is unknown (treated as absent). */
+export type Platforms = Partial<Record<Platform, boolean>>;
+export const PLATFORMS = ["android", "ios", "linux", "windows", "macos"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export type MethodShape = { args: Record<string, string>; returns: string; platforms: Platforms };
 export type Catalog = {
   minWebView?: number;
   capabilities: Record<string, Capability>;
   methods: Record<string, MethodShape>;
+  /** Event name -> payload field -> type (in catalog.json each event is `{payload, platforms}`). */
   events: Record<string, Record<string, string>>;
+  /** Event name -> where it exists. */
+  eventPlatforms?: Record<string, Platforms>;
   /** capability id -> the doc file its prose goes to (from each capability's `doc`). */
   docs?: Record<string, string>;
 };
@@ -66,14 +78,42 @@ export function allModuleDirs(): string[] {
     .sort();
 }
 
+/**
+ * Checks one availability entry: an object of known platform names to booleans. A module under android/bridge/ is an
+ * Android implementation, so `android` must be true there (other platforms are filled in when a host exists).
+ */
+export function platformProblem(what: string, p: unknown): string | null {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return `${what}: "platforms" must be an object like {"android": true}`;
+  for (const [k, v] of Object.entries(p)) {
+    if (!(PLATFORMS as readonly string[]).includes(k)) return `${what}: unknown platform "${k}" (known: ${PLATFORMS.join(", ")})`;
+    if (typeof v !== "boolean") return `${what}: platforms.${k} must be true or false`;
+  }
+  if ((p as Platforms).android !== true) return `${what}: platforms.android must be true (android/bridge modules are the Android host)`;
+  return null;
+}
+
 export function readFragment(name: string): Catalog {
-  const f = JSON.parse(readFileSync(join(bridgeDir, name, "catalog.json"), "utf8")) as Catalog;
-  return { minWebView: f.minWebView, capabilities: f.capabilities ?? {}, methods: f.methods ?? {}, events: f.events ?? {} };
+  const f = JSON.parse(readFileSync(join(bridgeDir, name, "catalog.json"), "utf8"));
+  const methods: Record<string, MethodShape> = f.methods ?? {};
+  for (const [m, s] of Object.entries(methods)) {
+    const bad = platformProblem(`${name}: method ${m}`, s.platforms);
+    if (bad) throw new Error(bad);
+  }
+  const events: Record<string, Record<string, string>> = {};
+  const eventPlatforms: Record<string, Platforms> = {};
+  for (const [e, entry] of Object.entries<{ payload?: Record<string, string>; platforms?: Platforms }>(f.events ?? {})) {
+    if (!entry || typeof entry.payload !== "object") throw new Error(`${name}: event ${e} must be {"payload": {...}, "platforms": {...}}`);
+    const bad = platformProblem(`${name}: event ${e}`, entry.platforms);
+    if (bad) throw new Error(bad);
+    events[e] = entry.payload;
+    eventPlatforms[e] = entry.platforms!;
+  }
+  return { minWebView: f.minWebView, capabilities: f.capabilities ?? {}, methods, events, eventPlatforms };
 }
 
 /** Merges module fragments (in the given order): capabilities, methods and events must not repeat, except an identical event. */
 export function mergeFragments(frags: [string, Catalog][]): Catalog {
-  const out: Catalog = { capabilities: {}, methods: {}, events: {}, docs: {} };
+  const out: Catalog = { capabilities: {}, methods: {}, events: {}, eventPlatforms: {}, docs: {} };
   for (const [name, f] of frags) {
     if (f.minWebView !== undefined) out.minWebView = Math.max(out.minWebView ?? 0, f.minWebView);
     for (const [id, cap] of Object.entries(f.capabilities)) {
@@ -90,6 +130,9 @@ export function mergeFragments(frags: [string, Catalog][]): Catalog {
     for (const [e, shape] of Object.entries(f.events)) {
       if (out.events[e] && JSON.stringify(out.events[e]) !== JSON.stringify(shape)) throw new Error(`event ${e} has two different shapes (${name})`);
       out.events[e] = shape;
+      const p = f.eventPlatforms?.[e] ?? { android: true };
+      if (out.eventPlatforms![e] && JSON.stringify(out.eventPlatforms![e]) !== JSON.stringify(p)) throw new Error(`event ${e} has two different platforms (${name})`);
+      out.eventPlatforms![e] = p;
     }
   }
   return out;
@@ -127,7 +170,7 @@ ${section(cat.capabilities)}
 ${section(cat.methods)}
   },
   "events": {
-${section(cat.events)}
+${section(Object.fromEntries(Object.entries(cat.events).map(([e, payload]) => [e, { payload, platforms: cat.eventPlatforms?.[e] ?? { android: true } }])))}
   }
 }
 `;
