@@ -132,13 +132,22 @@ Any `https` site installs as an app from its address, with no Deft files at all:
   "scope": "/",
   "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }],
   "deft": {
-    "capabilities": [{ "id": "contacts.read", "reason": "Pick who to share a note with" }],
+    "capabilities": [
+      { "id": "contacts.read", "reason": "Pick who to share a note with" },
+      { "id": "background", "reason": "Sync notes while the app is closed" },
+      { "id": "share.receive", "reason": "Save pictures shared from other apps" }
+    ],
     "triggers": [{ "type": "push" }, { "type": "periodic", "every": "1h" }],
-    "handles": { "mimeTypes": ["image/*"] },
-    "widget": { "page": "./widget.html", "sizes": ["1x1"] }
+    "background": { "page": "./background.html" },
+    "handles": { "mimeTypes": ["image/*"] }
   }
 }
 ```
+
+- `triggers` wake the site while it is closed. Each entry is `{ "type": ... }` with one of `alarms`, `notifications.action`, `boot`, `network`, `charging`, `push`, `sync`, `sms`, `calls`, `geofence`, `notification`, `screening`, or `{ "type": "periodic", "every": "1h" }` (`every` in minutes, or `"30m"`, `"2h"`, `"1d"`; 15 minutes to 7 days; one periodic entry). An entry Deft does not know is ignored. A trigger runs only when the site also declares the `background` capability and the user granted it: it asks the first time the open site calls `background.done`, or the user turns it on in the dashboard.
+- `background.page` is the page a run loads, on the site's own origin (default: `start_url`). It loads hidden, with the bridge and the theme like the app window, gets the `background.trigger` event, and should call `background.done` when finished; it is stopped after 30 seconds either way.
+- `handles` takes the same `mimeTypes` and `schemes` as an app made in Deft: the site shows up in Android's "Open with" and share lists. Files arrive in its share inbox (they need `share.receive`).
+- A `widget` member is kept with the app, but nothing shows it: the launcher has no HTML home screen.
 
 Camera, microphone, location, protected media and MIDI need no entry: a website asks for them with the usual browser APIs, and Deft shows its own consent sheet the first time. Deft checks the manifest again each time the app opens; a capability you add asks for consent at its first use, and one you remove loses its grant.
 

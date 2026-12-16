@@ -22,7 +22,10 @@ import app.deft.bridge.BridgeService
 import app.deft.bridge.DeftJsBridge
 import app.deft.data.InstalledWebApp
 import app.deft.webview.CspPolicy
+import app.deft.webview.DeftRuntimeTheme
 import app.deft.webview.EmbedScriptPolicy
+import app.deft.webview.LinkRouter
+import app.deft.webview.RemoteTheme
 import app.deft.webview.DeftWebViewConfig
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.MyAppDebugLog
@@ -46,7 +49,8 @@ import kotlinx.serialization.json.buildJsonObject
 // Remove this note once checked.
 /**
  * One background run. An off-screen WebView with the app's WebView config, profile,
- * served files and CSP loads `/_deft/v1/background.html` (which loads the manifest module), gets a
+ * served files and CSP loads `/_deft/v1/background.html` (which loads the manifest module), or, for an installed
+ * website, the site's own background page from its real origin with its window's document-start script; it gets a
  * bridge like the host's (every call flagged `background`) and the trigger as the event
  * `background.trigger`. It is destroyed when the module calls `background.done`, when the
  * runner cancels it, or after [budgetMs] from the start of the load, whichever comes first.
@@ -56,7 +60,10 @@ import kotlinx.serialization.json.buildJsonObject
 class BackgroundSession(
     private val context: Context,
     private val app: InstalledWebApp,
-    private val assets: WebViewAssetLoader,
+    /** The app's local files; null for an installed website, which loads [remotePage] from its own origin. */
+    private val assets: WebViewAssetLoader?,
+    /** An installed website: the absolute URL of the page the run loads. Null for a local-origin app. */
+    private val remotePage: String? = null,
     private val policy: CspPolicy,
     private val grantedPrefixes: Set<String>,
     private val service: BridgeService?,
@@ -101,6 +108,7 @@ class BackgroundSession(
                 // Background location is not given to a run for now.
                 geolocation = false,
                 profileName = DeftWebViewConfig.profileName(app.originId, app.origin),
+                remote = remotePage != null,
             )
             DeftWebViewConfig.applyPaymentRequest(view, false)
         }
@@ -109,17 +117,25 @@ class BackgroundSession(
         sink.attach(view)
         bridge = sink
         val js = runCatching { DeftJsBridge.clientJs(context) }.getOrNull()
+        // A website gets what its window gets at document start: the bridge client, the shims and the theme
+        // variables (no Trusted Types policy; the site's CSP is its own). A local app gets its embed policy.
+        val extra = if (remotePage != null) "\n" + RemoteTheme.js(DeftRuntimeTheme.vars) else EmbedScriptPolicy.js(policy.embedOrigins)
         script = js?.let {
             runCatching {
-                WebViewCompat.addDocumentStartJavaScript(view, it + EmbedScriptPolicy.js(policy.embedOrigins), setOf(app.origin))
+                WebViewCompat.addDocumentStartJavaScript(view, it + extra, setOf(app.origin))
             }.getOrNull()
         }
         view.webViewClient = object : WebViewClient() {
+            // A website loads from the network like in its window.
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                assets.shouldInterceptRequest(request.url)
+                assets?.shouldInterceptRequest(request.url)
 
-            // A run stays on its one page: no navigation, no frames to other pages.
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+            // A run stays on its one page: no navigation, no frames to other pages. A website's page may redirect
+            // within the app (a login bounce, a trailing slash), never out of it.
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (remotePage == null || !request.isForMainFrame) return true
+                return !LinkRouter.staysInApp(request.url.toString(), app.origin, app.scope)
+            }
 
             // A dead renderer ends the run; the process must survive it.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
@@ -169,7 +185,10 @@ class BackgroundSession(
             end(BackgroundRunner.OUTCOME_ERROR)
             return true
         }
-        view.loadUrl(pageUrl(app.origin))
+        // DEVICE-UNCHECKED (website-background): install a site whose manifest declares `background` and
+        // `deft.triggers: [{type:"periodic", every:"15m"}]`, grant background, kill Deft, and check the run's
+        // `background.run` audit row and that the page saw `background.trigger` with the bridge working.
+        view.loadUrl(remotePage ?: pageUrl(app.origin))
         // The budget is wall-clock time (elapsedRealtime counts deep sleep; delay alone does
         // not), checked in short steps so a device that slept anyway ends the run on waking.
         val deadline = startedAt + budgetMs

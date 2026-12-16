@@ -25,9 +25,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import app.deft.registry.DeftBackground
 import app.deft.registry.DeftManifestParser
 import app.deft.registry.ManifestDiff
 import app.deft.registry.WebManifest
+import app.deft.registry.WebsiteDeft
 import app.deft.registry.WebsiteApps
 import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
@@ -132,8 +134,10 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         )
         db.webApps().upsert(entity)
         revokeCapsNotRequired(id, caps)
+        val model = entity.toModel()
+        syncPeriodic(id)
         syncHandlers()
-        return entity.toModel()
+        return model
     }
 
     /** The point-of-use consent sheet's answer for an installed website: ticked ones granted, the others DENIED. */
@@ -470,8 +474,18 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     override fun backgroundTriggers(app: InstalledWebApp): List<String> = backgroundFor(app)?.triggers.orEmpty()
 
-    fun backgroundFor(app: InstalledWebApp): app.deft.registry.DeftBackground? =
-        servedManifest(app.id, app.workspaceSlug)?.background
+    /**
+     * The manifest `background`. For an installed website it comes from `deft.triggers` ([WebsiteDeft]), and
+     * [app.deft.registry.DeftBackground.module] is the absolute URL of the page a run loads; null when it declares
+     * no trigger.
+     */
+    fun backgroundFor(app: InstalledWebApp): app.deft.registry.DeftBackground? {
+        if (app.tier == WebsiteApps.TIER) {
+            val site = websiteDeft[app.id] ?: return null
+            return site.triggers.takeIf { it.isNotEmpty() }?.let { DeftBackground(site.page, it) }
+        }
+        return servedManifest(app.id, app.workspaceSlug)?.background
+    }
 
     /** The manifest `wallpaper` the host serves, or null (URL apps have none). */
     fun wallpaperFor(app: InstalledWebApp): app.deft.registry.DeftWallpaper? =
@@ -491,7 +505,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     /** The manifest `handles` the host serves, or null (URL apps have none). */
     fun handlesFor(app: InstalledWebApp): app.deft.registry.DeftHandles? =
-        servedManifest(app.id, app.workspaceSlug)?.handles
+        if (app.tier == WebsiteApps.TIER) websiteDeft[app.id]?.handles else servedManifest(app.id, app.workspaceSlug)?.handles
 
     /** Re-evaluates which role components are enabled, off the caller's thread. */
     fun syncRoles() {
@@ -1239,9 +1253,20 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
      */
     private val websiteReasons = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
 
+    /** An installed website's triggers, background page and handled types, filled like [websiteReasons]. */
+    private class WebsiteSpec(val triggers: List<String>, val page: String, val handles: app.deft.registry.DeftHandles?)
+
+    private val websiteDeft = java.util.concurrent.ConcurrentHashMap<String, WebsiteSpec>()
+
     private fun WebAppEntity.toModel(): InstalledWebApp {
         if (tier == WebsiteApps.TIER) {
-            websiteReasons[id] = WebManifest.parseDeftText(deftJson)?.capabilities.orEmpty().associate { it.id to it.reason }
+            val deft = WebManifest.parseDeftText(deftJson)
+            websiteReasons[id] = deft?.capabilities.orEmpty().associate { it.id to it.reason }
+            websiteDeft[id] = WebsiteSpec(
+                triggers = WebsiteDeft.triggers(deft),
+                page = WebsiteDeft.backgroundPage(deft, manifestUrl.takeIf { it.isNotBlank() }, origin, startUrl),
+                handles = WebsiteDeft.handles(deft),
+            )
         }
         val caps = declaredCapabilities()
         return InstalledWebApp(

@@ -16,6 +16,8 @@ import app.deft.bridge.BridgeService
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
 import app.deft.data.InstalledWebApp
+import app.deft.registry.WebsiteApps
+import app.deft.webview.CspPolicy
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.workspace.BundledApps
 import app.deft.workspace.DepStore
@@ -206,17 +208,25 @@ class BackgroundRunner(
         // Read fresh: the grant or the manifest may have changed while the trigger waited.
         val app = repository.getApp(webAppId) ?: return OUTCOME_NOT_DECLARED
         refusal(app, trigger.name)?.let { return it }
-        val dir = servingDir(app) ?: return OUTCOME_NOT_DECLARED
         val context = DeftApp.instance
-        val policy = repository.cspPolicyFor(app)
         val prefixes = grantedPrefixesOf(app)
-        val assets = LocalOriginPathHandler.loader(
-            dir,
-            LocalOriginPathHandler.hostOfOrigin(app.origin),
-            policy = policy,
-            overlay = OverlayStore.dir(context, app.id),
-            depStore = DepStore.root(context),
-        )
+        // An installed website runs from its real origin: the page its `deft` member names (else its start URL),
+        // with the same document-start injection as its window and no launcher CSP or local files.
+        val website = app.tier == WebsiteApps.TIER
+        val remotePage = if (website) repository.backgroundFor(app)?.module ?: return OUTCOME_NOT_DECLARED else null
+        val policy = if (website) CspPolicy() else repository.cspPolicyFor(app)
+        val assets = if (website) {
+            null
+        } else {
+            val dir = servingDir(app) ?: return OUTCOME_NOT_DECLARED
+            LocalOriginPathHandler.loader(
+                dir,
+                LocalOriginPathHandler.hostOfOrigin(app.origin),
+                policy = policy,
+                overlay = OverlayStore.dir(context, app.id),
+                depStore = DepStore.root(context),
+            )
+        }
         return withContext(Dispatchers.Main) {
             if (closed) return@withContext OUTCOME_CANCELLED
             // Kill switch or uninstall while the run was being prepared.
@@ -230,6 +240,7 @@ class BackgroundRunner(
                 context = context.applicationContext,
                 app = app,
                 assets = assets,
+                remotePage = remotePage,
                 policy = policy,
                 grantedPrefixes = prefixes,
                 service = service,
@@ -347,7 +358,7 @@ class BackgroundRunner(
         fun wakeTag(webAppId: String): String = "deft:bg:" + Integer.toHexString(webAppId.hashCode())
 
         /**
-         * Same files the host serves; URL-installed apps have none and cannot run in the background.
+         * Same files the host serves; installed websites have none (they run from their own origin).
          * The live wallpaper serves the same files.
          */
         fun servingDir(app: InstalledWebApp): File? {

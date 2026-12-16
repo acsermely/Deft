@@ -19,8 +19,8 @@ object WebManifest {
     data class DeclaredCap(val id: String, val reason: String)
 
     /**
-     * The `deft` member. [raw] is kept as written so the next launch can diff against it; [triggers], [handles]
-     * and [widget] are stored, not acted on yet (later phases read them).
+     * The `deft` member. [raw] is kept as written so the next launch can diff against it. [triggers] and [handles]
+     * are read through [WebsiteDeft]; [widget] is stored but has no host (the launcher has no HTML home screen).
      */
     data class Deft(
         val capabilities: List<DeclaredCap>,
