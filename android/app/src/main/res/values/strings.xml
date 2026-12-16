@@ -9,13 +9,8 @@
     <string name="agent_notify_pending">Needs your approval</string>
     <string name="agent_notify_failed">Failed</string>
     <string name="gms_honesty">If Google Play Services is installed on this device, its telemetry is outside what Deft can see or control.</string>
-    <string name="bt_radio_in_use">Bluetooth radio in use by %1$s</string>
-    <string name="bt_radio_in_use_generic">Bluetooth radio in use</string>
-    <string name="bt_device_in_use">Bluetooth device in use by %1$s</string>
-    <string name="bt_device_in_use_generic">Bluetooth device in use</string>
     <string name="bt_radio_using">Using scan / advertise</string>
     <string name="bt_radio_held">Held by %1$s</string>
-    <string name="bt_radio_other_app">another app</string>
     <string name="hce_description">Deft web app card</string>
     <!-- Shown in Android's live wallpaper picker. -->
     <string name="wallpaper_label">Deft app wallpaper</string>

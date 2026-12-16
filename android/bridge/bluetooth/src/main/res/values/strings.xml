@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bt_radio_in_use">Bluetooth radio in use by %1$s</string>
+    <string name="bt_radio_in_use_generic">Bluetooth radio in use</string>
+    <string name="bt_device_in_use">Bluetooth device in use by %1$s</string>
+    <string name="bt_device_in_use_generic">Bluetooth device in use</string>
+    <string name="bt_radio_other_app">another app</string>
+</resources>

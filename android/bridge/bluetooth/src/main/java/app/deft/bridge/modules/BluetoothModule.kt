@@ -1,5 +1,7 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -15,8 +17,7 @@ import android.os.Looper
 import android.util.Base64
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import app.deft.DeftApp
-import app.deft.R
+import app.deft.bridge.bluetooth.R
 import app.deft.bluetooth.BleAdapterHost
 import app.deft.bluetooth.BleCentral
 import app.deft.bluetooth.BlePeripheral
@@ -34,7 +35,6 @@ import app.deft.bridge.BridgeJson
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgeRequest
-import app.deft.bridge.BridgeService
 import app.deft.bridge.jsonArg
 import app.deft.ui.bluetooth.BluetoothEnableActivity
 import kotlinx.coroutines.CoroutineScope
@@ -361,7 +361,7 @@ class BluetoothModule(
     }
 
     private fun dispatch(targets: Set<String>, event: String, payload: String) {
-        val svc = BridgeService.instanceOrNull() ?: return
+        val svc = BridgeHost.instanceOrNull() ?: return
         scope.launch {
             for (id in targets) svc.emit(id, event, payload)
         }
@@ -518,7 +518,7 @@ class BluetoothModule(
                     val payload = buildJsonObject {
                         put("base64", JsonPrimitive(Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)))
                     }.toString()
-                    BridgeService.instanceOrNull()?.emit(webAppId, "bluetooth.sppData", payload)
+                    BridgeHost.instanceOrNull()?.emit(webAppId, "bluetooth.sppData", payload)
                 }
             } catch (_: Exception) {
             }
@@ -526,7 +526,7 @@ class BluetoothModule(
                 put("connected", JsonPrimitive(false))
                 put("address", JsonPrimitive(macs[webAppId].orEmpty()))
             }.toString()
-            BridgeService.instanceOrNull()?.emit(webAppId, "bluetooth.sppConnection", payload)
+            BridgeHost.instanceOrNull()?.emit(webAppId, "bluetooth.sppConnection", payload)
         }
     }
 
@@ -587,7 +587,7 @@ class BluetoothModule(
                     put("connected", JsonPrimitive(true))
                     put("address", JsonPrimitive(macs[request.webAppId].orEmpty()))
                 }.toString()
-                BridgeService.instanceOrNull()?.emit(request.webAppId, "bluetooth.sppConnection", payload)
+                BridgeHost.instanceOrNull()?.emit(request.webAppId, "bluetooth.sppConnection", payload)
                 startSppRead(request.webAppId, socket)
             } catch (_: Exception) {
             }
@@ -638,7 +638,7 @@ class BluetoothModule(
         if (listenOwner == webAppId) stopListen()
     }
 
-    fun shutdown() {
+    override fun onDestroy() {
         stopListen()
         for (id in sockets.keys.toList()) closeQuietly(id)
         central.closeAll()
@@ -666,7 +666,7 @@ class BluetoothModule(
     }
 
     private suspend fun appName(webAppId: String): String {
-        return DeftApp.instance.repository.getApp(webAppId)?.name
+        return HostRuntime.repository.getApp(webAppId)?.name
             ?: context.getString(R.string.bt_radio_other_app)
     }
 

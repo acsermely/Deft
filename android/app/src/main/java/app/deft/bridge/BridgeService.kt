@@ -15,7 +15,6 @@ import app.deft.background.BackgroundRunner
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
 import app.deft.background.SystemTriggers
-import app.deft.bridge.modules.BluetoothModule
 import app.deft.bridge.modules.CalendarModule
 import app.deft.bridge.modules.IntentsModule
 import app.deft.bridge.modules.KeystoreModule
@@ -137,7 +136,6 @@ class BridgeService : BridgeHost() {
         synchronized(modules) {
             if (modules.isNotEmpty()) return
             modules["nfc"] = NfcModule(this)
-            modules["bluetooth"] = BluetoothModule(this)
             // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
             FlavorFeatures.registerModules(this, modules)
             // The bridge modules the build contains (android/bridge/*), each under its method prefix.
