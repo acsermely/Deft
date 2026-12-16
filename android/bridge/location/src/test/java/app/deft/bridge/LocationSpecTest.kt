@@ -13,6 +13,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocationSpecTest {
+    init {
+        BridgeModules.install(listOf(app.deft.bridge.location.LocationProvider()))
+    }
+
     private fun obj(json: String): JsonObject = BridgeJson.parseToJsonElement(json).jsonObject
 
     private fun <T> ok(p: LocationSpec.Parsed<T>): T {

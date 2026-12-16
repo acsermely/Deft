@@ -3,7 +3,6 @@ package app.deft.bridge
 import app.deft.background.BackgroundTriggers
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
-import app.deft.registry.DeftManifestParser
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -16,6 +15,10 @@ import org.junit.Test
 
 /** Geofences (`location.background`), which only the full build has. */
 class GeofenceSpecTest {
+    init {
+        BridgeModules.install(listOf(app.deft.bridge.location.LocationProvider()))
+    }
+
     private fun obj(json: String): JsonObject = BridgeJson.parseToJsonElement(json).jsonObject
 
     private fun <T> ok(p: LocationSpec.Parsed<T>): T {
@@ -109,7 +112,6 @@ class GeofenceSpecTest {
     @Test
     fun geofenceIsADeclarableTrigger() {
         assertEquals("geofence", BackgroundTriggers.GEOFENCE)
-        assertTrue(BackgroundTriggers.GEOFENCE in DeftManifestParser.BACKGROUND_TRIGGERS)
         val c = BackgroundTriggers.Candidate("a", declaresCapability = true, granted = true, triggers = listOf("geofence"))
         assertTrue(BackgroundTriggers.wants(c, BackgroundTriggers.GEOFENCE))
         assertFalse(BackgroundTriggers.wants(c.copy(granted = false), BackgroundTriggers.GEOFENCE))

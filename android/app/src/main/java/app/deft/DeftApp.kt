@@ -114,8 +114,7 @@ class DeftApp : Application() {
                 }
             }
         }.start()
-        // geofences are proximity alerts, which an update or a force stop drops.
-        FlavorFeatures.onAppStarted(this, repository)
+        // Each bridge module restores what an update or a force stop dropped (geofences are proximity alerts).
         app.deft.bridge.BridgeModules.onAppStarted(this)
         // "Open with" aliases follow the installed apps' `handles` (bundled apps after an update, overlay edits).
         app.deft.ui.handlers.HandlerAliases.syncSoon(this)

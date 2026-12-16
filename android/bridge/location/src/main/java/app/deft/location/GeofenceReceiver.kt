@@ -1,14 +1,14 @@
 package app.deft.location
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
 import android.util.Log
-import app.deft.DeftApp
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
-import app.deft.bridge.BridgeService
 import app.deft.bridge.GeofenceSpec
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -36,7 +36,7 @@ class GeofenceReceiver : BroadcastReceiver() {
         val handler = CoroutineExceptionHandler { _, t -> Log.e(TAG, "geofence alert failed", t) }
         CoroutineScope(SupervisorJob() + Dispatchers.IO + handler).launch {
             try {
-                val repo = DeftApp.instance.repository
+                val repo = HostRuntime.repository
                 // A stale alert (removed, revoked, uninstalled) is dropped and unregistered.
                 if (Geofences.list(appContext, webAppId).none { it.id == id } || !GeofenceUse.allowed(repo, webAppId)) {
                     Geofences.remove(appContext, webAppId, id)
@@ -45,7 +45,7 @@ class GeofenceReceiver : BroadcastReceiver() {
                 }
                 val payload = GeofenceSpec.geofencePayload(id, entering)
                 repo.log(webAppId, "location", "location.background", "location.geofence", "ok")
-                val svc = BridgeService.instanceOrNull()
+                val svc = BridgeHost.instanceOrNull()
                 if (svc != null) svc.emit(webAppId, EVENT, payload) else repo.enqueueEvent(webAppId, EVENT, payload)
                 runCatching { BackgroundWake.wake(appContext, BackgroundTriggers.GEOFENCE, payload, only = webAppId) }
                     .onFailure { Log.w(TAG, "geofence trigger failed", it) }

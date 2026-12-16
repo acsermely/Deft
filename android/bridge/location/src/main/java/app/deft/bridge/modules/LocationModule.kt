@@ -1,9 +1,9 @@
 package app.deft.bridge.modules
 
-import app.deft.flavor.FlavorFeatures
+import app.deft.bridge.HostRuntime
+import app.deft.location.GeofenceUse
 import android.Manifest
 import android.content.Context
-import app.deft.DeftApp
 import app.deft.bridge.OsPermissions
 import app.deft.bridge.SpecialAsk
 import app.deft.bridge.BridgeErrors
@@ -33,7 +33,7 @@ import kotlinx.serialization.json.buildJsonObject
  */
 class LocationModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         if (!repo.grantLevel(request.webAppId, Capability.LOCATION).isGranted()) {
             // The plain location grant is asked at the point of use (the consent screen, this capability only).
             val ask = SpecialAsk.ensure(
@@ -51,7 +51,7 @@ class LocationModule(private val context: Context) : BridgeModule {
                 else BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "no such watch")
             }
             // geofences (location.background).
-            else -> FlavorFeatures.locationMethod(context, request)
+            else -> GeofenceUse.method(context, request)
                 ?: BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }
     }

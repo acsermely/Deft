@@ -11,7 +11,7 @@ import app.deft.bridge.OsPermissions
 import app.deft.bridge.jsonArg
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
-import app.deft.data.AppRepository
+import app.deft.bridge.HostRepository
 import app.deft.special.SpecialUse
 import kotlinx.serialization.json.JsonArray
 
@@ -22,7 +22,7 @@ import kotlinx.serialization.json.JsonArray
  */
 object GeofenceUse {
     /** The app holds both `location` and `location.background`. */
-    suspend fun allowed(repository: AppRepository, webAppId: String): Boolean =
+    suspend fun allowed(repository: HostRepository, webAppId: String): Boolean =
         repository.grantLevel(webAppId, Capability.LOCATION).isGranted() &&
             repository.grantLevel(webAppId, Capability.LOCATION_BACKGROUND).isGranted()
 
@@ -73,7 +73,7 @@ object GeofenceUse {
     }
 
     /** After a grant changed to "no": removes the app's geofences when it lost `location` or `location.background`. */
-    suspend fun recheckGrants(context: Context, repository: AppRepository, webAppId: String) {
+    suspend fun recheckGrants(context: Context, repository: HostRepository, webAppId: String) {
         if (allowed(repository, webAppId)) return
         Geofences.removeAll(context, webAppId)
         syncUse(context, webAppId)
@@ -84,7 +84,7 @@ object GeofenceUse {
      * (Android forgets proximity alerts) and when the launcher process starts (an update or a
      * force stop drops them too). Apps that are gone or lost a grant lose their geofences.
      */
-    suspend fun restore(context: Context, repository: AppRepository) {
+    suspend fun restore(context: Context, repository: HostRepository) {
         val ctx = context.applicationContext
         Geofences.restoreAll(ctx) { id -> repository.getApp(id) != null && allowed(repository, id) }
         for (id in Geofences.apps(ctx)) syncUse(ctx, id)

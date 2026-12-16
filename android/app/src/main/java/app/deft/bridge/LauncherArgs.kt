@@ -21,9 +21,6 @@ object LauncherArgs {
         "nfc.hceRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
         "nfc.makeReadOnly" to ArgSchema(stringMax = mapOf("tagId" to SHORT)),
         "nfc.transceive" to ArgSchema(stringMax = mapOf("tagId" to SHORT, "tech" to 32, "base64" to 6_000)),
-        // Numbers are checked in LocationSpec; ids are short names.
-        "location.watchBackground" to ArgSchema(stringMax = mapOf("intervalMs" to 24, "minDistanceM" to 24)),
-        "location.watchStop" to ArgSchema(stringMax = mapOf("watchId" to 32)),
         // sms.*, telephony.*, media.query/thumbnail/read, usage, geofences, admin, calls, ime, notifications, a11y.
     )
 

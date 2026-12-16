@@ -1,5 +1,7 @@
 package app.deft.location
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -8,14 +10,12 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
 import androidx.core.content.ContextCompat
-import app.deft.DeftApp
 import app.deft.background.AppForegroundService
 import app.deft.background.FgsType
-import app.deft.bridge.BridgeService
 import app.deft.bridge.LocationSpec
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
-import app.deft.data.AppRepository
+import app.deft.bridge.HostRepository
 import app.deft.util.toHex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +54,7 @@ object BackgroundLocation {
     @Volatile private var listening = false
 
     private val fgsListener = AppForegroundService.Listener { webAppId, active ->
-        if (!active || !fgsLocationActive(webAppId)) stopAll(DeftApp.instance, webAppId)
+        if (!active || !fgsLocationActive(webAppId)) stopAll(HostRuntime.application, webAppId)
     }
 
     private fun listenToFgs() {
@@ -67,7 +67,7 @@ object BackgroundLocation {
     }
 
     /** The app holds `location`. */
-    suspend fun allowed(repository: AppRepository, webAppId: String): Boolean =
+    suspend fun allowed(repository: HostRepository, webAppId: String): Boolean =
         repository.grantLevel(webAppId, Capability.LOCATION).isGranted()
 
     /** The app's foreground service runs with type `location` (the only time a watch may exist). */
@@ -142,7 +142,7 @@ object BackgroundLocation {
     }
 
     /** After a grant changed to "no": ends the app's watches when it lost `location`. */
-    suspend fun recheckGrants(context: Context, repository: AppRepository, webAppId: String) {
+    suspend fun recheckGrants(context: Context, repository: HostRepository, webAppId: String) {
         if (!allowed(repository, webAppId)) stopAll(context, webAppId)
     }
 
@@ -169,9 +169,9 @@ object BackgroundLocation {
         )
         val payload = LocationSpec.fixPayload(watch.id, fix)
         scope.launch {
-            val svc = BridgeService.instanceOrNull()
+            val svc = BridgeHost.instanceOrNull()
             if (svc != null) svc.emit(watch.webAppId, EVENT_FIX, payload)
-            else DeftApp.instance.repository.enqueueEvent(watch.webAppId, EVENT_FIX, payload)
+            else HostRuntime.repository.enqueueEvent(watch.webAppId, EVENT_FIX, payload)
         }
     }
 

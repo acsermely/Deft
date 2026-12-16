@@ -1,2 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- "Allow all the time", asked from the special-access sheet for location.background only (geofences). -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <application>
+        <!-- Proximity alerts for app geofences; only the launcher's own PendingIntent reaches it. -->
+        <receiver
+            android:name="app.deft.location.GeofenceReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

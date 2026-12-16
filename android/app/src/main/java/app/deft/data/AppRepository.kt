@@ -173,9 +173,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching {
             app.deft.background.AppForegroundService.recheckGrants(DeftApp.instance, this, webAppId)
         }
-        runCatching {
-            app.deft.location.BackgroundLocation.recheckGrants(DeftApp.instance, this, webAppId)
-        }
         // Review: clipboard watch, sensors, listening and the torch end with their grant.
         runCatching { app.deft.bridge.RevokeStops.recheck(webAppId) }
         // With no `nfc.hce` holder, its AIDs go.
@@ -1054,8 +1051,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching { app.deft.special.SpecialUse.stopAll(ctx, id) }
         runCatching { app.deft.background.AppForegroundService.stop(ctx, id, null) }
         runCatching { app.deft.webview.PickedMedia.clear(id) }
-        // Background location watches go.
-        runCatching { app.deft.location.BackgroundLocation.forgetApp(ctx, id) }
         // Review: the app's Keystore keys go with it, unless another installed row shares its origin id.
         val owner = row?.originId ?: id
         if (db.webApps().all().none { it.id != id && (it.originId ?: it.id) == owner }) {
@@ -1078,7 +1073,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching { app.deft.bridge.RevokeStops.recheck(id) }
         if (hceHolderId() == null) runCatching { app.deft.nfc.DeftHostApduService.clearAids(ctx) }
         runCatching { FlavorFeatures.afterGrantsChanged(ctx, this, id) }
-        runCatching { FlavorFeatures.onUninstall(ctx, id) }
         app.deft.bridge.BridgeModules.onUninstall(ctx, id)
         db.networkConsent().deleteForApp(id)
         runCatching { app.deft.bridge.OriginNotifications.removeAll(ctx, id) }

@@ -8,7 +8,6 @@ import android.os.Binder
 import android.os.IBinder
 import android.util.Log
 import app.deft.DeftApp
-import app.deft.bridge.modules.LocationModule
 import app.deft.bridge.modules.AuthModule
 import app.deft.bridge.modules.PushModule
 import app.deft.background.BackgroundPolicy
@@ -139,7 +138,6 @@ class BridgeService : BridgeHost() {
             if (modules.isNotEmpty()) return
             modules["nfc"] = NfcModule(this)
             modules["bluetooth"] = BluetoothModule(this)
-            modules["location"] = LocationModule(this)
             // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
             FlavorFeatures.registerModules(this, modules)
             // The bridge modules the build contains (android/bridge/*), each under its method prefix.

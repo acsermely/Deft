@@ -1,6 +1,5 @@
 package app.deft.alarms
 
-import app.deft.flavor.FlavorFeatures
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -24,9 +23,7 @@ class BootReceiver : BroadcastReceiver() {
                 // Alarms do not survive a reboot; re-arm the daily special-access review.
                 // The process start that delivered this broadcast has already run today's check.
                 step("special review") { app.deft.special.SpecialReviewRunner.ensureScheduled(appContext) }
-                // Android forgets proximity alerts on reboot; register the geofences again.
-                stepSuspend("flavor") { FlavorFeatures.onBoot(appContext, repo) }
-                // Each bridge module re-arms what Android dropped on reboot.
+                // Each bridge module re-arms what Android dropped on reboot (alarms, geofences).
                 stepSuspend("modules") { app.deft.bridge.BridgeModules.onBoot(appContext) }
                 // `boot` trigger. BOOT_COMPLETED is exempt from Android 12+ background
                 // start limits, so the service may be started from here.

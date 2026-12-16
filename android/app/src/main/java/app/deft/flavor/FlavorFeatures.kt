@@ -73,19 +73,6 @@ object FlavorFeatures {
         A11yGuard.install(app)
     }
 
-    /** Geofences are proximity alerts, which an update or a force stop drops. */
-    fun onAppStarted(context: Context, repository: AppRepository) {
-        Thread {
-            runCatching { kotlinx.coroutines.runBlocking { GeofenceUse.restore(context, repository) } }
-                .onFailure { Log.w(TAG, "geofence restore failed", it) }
-        }.start()
-    }
-
-    /** Android forgets proximity alerts on reboot; register the geofences again. */
-    suspend fun onBoot(context: Context, repository: AppRepository) {
-        GeofenceUse.restore(context, repository)
-    }
-
     // ---- bridge ----
 
     /**
@@ -187,13 +174,6 @@ object FlavorFeatures {
         "nfc.paymentRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
         "nfc.paymentUnregister" to ArgSchema(),
         "nfc.paymentRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
-        "location.geofenceAdd" to ArgSchema(
-            stringMax = mapOf(
-                "id" to GeofenceSpec.ID_MAX, "lat" to 32, "lng" to 32, "radiusM" to 24, "expiresMs" to 24,
-            ),
-        ),
-        "location.geofenceRemove" to ArgSchema(stringMax = mapOf("id" to GeofenceSpec.ID_MAX)),
-        "location.geofenceList" to ArgSchema(),
         // No arguments.
         "admin.lockNow" to ArgSchema(),
         "admin.status" to ArgSchema(),
@@ -258,8 +238,6 @@ object FlavorFeatures {
         Capability.CALLLOG_WRITE to listOf("telephony.deleteCall"),
         Capability.USAGE_READ to listOf("usage.stats"),
         Capability.MEDIA_READ to listOf("media.query", "media.thumbnail", "media.read"),
-        // watchBackground / watchStop stay under `location` (a location fgs session), as in the play build.
-        Capability.LOCATION_BACKGROUND to listOf("location.geofenceAdd", "location.geofenceRemove", "location.geofenceList"),
         Capability.NOTIFICATIONS_LISTEN to listOf("notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open"),
         Capability.ACCESSIBILITY to listOf("a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global"),
         Capability.DEVICE_ADMIN to listOf("admin.lockNow", "admin.status"),
@@ -276,7 +254,6 @@ object FlavorFeatures {
         Capability.CALLS_CONTROL to listOf("telephony.incoming", "telephony.state", "telephony.ended"),
         Capability.NOTIFICATIONS_LISTEN to listOf("notifications.posted", "notifications.removed"),
         Capability.ACCESSIBILITY to listOf("a11y.event"),
-        Capability.LOCATION_BACKGROUND to listOf("location.geofence"),
         Capability.NFC_HCE_PAYMENT to listOf("nfc.paymentCommand", "nfc.paymentDeactivated"),
         Capability.IME to listOf("ime.start", "ime.finish"),
         Capability.CALLS_SCREEN to listOf("calls.screening"),
@@ -314,22 +291,14 @@ object FlavorFeatures {
 
     fun clipboardStopIme(webAppId: String) = ImeClipboard.stop(webAppId)
 
-    suspend fun locationMethod(context: Context, request: BridgeRequest): BridgeOutcome? = GeofenceUse.method(context, request)
-
     fun nfcMethod(module: NfcModule, context: Context, request: BridgeRequest): BridgeOutcome? =
         NfcPayment.method(module, context, request)
 
     // ---- grants, roles, uninstall ----
 
     suspend fun afterGrantsChanged(context: Context, repository: AppRepository, webAppId: String) {
-        // Geofences end when `location` or `location.background` is gone.
-        runCatching { GeofenceUse.recheckGrants(context, repository, webAppId) }
         // With no payment holder its AIDs go now, not only in the later RoleComponents sync.
         if (repository.paymentHolderId() == null) runCatching { DeftPaymentApduService.clearAids(context) }
-    }
-
-    fun onUninstall(context: Context, webAppId: String) {
-        runCatching { GeofenceUse.forgetApp(context, webAppId) }
     }
 
     /**

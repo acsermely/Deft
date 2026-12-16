@@ -38,8 +38,6 @@
 
     <!-- BridgeService runs as a foreground service in this build, so incoming SMS and calls reach it. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- "Allow all the time", asked from the special-access sheet for location.background only (geofences). -->
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
@@ -628,10 +626,6 @@
             android:name=".sms.MmsDownloadReceiver"
             android:exported="false" />
 
-        <!-- Proximity alerts for app geofences; only the launcher's own PendingIntent reaches it. -->
-        <receiver
-            android:name=".location.GeofenceReceiver"
-            android:exported="false" />
 
         <!-- Notification listener (notifications.listen). Only the system may bind it;
              it does anything only after the user turns on Notification access for the launcher. -->
