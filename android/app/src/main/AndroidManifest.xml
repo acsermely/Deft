@@ -32,7 +32,6 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-permission
         android:name="android.permission.BLUETOOTH"
@@ -43,8 +42,6 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
-    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -85,8 +82,6 @@
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <!-- Usage stats for usage.stats; the user turns it on in the system Usage access screen. -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
     
 
@@ -116,18 +111,11 @@
         <intent>
             <action android:name="android.settings.SETTINGS" />
         </intent>
-        <!-- The special-access screens SpecialAccessFlow checks with resolveActivity -->
-        <intent>
-            <action android:name="android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS" />
-        </intent>
         <intent>
             <action android:name="android.settings.REQUEST_SCHEDULE_EXACT_ALARM" />
         </intent>
         <intent>
             <action android:name="android.settings.APPLICATION_DETAILS_SETTINGS" />
-        </intent>
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
         </intent>
         <intent>
             <action android:name="org.chromium.intent.action.PAY" />
@@ -137,9 +125,6 @@
         </intent>
         <intent>
             <action android:name="org.chromium.intent.action.UPDATE_PAYMENT_DETAILS" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
@@ -164,9 +149,6 @@
         </intent>
         <intent>
             <action android:name="android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS" />
-        </intent>
-        <intent>
-            <action android:name="android.settings.USAGE_ACCESS_SETTINGS" />
         </intent>
     </queries>
 
@@ -568,9 +550,6 @@
             android:name=".bridge.NotifyActionReceiver"
             android:exported="false" />
 
-        <receiver
-            android:name=".bridge.StepStore$MidnightReceiver"
-            android:exported="false" />
 
         <service
             android:name=".nfc.DeftHostApduService"

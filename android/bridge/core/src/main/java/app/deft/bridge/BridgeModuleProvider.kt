@@ -43,6 +43,9 @@ interface BridgeModuleProvider {
     /** Methods confirmed every time, even right after a tap. */
     val alwaysConfirm: Set<String> get() = emptySet()
 
+    /** Extra argument checks for this group's methods beyond shape and size; the message of an `invalid_args` error, or null. */
+    fun validate(method: String, args: JsonObject): String? = null
+
     /** The text of the confirm sheet for one of this group's methods, or null. */
     fun confirmSummary(method: String, args: JsonObject): String? = null
 
@@ -57,6 +60,14 @@ interface BridgeModuleProvider {
 
     /** Methods that show another app's screen (refused in a background run). */
     val uiMethods: Set<String> get() = emptySet()
+
+    // ---- hooks between groups (a group offers, another uses; neither names the other) ----
+
+    /** `clipboard.watchStart` from a page the group runs itself (the keyboard page): its outcome, or null when it is not its call. */
+    suspend fun clipboardWatchStart(context: Context, request: BridgeRequest): BridgeOutcome? = null
+
+    /** `clipboard.watchStop` from such a page; true when handled. */
+    fun clipboardWatchStop(request: BridgeRequest): Boolean = false
 
     // ---- special access ----
 
@@ -118,6 +129,11 @@ object BridgeModules {
     fun leftScreen(webAppId: String, context: Context) = providers.forEach { runCatching { it.leftScreen(webAppId, context) } }
     suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) =
         providers.forEach { runCatching { it.grantsChanged(context, webAppId, granted) } }
+    suspend fun clipboardWatchStart(context: Context, request: BridgeRequest): BridgeOutcome? {
+        for (p in providers) p.clipboardWatchStart(context, request)?.let { return it }
+        return null
+    }
+    fun clipboardWatchStop(request: BridgeRequest): Boolean = providers.any { it.clipboardWatchStop(request) }
     fun systemAccessGranted(context: Context, access: SystemAccess): Boolean =
         providers.firstNotNullOfOrNull { it.systemAccessGranted(context, access) } ?: false
     fun systemAccessRequestIntent(context: Context, access: SystemAccess): Intent? =
@@ -134,6 +150,7 @@ object BridgeModules {
     val alwaysConfirm: Set<String> by lazy { providers.flatMapTo(mutableSetOf()) { it.alwaysConfirm } }
     val uiMethods: Set<String> by lazy { providers.flatMapTo(mutableSetOf()) { it.uiMethods } }
 
+    fun validate(method: String, args: JsonObject): String? = providers.firstNotNullOfOrNull { it.validate(method, args) }
     fun confirmSummary(method: String, args: JsonObject): String? = providers.firstNotNullOfOrNull { it.confirmSummary(method, args) }
     fun methodRefusal(method: String, background: Boolean, runCapability: Capability): String? =
         providers.firstNotNullOfOrNull { it.methodRefusal(method, background, runCapability) }

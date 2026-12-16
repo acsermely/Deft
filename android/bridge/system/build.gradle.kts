@@ -17,5 +17,6 @@ android {
 
 dependencies {
     implementation(project(":bridge:core"))
+    implementation("androidx.security:security-crypto:1.0.0")
     testImplementation("junit:junit:4.13.2")
 }

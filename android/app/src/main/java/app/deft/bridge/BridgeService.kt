@@ -20,9 +20,6 @@ import app.deft.background.BackgroundRunner
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
 import app.deft.background.SystemTriggers
-import app.deft.bridge.modules.AppsModule
-import app.deft.bridge.modules.DeviceModule
-import app.deft.bridge.modules.AudioModule
 import app.deft.bridge.modules.BluetoothModule
 import app.deft.bridge.modules.CalendarModule
 import app.deft.bridge.modules.ContactsModule
@@ -34,11 +31,7 @@ import app.deft.bridge.modules.NetModule
 import app.deft.bridge.modules.NfcModule
 import app.deft.bridge.modules.NotifyModule
 import app.deft.bridge.modules.UsbModule
-import app.deft.bridge.modules.ClipboardModule
-import app.deft.bridge.modules.DndModule
 import app.deft.bridge.modules.TilesModule
-import app.deft.bridge.modules.SensorsModule
-import app.deft.bridge.modules.SpeechModule
 import app.deft.bridge.modules.WidgetsModule
 import app.deft.bridge.modules.WifiModule
 import app.deft.catalog.BridgeCatalog
@@ -150,9 +143,10 @@ class BridgeService : BridgeHost() {
         (modules["bluetooth"] as? BluetoothModule)?.shutdown()
         (modules["usb"] as? UsbModule)?.closeAll()
         (modules["nfc"] as? NfcModule)?.closeAll()
-        (modules["speech"] as? SpeechModule)?.shutdown()
         (modules["net"] as? NetModule)?.shutdown()
         runCatching { unregisterReceiver(usbDetached) }
+        // Every module closes what it holds open (sockets, listeners, recognizers).
+        modules.values.forEach { runCatching { it.onDestroy() } }
         instance = null
         BridgeHost.setCurrent(null)
         scope.cancel()
@@ -181,20 +175,12 @@ class BridgeService : BridgeHost() {
             modules["nfc"] = NfcModule(this)
             modules["bluetooth"] = BluetoothModule(this)
             modules["usb"] = UsbModule(this)
-            modules["clipboard"] = ClipboardModule(this)
             modules["tiles"] = TilesModule(this)
-            modules["sensors"] = SensorsModule(this)
-            modules["system"] = app.deft.bridge.modules.SystemStatsModule(this)
-            modules["speech"] = SpeechModule(this)
-            modules["audio"] = AudioModule(this)
-            modules["dnd"] = DndModule(this)
             modules["keystore"] = KeystoreModule(this)
             modules["media"] = MediaSessionModule(this)
             modules["widgets"] = WidgetsModule(this)
             modules["net"] = NetModule(this)
             modules["wifi"] = WifiModule(this)
-            modules["apps"] = AppsModule(this)
-            modules["device"] = DeviceModule(this)
             modules["auth"] = AuthModule(this)
             modules["passkeys"] = app.deft.bridge.modules.PasskeysModule(this)
             modules["background"] = BackgroundModule(this)

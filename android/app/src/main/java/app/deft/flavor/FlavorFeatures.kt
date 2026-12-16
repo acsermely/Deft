@@ -38,7 +38,6 @@ import app.deft.bridge.modules.NfcModule
 import app.deft.bridge.modules.NotificationsModule
 import app.deft.bridge.modules.SmsModule
 import app.deft.bridge.modules.TelephonyModule
-import app.deft.bridge.modules.UsageModule
 import app.deft.catalog.Capability
 import app.deft.data.AppRepository
 import app.deft.ime.DeftInputMethodService
@@ -124,7 +123,6 @@ object FlavorFeatures {
         modules["sms"] = SmsModule(service)
         // media.query/thumbnail/read; the session methods go on to MediaSessionModule.
         modules["media"] = MediaModule(service)
-        modules["usage"] = UsageModule(service)
         modules["notifications"] = NotificationsModule(service)
         modules["a11y"] = A11yModule(service)
         modules["admin"] = AdminModule(service)
@@ -197,8 +195,6 @@ object FlavorFeatures {
         "nfc.paymentRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
         "nfc.paymentUnregister" to ArgSchema(),
         "nfc.paymentRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
-        // Package names are at most 255 characters; usage times are epoch milliseconds.
-        "usage.stats" to ArgSchema(stringMax = mapOf("sinceMs" to 20, "untilMs" to 20)),
         "location.geofenceAdd" to ArgSchema(
             stringMax = mapOf(
                 "id" to GeofenceSpec.ID_MAX, "lat" to 32, "lng" to 32, "radiusM" to 24, "expiresMs" to 24,
