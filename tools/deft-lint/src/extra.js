@@ -663,16 +663,14 @@ export function scanProject(files, profile, mode, catalog, out, limits) {
     out.push(issue("FL709", "error", "manifest.json", 1, 1, "package exceeds " + packageLimit + " bytes"));
   }
   const manifest = readManifest(files);
-  const canvas = profile === "canvas" || (manifest && manifest.profile === "canvas");
-  if (canvas) flagCanvas(files, out);
-  if (canvas || (manifest && manifest.widget)) flagCanvasWidget(files, out);
+  if (manifest && manifest.widget) flagWidget(files, out);
   if (mode === "publish") flagPublish(files, manifest, out);
   if (profile === "theme" || (manifest && manifest.kind === "theme")) flagThemeFiles(files, out);
   flagNetwork(files, manifest, out);
   flagBridge(files, manifest, catalog, out);
   flagWasm(files, manifest, out);
   flagRemoteWasm(files, manifest, out);
-  flagAssetPacks(manifest, canvas, bytes, packageLimit, out);
+  flagAssetPacks(manifest, bytes, packageLimit, out);
   flagToolFiles(files, manifest, out);
   flagIds(files, out);
   flagReachable(files, out);
@@ -764,32 +762,14 @@ function flagThemeFiles(files, out) {
   }
 }
 
-function flagCanvas(files, out) {
-  for (const path of Object.keys(files)) {
-    if (!path.endsWith(".js") && !path.endsWith(".html")) continue;
-    const text = stripComments(files[path]);
-    if (/deftBridge\b|\/_deft\/v1\/bridge\.js\b|\bfetch\s*\(|\bWebSocket\b|\bEventSource\b/.test(text)) {
-      const at = indexAt(files[path]);
-      const pos = at(Math.max(0, text.search(/deftBridge|bridge\.js|\bfetch\s*\(|WebSocket|EventSource/)));
-      out.push(issue("FL204", "error", path, pos.line, pos.col, "canvas cannot use the bridge or network"));
-    }
-    // FL637: <deft-widget> only works once /_deft/v1/elements.js defines it.
-    if (path.endsWith(".html") && /<deft-widget\b/i.test(text) && !/\/_deft\/v1\/(elements|motion)\.js/.test(text)) {
-      const pos = indexAt(files[path])(Math.max(0, text.search(/<deft-widget\b/i)));
-      out.push(issue("FL637", "warn", path, pos.line, pos.col,
-        'deft-widget never starts unless the page loads its element: add <script type="module" src="/_deft/v1/elements.js"></script>'));
-    }
-  }
-}
-
-// FL634-FL636 (canvas and widget packages): the home canvas and its widgets share the launcher's renderer, so a loop
+// FL634-FL636 (apps that declare a widget page): a widget page is meant to sit on a home screen next to others, so a loop
 // that never stops, a timer that wakes the phone often, or a blur that costs frames is an error or a warning.
 // Heuristics over comment-free source; a finding can be suppressed like the others (with a reason).
 const MIN_TIMER_MS = 5000;
 const MAX_BLUR_PX = 8;
 const RAF_CALL = /\brequestAnimationFrame\s*\(/;
 
-function flagCanvasWidget(files, out) {
+function flagWidget(files, out) {
   const jsPaths = Object.keys(files).filter((p) => /\.m?js$/i.test(p) && typeof files[p] === "string");
   const code = Object.fromEntries(jsPaths.map((p) => [p, stripComments(files[p])]));
   const anyCancel = jsPaths.some((p) => /\bcancelAnimationFrame\s*\(/.test(code[p]));
@@ -819,7 +799,7 @@ function flagCanvasWidget(files, out) {
       if (ms >= MIN_TIMER_MS) continue;
       const pos = at(m.index);
       out.push(issue("FL635", "warn", path, pos.line, pos.col,
-        `${m[1]} with ${ms} ms wakes the canvas or widget often; use ${MIN_TIMER_MS} ms or more, or refresh on view (visibilitychange)`));
+        `${m[1]} with ${ms} ms wakes the widget often; use ${MIN_TIMER_MS} ms or more, or refresh on view (visibilitychange)`));
     }
   }
   for (const path of Object.keys(files)) {
@@ -1021,14 +1001,10 @@ const LARGE_PACKAGE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
  * launcher's parser (DeftManifestParser.parseAssetPacks). Packs count against the package cap:
  * the app's files plus every pack must fit, so a big pack needs `storage.large`.
  */
-function flagAssetPacks(manifest, canvas, appBytes, packageLimit, out) {
+function flagAssetPacks(manifest, appBytes, packageLimit, out) {
   if (!manifest || manifest.assetPacks == null) return;
   const packs = manifest.assetPacks;
   const bad = (message) => out.push(issue("FL723", "error", "manifest.json", 1, 1, message));
-  if (canvas) {
-    bad("canvas profile cannot declare assetPacks");
-    return;
-  }
   if (!Array.isArray(packs)) {
     bad("assetPacks must be an array of {name, url, sha256, size}");
     return;
@@ -1136,7 +1112,7 @@ function flagReachable(files, out) {
   if (wallpaperPage) queue.push(wallpaperPage);
   const keyboardPage = manifestWallpaperPage(files["manifest.json"], "keyboard");
   if (keyboardPage) queue.push(keyboardPage);
-  // W1: the manifest widget page is an entry point too; the canvas loads it in an iframe.
+  // The manifest widget page is an entry point too.
   const widgetPage = manifestWallpaperPage(files["manifest.json"], "widget");
   if (widgetPage) queue.push(widgetPage);
   // The manifest background.module is loaded by the launcher's background page, not by index.html.

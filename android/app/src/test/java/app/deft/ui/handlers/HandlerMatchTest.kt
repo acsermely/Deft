@@ -144,7 +144,7 @@ class HandlerMatchTest {
         assertEquals(16, DeftManifestParser.parse(manifest("""{"mimeTypes":[$sixteen]}""")).handles!!.mimeTypes.size)
         try {
             DeftManifestParser.parse(manifest("""{"schemes":["web+deft"]}""", profile = "canvas"))
-            fail("canvas accepted handles")
+            fail("the old canvas profile was accepted")
         } catch (_: IllegalArgumentException) {
         }
     }

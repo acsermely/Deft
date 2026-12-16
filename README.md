@@ -17,7 +17,7 @@ Deft comes in two versions built from the same code:
 - **You decide what every app can touch.** Each app asks for exactly what it needs and tells you why. Say no and it doesn't get it. Change your mind later with one tap.
 - **No surprises.** Nothing acts for an app without your OK. A dashboard shows what each app is allowed to do and keeps a log of everything it did.
 - **Apps can't snoop on each other.** Every app lives in its own sealed space, apart from the others.
-- **Still your Android phone.** Your regular apps, widgets and the app drawer are all there. Deft just gives you a home screen you can make your own, down to the colors.
+- **Still your Android phone.** Your regular apps are all there, in one searchable list with your web apps. Deft just gives you a home screen you can make your own, down to the colors.
 - **Nothing to hack.** It's one ordinary app. No rooting, no custom software, no voided warranty.
 - **Share what you build.** Host an app as a plain website, optionally signed, and share one link. Anyone with Deft can install it from that link.
 

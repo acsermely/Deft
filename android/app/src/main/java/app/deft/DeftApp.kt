@@ -8,7 +8,6 @@ import app.deft.agent.AgentSession
 import app.deft.config.ConfigStore
 import app.deft.data.AppDatabase
 import app.deft.data.AppRepository
-import app.deft.ui.home.HomeCanvasStore
 import app.deft.ui.home.NativeDrawer
 import app.deft.workspace.AgentWorkspace
 import app.deft.workspace.BundledApps
@@ -24,8 +23,6 @@ class DeftApp : Application() {
     lateinit var configStore: ConfigStore
         private set
     lateinit var myApps: MyAppsStore
-        private set
-    lateinit var homeCanvas: HomeCanvasStore
         private set
     lateinit var agentWorkspace: AgentWorkspace
         private set
@@ -95,7 +92,6 @@ class DeftApp : Application() {
         Thread { runCatching { app.deft.workspace.DepStore.sweep(this) } }.start()
         // An install the process died in the middle of: put the old version back before anything cleans staging.
         Thread { runCatching { myApps.recoverInterruptedInstalls() } }.start()
-        homeCanvas = HomeCanvasStore(WorkspaceDirs.canvasRoot(this)).also { it.ensureSeeded() }
         agentWorkspace = AgentWorkspace(File(filesDir, "config/agent.recents"))
         AgentSession.syncPreviewSlug()
         NativeDrawer.warm(this)

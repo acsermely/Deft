@@ -25,14 +25,12 @@ import app.deft.ui.host.WebViewHostActivity
 import app.deft.widgets.WidgetStore
 
 /**
- * Web app widget cards above the dock. Nothing is drawn when no app has one.
- * Cards of [hiddenApps] (apps the home canvas already shows as an `deft-widget`) are left out.
+ * Web app widget cards (bridge `widgets.update`) above the home list. Nothing is drawn when no app has one.
  */
 @Composable
-fun WidgetRow(hiddenApps: Set<String> = emptySet(), modifier: Modifier = Modifier) {
+fun WidgetRow(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val all by WidgetStore.get(context).cards.collectAsState()
-    val cards = all.filter { it.webAppId !in hiddenApps }
+    val cards by WidgetStore.get(context).cards.collectAsState()
     if (cards.isEmpty()) return
     LazyRow(
         modifier = modifier,

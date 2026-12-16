@@ -1099,16 +1099,13 @@ const DEP_ALIAS = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 const SRI = /^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
 const HAS_VERSION = /@v?\d+\.\d+|\/v?\d+\.\d+(\.\d+)?\//;
 
-function scanDependencies(path, source, data, canvas, mode, at, out) {
+function scanDependencies(path, source, data, mode, at, out) {
   if (data.dependencies == null) return;
   const pos = at(findKey(source, "dependencies"));
   const deps = data.dependencies;
   if (typeof deps !== "object" || Array.isArray(deps)) {
     out.push(issue("FL710", "error", path, pos.line, pos.col, "dependencies must be an object of https URL -> SRI hash"));
     return;
-  }
-  if (canvas && Object.keys(deps).length) {
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare dependencies"));
   }
   for (const [url, spec] of Object.entries(deps)) {
     const where = at(findKey(source, url));
@@ -1166,57 +1163,16 @@ function scanManifest(path, source, profile, catalog, out, mode) {
     out.push(issue("FL003", "error", path, pos.line, pos.col, 'path must not contain ".." or "_deft/"'));
   }
 
-  const canvas = profile === "canvas" || data.profile === "canvas";
-  if (canvas && nonEmpty(data.capabilities)) {
-    const pos = at(findKey(source, "capabilities"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare capabilities"));
-  }
-  if (canvas && nonEmpty(data.network)) {
-    const pos = at(findKey(source, "network"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare network"));
-  }
-  if (canvas && nonEmpty(data.embeds)) {
-    const pos = at(findKey(source, "embeds"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare embeds"));
-  }
   scanEmbeds(path, source, data, at, out);
-  if (canvas && data.background != null) {
-    const pos = at(findKey(source, "background"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare background"));
-  }
   scanBackground(path, source, data, at, out);
-  if (canvas && data.handles != null) {
-    const pos = at(findKey(source, "handles"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare handles"));
-  }
   scanHandles(path, source, data, at, out);
-  if (canvas && data.passkeys != null) {
-    const pos = at(findKey(source, "passkeys"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare passkeys"));
-  }
   scanPasskeys(path, source, data, at, out);
-  if (canvas && data.wallpaper != null) {
-    const pos = at(findKey(source, "wallpaper"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare wallpaper"));
-  }
   scanWallpaper(path, source, data, at, out);
-  if (canvas && data.keyboard != null) {
-    const pos = at(findKey(source, "keyboard"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare keyboard"));
-  }
   scanKeyboard(path, source, data, at, out);
-  if (canvas && data.widget != null) {
-    const pos = at(findKey(source, "widget"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare widget"));
-  }
   scanWidget(path, source, data, at, out);
-  if (canvas && data.tools != null) {
-    const pos = at(findKey(source, "tools"));
-    out.push(issue("FL706", "error", path, pos.line, pos.col, "canvas profile cannot declare tools"));
-  }
   scanTools(path, source, data, at, out);
 
-  scanDependencies(path, source, data, canvas, mode, at, out);
+  scanDependencies(path, source, data, mode, at, out);
 
   if (fieldMissing(data, "version")) {
     out.push(issue("FL703", "error", path, 1, 1, "manifest.json missing version"));
@@ -1388,7 +1344,7 @@ function scanKeyboard(path, source, data, at, out) {
   }
 }
 
-// W1: manifest `widget` {page, sizes}, the home-canvas widget page. Keep identical to
+// Manifest `widget` {page, sizes}, an optional widget page. Keep identical to
 // DeftManifestParser.parseWidget / WIDGET_SIZES (Kotlin).
 const WIDGET_SIZES = new Set(["1x1", "2x1", "2x2", "4x1", "4x2"]);
 

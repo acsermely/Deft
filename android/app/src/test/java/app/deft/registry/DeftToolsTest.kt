@@ -134,13 +134,13 @@ class DeftToolsTest {
     }
 
     @Test
-    fun canvasProfileCannotDeclareTools() {
+    fun oldCanvasProfileIsRefused() {
         val raw = """{"deft":1,"id":"canvas-x","name":"X","profile":"canvas","start_url":"./index.html","tools":[$ok]}"""
         try {
             DeftManifestParser.parse(raw)
             fail()
         } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("canvas forbids tools"))
+            assertTrue(e.message!!.contains("profile must be myapp"))
         }
     }
 

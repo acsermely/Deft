@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -104,37 +103,6 @@ fun AppListRow(item: Launchable, onOpen: () -> Unit) {
             item.subtitle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        }
-    }
-}
-
-@Composable
-fun DockSlot(item: Launchable?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val (click, menu) = rememberShortcutClick(item, onOpen = onOpen)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .then(click)
-            .padding(horizontal = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        menu()
-        if (item != null) {
-            AppIcon(item, 56.dp)
-            Text(
-                item.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-            )
-        } else {
-            Box(Modifier.size(56.dp))
         }
     }
 }

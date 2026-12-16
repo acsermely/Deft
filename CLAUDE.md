@@ -35,7 +35,7 @@ JS tools (each has its own `bun test`; pass a file path or `-t <name>` to run on
 cd tools/deft-lint && bun test                 # lint rules (test/rules.test.js)
 cd tools/deft-runtime && bun test              # /_deft/v1 runtime tests
 cd tools/deft-design && bun test
-bun tools/deft-lint/cli.js samples/clock [--profile app|canvas] [] [--json]   # lint one app like the device does
+bun tools/deft-lint/cli.js samples/clock [--profile app|theme] [] [--json]   # lint one app like the device does
 ```
 
 Regenerators (`check.ts` runs each with `--check` and fails if output is stale):
@@ -70,7 +70,7 @@ Node and `npx` are not required. Run wrangler as `bunx --bun wrangler …`, or `
 ## Architecture
 
 ```
-HomeActivity (web apps + Android app drawer + Settings + home canvas)
+HomeActivity (native list: web apps + agent apps + Android apps, search, widget cards; Setup for home/browser roles)
   -> WebViewHostActivity: one task per app, origin https://<id>.app.deft.internal, own WebView profile
        -> LocalOriginPathHandler: serves app files and the /_deft/v1/ runtime, adds CSP
        -> DeftJsBridge: addWebMessageListener locked to the app origin

@@ -1,5 +1,6 @@
 package app.deft.ui.dashboard
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.FilterChip
@@ -43,7 +45,6 @@ import app.deft.config.DeftConfig
 import app.deft.config.ThemeSettings
 import app.deft.config.Toml
 import app.deft.workspace.DeftPaths
-import app.deft.ui.theme.toCssHex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,17 +58,7 @@ fun DashboardConfigTab(config: DeftConfig) {
     var error by remember { mutableStateOf<String?>(null) }
     var accent by remember { mutableStateOf(config.theme.accent) }
 
-    var dockRadius by remember { mutableStateOf(config.shell.dockRadius.toString()) }
-    var dockAlpha by remember { mutableStateOf(config.shell.dockAlpha.toString()) }
-    var searchCenter by remember { mutableStateOf(config.shell.searchCenter.toString()) }
-    var wallpaper by remember { mutableStateOf(config.shell.wallpaper.toCssHex()) }
     var typeScale by remember { mutableStateOf(config.shell.typeScale.toString()) }
-    var recentsCount by remember { mutableStateOf(config.shell.recentsCount.toString()) }
-
-    var searchOpenDp by remember { mutableStateOf(config.home.searchOpenDp.toString()) }
-    var searchSnap by remember { mutableStateOf(config.home.searchSnap.toString()) }
-    var agentOpenDp by remember { mutableStateOf(config.home.agentOpenDp.toString()) }
-    var agentSnap by remember { mutableStateOf(config.home.agentSnap.toString()) }
 
     var maxText by remember { mutableStateOf(config.limits.maxTextBytes.toString()) }
     var maxBinary by remember { mutableStateOf(config.limits.maxBinaryBytes.toString()) }
@@ -92,16 +83,7 @@ fun DashboardConfigTab(config: DeftConfig) {
 
     LaunchedEffect(config) {
         accent = config.theme.accent
-        dockRadius = config.shell.dockRadius.toString()
-        dockAlpha = config.shell.dockAlpha.toString()
-        searchCenter = config.shell.searchCenter.toString()
-        wallpaper = config.shell.wallpaper.toCssHex()
         typeScale = config.shell.typeScale.toString()
-        recentsCount = config.shell.recentsCount.toString()
-        searchOpenDp = config.home.searchOpenDp.toString()
-        searchSnap = config.home.searchSnap.toString()
-        agentOpenDp = config.home.agentOpenDp.toString()
-        agentSnap = config.home.agentSnap.toString()
         maxText = config.limits.maxTextBytes.toString()
         maxBinary = config.limits.maxBinaryBytes.toString()
         maxFiles = config.limits.maxFiles.toString()
@@ -174,56 +156,28 @@ fun DashboardConfigTab(config: DeftConfig) {
         }
 
         Text("Shell", style = MaterialTheme.typography.titleLarge)
-        Field("dock_radius", dockRadius) { dockRadius = it }
-        Field("dock_alpha", dockAlpha) { dockAlpha = it }
-        Field("search_center", searchCenter) { searchCenter = it }
-        Field("wallpaper", wallpaper) { wallpaper = it }
         Field("type_scale", typeScale) { typeScale = it }
-        Field("recents_count", recentsCount) { recentsCount = it }
         Button(onClick = {
             runWrite {
                 store.write(
                     "shell.toml",
                     Toml.encode(
                         listOf(
-                            "dock_radius" to (dockRadius.toFloatOrNull() ?: 28f),
-                            "dock_alpha" to (dockAlpha.toFloatOrNull() ?: 0.35f),
-                            "search_center" to (searchCenter.toBooleanStrictOrNull() ?: true),
-                            "wallpaper" to wallpaper.trim(),
                             "type_scale" to (typeScale.toFloatOrNull() ?: 1f),
-                            "recents_count" to (recentsCount.toIntOrNull() ?: 4),
                         ),
                     ),
                 )
             }
         }) { Text("Save shell") }
 
-        Text("Home", style = MaterialTheme.typography.titleLarge)
-        Field("search_open_dp", searchOpenDp) { searchOpenDp = it }
-        Field("search_snap", searchSnap) { searchSnap = it }
-        Field("agent_open_dp", agentOpenDp) { agentOpenDp = it }
-        Field("agent_snap", agentSnap) { agentSnap = it }
-        Button(onClick = {
-            runWrite {
-                store.write(
-                    "home.toml",
-                    Toml.encode(
-                        listOf(
-                            "search_open_dp" to (searchOpenDp.toFloatOrNull() ?: 240f),
-                            "search_snap" to (searchSnap.toFloatOrNull() ?: 0.42f),
-                            "agent_open_dp" to (agentOpenDp.toFloatOrNull() ?: 240f),
-                            "agent_snap" to (agentSnap.toFloatOrNull() ?: 0.42f),
-                        ),
-                    ),
-                )
-            }
-        }) { Text("Save home") }
-
         Text("Links", style = MaterialTheme.typography.titleLarge)
         Text(
             "Web links no native app and no installed site takes open here. Empty: Chrome when installed, else another browser.",
             style = MaterialTheme.typography.bodySmall,
         )
+        OutlinedButton(onClick = { context.startActivity(Intent(context, app.deft.ui.setup.SetupActivity::class.java)) }) {
+            Text("Default browser and apps that open links")
+        }
         Field("fallback_browser (package name)", fallbackBrowser) { fallbackBrowser = it }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("Open as a Custom Tab (off: the full browser)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
@@ -370,7 +324,6 @@ fun DashboardConfigTab(config: DeftConfig) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { runWrite { store.reset("theme.toml") } }) { Text("Reset theme") }
             TextButton(onClick = { runWrite { store.reset("shell.toml") } }) { Text("Reset shell") }
-            TextButton(onClick = { runWrite { store.reset("home.toml") } }) { Text("Reset home") }
             TextButton(onClick = { runWrite { store.reset("agent.toml") } }) { Text("Reset agent") }
             TextButton(onClick = { runWrite { store.reset("limits.toml") } }) { Text("Reset limits") }
         }

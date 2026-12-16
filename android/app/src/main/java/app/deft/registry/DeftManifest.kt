@@ -60,7 +60,7 @@ data class DeftManifest(
     val wallpaper: DeftWallpaper? = null,
     /** The page the launcher's keyboard shows (role `ime`, full build only); null when not declared. */
     val keyboard: DeftKeyboard? = null,
-    /** The page the home canvas shows as an `deft-widget` (role `widget`); null when not declared. */
+    /** The app's widget page (role `widget`); stored, nothing on the home screen shows it. Null when not declared. */
     val widget: DeftWidget? = null,
     /** Tools the on-device agent may call ([DeftToolsParser]); empty when none are declared. */
     val tools: List<DeftTool> = emptyList(),
@@ -184,8 +184,9 @@ object DeftManifestParser {
         if (name.isBlank() || name.length > 30) throw IllegalArgumentException("name must be 1-30 chars")
         val version = root["version"]?.jsonPrimitive?.content ?: "0.0.0"
         val profile = root["profile"]?.jsonPrimitive?.content ?: "myapp"
-        if (profile != "myapp" && profile != "canvas") {
-            throw IllegalArgumentException("profile must be myapp or canvas")
+        // "canvas" was the old editable home screen's profile; only my-apps are left.
+        if (profile != "myapp") {
+            throw IllegalArgumentException("profile must be myapp")
         }
         val startUrl = root["start_url"]?.jsonPrimitive?.content ?: "./index.html"
         val caps = mutableListOf<Pair<Capability, String>>()
@@ -207,50 +208,17 @@ object DeftManifestParser {
         for (n in network) {
             if (!validNetworkOrigin(n)) throw IllegalArgumentException("invalid network origin '$n'")
         }
-        if (profile == "canvas" && (caps.isNotEmpty() || network.isNotEmpty())) {
-            throw IllegalArgumentException("canvas forbids capabilities and network")
-        }
         val embeds = parseEmbeds(root["embeds"])
-        if (profile == "canvas" && embeds.isNotEmpty()) {
-            throw IllegalArgumentException("canvas forbids embeds")
-        }
         val dependencies = parseDependencies(root["dependencies"])
-        if (profile == "canvas" && dependencies.isNotEmpty()) {
-            throw IllegalArgumentException("canvas forbids dependencies")
-        }
         val shortcuts = parseShortcuts(root["shortcuts"])
         val background = parseBackground(root["background"])
-        if (profile == "canvas" && background != null) {
-            throw IllegalArgumentException("canvas forbids background")
-        }
         val handles = parseHandles(root["handles"])
-        if (profile == "canvas" && handles != null) {
-            throw IllegalArgumentException("canvas forbids handles")
-        }
         val wallpaper = parseWallpaper(root["wallpaper"])
-        if (profile == "canvas" && wallpaper != null) {
-            throw IllegalArgumentException("canvas forbids wallpaper")
-        }
         val keyboard = parseKeyboard(root["keyboard"])
-        if (profile == "canvas" && keyboard != null) {
-            throw IllegalArgumentException("canvas forbids keyboard")
-        }
         val widget = parseWidget(root["widget"])
-        if (profile == "canvas" && widget != null) {
-            throw IllegalArgumentException("canvas forbids widget")
-        }
         val tools = DeftToolsParser.parse(root["tools"])
-        if (profile == "canvas" && tools.isNotEmpty()) {
-            throw IllegalArgumentException("canvas forbids tools")
-        }
         val passkeyRpIds = app.deft.bridge.PasskeyPolicy.parseManifest(root["passkeys"]).orEmpty()
-        if (profile == "canvas" && passkeyRpIds.isNotEmpty()) {
-            throw IllegalArgumentException("canvas forbids passkeys")
-        }
         val assetPacks = parseAssetPacks(root["assetPacks"])
-        if (profile == "canvas" && assetPacks.isNotEmpty()) {
-            throw IllegalArgumentException("canvas forbids assetPacks")
-        }
         return DeftManifest(
             deft = version1,
             id = id,

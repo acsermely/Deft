@@ -67,13 +67,13 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 The debug package is `app.deft.debug` for the play build and `app.deft.full.debug` for the full one.
 
-Make it the Home app: tap **Set as home app** when Deft opens, press **Home** and choose Deft, or Settings → Apps → Default apps → Home app. Until it is the Home app, Deft asks each time you open it; **Not now** skips it for that time. The **Apps** view still lists Settings and other Android apps; to undo, pick the stock launcher in the same setting.
+Make it the Home app: tap **Set as home app** when Deft opens, press **Home** and choose Deft, or Settings → Apps → Default apps → Home app. Until it is the Home app, Deft asks each time you open it; **Not now** skips it for that time. The same screen offers to make Deft the default browser and lists apps that open web links themselves. The home list still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
 
 ## 5. Open a sample
 
 Samples ship inside the APK as bundled, read-only apps (`samples/` is copied to `assets/deft-apps/` at build). There is no store; other apps are installed from a link to a hosted site (see [writing-apps.md](writing-apps.md#sharing-with-a-link)).
 
-1. Open the **Apps** view; bundled samples are listed under **Web apps**.
+1. On the home screen, bundled samples are listed under **Web apps**.
 2. Open one and read the consent list. Bridge items (contacts, files, calendar…) are launcher powers, not normal browser APIs. Tap **Allow** and accept the Android dialogs:
    - **Files**: pick a folder (`files.pickTree`), otherwise it stays in Downloads.
    - **Calendar** / **Clock**: calendar and reminders.

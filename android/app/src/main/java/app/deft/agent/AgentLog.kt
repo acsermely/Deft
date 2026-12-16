@@ -129,7 +129,7 @@ class AgentLog(
         private const val MAX_BYTES = 256L * 1024
         private const val ERROR_NOTE_MAX = 200
         private const val FINDINGS_NOTE_MAX = 400
-        private val VERIFY_TOOLS = setOf("apps.verify", "canvas.verify", "apps.debug", "canvas.debug")
+        private val VERIFY_TOOLS = setOf("apps.verify", "apps.debug")
         private val FINDING_LINE = Regex("^(ERROR|WARN)\\b")
 
         /**

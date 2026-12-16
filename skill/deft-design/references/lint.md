@@ -2,8 +2,8 @@
 
 Run it, fix errors first, then warnings.
 
-- Device: `files.write` / `files.edit` print lint lines for that file. `apps.verify` (`canvas.verify` on Home) lints everything and fails on errors.
-- External: `bun tools/deft-lint/cli.js <appDir> [--profile app|canvas] [--json]`. Output is `path:line:col severity ID message`. Exit 1 on any error.
+- Device: `files.write` / `files.edit` print lint lines for that file. `apps.verify` lints everything and fails on errors.
+- External: `bun tools/deft-lint/cli.js <appDir> [--profile app|theme] [--json]`. Output is `path:line:col severity ID message`. Exit 1 on any error.
 - Suppress one finding only with a reason (a bare suppression is FL009).
 
 Severity: E error, W warning, I info.
@@ -46,16 +46,15 @@ Severity: E error, W warning, I info.
 | FL632 | W | `<deft-icon name>` (in HTML or in markup inside a JS string) or an `icons.svg#id` href names an icon that is not in the sprite; it draws nothing. The message lists the nearest names; the full list is `references/icons.md`. A name built with `${}` is skipped. |
 | FL633 | W | A `<button>` or `[data-action]` element whose id, own class or `data-action` value never appears in the app's JS: nothing is wired to it. Heuristic; skipped for submit buttons in a form, popover/command buttons, buttons with no id/class/action, and apps that delegate with `closest('button')`. |
 
-## Canvas and widget (FL63x)
+## Widget pages (FL63x)
 
-Checked for a canvas package and for a package with a manifest `widget`. The home canvas and its widgets share the launcher's renderer. Heuristics on the source; suppress with a reason, as with any rule.
+Checked for a package with a manifest `widget` page, which is meant to sit on a home screen next to others. Heuristics on the source; suppress with a reason, as with any rule.
 
 | ID | Sev | Meaning and fix |
 |---|---|---|
 | FL634 | E | A `requestAnimationFrame` callback schedules itself and the package never calls `cancelAnimationFrame`: an unbounded loop. Stop it when `document.hidden`, after a bound, or redraw on data. One finding per file. |
 | FL635 | W | `setInterval` or `setTimeout` with a literal delay under 5000 ms. Refresh on view (`visibilitychange`) or use a longer interval. Non-literal delays are not checked. |
 | FL636 | W | `blur()` over 8px in CSS, or `backdrop-filter` (other than `none`). Costs frames on low-end phones; use a smaller blur or a flat `--deft-*` surface. |
-| FL637 | W | A canvas page uses `<deft-widget` but does not load `/_deft/v1/elements.js`, so the element stays blank and dead. Add `<script type="module" src="/_deft/v1/elements.js"></script>` in `<head>`. |
 | FL638 | E | `var(--deft-x)` names a property the runtime does not define (CSS, `<style>`, style attributes and JS strings). It silently falls back to the initial value. The message suggests the nearest real token. A `--deft-x` declared in the same file passes (but FL614 still warns). |
 
 ## Code and structure
@@ -84,7 +83,6 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL201 | E | Unknown bridge method or event. |
 | FL202 | E | Capability used but not declared in the manifest. |
 | FL203 | W | Capability declared but unused. |
-| FL204 | E | Canvas cannot use the bridge or network. |
 | FL205 | E | Network origin missing from `manifest.network`. |
 | FL206 | I | Network URL not statically known. |
 | FL207 | E | `call()` method name must be a literal. |
@@ -121,7 +119,6 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL703 | E | `version` missing or not semver. |
 | FL704 | E | `network` must be an array of https origins. |
 | FL705 | W | Unknown manifest field. |
-| FL706 | E | Canvas profile cannot declare capabilities, network, embeds, background, handles, wallpaper, keyboard, widget or tools. |
 | FL707 | E | Publish needs LICENSE, `license` and `source`. |
 | FL708 | E | Capability `reason` must be 10 to 140 characters; shortcuts: at most 8 `{id, name, url}`. |
 | FL709 | E | File or package over the size limit. |
@@ -132,9 +129,9 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL714 | E/W | Bad `handles`. |
 | FL715 | E | Bad `android.wallpaper`. |
 | FL716 | E | Bad `keyboard` (Deft Full only). |
-| FL717 | E | Bad `widget` (page or sizes; canvas forbids it). |
-| FL718 | E/W | Bad `tools` (name, description, params schema subset, handler ref; canvas forbids them), or a handler file that is missing, does not export its function (W), or, for an `isolate` handler, is not a plain synchronous script. |
-| FL719 | E | Bad `passkeys` (rpIds: 1–4 lowercase domains, no IP, localhost, .internal, .local, .localhost, .test; canvas forbids it), the `passkeys` member without the `passkeys` capability, or the capability without the member. |
+| FL717 | E | Bad `widget` (page or sizes). |
+| FL718 | E/W | Bad `tools` (name, description, params schema subset, handler ref), or a handler file that is missing, does not export its function (W), or, for an `isolate` handler, is not a plain synchronous script. |
+| FL719 | E | Bad `passkeys` (rpIds: 1–4 lowercase domains, no IP, localhost, .internal, .local, .localhost, .test), the `passkeys` member without the `passkeys` capability, or the capability without the member. |
 | FL720 | E | Theme `palette.json` invalid. |
 | FL721 | E | Theme `palette.json` has a bad or missing value. |
 | FL722 | E | Theme package contains code or SVG. |

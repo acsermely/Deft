@@ -14,11 +14,9 @@ class AgentTabRulesTest {
         assertTrue(AgentTabRules.toolAllowed(AgentWorkspace.HOME_ID, "apps.create"))
         assertFalse(AgentTabRules.toolAllowed(AgentWorkspace.HOME_ID, "apps.preview"))
         assertTrue(AgentTabRules.toolAllowed("my-app", "apps.preview"))
-        assertTrue(AgentTabRules.toolAllowed(AgentWorkspace.HOME_ID, "canvas.write"))
         assertTrue(AgentTabRules.toolAllowed(AgentWorkspace.HOME_ID, "files.write"))
         assertFalse(AgentTabRules.toolAllowed("notes", "sessions.list"))
         assertFalse(AgentTabRules.toolAllowed("notes", "apps.create"))
-        assertFalse(AgentTabRules.toolAllowed("notes", "canvas.write"))
         assertTrue(AgentTabRules.toolAllowed("notes", "files.write"))
         assertTrue(AgentTabRules.toolAllowed("notes", "apps.verify"))
     }
@@ -48,14 +46,5 @@ class AgentTabRulesTest {
         assertEquals(null, AgentTabRules.localRef("index.html", known))
         assertTrue(runCatching { AgentTabRules.localRef("local/other/main.js", known) }.isFailure)
         assertTrue(runCatching { AgentTabRules.localRef("local/../x", known) }.isFailure)
-    }
-
-    @Test
-    fun homeEditsOnlyPlacedAppsThatDeclareAWidgetOrThatItCreated() {
-        val placed = listOf("myapp:weather", "myapp:sms-tool", "builtin:clock")
-        val withWidget = setOf("weather")
-        val editable = AgentTabRules.homeEditable(placed, setOf("draft")) { it in withWidget }
-        assertEquals(setOf("weather", "draft"), editable)
-        assertFalse("sms-tool" in editable)
     }
 }

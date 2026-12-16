@@ -157,12 +157,11 @@ class ConfigStore(private val context: Context) {
         val resolved = Palette.resolve(settings, wallpaper, systemDark, tier)
         Palette.publish(resolved)
         val shell = parseShell(readMap("shell.toml"))
-        val home = parseHome(readMap("home.toml"))
         val agent = parseAgent(readMap("agent.toml"))
         val limits = parseLimits(readMap("limits.toml"))
         DeftPaths.active = limits
         val links = parseLinks(readMap("links.toml"))
-        return DeftConfig(Palette.colors(resolved), shell, home, agent, settings, limits, resolved.opaqueMaterial, links)
+        return DeftConfig(Palette.colors(resolved), shell, agent, settings, limits, resolved.opaqueMaterial, links)
     }
 
     private fun readMap(relative: String): Map<String, String> {
@@ -231,7 +230,6 @@ class ConfigStore(private val context: Context) {
         fun defaults() = DeftConfig(
             colors = Palette.colors(Palette.resolve(ThemeSettings(), null, false)),
             shell = parseShell(emptyMap()),
-            home = parseHome(emptyMap()),
             agent = parseAgent(emptyMap()),
             theme = ThemeSettings(),
             limits = DeftPaths.defaultLimits(),

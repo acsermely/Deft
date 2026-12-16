@@ -282,60 +282,6 @@ test("FL702 is silent without a catalog and for known ids", () => {
   expect(ofId(known, "FL702")).toHaveLength(0);
 });
 
-test("FL706 flags canvas capabilities and network", () => {
-  const manifest = {
-    deft: 1,
-    id: "home",
-    name: "Home",
-    start_url: "./index.html",
-    profile: "canvas",
-    capabilities: [{ id: "alarms", reason: "No" }],
-    network: ["https://example.com"],
-  };
-  const diags = lint({ "manifest.json": JSON.stringify(manifest) }, { catalog });
-  const hits = ofId(diags, "FL706");
-  expect(hits.map((d) => d.message)).toEqual([
-    "canvas profile cannot declare capabilities",
-    "canvas profile cannot declare network",
-  ]);
-  expect(hits.every((d) => d.severity === "error")).toBe(true);
-
-  const fromHost = lint(
-    {
-      "manifest.json": JSON.stringify({
-        deft: 1,
-        id: "home",
-        name: "Home",
-        start_url: "./index.html",
-        profile: "myapp",
-        capabilities: [{ id: "alarms", reason: "No" }],
-      }),
-    },
-    { profile: "canvas", catalog },
-  );
-  expect(ofId(fromHost, "FL706").map((d) => d.message)).toEqual([
-    "canvas profile cannot declare capabilities",
-  ]);
-});
-
-test("FL706 allows an empty canvas manifest", () => {
-  const diags = lint(
-    {
-      "manifest.json": JSON.stringify({
-        deft: 1,
-        id: "home",
-        name: "Home",
-        start_url: "./index.html",
-        profile: "canvas",
-        capabilities: [],
-        network: [],
-      }),
-    },
-    { profile: "canvas" },
-  );
-  expect(ofId(diags, "FL706")).toHaveLength(0);
-});
-
 test("FL003 flags paths that contain .. or _deft/", () => {
   const diags = lint({
     "ok.js": [
@@ -803,14 +749,6 @@ test("FL203 warns when a declared capability is unused", () => {
   expect(ofId(diags, "FL203")[0]).toMatchObject({
     severity: "warn",
     message: "capability alarms is declared but unused",
-  });
-});
-
-test("FL204 flags bridge and network use in a canvas", () => {
-  const diags = lint({ "main.js": "fetch('/local');\n" }, { profile: "canvas" });
-  expect(ofId(diags, "FL204")[0]).toMatchObject({
-    severity: "error",
-    message: "canvas cannot use the bridge or network",
   });
 });
 
@@ -1406,12 +1344,10 @@ test("FL712 limits embeds to 16 and requires an array", () => {
     .toBe("embeds must be an array of https origins");
 });
 
-test("FL712 requires web.embed when embeds are listed; FL706 forbids them on a canvas", () => {
+test("FL712 requires web.embed when embeds are listed", () => {
   const missing = lint({ "manifest.json": embedManifest(["https://js.stripe.com"], []) });
   expect(ofId(missing, "FL712").map((d) => d.message)).toEqual(["embeds need the web.embed capability"]);
   expect(ofId(lint({ "manifest.json": embedManifest([], []) }), "FL712")).toHaveLength(0);
-  const canvas = lint({ "manifest.json": embedManifest(["https://js.stripe.com"], [], { profile: "canvas" }) });
-  expect(ofId(canvas, "FL706").some((d) => d.message === "canvas profile cannot declare embeds")).toBe(true);
 });
 
 test("FL205 accepts embed origins only with web.embed declared", () => {
@@ -1471,11 +1407,9 @@ test("FL713 rejects bad triggers and periodic under 15 minutes", () => {
   expect(ofId(lint({ "manifest.json": bgManifest("./bg.js") }), "FL713").length).toBe(1);
 });
 
-test("FL713 requires the background capability; canvas forbids background", () => {
+test("FL713 requires the background capability", () => {
   const diags = lint({ "manifest.json": bgManifest({ module: "./bg.js", triggers: ["sms"] }, []) });
   expect(ofId(diags, "FL713").map((d) => d.message)).toEqual(["background needs the background capability"]);
-  const canvas = lint({ "manifest.json": bgManifest({ module: "./bg.js", triggers: ["sms"] }, [], { profile: "canvas" }) });
-  expect(ofId(canvas, "FL706").some((d) => d.message.includes("background"))).toBe(true);
 });
 
 // Manifest handles {mimeTypes?, schemes?, links?}; mimeTypes need share.receive.
@@ -1513,8 +1447,6 @@ test("FL714 requires share.receive for mimeTypes and warns about inert schemes a
   expect(ofId(missing, "FL714").map((d) => d.severity)).toEqual(["error"]);
   const inert = ofId(lint({ "manifest.json": handlesManifest({ schemes: ["web+notes"], links: ["https://notes.example"] }) }), "FL714");
   expect(inert.map((d) => d.severity)).toEqual(["warn", "warn"]);
-  const canvas = lint({ "manifest.json": handlesManifest({ schemes: ["web+deft"] }, [], { profile: "canvas" }) });
-  expect(ofId(canvas, "FL706").some((d) => d.message === "canvas profile cannot declare handles")).toBe(true);
 });
 
 // Manifest wallpaper {page}; needs the wallpaper capability.
@@ -1542,11 +1474,9 @@ test("FL715 rejects bad wallpaper pages", () => {
   expect(ofId(lint({ "manifest.json": wpManifest("./w.html") }), "FL715").length).toBe(1);
 });
 
-test("FL715 requires the wallpaper capability; canvas forbids wallpaper", () => {
+test("FL715 requires the wallpaper capability", () => {
   const diags = lint({ "manifest.json": wpManifest({ page: "./w.html" }, []) });
   expect(ofId(diags, "FL715").map((d) => d.message)).toEqual(["wallpaper needs the android.wallpaper capability"]);
-  const canvas = lint({ "manifest.json": wpManifest({ page: "./w.html" }, [], { profile: "canvas" }) });
-  expect(ofId(canvas, "FL706").some((d) => d.message.includes("wallpaper"))).toBe(true);
 });
 
 test("FL303 treats the manifest wallpaper page as an entry point", () => {
@@ -1583,11 +1513,9 @@ test("FL716 rejects bad keyboard pages", () => {
   expect(ofId(lint({ "manifest.json": kbManifest("./k.html") }), "FL716").length).toBe(1);
 });
 
-test("FL716 requires the ime capability; canvas forbids keyboard", () => {
+test("FL716 requires the ime capability", () => {
   const diags = lint({ "manifest.json": kbManifest({ page: "./k.html" }, []) });
   expect(ofId(diags, "FL716").map((d) => d.message)).toEqual(["keyboard needs the android.ime capability"]);
-  const canvas = lint({ "manifest.json": kbManifest({ page: "./k.html" }, [], { profile: "canvas" }) });
-  expect(ofId(canvas, "FL706").some((d) => d.message.includes("keyboard"))).toBe(true);
 });
 
 test("FL303 treats the manifest keyboard page as an entry point", () => {
@@ -1844,9 +1772,7 @@ test("FL717 rejects bad widget pages, sizes and shapes", () => {
   expect(ofId(lint({ "manifest.json": widgetManifest("./w.html") }), "FL717").length).toBe(1);
 });
 
-test("FL717 forbids widget on canvas and FL303 treats the widget page as an entry point", () => {
-  const canvas = lint({ "manifest.json": widgetManifest({ page: "./w.html", sizes: ["2x1"] }, { profile: "canvas" }) });
-  expect(ofId(canvas, "FL706").some((d) => d.message.includes("widget"))).toBe(true);
+test("FL717 checks the widget and FL303 treats the widget page as an entry point", () => {
   const files = {
     "manifest.json": widgetManifest({ page: "./widget/index.html", sizes: ["2x1"] }),
     "index.html": "<!doctype html><html><body></body></html>",
@@ -1928,9 +1854,7 @@ test("FL718 holds params to the small JSON-schema subset", () => {
   expect(ofId(lint({ "manifest.json": toolsManifest([okTool({ params: undefined })]) }), "FL718")).toHaveLength(0);
 });
 
-test("FL718: canvas forbids tools; handler files are entry points, not FL303 orphans", () => {
-  const canvas = lint({ "manifest.json": toolsManifest([okTool()], { profile: "canvas" }) });
-  expect(ofId(canvas, "FL706").some((d) => d.message.includes("tools"))).toBe(true);
+test("FL718: handler files are entry points, not FL303 orphans", () => {
   expect(ofId(lint(toolFiles([okTool()])), "FL303")).toHaveLength(0);
 });
 
@@ -1959,7 +1883,7 @@ test("FL718: an isolate handler must be a plain synchronous script defining its 
   expect(ofId(iso("async function calc(p) { return 1; }\n"), "FL718").some((d) => d.message.includes("synchronous"))).toBe(true);
 });
 
-// FL634-FL636: canvas and widget packages (W6).
+// FL634-FL636: apps that declare a widget page.
 function widgetPkg(js, css = "") {
   return {
     "manifest.json": widgetManifest({ page: "./widget.html", sizes: ["2x1"] }),
@@ -1978,17 +1902,16 @@ test("FL634 errors on a requestAnimationFrame loop that schedules itself with no
   expect(ofId(lint(widgetPkg(arrow)), "FL634")).toHaveLength(1);
 });
 
-test("FL634 accepts a single frame, a loop with cancelAnimationFrame, and no widget or canvas profile", () => {
+test("FL634 accepts a single frame, a loop with cancelAnimationFrame, and an app with no widget", () => {
   expect(ofId(lint(widgetPkg("requestAnimationFrame(() => draw());\n")), "FL634")).toHaveLength(0);
   const stoppable = "let id;\nfunction tick() { draw(); id = requestAnimationFrame(tick); }\nid = requestAnimationFrame(tick);\n"
     + "function stop() { cancelAnimationFrame(id); }\n";
   expect(ofId(lint(widgetPkg(stoppable)), "FL634")).toHaveLength(0);
   const loop = "function tick() { requestAnimationFrame(tick); }\nrequestAnimationFrame(tick);\n";
   expect(ofId(lint({ "index.html": "<!doctype html><html lang=\"en\"></html>", "main.js": loop }, { profile: "myapp" }), "FL634")).toHaveLength(0);
-  expect(ofId(lint({ "index.html": "<!doctype html><html lang=\"en\"></html>", "main.js": loop }, { profile: "canvas" }), "FL634")).toHaveLength(1);
 });
 
-test("FL635 warns on a timer under 5000 ms in a widget or canvas, and not on a longer one", () => {
+test("FL635 warns on a timer under 5000 ms in a widget, and not on a longer one", () => {
   expect(ofId(lint(widgetPkg("setInterval(refresh, 1000);\n")), "FL635")).toHaveLength(1);
   expect(ofId(lint(widgetPkg("setTimeout(() => go(), 4999);\n")), "FL635")).toHaveLength(1);
   expect(ofId(lint(widgetPkg("setInterval(refresh, 60000);\nsetTimeout(go, 5000);\n")), "FL635")).toHaveLength(0);
@@ -2001,12 +1924,6 @@ test("FL636 warns on blur over 8px and on backdrop-filter in widget CSS, not on 
   expect(ofId(lint(widgetPkg("", ".a { filter: blur(8px); }\n")), "FL636")).toHaveLength(0);
   expect(ofId(lint(widgetPkg("", ".a { backdrop-filter: blur(4px); }\n")), "FL636")).toHaveLength(1);
   expect(ofId(lint(widgetPkg("", ".a { backdrop-filter: none; }\n")), "FL636")).toHaveLength(0);
-});
-
-test("FL637 warns on a canvas page with deft-widget that never loads elements.js", () => {
-  const page = (head) => ({ "index.html": `<!doctype html><html lang="en"><head>${head}</head><body><deft-widget app="myapp:a" size="2x1"></deft-widget></body></html>` });
-  expect(ofId(lint(page(""), { profile: "canvas" }), "FL637")).toHaveLength(1);
-  expect(ofId(lint(page('<script type="module" src="/_deft/v1/elements.js"></script>'), { profile: "canvas" }), "FL637")).toHaveLength(0);
 });
 
 // Manifest passkeys {rpIds} for the passkeys capability.
@@ -2035,11 +1952,6 @@ test("FL719 rejects bad rpIds, more than 4, and a missing pair", () => {
   // passkeys without the capability, and the capability without passkeys.
   expect(ofId(lint({ "manifest.json": passkeysManifest({ rpIds: ["example.com"] }, []) }), "FL719")).toHaveLength(1);
   expect(ofId(lint({ "manifest.json": passkeysManifest(undefined) }), "FL719")).toHaveLength(1);
-});
-
-test("FL706 canvas cannot declare passkeys", () => {
-  const diags = lint({ "manifest.json": passkeysManifest({ rpIds: ["example.com"] }, [], { profile: "canvas" }) });
-  expect(ofId(diags, "FL706").length).toBeGreaterThan(0);
 });
 
 // FL208 / FL209: shapes from bridge-catalog.json (`methods.<m>.args`, `events.<e>`).

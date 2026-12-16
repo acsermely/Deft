@@ -1,6 +1,5 @@
 package app.deft.workspace
 
-import app.deft.ui.home.HomeCanvasStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -163,7 +162,8 @@ class AgentWorkspace(private val recentsFile: File? = null) {
 
         fun isHomeSlug(raw: String?): Boolean {
             val slug = raw?.trim()?.lowercase().orEmpty()
-            return slug == HOME_ID || slug == HomeCanvasStore.SLUG
+            // "home-canvas" was Home's workspace id while the home screen was an editable canvas; old sessions still use it.
+            return slug == HOME_ID || slug == "home-canvas"
         }
 
         private fun homeTab() = OpenTab(HOME_ID, HOME_ID)

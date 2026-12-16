@@ -19,6 +19,6 @@ class DeftManifestFullTest {
         assertTrue(error(withKeyboard("""{}""")).contains("keyboard.page"))
         assertTrue(error(withKeyboard("""{"page":"../k.html"}""")).contains("keyboard.page"))
         assertTrue(error(withKeyboard("""{"page":"/_deft/k.html"}""")).contains("keyboard.page"))
-        assertTrue(error(withKeyboard("""{"page":"./k.html"}""", profile = "canvas")).contains("canvas"))
+        assertTrue(error(withKeyboard("""{"page":"./k.html"}""", profile = "canvas")).contains("profile must be myapp"))
     }
 }

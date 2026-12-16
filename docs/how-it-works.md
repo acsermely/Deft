@@ -3,7 +3,7 @@
 Deft is one ordinary Android app (no root, no custom ROM) that you set as your home screen. It runs web apps (plain HTML, CSS and JavaScript) and lets them do what native apps do: read contacts, use Bluetooth and NFC, and run in the background. The web apps never get Android permissions themselves. The launcher holds them and hands out access one capability at a time, after you agree.
 
 ```
-Home screen (web apps, Android app drawer, settings, home canvas)
+Home screen (one list of web apps and Android apps, search, widget cards, settings)
   -> one Android task per web app, each in its own WebView
        -> app files and the /_deft/v1/ runtime, served from inside the launcher
        -> the bridge, which only that app's page can talk to
@@ -56,6 +56,12 @@ Location, camera and microphone use the normal browser APIs (`navigator.geolocat
 Any `https` website installs as an app: tap **Add website** in the app list and type its address, or open an install link (`https://deft.fyi/i#src=<address>`, `deft://install?src=…`, `web+deft:install?src=…`) whose site has no `deft-package.json`. Deft fetches the page, follows its `<link rel="manifest">` and reads the standard web app manifest: `name`, `short_name`, `icons`, `start_url`, `scope`, `theme_color`, `background_color` and `display`. A site without a manifest still installs, with the page title, its icon (or `/favicon.ico`) and the whole origin as its scope. The install sheet shows the name, icon and host; installing grants nothing.
 
 An installed website runs from its real address in its own WebView profile (its own cookies, storage, cache and service workers), keyed by its origin and scope. Deft does not copy its files, serve it locally or add a Content Security Policy; the site keeps its own. At the start of every page on the site's origin, Deft adds the bridge client (`window.deftBridge`), its WebView shims, and the launcher theme as `--deft-*` CSS variables in a `<style id="deft-theme-vars">` element (set on the root element instead when the site's CSP forbids inline styles). The `/_deft/v1/` components are not added; they are for apps made in Deft. The bridge answers only pages on the site's origin. Its manifest can carry one extra member, `deft`, with the capabilities it wants (each with a reason), background triggers and the page they run, and the file types it handles (see [Writing apps](writing-apps.md)). A capability this build does not have stops the install. Each time the app opens, Deft fetches the manifest again in the background (at most every 10 minutes), updates the name, icon and colours, and compares the `deft` member with the stored one: a new capability asks for consent the first time the app uses it, and a removed one loses its grant.
+
+## The home screen
+
+The home screen is a native list, not a web page: installed websites and bundled samples, then apps made with the agent, then Android apps, each sorted by name, with a search field over all of them. Widget cards that apps send with `widgets.update` sit above the list. Buttons along the top open the agent, the dashboard and Android settings, and **Add website** is at the end of the list. The colours come from the launcher theme (`theme.toml`); `shell.toml` has only `type_scale`, the launcher's text size.
+
+The setup screen asks to make Deft the home app, then the default browser, and on Android 12 and later lists the installed apps that open web links themselves (domains Android verified for them or that you picked), each with a button to its **Open by default** page. The dashboard's Config tab opens the same screen.
 
 ### Web links
 

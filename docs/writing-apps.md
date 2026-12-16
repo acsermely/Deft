@@ -29,7 +29,7 @@ A small one, from `samples/clock`:
 | `start_url` | The page that opens first, usually `./index.html`. |
 | `capabilities` | What the app wants to do, each with an `id` and a `reason` (10 to 140 characters) shown to the user. |
 | `network` | Websites the app may fetch from, as `https://` origins. |
-| `profile` | `canvas` for a home-screen page instead of an app. Canvas pages get no capabilities and no network. |
+| `profile` | Always `myapp` (the default). |
 
 Optional extras, each needing its own capability where it gives the app more power:
 
@@ -38,7 +38,7 @@ Optional extras, each needing its own capability where it gives the app more pow
 | `background` | A script that runs when something happens while the app is closed, such as a due alarm. |
 | `shortcuts` | Up to 8 entries in the icon's long-press menu. |
 | `handles` | File types and link types the app can open from other apps (`samples/gallery`). |
-| `widget`, `android.wallpaper` | A home-screen widget or a live wallpaper, each its own HTML page. |
+| `widget`, `android.wallpaper` | A widget page (kept, but the home screen does not show it; use `widgets.update` for a card) or a live wallpaper page. |
 | `keyboard` | A keyboard page (Deft Full only, with the `android.ime` capability). |
 | `dependencies` | Libraries from a CDN, each pinned to a hash so a changed file is refused (`samples/three-tps`). |
 | `embeds` | Third-party sites the app may frame, such as a payment form. |
@@ -147,7 +147,7 @@ Any `https` site installs as an app from its address, with no Deft files at all:
 - `triggers` wake the site while it is closed. Each entry is `{ "type": ... }` with one of `alarms`, `notifications.action`, `boot`, `network`, `charging`, `push`, `sync`, `sms`, `calls`, `geofence`, `notification`, `screening`, or `{ "type": "periodic", "every": "1h" }` (`every` in minutes, or `"30m"`, `"2h"`, `"1d"`; 15 minutes to 7 days; one periodic entry). An entry Deft does not know is ignored. A trigger runs only when the site also declares the `background` capability and the user granted it: it asks the first time the open site calls `background.done`, or the user turns it on in the dashboard.
 - `background.page` is the page a run loads, on the site's own origin (default: `start_url`). It loads hidden, with the bridge and the theme like the app window, gets the `background.trigger` event, and should call `background.done` when finished; it is stopped after 30 seconds either way.
 - `handles` takes the same `mimeTypes` and `schemes` as an app made in Deft: the site shows up in Android's "Open with" and share lists. Files arrive in its share inbox (they need `share.receive`).
-- A `widget` member is kept with the app, but nothing shows it: the launcher has no HTML home screen.
+- A `widget` member is kept with the app, but nothing shows it: the home screen is a native list. A site that wants a card there calls `widgets.update`.
 
 Camera, microphone, location, protected media and MIDI need no entry: a website asks for them with the usual browser APIs, and Deft shows its own consent sheet the first time. Deft checks the manifest again each time the app opens; a capability you add asks for consent at its first use, and one you remove loses its grant.
 

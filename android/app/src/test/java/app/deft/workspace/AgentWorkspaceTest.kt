@@ -29,7 +29,7 @@ class AgentWorkspaceTest {
     fun workspaceLineForHome() {
         val line = AgentContext.workspaceLine("home")
         assertTrue(line.contains("Home"))
-        assertTrue(line.contains("home-canvas"))
+        assertTrue(line.contains("local/<slug>/"))
     }
 
     @Test

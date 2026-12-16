@@ -1,7 +1,6 @@
 package app.deft.agent
 
 import app.deft.config.AgentConfig
-import app.deft.ui.home.HomeCanvasStore
 import app.deft.webview.MyAppDebugLog
 import app.deft.workspace.AgentWorkspace
 import kotlin.math.max
@@ -192,7 +191,7 @@ object AgentContext {
     /** Distinct skill files read in these messages, in order. */
     fun skillReads(messages: List<ChatMessage>): List<String> = skillReadsById(messages).values.distinct()
 
-    /** Result line for files.edit / canvas.edit, so the model can tell a real change from a no-op. */
+    /** Result line for files.edit, so the model can tell a real change from a no-op. */
     fun editSummary(path: String, before: String, after: String): String {
         if (before == after) return "no change: new_string is identical to old_string, $path is unchanged (${before.toByteArray().size}B)"
         val b = before.toByteArray().size
@@ -334,9 +333,7 @@ object AgentContext {
 
     fun workspaceLine(target: String): String {
         if (AgentWorkspace.isHomeSlug(target)) {
-            val hint = MyAppDebugLog.hint(HomeCanvasStore.SLUG)?.replace("apps.debug", "canvas.debug")
-            val base = "Current workspace: Home (launcher canvas, home-canvas). File tools and canvas.* edit filesDir/deft/canvas/home; writes reload the wallpaper. After HTML/JS/CSS, canvas.verify. You can list, read, open, and propose on other session tabs; do not start those chats."
-            return if (hint == null) base else "$base $hint"
+            return "Current workspace: Home. It has no files of its own: file tools reach only local/<slug>/ of an app created in this session. You can list, read, open, and propose on other session tabs; do not start those chats."
         }
         return slugLine(target)
     }

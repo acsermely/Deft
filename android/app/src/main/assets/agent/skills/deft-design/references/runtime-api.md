@@ -1,6 +1,6 @@
 # Runtime JS API
 
-Signatures for `/_deft/v1/*.js`, checked against the source. Import from the module that owns the name, or from `/_deft/v1/index.js` (canvas pages; it has everything except `bridge.js`). After `import '/_deft/v1/motion.js'` the globals `deft.toast`, `deft.dialog`, `deft.confirm`, `deft.prompt`, `deft.haptic` and `deft.enter` exist.
+Signatures for `/_deft/v1/*.js`, checked against the source. Import from the module that owns the name, or from `/_deft/v1/index.js` (it has everything except `bridge.js`). After `import '/_deft/v1/motion.js'` the globals `deft.toast`, `deft.dialog`, `deft.confirm`, `deft.prompt`, `deft.haptic` and `deft.enter` exist.
 
 ## dom.js: `html`, `render`, `repeat`, `ref`, `classes`
 

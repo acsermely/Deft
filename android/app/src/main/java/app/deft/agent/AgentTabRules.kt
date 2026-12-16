@@ -14,73 +14,29 @@ object AgentTabRules {
         "sessions.read",
         "sessions.open",
         "sessions.propose",
-        "canvas.list",
-        "canvas.read",
-        "canvas.write",
-        "canvas.edit",
-        "canvas.delete",
-        "canvas.grep",
-        "canvas.glob",
-        "canvas.verify",
-        "canvas.debug",
-        "canvas.debug.clear",
-        "canvas.reset",
     )
 
-    private val HOME_WORDS = Regex(
-        "\\bhome ?screen|\\b(?:on|to|onto) (?:my |the )?home\\b(?! ?(?:work|page|automation|gym|improv|brew|décor))|canvas|wallpaper|kezdőképernyő|főképernyő|kezdokepernyo|fokepernyo",
-        RegexOption.IGNORE_CASE,
-    )
-    private val APP_WORDS = Regex("\\bapps?\\b|\\bapplications?\\b|alkalmaz", RegexOption.IGNORE_CASE)
-
-    /** Generic structural word only; open-ended topics (weather, prices...) are never matched, the model says so via `purpose`. */
-    private val WIDGET_WORD = Regex("\\bwidgets?\\b", RegexOption.IGNORE_CASE)
-
-    /** apps.create `purpose` values: a plain app, an app whose widget page goes on the home canvas, or an app that provides tools. */
+    /** apps.create `purpose` values: a plain app, an app that feeds a home widget card, or an app that provides tools. */
     val CREATE_PURPOSES = setOf("app", "widget", "tools")
 
-    /**
-     * apps.create when the latest user message talks about the home screen / canvas / wallpaper and never says
-     * "app": likely meant the canvas tools. The model declares an app that backs a home widget or provides
-     * agent tools with `purpose` ("widget" / "tools"), which passes. Returns the tool error, or null to proceed.
-     */
-    fun createGuard(latestUserText: String, confirmed: Boolean, purpose: String = ""): String? {
+    /** Error text for an unknown apps.create `purpose`, or null to proceed. */
+    fun createGuard(purpose: String = ""): String? {
         val p = purpose.trim().lowercase()
-        if (p.isNotEmpty() && p !in CREATE_PURPOSES) {
-            return "purpose must be one of app, widget, tools"
-        }
-        if (confirmed || p == "widget" || p == "tools") return null
-        if (!HOME_WORDS.containsMatchIn(latestUserText) || APP_WORDS.containsMatchIn(latestUserText)) return null
-        if (WIDGET_WORD.containsMatchIn(latestUserText)) return null
-        return "The user's message mentions the home screen/canvas/wallpaper, not an app. " +
-            "Static home screen / canvas / wallpaper requests belong to the canvas tools (canvas.write, canvas.edit). " +
-            "If the request needs live data, background work or its own logic, call apps.create again with purpose:\"widget\" (an app whose widget page goes on the home canvas) or purpose:\"tools\". " +
-            "If the user really wants a separate app, ask them to confirm, then call apps.create again with confirmed:\"true\"."
+        return if (p.isNotEmpty() && p !in CREATE_PURPOSES) "purpose must be one of app, widget, tools" else null
     }
-
-    /**
-     * The my-app slugs Home may edit: `myapp:<slug>` ids placed on the canvas whose app declares a widget
-     * ([declaresWidget]), plus [created] (apps this Home session made). Placing a tag alone opens nothing.
-     */
-    fun homeEditable(placedIds: List<String>, created: Set<String>, declaresWidget: (String) -> Boolean): Set<String> =
-        placedIds.filter { it.startsWith(MyAppsStore.ID_PREFIX) }
-            .map { it.removePrefix(MyAppsStore.ID_PREFIX) }
-            .filter { it !in created && declaresWidget(it) }
-            .toSet() + created
 
     /** A my-app addressed from Home as `local/<slug>/<rel>`; [rel] is "." for the app root. */
     data class LocalRef(val slug: String, val rel: String)
 
     /**
-     * Home only: `local/<slug>/...` addresses a my-app whose widget is on the canvas ([placed] holds
-     * the placed apps' slugs). Null for any other path. Throws for a malformed or unplaced slug, so
-     * nothing else outside the canvas becomes reachable from Home.
+     * Home only: `local/<slug>/...` addresses a my-app this Home session created ([created]). Null for any
+     * other path. Throws for a malformed or unknown slug, so no other app becomes reachable from Home.
      */
-    fun localRef(path: String, placed: Set<String>): LocalRef? {
+    fun localRef(path: String, created: Set<String>): LocalRef? {
         if (!path.startsWith("local/")) return null
         val slug = MyAppsStore.requireSlug(path.removePrefix("local/").substringBefore('/'))
-        if (slug !in placed) {
-            throw IllegalArgumentException("local/$slug is only reachable from Home while its widget is on the canvas or after Home created it")
+        if (slug !in created) {
+            throw IllegalArgumentException("local/$slug is only reachable from Home after Home created it; open its tab instead")
         }
         val rel = path.removePrefix("local/").substringAfter('/', "").trim('/').ifBlank { "." }
         return LocalRef(slug, rel)

@@ -108,7 +108,7 @@ class DeftManifestTest {
                 """{"deft":1,"id":"home","name":"Home","profile":"canvas","dependencies":{"https://cdn.example.com/x@1.0.0/x.js":null}}""",
             )
         }
-        assertTrue(canvas.exceptionOrNull()?.message.orEmpty().contains("canvas forbids dependencies"))
+        assertTrue(canvas.exceptionOrNull()?.message.orEmpty().contains("profile must be myapp"))
     }
 
     @Test
@@ -204,7 +204,7 @@ class DeftManifestTest {
         assertTrue(error(withEmbeds(seventeen)).contains("at most 16"))
         val sixteen = (1..16).joinToString(",", "[", "]") { "\"https://s$it.example.com\"" }
         assertEquals(16, DeftManifestParser.parse(withEmbeds(sixteen)).embeds.size)
-        assertTrue(error(withEmbeds("""["https://js.stripe.com"]""", profile = "canvas")).contains("canvas forbids embeds"))
+        assertTrue(error(withEmbeds("""["https://js.stripe.com"]""", profile = "canvas")).contains("profile must be myapp"))
     }
 
     private fun withBackground(background: String, profile: String = "myapp") =
@@ -267,7 +267,7 @@ class DeftManifestTest {
         assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["periodic:5"]}""")).contains("periodic"))
         assertTrue(error(withBackground("""{"module":"./bg.js","triggers":[7]}""")).contains("background.triggers"))
         assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["periodic:15","periodic:30"]}""")).contains("one periodic"))
-        assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["boot"]}""", profile = "canvas")).contains("canvas"))
+        assertTrue(error(withBackground("""{"module":"./bg.js","triggers":["boot"]}""", profile = "canvas")).contains("profile must be myapp"))
     }
 
     // Manifest wallpaper {page}.
@@ -302,7 +302,7 @@ class DeftManifestTest {
         assertTrue(error(withWallpaper("""{}""")).contains("wallpaper.page"))
         assertTrue(error(withWallpaper("""{"page":7}""")).contains("wallpaper.page"))
         assertTrue(error(withWallpaper("""{"page":"../w.html"}""")).contains("wallpaper.page"))
-        assertTrue(error(withWallpaper("""{"page":"./w.html"}""", profile = "canvas")).contains("canvas"))
+        assertTrue(error(withWallpaper("""{"page":"./w.html"}""", profile = "canvas")).contains("profile must be myapp"))
     }
 
     // W1: manifest widget {page, sizes}.
@@ -330,6 +330,6 @@ class DeftManifestTest {
         assertTrue(error(withWidget("""{"page":"./w.html","sizes":[]}""")).contains("must not be empty"))
         assertTrue(error(withWidget("""{"page":"./w.html","sizes":["3x3"]}""")).contains("unknown widget size"))
         assertTrue(error(withWidget("""{"page":"./w.html","sizes":[2]}""")).contains("array of strings"))
-        assertTrue(error(withWidget("""{"page":"./w.html","sizes":["2x1"]}""", profile = "canvas")).contains("canvas"))
+        assertTrue(error(withWidget("""{"page":"./w.html","sizes":["2x1"]}""", profile = "canvas")).contains("profile must be myapp"))
     }
 }
