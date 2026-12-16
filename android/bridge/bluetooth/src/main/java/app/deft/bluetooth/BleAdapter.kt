@@ -87,7 +87,7 @@ class BleAdapterHost(
                 }
                 if (state != BluetoothAdapter.STATE_ON && state != BluetoothAdapter.STATE_OFF) return
                 emit(
-                    "bluetooth.bleAdapter",
+                    "ble.adapter",
                     buildJsonObject {
                         put("enabled", JsonPrimitive(state == BluetoothAdapter.STATE_ON))
                     }.toString(),
@@ -111,7 +111,7 @@ class BleAdapterHost(
                 } ?: return
                 val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE)
                 emit(
-                    "bluetooth.bleBond",
+                    "android.ble.bond",
                     buildJsonObject {
                         put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
                         put("bondState", JsonPrimitive(bondName(state)))

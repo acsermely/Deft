@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonArray
 /**
  * geofences (`location.geofenceAdd/Remove/List`, capability `location.background`) and the
  * "<App> is using: Your location all the time" notification while an app has one. Background watches
- * ([BackgroundLocation]) are shared with the play build and run inside a location `fgs.start` session.
+ * ([BackgroundLocation]) are shared with the play build and run inside a location `foreground.start` session.
  */
 object GeofenceUse {
     /** The app holds both `location` and `location.background`. */

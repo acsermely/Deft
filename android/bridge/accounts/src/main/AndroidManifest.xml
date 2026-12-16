@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <!-- The launcher's account type (accounts.own). Only the system may call it. -->
+        <!-- The launcher's account type (android.accounts.own). Only the system may call it. -->
         <service
             android:name="app.deft.account.DeftAuthenticatorService"
             android:exported="true">

@@ -10,19 +10,18 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 /**
- * `nfc.payment*`: payment-category card emulation for the app holding `nfc.hce.payment` (special, exclusive). It
+ * `android.nfc.payment.*`: payment-category card emulation for the app holding `android.nfc.payment` (special, exclusive). It
  * shares the `nfc` method prefix with the `nfc` group's module.
  */
 class NfcPayment(private val context: Context) : BridgeModule {
-    override fun handles(method: String) = method.startsWith("nfc.payment")
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {
-        "nfc.paymentRegister" -> register(request)
-        "nfc.paymentUnregister" -> {
+        "android.nfc.payment.register" -> register(request)
+        "android.nfc.payment.unregister" -> {
             DeftPaymentApduService.clearAids(context)
             BridgeOutcome.Ok()
         }
-        "nfc.paymentRespond" ->
+        "android.nfc.payment.respond" ->
             HceArgs.respondApdu(request) { id, bytes -> DeftPaymentApduService.respond(request.webAppId, id, bytes) }
         else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
     }

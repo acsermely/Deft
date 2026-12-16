@@ -1,19 +1,19 @@
 {
   "capabilities": {
-    "ime": { "kind": "system", "risk": "special", "methods": ["ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing", "ime.hide", "ime.switchKeyboard", "ime.setHeight"], "events": ["ime.start", "ime.finish"], "summary": "Be the phone's keyboard: the manifest keyboard page types into other apps (ime.* only from that page); never sees password fields or the text around the cursor; gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to turn on and choose the keyboard)", "doc": "background" }
+    "android.ime": { "kind": "system", "risk": "special", "methods": ["android.ime.commitText", "android.ime.deleteBefore", "android.ime.sendKey", "android.ime.setComposing", "android.ime.finishComposing", "android.ime.hide", "android.ime.switchKeyboard", "android.ime.setHeight"], "events": ["android.ime.start", "android.ime.finish"], "summary": "Be the phone's keyboard: the manifest keyboard page types into other apps (android.ime.* only from that page); never sees password fields or the text around the cursor; gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to turn on and choose the keyboard)", "doc": "background" }
   },
   "methods": {
-    "ime.commitText": { "args": { "text": "string" }, "returns": "null" },
-    "ime.deleteBefore": { "args": { "n": "number" }, "returns": "null" },
-    "ime.sendKey": { "args": { "key": "string" }, "returns": "null" },
-    "ime.setComposing": { "args": { "text": "string" }, "returns": "null" },
-    "ime.finishComposing": { "args": {}, "returns": "null" },
-    "ime.hide": { "args": {}, "returns": "null" },
-    "ime.switchKeyboard": { "args": {}, "returns": "{switched}" },
-    "ime.setHeight": { "args": { "dp": "number" }, "returns": "{dp}" }
+    "android.ime.commitText": { "args": { "text": "string" }, "returns": "null" },
+    "android.ime.deleteBefore": { "args": { "n": "number" }, "returns": "null" },
+    "android.ime.sendKey": { "args": { "key": "string" }, "returns": "null" },
+    "android.ime.setComposing": { "args": { "text": "string" }, "returns": "null" },
+    "android.ime.finishComposing": { "args": {}, "returns": "null" },
+    "android.ime.hide": { "args": {}, "returns": "null" },
+    "android.ime.switchKeyboard": { "args": {}, "returns": "{switched}" },
+    "android.ime.setHeight": { "args": { "dp": "number" }, "returns": "{dp}" }
   },
   "events": {
-    "ime.start": { "inputType": "string", "action": "string", "package": "string" },
-    "ime.finish": {}
+    "android.ime.start": { "inputType": "string", "action": "string", "package": "string" },
+    "android.ime.finish": {}
   }
 }

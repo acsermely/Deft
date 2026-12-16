@@ -14,13 +14,13 @@ import app.deft.catalog.Capability
 // has not checked it on a real device yet. Check: a test terminal selects the payment AID and gets the app's answer (needs a payment terminal).
 // Remove this note once checked.
 /**
- * Payment-category card emulation for the one web app holding `nfc.hce.payment`.
+ * Payment-category card emulation for the one web app holding `android.nfc.payment`.
  * Declared disabled; `RoleComponents` enables it only while a holder exists, and Android routes
  * payment AIDs to it only while the user picked Deft as the default payment app
  * (the special-access sheet asks). The static XML requires an unlocked phone.
  *
- * Same protocol as [DeftHostApduService]: `nfc.paymentCommand` to the holder's open page, answered
- * with `nfc.paymentRespond` within [HceRouting.RESPONSE_TIMEOUT_MS], else 6F00. A closed holder
+ * Same protocol as [DeftHostApduService]: `android.nfc.payment.command` to the holder's open page, answered
+ * with `android.nfc.payment.respond` within [HceRouting.RESPONSE_TIMEOUT_MS], else 6F00. A closed holder
  * is not woken: a background run cannot start within the window, and a payment needs several
  * commands in a row.
  */
@@ -30,11 +30,11 @@ class DeftPaymentApduService : RoutedApduService() {
     companion object {
         val GROUP: String = Capability.NFC_HCE_PAYMENT.exclusiveGroup!!
 
-        private val ROUTER = ApduRouter("nfc.paymentCommand", "nfc.paymentDeactivated") {
+        private val ROUTER = ApduRouter("android.nfc.payment.command", "android.nfc.payment.deactivated") {
             HostRuntime.repository.specialHolder(GROUP)
         }
 
-        /** `nfc.paymentRespond`: only the app that received the command may answer it. */
+        /** `android.nfc.payment.respond`: only the app that received the command may answer it. */
         fun respond(webAppId: String, requestId: String, response: ByteArray): Boolean =
             ROUTER.respond(webAppId, requestId, response)
 

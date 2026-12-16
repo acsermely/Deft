@@ -7,12 +7,12 @@ import app.deft.bridge.ModuleCatalog
 object WallpaperCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "wallpaper" to ModuleCatalog.Cap(listOf(), listOf("wallpaper.touch", "wallpaper.offsets")),
+            "android.wallpaper" to ModuleCatalog.Cap(listOf(), listOf("android.wallpaper.touch", "android.wallpaper.offsets")),
         ),
         methods = mapOf(),
         events = mapOf(
-            "wallpaper.touch" to ModuleCatalog.fields("x y action"),
-            "wallpaper.offsets" to ModuleCatalog.fields("xOffset yOffset"),
+            "android.wallpaper.touch" to ModuleCatalog.fields("x y action"),
+            "android.wallpaper.offsets" to ModuleCatalog.fields("xOffset yOffset"),
         ),
     )
 }

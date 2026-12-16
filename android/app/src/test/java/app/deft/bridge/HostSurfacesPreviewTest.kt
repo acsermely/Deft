@@ -66,7 +66,7 @@ class HostSurfacesPreviewTest {
     @Test
     fun windowWideControlsAreRefusedInPreview() = runBlocking {
         HostSurfaces.registerIfFree(app, preview)
-        for (method in listOf("display.setOrientation", "display.secure", "display.hideOverlays")) {
+        for (method in listOf("display.setOrientation", "android.display.secure", "android.display.hideOverlays")) {
             val out = DisplayModule().invoke(request(method, "orientation" to "portrait", "on" to "true"))
             assertEquals(method, BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW), out)
         }

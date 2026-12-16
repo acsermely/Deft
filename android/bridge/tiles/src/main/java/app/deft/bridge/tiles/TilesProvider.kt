@@ -15,13 +15,13 @@ class TilesProvider : BridgeModuleProvider {
     override val catalog = TilesCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "tiles" to TilesModule(host),
+        "android.tiles" to TilesModule(host),
     )
 
     override val argSchemas = mapOf(
-        "tiles.request" to ArgSchema(stringMax = mapOf("label" to 30)),
-        "tiles.update" to ArgSchema(stringMax = mapOf("label" to 30, "subtitle" to 40, "active" to 8, "open" to 8)),
-        "tiles.release" to ArgSchema(),
+        "android.tiles.request" to ArgSchema(stringMax = mapOf("label" to 30)),
+        "android.tiles.update" to ArgSchema(stringMax = mapOf("label" to 30, "subtitle" to 40, "active" to 8, "open" to 8)),
+        "android.tiles.release" to ArgSchema(),
     )
 
     // --- hand-written ---

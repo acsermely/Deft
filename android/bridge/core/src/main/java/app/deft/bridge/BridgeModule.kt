@@ -16,7 +16,7 @@ data class BridgeRequest(
     val background: Boolean = false,
     /**
      * For a [background] call, the grant that page runs under (`background` for a run,
-     * `wallpaper` for the live wallpaper); null for the app on screen.
+     * `android.wallpaper` for the live wallpaper); null for the app on screen.
      */
     val runCapability: app.deft.catalog.Capability? = null,
     /** Set by the host for a background call only; [RunContext.RUN] for the app on screen and for ordinary background runs. */
@@ -50,7 +50,7 @@ fun interface BridgeModule {
 
     /**
      * Whether this module serves [method]. Several modules may share one method prefix (`media.query` and
-     * `media.setMetadata`, `intents.open` and `intents.readShare`): the registry asks each in turn.
+     * `media.setMetadata`, `android.intents.open` and `share.read`): the registry asks each in turn.
      */
     fun handles(method: String): Boolean = true
 

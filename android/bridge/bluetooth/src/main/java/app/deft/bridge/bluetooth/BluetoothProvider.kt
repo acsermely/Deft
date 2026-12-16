@@ -12,6 +12,7 @@ class BluetoothProvider : BridgeModuleProvider {
     override val catalog = BluetoothCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "bluetooth" to BluetoothModule(host),
+        // One module (one radio owner, one set of connections) serves ble.*, android.ble.* and android.bluetooth.serial.*.
+        *BluetoothModule(host).let { m -> arrayOf("ble" to m, "android.ble" to m, "android.bluetooth" to m) },
     )
 }

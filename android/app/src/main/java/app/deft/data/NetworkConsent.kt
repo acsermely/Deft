@@ -19,7 +19,7 @@ object NetworkConsent {
     /** Row came from the consent screen (manifest `network`). */
     const val SOURCE_MANIFEST = "manifest"
 
-    /** A server the user typed on the dashboard; served only with `network.user`. */
+    /** A server the user typed on the dashboard; served only with `net.user`. */
     const val SOURCE_USER = "user"
     const val MAX_USER_SERVERS = 16
 

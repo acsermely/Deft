@@ -9,8 +9,8 @@ object NetCatalog {
         capabilities = mapOf(
             "net.local" to ModuleCatalog.Cap(listOf("net.discover", "net.discoverStop", "net.resolve", "net.tcpConnect", "net.tcpSend", "net.udpSend", "net.udpListen", "net.close"), listOf("net.found", "net.lost", "net.data", "net.closed")),
             "net.sockets" to ModuleCatalog.Cap(listOf(), listOf()),
-            "network.open" to ModuleCatalog.Cap(listOf(), listOf()),
-            "network.user" to ModuleCatalog.Cap(listOf("net.fetch"), listOf()),
+            "net.open" to ModuleCatalog.Cap(listOf(), listOf()),
+            "net.user" to ModuleCatalog.Cap(listOf("net.fetch"), listOf()),
         ),
         methods = mapOf(
             "net.discover" to ModuleCatalog.method("type", "type", null),

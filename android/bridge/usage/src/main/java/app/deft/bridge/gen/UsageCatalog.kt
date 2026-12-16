@@ -7,10 +7,10 @@ import app.deft.bridge.ModuleCatalog
 object UsageCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "usage.read" to ModuleCatalog.Cap(listOf("usage.stats"), listOf()),
+            "android.usage.read" to ModuleCatalog.Cap(listOf("android.usage.stats"), listOf()),
         ),
         methods = mapOf(
-            "usage.stats" to ModuleCatalog.method("sinceMs untilMs", "sinceMs untilMs", "package foregroundMs lastUsed", true),
+            "android.usage.stats" to ModuleCatalog.method("sinceMs untilMs", "sinceMs untilMs", "package foregroundMs lastUsed", true),
         ),
         events = mapOf(),
     )

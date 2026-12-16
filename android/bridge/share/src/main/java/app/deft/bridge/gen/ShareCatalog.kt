@@ -7,14 +7,14 @@ import app.deft.bridge.ModuleCatalog
 object ShareCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "share.receive" to ModuleCatalog.Cap(listOf("intents.readShare"), listOf("intents.shareReceived", "intents.viewReceived")),
+            "share.receive" to ModuleCatalog.Cap(listOf("share.read"), listOf("share.received", "share.viewReceived")),
         ),
         methods = mapOf(
-            "intents.readShare" to ModuleCatalog.method("id", "id", "mime base64", false),
+            "share.read" to ModuleCatalog.method("id", "id", "mime base64", false),
         ),
         events = mapOf(
-            "intents.shareReceived" to ModuleCatalog.fields("type text items"),
-            "intents.viewReceived" to ModuleCatalog.fields("type url items"),
+            "share.received" to ModuleCatalog.fields("type text items"),
+            "share.viewReceived" to ModuleCatalog.fields("type url items"),
         ),
     )
 }

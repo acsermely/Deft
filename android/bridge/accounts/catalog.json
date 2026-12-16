@@ -1,15 +1,15 @@
 {
   "capabilities": {
-    "accounts.read": { "kind": "read", "risk": "special", "methods": ["accounts.listAll"], "events": [], "summary": "See the other accounts on the phone that Android shows the launcher (special, asks later; foreground only)", "doc": "system" },
-    "accounts.own": { "kind": "system", "risk": "medium", "methods": ["accounts.add", "accounts.list", "accounts.remove", "accounts.requestSync", "accounts.setPeriodicSync"], "events": [], "summary": "The app's own accounts in system Settings, with a sync that wakes it (background trigger sync)", "doc": "system" }
+    "android.accounts.read": { "kind": "read", "risk": "special", "methods": ["android.accounts.listAll"], "events": [], "summary": "See the other accounts on the phone that Android shows the launcher (special, asks later; foreground only)", "doc": "system" },
+    "android.accounts.own": { "kind": "system", "risk": "medium", "methods": ["android.accounts.add", "android.accounts.list", "android.accounts.remove", "android.accounts.requestSync", "android.accounts.setPeriodicSync"], "events": [], "summary": "The app's own accounts in system Settings, with a sync that wakes it (background trigger sync)", "doc": "system" }
   },
   "methods": {
-    "accounts.listAll": { "args": {}, "returns": "{name, type}[]" },
-    "accounts.add": { "args": { "name": "string" }, "returns": "{name, shownAs}" },
-    "accounts.list": { "args": {}, "returns": "{name, periodicSeconds}[]" },
-    "accounts.remove": { "args": { "name": "string" }, "returns": "null" },
-    "accounts.requestSync": { "args": { "name": "string" }, "returns": "null" },
-    "accounts.setPeriodicSync": { "args": { "name": "string", "seconds": "number" }, "returns": "null" }
+    "android.accounts.listAll": { "args": {}, "returns": "{name, type}[]" },
+    "android.accounts.add": { "args": { "name": "string" }, "returns": "{name, shownAs}" },
+    "android.accounts.list": { "args": {}, "returns": "{name, periodicSeconds}[]" },
+    "android.accounts.remove": { "args": { "name": "string" }, "returns": "null" },
+    "android.accounts.requestSync": { "args": { "name": "string" }, "returns": "null" },
+    "android.accounts.setPeriodicSync": { "args": { "name": "string", "seconds": "number" }, "returns": "null" }
   },
   "events": {}
 }

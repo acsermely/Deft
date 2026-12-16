@@ -289,7 +289,7 @@ class HostileTest {
     }
 
     /**
-     * `network.open` widens the CSP only when the app declares it and the user granted
+     * `net.open` widens the CSP only when the app declares it and the user granted
      * it; a denied box, a revoke, or a stray grant row for an undeclared capability serve no `https:`.
      */
     @Test
@@ -306,13 +306,13 @@ class HostileTest {
                     """"start_url":"./index.html","capabilities":[$caps],"network":[]}""",
             )
         }
-        project(declares, """{"id":"network.open","reason":"Reads any feed for a test."}""")
+        project(declares, """{"id":"net.open","reason":"Reads any feed for a test."}""")
         project(silent, """{"id":"haptics","reason":"Buzzes for a test."}""")
         val ids = mutableListOf<String>()
         var denied: CspPolicy? = null
         try {
             runBlocking {
-                // Consent screen with the network.open box left unticked.
+                // Consent screen with the net.open box left unticked.
                 val shown = listOf(Capability.NETWORK_OPEN)
                 val app = repo.applyWorkspaceConsent(declares, shown, emptyList()).also { ids += it.id }
                 denied = repo.cspPolicyFor(app)
@@ -356,7 +356,7 @@ class HostileTest {
                 policy = denied!!,
             )
             assertTrue(
-                "fetch without network.open should fail: $probe",
+                "fetch without net.open should fail: $probe",
                 probe.contains("blocked") || probe.contains("pending") || probe.contains("TypeError"),
             )
         } finally {

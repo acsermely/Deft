@@ -124,7 +124,7 @@ internal class PreviewHostSurface(
         /**
          * Whether Preview leaving stops the app's on-screen work: only when it held the app and no full-screen
          * instance owns it now, on screen ([holder]) or kept running by a foreground service ([keptRunning]).
-         * Preview never starts the service itself (`fgs.start` is refused there).
+         * Preview never starts the service itself (`foreground.start` is refused there).
          */
         internal fun stopsOnLeave(held: Boolean, holder: HostSurface?, keptRunning: Boolean): Boolean =
             held && holder == null && !keptRunning

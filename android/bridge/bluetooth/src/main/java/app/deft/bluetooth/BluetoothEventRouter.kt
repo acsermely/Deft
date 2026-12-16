@@ -3,8 +3,8 @@ package app.deft.bluetooth
 /** Pure event routing for BLE isolation. No Android types. */
 object BluetoothEventRouter {
     fun flagToDrop(event: String, scanError: Boolean, advertiseStarted: Boolean?): BluetoothRadioLock.Flag? {
-        if (event == "bluetooth.bleScanResult" && scanError) return BluetoothRadioLock.Flag.Scanning
-        if (event == "bluetooth.bleAdvertise" && advertiseStarted == false) {
+        if (event == "ble.scanResult" && scanError) return BluetoothRadioLock.Flag.Scanning
+        if (event == "ble.advertise" && advertiseStarted == false) {
             return BluetoothRadioLock.Flag.Advertising
         }
         return null
@@ -18,23 +18,23 @@ object BluetoothEventRouter {
         interested: Set<String>,
     ): Set<String> {
         return when (event) {
-            "bluetooth.bleScanResult",
-            "bluetooth.bleAdvertise",
-            "bluetooth.bleServerConnection",
-            "bluetooth.bleServerService",
-            "bluetooth.bleServerReadRequest",
-            "bluetooth.bleServerWriteRequest",
-            "bluetooth.bleServerSubscription",
-            "bluetooth.bleServerExecuteWrite",
-            "bluetooth.bleServerMtu",
+            "ble.scanResult",
+            "ble.advertise",
+            "ble.serverConnection",
+            "ble.serverService",
+            "ble.serverReadRequest",
+            "ble.serverWriteRequest",
+            "ble.serverSubscription",
+            "ble.serverExecuteWrite",
+            "ble.serverMtu",
             -> radioOwnerId?.let { setOf(it) } ?: emptySet()
-            "bluetooth.bleConnection",
-            "bluetooth.bleCharacteristic",
-            "bluetooth.bleMtu",
-            "bluetooth.blePhy",
+            "ble.connection",
+            "ble.characteristic",
+            "ble.mtu",
+            "android.ble.phy",
             -> gattOwner?.let { setOf(it) } ?: emptySet()
-            "bluetooth.bleBond" -> setOfNotNull(radioOwnerId, gattOwner)
-            "bluetooth.bleAdapter" -> interested
+            "android.ble.bond" -> setOfNotNull(radioOwnerId, gattOwner)
+            "ble.adapter" -> interested
             else -> radioOwnerId?.let { setOf(it) } ?: emptySet()
         }
     }

@@ -12,7 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-/** One Quick Settings tile slot. The owning app sets its label and state; taps become `tile.clicked`. */
+/** One Quick Settings tile slot. The owning app sets its label and state; taps become `android.tiles.clicked`. */
 abstract class DeftTileService(private val slot: Int) : TileService() {
     override fun onStartListening() {
         val tile = qsTile ?: return
@@ -35,8 +35,8 @@ abstract class DeftTileService(private val slot: Int) : TileService() {
         val service = BridgeHost.instanceOrNull()
         val live = service?.isLive(state.webAppId) == true
         CoroutineScope(Dispatchers.Default).launch {
-            if (service != null) service.emit(state.webAppId, "tile.clicked", payload)
-            else HostRuntime.repository.enqueueEvent(state.webAppId, "tile.clicked", payload)
+            if (service != null) service.emit(state.webAppId, "android.tiles.clicked", payload)
+            else HostRuntime.repository.enqueueEvent(state.webAppId, "android.tiles.clicked", payload)
         }
         // Open the app when it asked for that, or when it is not running to handle the tap.
         if (state.opensApp || !live) {

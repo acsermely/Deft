@@ -11,12 +11,11 @@ import app.deft.share.ShareInbox
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-/** `intents.readShare`: the items shared into the app (`intents.shareReceived`), each read once. */
+/** `share.read`: the items shared into the app (`share.received`), each read once. */
 class ShareModule(private val context: Context) : BridgeModule {
-    override fun handles(method: String): Boolean = method == "intents.readShare"
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
-        if (request.method != "intents.readShare") return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
+        if (request.method != "share.read") return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         val id = jsonArg(request.args, "id")
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "id required")
         val (bytes, mime) = ShareInbox.forFilesDir(context.filesDir)

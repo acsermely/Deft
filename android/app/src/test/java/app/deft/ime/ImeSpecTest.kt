@@ -140,12 +140,12 @@ class ImeSpecTest {
         assertNull(ImeSpec.textArg(args("text" to JsonPrimitive(5))))
         assertNull(ImeSpec.textArg(JsonObject(emptyMap())))
         // The central schema refuses long text before the module sees it.
-        assertNotNull(BridgeArgs.validate("ime.commitText", args("text" to JsonPrimitive("a".repeat(1001)))))
-        assertNull(BridgeArgs.validate("ime.commitText", args("text" to JsonPrimitive("abc"))))
-        assertNotNull(BridgeArgs.validate("ime.commitText", JsonObject(emptyMap())))
-        assertNotNull(BridgeArgs.validate("ime.sendKey", JsonObject(emptyMap())))
-        assertNotNull(BridgeArgs.validate("ime.setHeight", JsonObject(emptyMap())))
-        assertNotNull(BridgeArgs.validate("ime.deleteBefore", JsonObject(emptyMap())))
+        assertNotNull(BridgeArgs.validate("android.ime.commitText", args("text" to JsonPrimitive("a".repeat(1001)))))
+        assertNull(BridgeArgs.validate("android.ime.commitText", args("text" to JsonPrimitive("abc"))))
+        assertNotNull(BridgeArgs.validate("android.ime.commitText", JsonObject(emptyMap())))
+        assertNotNull(BridgeArgs.validate("android.ime.sendKey", JsonObject(emptyMap())))
+        assertNotNull(BridgeArgs.validate("android.ime.setHeight", JsonObject(emptyMap())))
+        assertNotNull(BridgeArgs.validate("android.ime.deleteBefore", JsonObject(emptyMap())))
     }
 
     @Test
@@ -153,7 +153,7 @@ class ImeSpecTest {
         val methods = BridgeCatalog.methodsFor(Capability.IME)
         assertEquals(8, methods.size)
         for (m in methods) {
-            assertTrue(m.startsWith("ime."))
+            assertTrue(m.startsWith("android.ime."))
             assertTrue(m, ImeSpec.methodAllowed(m, fromKeyboardPage = true))
             assertFalse(m, ImeSpec.methodAllowed(m, fromKeyboardPage = false))
         }

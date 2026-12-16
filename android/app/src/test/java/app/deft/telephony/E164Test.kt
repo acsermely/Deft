@@ -23,7 +23,7 @@ class E164Test {
 
     @Test
     fun blockedNumbersDoNotTakeTheCallsGroup() {
-        // Review: granting calls.block must not move calling away from the Phone app.
+        // Review: granting android.calls.block must not move calling away from the Phone app.
         assertNull(Capability.CALLS_BLOCK.exclusiveGroup)
     }
 }

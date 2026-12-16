@@ -31,9 +31,9 @@ import kotlinx.coroutines.runBlocking
 /**
  * One sync adapter for all apps' accounts (authority `<applicationId>.sync`). A sync
  * Android runs for an account wakes the owning app's background runner with trigger `sync`
- * `{account}`, if the app declares that trigger and holds `background` and `accounts.own`. The
+ * `{account}`, if the app declares that trigger and holds `background` and `android.accounts.own`. The
  * sync counts as done once the run is handed over; the run itself follows the runner's rules.
- * An account whose app is gone, or lost `accounts.own`, is removed.
+ * An account whose app is gone, or lost `android.accounts.own`, is removed.
  */
 class DeftSyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, true, false) {
     override fun onPerformSync(

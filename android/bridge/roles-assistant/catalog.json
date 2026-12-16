@@ -1,9 +1,9 @@
 {
   "capabilities": {
-    "role.assistant": { "kind": "system", "risk": "special", "methods": [], "events": ["assist.invoked"], "summary": "Be the phone's assistant: holding Home or the assist gesture opens the app (special, one app at a time, asks later; the user also picks the launcher as digital assistant app)", "doc": "special" }
+    "android.role.assistant": { "kind": "system", "risk": "special", "methods": [], "events": ["android.role.assistant.invoked"], "summary": "Be the phone's assistant: holding Home or the assist gesture opens the app (special, one app at a time, asks later; the user also picks the launcher as digital assistant app)", "doc": "special" }
   },
   "methods": {},
   "events": {
-    "assist.invoked": { "source": "string" }
+    "android.role.assistant.invoked": { "source": "string" }
   }
 }

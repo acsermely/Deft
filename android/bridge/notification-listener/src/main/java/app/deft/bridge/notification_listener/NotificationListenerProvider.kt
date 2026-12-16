@@ -19,25 +19,25 @@ class NotificationListenerProvider : BridgeModuleProvider {
     override val catalog = NotificationListenerCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "notifications" to NotificationsModule(host),
+        "android.notifications" to NotificationsModule(host),
     )
 
     override val argSchemas = mapOf(
         // Android notification keys are "<user>|<package>|<id>|<tag>|<uid>"; replies at most 1000 characters.
-        "notifications.active" to ArgSchema(),
-        "notifications.dismiss" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
-        "notifications.reply" to ArgSchema(
+        "android.notifications.active" to ArgSchema(),
+        "android.notifications.dismiss" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
+        "android.notifications.reply" to ArgSchema(
             stringMax = mapOf("key" to NotificationsSpec.KEY_MAX, "actionIndex" to 4, "text" to NotificationsSpec.REPLY_MAX),
         ),
-        "notifications.open" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
+        "android.notifications.open" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
     )
 
     // --- hand-written ---
     /**
      * Sends another app's tap action, which usually opens a screen, so a background run gets `needs_foreground`.
-     * (No a11y.* method is listed anywhere: they act on whatever app is in front, never the holder's hidden page.)
+     * (No android.a11y.* method is listed anywhere: they act on whatever app is in front, never the holder's hidden page.)
      */
-    override val uiMethods = setOf("notifications.open")
+    override val uiMethods = setOf("android.notifications.open")
 
     // The launcher's own listener component, not just any listener of this package.
     override fun systemAccessGranted(context: Context, access: SystemAccess): Boolean? =

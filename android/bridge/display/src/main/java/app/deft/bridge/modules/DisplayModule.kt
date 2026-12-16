@@ -34,11 +34,11 @@ class DisplayModule : BridgeModule {
                 "display.print" ->
                     if (surface.print(jsonArg(request.args, "title"))) BridgeOutcome.Ok()
                     else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Printing is not available")
-                "display.secure" -> {
+                "android.display.secure" -> {
                     surface.setSecure(jsonArg(request.args, "on") == "true")
                     BridgeOutcome.Ok()
                 }
-                "display.hideOverlays" ->
+                "android.display.hideOverlays" ->
                     if (surface.hideOverlays(jsonArg(request.args, "on") == "true")) BridgeOutcome.Ok()
                     else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Hiding overlays needs Android 12 or newer")
                 else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)

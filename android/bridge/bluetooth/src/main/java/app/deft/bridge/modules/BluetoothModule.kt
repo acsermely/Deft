@@ -79,50 +79,50 @@ class BluetoothModule(
             ?.let { return it }
         appNames[request.webAppId] = appName(request.webAppId)
         return when (request.method) {
-            "bluetooth.bleState" -> bleState(request)
-            "bluetooth.bleEnable" -> enable()
-            "bluetooth.bleScanStart" -> withRadio(request, BluetoothRadioLock.Flag.Scanning) { scanStart(request) }
-            "bluetooth.bleScanStop" -> stopRadio(request, BluetoothRadioLock.Flag.Scanning) {
+            "ble.state" -> bleState(request)
+            "android.ble.enable" -> enable()
+            "ble.scanStart" -> withRadio(request, BluetoothRadioLock.Flag.Scanning) { scanStart(request) }
+            "ble.scanStop" -> stopRadio(request, BluetoothRadioLock.Flag.Scanning) {
                 central.stopScan()
             }
-            "bluetooth.bleBonded" -> bondedList(request)
-            "bluetooth.bleCreateBond" -> bondMac(request, create = true)
-            "bluetooth.bleRemoveBond" -> bondMac(request, create = false)
-            "bluetooth.bleConnect" -> withGatt(request, claim = true) { connect(request) }
-            "bluetooth.bleDisconnect" -> withGatt(request, claim = false) {
+            "android.ble.bonded" -> bondedList(request)
+            "android.ble.createBond" -> bondMac(request, create = true)
+            "android.ble.removeBond" -> bondMac(request, create = false)
+            "ble.connect" -> withGatt(request, claim = true) { connect(request) }
+            "ble.disconnect" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 central.disconnect(id)
                 radioLock.releaseGatt(id)
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleDiscover" -> withGatt(request, claim = false) {
+            "ble.discover" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 if (!central.discover(id)) return@withGatt fail("discover failed")
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleServices" -> withGatt(request, claim = false) {
+            "ble.services" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 val json = central.servicesJson(id) ?: return@withGatt fail("not connected")
                 BridgeOutcome.Ok(json)
             }
-            "bluetooth.bleRead" -> withGatt(request, claim = false) { read(request) }
-            "bluetooth.bleWrite" -> withGatt(request, claim = false) { write(request) }
-            "bluetooth.bleReadDescriptor" -> withGatt(request, claim = false) { readDesc(request) }
-            "bluetooth.bleWriteDescriptor" -> withGatt(request, claim = false) { writeDesc(request) }
-            "bluetooth.bleNotifyStart" -> withGatt(request, claim = false) { notify(request, true) }
-            "bluetooth.bleNotifyStop" -> withGatt(request, claim = false) { notify(request, false) }
-            "bluetooth.bleRequestMtu" -> withGatt(request, claim = false) {
+            "ble.read" -> withGatt(request, claim = false) { read(request) }
+            "ble.write" -> withGatt(request, claim = false) { write(request) }
+            "ble.readDescriptor" -> withGatt(request, claim = false) { readDesc(request) }
+            "ble.writeDescriptor" -> withGatt(request, claim = false) { writeDesc(request) }
+            "ble.notifyStart" -> withGatt(request, claim = false) { notify(request, true) }
+            "ble.notifyStop" -> withGatt(request, claim = false) { notify(request, false) }
+            "android.ble.requestMtu" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 val mtu = request.args.int("mtu") ?: 512
                 val got = central.requestMtu(id, mtu) ?: return@withGatt fail("mtu failed")
                 BridgeOutcome.Ok(buildJsonObject { put("mtu", JsonPrimitive(got)) })
             }
-            "bluetooth.bleReadRssi" -> withGatt(request, claim = false) {
+            "ble.readRssi" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 val rssi = central.readRssi(id) ?: return@withGatt fail("rssi failed")
                 BridgeOutcome.Ok(buildJsonObject { put("rssi", JsonPrimitive(rssi)) })
             }
-            "bluetooth.bleConnectionPriority" -> withGatt(request, claim = false) {
+            "android.ble.connectionPriority" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 val p = when (jsonArg(request.args, "priority")) {
                     "high" -> android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_HIGH
@@ -132,7 +132,7 @@ class BluetoothModule(
                 if (!central.connectionPriority(id, p)) return@withGatt fail("priority failed")
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleSetPhy" -> withGatt(request, claim = false) {
+            "android.ble.setPhy" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 val tx = request.args.int("txPhy") ?: 1
                 val rx = request.args.int("rxPhy") ?: 1
@@ -145,38 +145,38 @@ class BluetoothModule(
                     },
                 )
             }
-            "bluetooth.bleRefreshCache" -> withGatt(request, claim = false) {
+            "android.ble.refreshCache" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 BridgeOutcome.Ok(buildJsonObject { put("refreshed", JsonPrimitive(central.refreshCache(id))) })
             }
-            "bluetooth.bleReliableWriteBegin" -> withGatt(request, claim = false) {
+            "android.ble.reliableWriteBegin" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 if (!central.reliableBegin(id)) return@withGatt fail("begin failed")
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleReliableWriteExecute" -> withGatt(request, claim = false) {
+            "android.ble.reliableWriteExecute" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 if (!central.reliableExecute(id)) return@withGatt fail("execute failed")
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleReliableWriteAbort" -> withGatt(request, claim = false) {
+            "android.ble.reliableWriteAbort" -> withGatt(request, claim = false) {
                 val id = jsonArg(request.args, "deviceId") ?: return@withGatt missing("deviceId")
                 central.reliableAbort(id)
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleAdvertiseStart" -> withRadio(request, BluetoothRadioLock.Flag.Advertising) {
+            "ble.advertiseStart" -> withRadio(request, BluetoothRadioLock.Flag.Advertising) {
                 val err = peripheral.startAdvertise(request.args)
                 if (err != null) fail(err) else BridgeOutcome.Ok()
             }
-            "bluetooth.bleAdvertiseStop" -> stopRadio(request, BluetoothRadioLock.Flag.Advertising) {
+            "ble.advertiseStop" -> stopRadio(request, BluetoothRadioLock.Flag.Advertising) {
                 peripheral.stopAdvertise()
             }
-            "bluetooth.bleServerAddService" -> withRadio(request, BluetoothRadioLock.Flag.Server) {
+            "ble.serverAddService" -> withRadio(request, BluetoothRadioLock.Flag.Server) {
                 val err = peripheral.addService(request.args)
                 if (err != null) return@withRadio fail(err)
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleServerRemoveService" -> withRadioOwner(request) {
+            "ble.serverRemoveService" -> withRadioOwner(request) {
                 val uuid = jsonArg(request.args, "uuid") ?: return@withRadioOwner missing("uuid")
                 if (!peripheral.removeService(uuid)) return@withRadioOwner fail("remove failed")
                 if (!peripheral.hasServices()) {
@@ -184,24 +184,24 @@ class BluetoothModule(
                 }
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleServerClear" -> withRadio(request, BluetoothRadioLock.Flag.Server) {
+            "ble.serverClear" -> withRadio(request, BluetoothRadioLock.Flag.Server) {
                 peripheral.clearServices()
                 BridgeOutcome.Ok()
             }
-            "bluetooth.bleServerNotify" -> withRadioOwner(request) { serverNotify(request) }
-            "bluetooth.bleServerRespond" -> withRadioOwner(request) {
+            "ble.serverNotify" -> withRadioOwner(request) { serverNotify(request) }
+            "ble.serverRespond" -> withRadioOwner(request) {
                 val id = jsonArg(request.args, "requestId") ?: return@withRadioOwner missing("requestId")
                 val status = request.args.int("status") ?: 0
                 val value = fromB64(jsonArg(request.args, "base64"))
                 if (!peripheral.respond(id, status, value)) return@withRadioOwner fail("unknown requestId")
                 BridgeOutcome.Ok()
             }
-            "bluetooth.sppConnect" -> sppConnect(request)
-            "bluetooth.sppWrite" -> sppWrite(request)
-            "bluetooth.sppClose" -> sppClose(request)
-            "bluetooth.sppStatus" -> sppStatus(request)
-            "bluetooth.sppListen" -> sppListen(request)
-            "bluetooth.sppListenStop" -> sppListenStop(request)
+            "android.bluetooth.serial.connect" -> sppConnect(request)
+            "android.bluetooth.serial.write" -> sppWrite(request)
+            "android.bluetooth.serial.close" -> sppClose(request)
+            "android.bluetooth.serial.status" -> sppStatus(request)
+            "android.bluetooth.serial.listen" -> sppListen(request)
+            "android.bluetooth.serial.listenStop" -> sppListenStop(request)
             else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }
     }
@@ -344,7 +344,7 @@ class BluetoothModule(
         val scanError = payloadHas(payload, "error")
         val started = payloadBool(payload, "started")
         BluetoothEventRouter.flagToDrop(event, scanError, started)?.let { radioLock.dropOwnerFlag(it) }
-        if (event == "bluetooth.bleConnection" && payloadBool(payload, "connected") == false && deviceId != null) {
+        if (event == "ble.connection" && payloadBool(payload, "connected") == false && deviceId != null) {
             val owner = radioLock.gattOwner(deviceId)
             radioLock.releaseGatt(deviceId)
             if (owner != null) dispatch(setOf(owner), event, payload)
@@ -386,7 +386,7 @@ class BluetoothModule(
         OsPermissions.ensure(
             context,
             request.webAppId, request.background,
-            scanAdvertisePermissions("bluetooth.bleScanStart"),
+            scanAdvertisePermissions("ble.scanStart"),
             "BLUETOOTH_SCAN not granted",
         )?.let { return it }
         val err = central.startScan(request.args)
@@ -518,7 +518,7 @@ class BluetoothModule(
                     val payload = buildJsonObject {
                         put("base64", JsonPrimitive(Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)))
                     }.toString()
-                    BridgeHost.instanceOrNull()?.emit(webAppId, "bluetooth.sppData", payload)
+                    BridgeHost.instanceOrNull()?.emit(webAppId, "android.bluetooth.serial.data", payload)
                 }
             } catch (_: Exception) {
             }
@@ -526,7 +526,7 @@ class BluetoothModule(
                 put("connected", JsonPrimitive(false))
                 put("address", JsonPrimitive(macs[webAppId].orEmpty()))
             }.toString()
-            BridgeHost.instanceOrNull()?.emit(webAppId, "bluetooth.sppConnection", payload)
+            BridgeHost.instanceOrNull()?.emit(webAppId, "android.bluetooth.serial.connection", payload)
         }
     }
 
@@ -587,7 +587,7 @@ class BluetoothModule(
                     put("connected", JsonPrimitive(true))
                     put("address", JsonPrimitive(macs[request.webAppId].orEmpty()))
                 }.toString()
-                BridgeHost.instanceOrNull()?.emit(request.webAppId, "bluetooth.sppConnection", payload)
+                BridgeHost.instanceOrNull()?.emit(request.webAppId, "android.bluetooth.serial.connection", payload)
                 startSppRead(request.webAppId, socket)
             } catch (_: Exception) {
             }

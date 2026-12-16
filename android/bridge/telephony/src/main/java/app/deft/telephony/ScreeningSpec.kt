@@ -10,10 +10,10 @@ import kotlinx.serialization.json.contentOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The pure rules of call screening (`calls.screen`). No Android types; unit tested.
+ * The pure rules of call screening (`android.calls.screen`). No Android types; unit tested.
  * The Android side is [DeftCallScreeningService] and `CallsModule`.
  *
- * - Every incoming call goes to the holder as [EVENT]; its `calls.screenRespond` must arrive
+ * - Every incoming call goes to the holder as [EVENT]; its `android.calls.screenRespond` must arrive
  *   within [DEADLINE_MS], else the call is allowed. A call is never held longer.
  * - The number is in the event only when the holder may also read the call log or contacts
  *   ([showNumber]); otherwise it is null and the app only learns that a call came.
@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object ScreeningSpec {
     /** Event to the holder, live or as the payload of the background trigger `screening`. */
-    const val EVENT = "calls.screening"
+    const val EVENT = "android.calls.screening"
 
     /** How long the launcher waits for the holder; Android's own limit is 5 seconds. */
     const val DEADLINE_MS = 4_000L
@@ -70,7 +70,7 @@ object ScreeningSpec {
         Action.REJECT -> Response(true, true, false, decision.skipLog, decision.skipNotification)
     }
 
-    /** `calls.screenRespond` args, checked: either [callId] and [decision], or [error]. */
+    /** `android.calls.screenRespond` args, checked: either [callId] and [decision], or [error]. */
     data class Parsed(val callId: String?, val decision: Decision?, val error: String?)
 
     fun parseRespond(args: JsonObject): Parsed {
@@ -109,7 +109,7 @@ object ScreeningSpec {
 
     /**
      * Decided: the holder sees the caller's number only if it may also read the call log
-     * (`calllog.read`) or contacts (`contacts.read`), which show the number anyway once the call
+     * (`android.calllog.read`) or contacts (`contacts.read`), which show the number anyway once the call
      * is logged or matches a contact. Without either it only learns that a call came.
      */
     fun showNumber(holdsCallLog: Boolean, holdsContacts: Boolean): Boolean = holdsCallLog || holdsContacts
@@ -140,7 +140,7 @@ object ScreeningSpec {
         return digits in FALLBACK_EMERGENCY
     }
 
-    /** `calls.screening` payload. Only `incoming` calls are sent today; outgoing ones are allowed at once. */
+    /** `android.calls.screening` payload. Only `incoming` calls are sent today; outgoing ones are allowed at once. */
     fun payload(callId: String, number: String?, verified: Boolean, direction: String = "incoming"): String = buildJsonObject {
         put("callId", JsonPrimitive(callId))
         put("number", number?.let { JsonPrimitive(it) } ?: JsonNull)

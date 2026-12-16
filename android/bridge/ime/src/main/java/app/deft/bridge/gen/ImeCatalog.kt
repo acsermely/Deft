@@ -7,21 +7,21 @@ import app.deft.bridge.ModuleCatalog
 object ImeCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "ime" to ModuleCatalog.Cap(listOf("ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing", "ime.hide", "ime.switchKeyboard", "ime.setHeight"), listOf("ime.start", "ime.finish")),
+            "android.ime" to ModuleCatalog.Cap(listOf("android.ime.commitText", "android.ime.deleteBefore", "android.ime.sendKey", "android.ime.setComposing", "android.ime.finishComposing", "android.ime.hide", "android.ime.switchKeyboard", "android.ime.setHeight"), listOf("android.ime.start", "android.ime.finish")),
         ),
         methods = mapOf(
-            "ime.commitText" to ModuleCatalog.method("text", "text", null),
-            "ime.deleteBefore" to ModuleCatalog.method("n", "n", null),
-            "ime.sendKey" to ModuleCatalog.method("key", "key", null),
-            "ime.setComposing" to ModuleCatalog.method("text", "text", null),
-            "ime.finishComposing" to ModuleCatalog.method("", "", null),
-            "ime.hide" to ModuleCatalog.method("", "", null),
-            "ime.switchKeyboard" to ModuleCatalog.method("", "", "switched", false),
-            "ime.setHeight" to ModuleCatalog.method("dp", "dp", "dp", false),
+            "android.ime.commitText" to ModuleCatalog.method("text", "text", null),
+            "android.ime.deleteBefore" to ModuleCatalog.method("n", "n", null),
+            "android.ime.sendKey" to ModuleCatalog.method("key", "key", null),
+            "android.ime.setComposing" to ModuleCatalog.method("text", "text", null),
+            "android.ime.finishComposing" to ModuleCatalog.method("", "", null),
+            "android.ime.hide" to ModuleCatalog.method("", "", null),
+            "android.ime.switchKeyboard" to ModuleCatalog.method("", "", "switched", false),
+            "android.ime.setHeight" to ModuleCatalog.method("dp", "dp", "dp", false),
         ),
         events = mapOf(
-            "ime.start" to ModuleCatalog.fields("inputType action package"),
-            "ime.finish" to ModuleCatalog.fields(""),
+            "android.ime.start" to ModuleCatalog.fields("inputType action package"),
+            "android.ime.finish" to ModuleCatalog.fields(""),
         ),
     )
 }

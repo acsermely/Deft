@@ -10,7 +10,7 @@ import org.junit.Test
 class SpecialAskTest {
     private val app = "app-1"
     private val cap = Capability.ROLE_BROWSER
-    private val message = "role.browser is revoked"
+    private val message = "android.role.browser is revoked"
     private val code = BridgeErrors.NOT_GRANTED
     private val satisfied = SpecialAsk.Outcome.Satisfied
     private val ran = SpecialAsk.Outcome.SheetRan

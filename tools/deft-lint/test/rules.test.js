@@ -756,8 +756,8 @@ test("FL201 flags an unknown bridge method", () => {
   });
 });
 
-test("FL202 accepts net.fetch with manifest network, network.user or network.open, and flags it otherwise", () => {
-  const catalog = { capabilities: { "network.user": { methods: ["net.fetch"], events: [] } } };
+test("FL202 accepts net.fetch with manifest network, net.user or net.open, and flags it otherwise", () => {
+  const catalog = { capabilities: { "net.user": { methods: ["net.fetch"], events: [] } } };
   const run = (extra) => lint(
     {
       "manifest.json": JSON.stringify({
@@ -768,9 +768,9 @@ test("FL202 accepts net.fetch with manifest network, network.user or network.ope
     { catalog },
   );
   expect(ofId(run({ network: ["https://example.com"] }), "FL202")).toEqual([]);
-  expect(ofId(run({ capabilities: [{ id: "network.user", reason: "Read the feeds the user adds" }] }), "FL202")).toEqual([]);
-  expect(ofId(run({ capabilities: [{ id: "network.open", reason: "Read any feed the user adds" }] }), "FL202")).toEqual([]);
-  expect(ofId(run({}), "FL202")[0]).toMatchObject({ message: "capability network.user is used but not declared" });
+  expect(ofId(run({ capabilities: [{ id: "net.user", reason: "Read the feeds the user adds" }] }), "FL202")).toEqual([]);
+  expect(ofId(run({ capabilities: [{ id: "net.open", reason: "Read any feed the user adds" }] }), "FL202")).toEqual([]);
+  expect(ofId(run({}), "FL202")[0]).toMatchObject({ message: "capability net.user is used but not declared" });
 });
 
 test("FL202 flags a capability that is used but not declared", () => {
@@ -1427,10 +1427,10 @@ test("FL205 accepts embed origins only with web.embed declared", () => {
   expect(ofId(strict, "FL205")).toHaveLength(3);
 });
 
-test("FL205 is skipped when the app declares network.open", () => {
+test("FL205 is skipped when the app declares net.open", () => {
   const js = 'fetch("https://api.example.com/x");\n';
   const open = lint({
-    "manifest.json": embedManifest([], [{ id: "network.open", reason: "Read any feed the user adds" }]),
+    "manifest.json": embedManifest([], [{ id: "net.open", reason: "Read any feed the user adds" }]),
     "main.js": js,
   });
   expect(ofId(open, "FL205")).toHaveLength(0);
@@ -1446,7 +1446,7 @@ const bgManifest = (background, caps = [{ id: "background", reason: "Reply to me
   });
 
 test("FL713 accepts a valid background and FL705 knows the field", () => {
-  const diags = lint({ "manifest.json": bgManifest({ module: "./bg.js", triggers: ["sms", "periodic:30", "notify.action", "geofence", "sync", "notification", "screening"] }) });
+  const diags = lint({ "manifest.json": bgManifest({ module: "./bg.js", triggers: ["sms", "periodic:30", "notifications.action", "geofence", "sync", "notification", "screening"] }) });
   expect(ofId(diags, "FL713")).toHaveLength(0);
   expect(ofId(diags, "FL705")).toHaveLength(0);
   expect(ofId(lint({ "manifest.json": bgManifest({ module: "/jobs/run.mjs", triggers: [] }) }), "FL713")).toHaveLength(0);
@@ -1518,7 +1518,7 @@ test("FL714 requires share.receive for mimeTypes and warns about inert schemes a
 });
 
 // Manifest wallpaper {page}; needs the wallpaper capability.
-const wpManifest = (wallpaper, caps = [{ id: "wallpaper", reason: "Draw a clock as your home screen wallpaper" }], extra = {}) =>
+const wpManifest = (wallpaper, caps = [{ id: "android.wallpaper", reason: "Draw a clock as your home screen wallpaper" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "wp", name: "Wp", version: "1.0.0", start_url: "./index.html",
     capabilities: caps, network: [], wallpaper, ...extra,
@@ -1544,7 +1544,7 @@ test("FL715 rejects bad wallpaper pages", () => {
 
 test("FL715 requires the wallpaper capability; canvas forbids wallpaper", () => {
   const diags = lint({ "manifest.json": wpManifest({ page: "./w.html" }, []) });
-  expect(ofId(diags, "FL715").map((d) => d.message)).toEqual(["wallpaper needs the wallpaper capability"]);
+  expect(ofId(diags, "FL715").map((d) => d.message)).toEqual(["wallpaper needs the android.wallpaper capability"]);
   const canvas = lint({ "manifest.json": wpManifest({ page: "./w.html" }, [], { profile: "canvas" }) });
   expect(ofId(canvas, "FL706").some((d) => d.message.includes("wallpaper"))).toBe(true);
 });
@@ -1562,7 +1562,7 @@ test("FL303 treats the manifest wallpaper page as an entry point", () => {
 });
 
 // Manifest keyboard {page}; needs the ime capability.
-const kbManifest = (keyboard, caps = [{ id: "ime", reason: "Type with a simple keyboard in any app" }], extra = {}) =>
+const kbManifest = (keyboard, caps = [{ id: "android.ime", reason: "Type with a simple keyboard in any app" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "kb", name: "Kb", version: "1.0.0", start_url: "./index.html",
     capabilities: caps, network: [], keyboard, ...extra,
@@ -1585,7 +1585,7 @@ test("FL716 rejects bad keyboard pages", () => {
 
 test("FL716 requires the ime capability; canvas forbids keyboard", () => {
   const diags = lint({ "manifest.json": kbManifest({ page: "./k.html" }, []) });
-  expect(ofId(diags, "FL716").map((d) => d.message)).toEqual(["keyboard needs the ime capability"]);
+  expect(ofId(diags, "FL716").map((d) => d.message)).toEqual(["keyboard needs the android.ime capability"]);
   const canvas = lint({ "manifest.json": kbManifest({ page: "./k.html" }, [], { profile: "canvas" }) });
   expect(ofId(canvas, "FL706").some((d) => d.message.includes("keyboard"))).toBe(true);
 });
@@ -2009,8 +2009,8 @@ test("FL637 warns on a canvas page with deft-widget that never loads elements.js
   expect(ofId(lint(page('<script type="module" src="/_deft/v1/elements.js"></script>'), { profile: "canvas" }), "FL637")).toHaveLength(0);
 });
 
-// Manifest passkeys {rpIds} for the webauthn bridge.
-const passkeysManifest = (passkeys, caps = [{ id: "webauthn", reason: "Sign in to your account with a passkey" }], extra = {}) =>
+// Manifest passkeys {rpIds} for the passkeys capability.
+const passkeysManifest = (passkeys, caps = [{ id: "passkeys", reason: "Sign in to your account with a passkey" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "pk", name: "Pk", version: "1.0.0", start_url: "./index.html",
     capabilities: caps, network: [], ...(passkeys === undefined ? {} : { passkeys }), ...extra,
@@ -2045,31 +2045,31 @@ test("FL706 canvas cannot declare passkeys", () => {
 // FL208 / FL209: shapes from bridge-catalog.json (`methods.<m>.args`, `events.<e>`).
 const shapeCatalog = {
   capabilities: {
-    "bluetooth.ble.peripheral": { methods: ["bluetooth.bleServerNotify"], events: ["bluetooth.bleServerSubscription"] },
-    "sms.read": { methods: ["sms.listMessages"], events: ["sms.received"] },
+    "ble.peripheral": { methods: ["ble.serverNotify"], events: ["ble.serverSubscription"] },
+    "android.sms.read": { methods: ["android.sms.listMessages"], events: ["android.sms.received"] },
   },
   methods: {
-    "bluetooth.bleServerNotify": { args: { service: "string", characteristic: "string", base64: "string", deviceId: "string?", confirm: "string?" }, returns: "{sent}" },
-    "sms.listMessages": { args: { threadId: "string?", limit: "number?", offset: "number?" }, returns: "{id}[]" },
-    "bluetooth.bleScanStop": { args: {}, returns: "null" },
+    "ble.serverNotify": { args: { service: "string", characteristic: "string", base64: "string", deviceId: "string?", confirm: "string?" }, returns: "{sent}" },
+    "android.sms.listMessages": { args: { threadId: "string?", limit: "number?", offset: "number?" }, returns: "{id}[]" },
+    "ble.scanStop": { args: {}, returns: "null" },
   },
   events: {
-    "bluetooth.bleServerSubscription": { deviceId: "string", service: "string", characteristic: "string", subscribed: "boolean", mode: "string?" },
-    "sms.received": { from: "string", body: "string", timestamp: "number" },
+    "ble.serverSubscription": { deviceId: "string", service: "string", characteristic: "string", subscribed: "boolean", mode: "string?" },
+    "android.sms.received": { from: "string", body: "string", timestamp: "number" },
   },
 };
 
 test("FL208 flags an argument the method's shape does not list", () => {
   const diags = lint({
     "main.js": `// x
-await call('bluetooth.bleServerNotify', { service: s, characteristic, base64, response: true, ...extra });
-await call('sms.listMessages', { threadId, limit: 20, 'page': 2, [k]: 1 });
-await deftBridge.invoke('bluetooth.bleScanStop', { all: true });
+await call('ble.serverNotify', { service: s, characteristic, base64, response: true, ...extra });
+await call('android.sms.listMessages', { threadId, limit: 20, 'page': 2, [k]: 1 });
+await deftBridge.invoke('ble.scanStop', { all: true });
 `,
   }, { catalog: shapeCatalog });
   const hits = ofId(diags, "FL208");
   expect(hits.map((d) => [d.line, d.severity])).toEqual([[2, "error"], [3, "error"], [4, "error"]]);
-  expect(hits[0].message).toBe('bluetooth.bleServerNotify has no argument "response" (it takes service, characteristic, base64, deviceId, confirm); the bridge rejects it with invalid_args');
+  expect(hits[0].message).toBe('ble.serverNotify has no argument "response" (it takes service, characteristic, base64, deviceId, confirm); the bridge rejects it with invalid_args');
   expect(hits[1].message).toContain('no argument "page"');
   expect(hits[2].message).toContain("(it takes none)");
 });
@@ -2077,8 +2077,8 @@ await deftBridge.invoke('bluetooth.bleScanStop', { all: true });
 test("FL208 is silent for known arguments, non-literal args and unknown methods", () => {
   const diags = lint({
     "main.js": `// x
-await call('sms.listMessages', { threadId: t, limit: 5, offset: 0 });
-await call('sms.listMessages', opts);
+await call('android.sms.listMessages', { threadId: t, limit: 5, offset: 0 });
+await call('android.sms.listMessages', opts);
 await call('made.up', { anything: 1 });
 fn.call(thisArg, { x: 1 });
 `,
@@ -2089,26 +2089,26 @@ fn.call(thisArg, { x: 1 });
 test("FL209 flags an event field the payload does not have", () => {
   const diags = lint({
     "main.js": `// x
-on('bluetooth.bleServerSubscription', (ev) => { if (ev.state === 'subscribed') start(ev.deviceId, ev?.mode); });
-on('sms.received', ({ from, sender }) => show(from));
-on('sms.received', onSms);
+on('ble.serverSubscription', (ev) => { if (ev.state === 'subscribed') start(ev.deviceId, ev?.mode); });
+on('android.sms.received', ({ from, sender }) => show(from));
+on('android.sms.received', onSms);
 function onSms(m) { const { body, text } = m; return m['date']; }
 const late = (p) => p.when;
-deftBridge.subscribe('sms.received', late);
+deftBridge.subscribe('android.sms.received', late);
 `,
   }, { catalog: shapeCatalog });
   const hits = ofId(diags, "FL209");
   expect(hits.map((d) => d.message.match(/no field "(\w+)"/)[1])).toEqual(["state", "sender", "text", "date", "when"]);
   expect(hits[0]).toMatchObject({ severity: "error", line: 2 });
-  expect(hits[0].message).toBe('bluetooth.bleServerSubscription has no field "state" (its payload is {deviceId, service, characteristic, subscribed, mode})');
+  expect(hits[0].message).toBe('ble.serverSubscription has no field "state" (its payload is {deviceId, service, characteristic, subscribed, mode})');
 });
 
 test("FL209 is silent for documented fields and handlers it cannot see", () => {
   const diags = lint({
     "main.js": `// x
-on('sms.received', (m) => render(m.from, m.body, m.timestamp, m.hasOwnProperty('x')));
-on('sms.received', handlers.sms);
-el.on('sms.received', (e) => e.anything);
+on('android.sms.received', (m) => render(m.from, m.body, m.timestamp, m.hasOwnProperty('x')));
+on('android.sms.received', handlers.sms);
+el.on('android.sms.received', (e) => e.anything);
 on('custom.event', (e) => e.anything);
 `,
   }, { catalog: shapeCatalog });

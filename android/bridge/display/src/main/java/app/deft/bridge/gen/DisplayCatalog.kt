@@ -7,14 +7,14 @@ import app.deft.bridge.ModuleCatalog
 object DisplayCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "display" to ModuleCatalog.Cap(listOf("display.keepScreenOn", "display.setOrientation", "display.print", "display.secure", "display.hideOverlays"), listOf()),
+            "display" to ModuleCatalog.Cap(listOf("display.keepScreenOn", "display.setOrientation", "display.print", "android.display.secure", "android.display.hideOverlays"), listOf()),
         ),
         methods = mapOf(
             "display.keepScreenOn" to ModuleCatalog.method("on", "on", null),
             "display.setOrientation" to ModuleCatalog.method("orientation", "orientation", null),
             "display.print" to ModuleCatalog.method("title", "", null),
-            "display.secure" to ModuleCatalog.method("on", "on", null),
-            "display.hideOverlays" to ModuleCatalog.method("on", "on", null),
+            "android.display.secure" to ModuleCatalog.method("on", "on", null),
+            "android.display.hideOverlays" to ModuleCatalog.method("on", "on", null),
         ),
         events = mapOf(),
     )

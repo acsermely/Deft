@@ -11,11 +11,11 @@ const { b64, concat } = bytes;
 // what main.js's sendToDevice would emit per link side.
 const calls = [];
 function fakeCall(method, args) {
-  if (method === 'bluetooth.bleServerNotify') {
+  if (method === 'ble.serverNotify') {
     calls.push({ method, args });
     return Promise.resolve({ sent: 1 });
   }
-  if (method === 'bluetooth.bleWrite') {
+  if (method === 'ble.write') {
     calls.push({ method, args });
     return Promise.resolve({});
   }

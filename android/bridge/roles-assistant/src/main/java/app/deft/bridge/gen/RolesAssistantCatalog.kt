@@ -7,11 +7,11 @@ import app.deft.bridge.ModuleCatalog
 object RolesAssistantCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "role.assistant" to ModuleCatalog.Cap(listOf(), listOf("assist.invoked")),
+            "android.role.assistant" to ModuleCatalog.Cap(listOf(), listOf("android.role.assistant.invoked")),
         ),
         methods = mapOf(),
         events = mapOf(
-            "assist.invoked" to ModuleCatalog.fields("source"),
+            "android.role.assistant.invoked" to ModuleCatalog.fields("source"),
         ),
     )
 }

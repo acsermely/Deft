@@ -6,10 +6,10 @@ import kotlin.math.roundToInt
 
 /** Pure rules for the live wallpaper. No Android types; unit tested. */
 object WallpaperSpec {
-    const val TOUCH_EVENT = "wallpaper.touch"
-    const val OFFSETS_EVENT = "wallpaper.offsets"
+    const val TOUCH_EVENT = "android.wallpaper.touch"
+    const val OFFSETS_EVENT = "android.wallpaper.offsets"
 
-    /** Shortest gap between two `wallpaper.touch` moves, and between two `wallpaper.offsets` (30 a second). */
+    /** Shortest gap between two `android.wallpaper.touch` moves, and between two `android.wallpaper.offsets` (30 a second). */
     const val MIN_EVENT_GAP_MS = 33L
 
     /** Frame rate while visible, and with battery saver on. */
@@ -25,7 +25,7 @@ object WallpaperSpec {
     const val ACTION_MOVE = 2
     const val ACTION_CANCEL = 3
 
-    /** `action` of `wallpaper.touch` for a MotionEvent masked action; null for the ones not sent (more fingers, hover). */
+    /** `action` of `android.wallpaper.touch` for a MotionEvent masked action; null for the ones not sent (more fingers, hover). */
     fun touchAction(masked: Int): String? = when (masked) {
         ACTION_DOWN -> "down"
         ACTION_MOVE -> "move"
@@ -45,7 +45,7 @@ object WallpaperSpec {
     }
 
     /**
-     * How long to wait before sending `wallpaper.offsets`, [lastSentMs] being the last one sent
+     * How long to wait before sending `android.wallpaper.offsets`, [lastSentMs] being the last one sent
      * (null: none yet). 0 means now. The caller keeps only the newest offsets while it waits, so
      * the page always ends up with the last ones.
      */

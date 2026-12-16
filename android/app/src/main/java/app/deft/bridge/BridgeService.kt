@@ -51,6 +51,19 @@ class BridgeService : BridgeHost() {
 
     override fun module(prefix: String): BridgeModule? = modules[prefix]
 
+    /**
+     * The module serving [method]: the longest registered dotted prefix of it (`android.sms` for `android.sms.send`,
+     * `ble` for `ble.connect`), so neutral groups and their `android.*` namespaces can live in different modules.
+     */
+    private fun moduleFor(method: String): BridgeModule? {
+        var prefix = method.substringBeforeLast('.', "")
+        while (prefix.isNotEmpty()) {
+            modules[prefix]?.let { return it }
+            prefix = prefix.substringBeforeLast('.', "")
+        }
+        return null
+    }
+
     /** Host-scheduled background runs; [BackgroundRunner.trigger] is the entry point. */
     val background: BackgroundRunner by lazy { BackgroundRunner(this) }
 
@@ -92,7 +105,8 @@ class BridgeService : BridgeHost() {
         systemTriggers.stop()
         background.shutdown()
         // Every module closes what it holds open (sockets, listeners, recognizers).
-        modules.values.forEach { runCatching { it.onDestroy() } }
+        // One module may sit under several prefixes (Bluetooth under `ble`, `android.ble`, `android.bluetooth`).
+        modules.values.flatMap { (it as? CompositeModule)?.parts ?: listOf(it) }.distinct().forEach { runCatching { it.onDestroy() } }
         instance = null
         BridgeHost.setCurrent(null)
         scope.cancel()
@@ -107,7 +121,7 @@ class BridgeService : BridgeHost() {
         for (prefix in prefixes) modules[prefix]?.let { runCatching { it.releaseApp(webAppId) } }
     }
 
-    fun releaseBluetooth(webAppId: String) = releaseApp(webAppId, "bluetooth")
+    fun releaseBluetooth(webAppId: String) = releaseApp(webAppId, "ble")
 
     override fun backgroundDone(webAppId: String) = background.done(webAppId)
 
@@ -191,7 +205,7 @@ class BridgeService : BridgeHost() {
         args: JsonObject,
         webViewOrigin: String?,
         background: Boolean = false,
-        /** The grant a [background] page needs on every call (`wallpaper` for the live wallpaper). */
+        /** The grant a [background] page needs on every call (`android.wallpaper` for the live wallpaper). */
         runCapability: Capability = Capability.BACKGROUND,
         /** Widget frame or agent tool run; never decided by a page and never a capability (see [RunContext]). */
         context: RunContext = RunContext.RUN,
@@ -210,7 +224,7 @@ class BridgeService : BridgeHost() {
             repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Use the standard web API for ${capability.id}")
         }
-        // ime.* only from the keyboard page the launcher's keyboard shows.
+        // android.ime.* only from the keyboard page the launcher's keyboard shows.
         FlavorFeatures.methodRefusal(method, background, runCapability)?.let { why ->
             repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, why)
@@ -253,7 +267,7 @@ class BridgeService : BridgeHost() {
         }
         // A background run needs the background grant on every call (kill switch), and
         // gets needs_foreground for anything that would show a screen or ask the user.
-        // The live wallpaper's page follows the same rules, with `wallpaper` as its kill switch.
+        // The live wallpaper's page follows the same rules, with `android.wallpaper` as its kill switch.
         val source = sourceOf(background, runCapability, context)
         if (background) {
             if (!isWidgetContext(context) && !isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
@@ -294,8 +308,8 @@ class BridgeService : BridgeHost() {
             }
         }
         ensureModules()
-        val module = modules[prefix]
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No module for $prefix")
+        val module = moduleFor(method)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No module for $method")
         val request = BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background && context == RunContext.RUN }, context.takeIf { background } ?: RunContext.RUN)
         var result = module.invoke(request)
         // Android's own access behind the capability is off (or Do Not Disturb). The sheet opens on that
@@ -325,7 +339,7 @@ class BridgeService : BridgeHost() {
 
     /**
      * `net.fetch` has no grant of its own: the origin policy (manifest and user servers, or
-     * `network.open`) is the gate, checked inside [NetFetchModule]. A background run still needs
+     * `net.open`) is the gate, checked inside [NetFetchModule]. A background run still needs
      * its run grant. Every call is audited with host, status and size only.
      */
     private suspend fun invokeFetch(
@@ -474,7 +488,7 @@ class BridgeService : BridgeHost() {
          * set a Clock reminder (inexact alarm): its notification must post and `alarms.fired`
          * must arrive on next open, with no BackgroundServiceStartNotAllowedException lost
          * work. Also check that push messages arrive, a BLE peripheral keeps advertising during
-         * a connectedDevice fgs.start session, USB/NFC/step events reach an open app, and
+         * a connectedDevice foreground.start session, USB/NFC/step events reach an open app, and
          * nothing logs ForegroundServiceDidNotStartInTime. Without a session the process (and
          * the BLE server, USB connections, HCE routing) may be killed in the background.
          */

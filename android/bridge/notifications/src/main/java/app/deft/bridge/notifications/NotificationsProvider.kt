@@ -13,22 +13,22 @@ class NotificationsProvider : BridgeModuleProvider {
     override val catalog = NotificationsCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "notify" to NotifyModule(host),
+        "notifications" to NotifyModule(host),
     )
 
     override val argSchemas = mapOf(
-        "notify.post" to ArgSchema(
+        "notifications.post" to ArgSchema(
             stringMax = mapOf("title" to 256, "body" to 4_096, "url" to 8_192, "id" to 64, "channel" to 32, "group" to 64, "image" to 1_400_000),
             arrayMax = mapOf("actions" to 3),
         ),
-        "notify.update" to ArgSchema(
+        "notifications.update" to ArgSchema(
             stringMax = mapOf("title" to 256, "body" to 4_096, "url" to 8_192, "id" to 64, "channel" to 32, "group" to 64, "image" to 1_400_000),
             arrayMax = mapOf("actions" to 3),
         ),
-        "notify.cancel" to ArgSchema(stringMax = mapOf("id" to 64)),
-        "notify.list" to ArgSchema(),
-        "notify.createChannel" to ArgSchema(stringMax = mapOf("id" to 32, "name" to 40, "importance" to 16, "description" to 200)),
-        "notify.deleteChannel" to ArgSchema(stringMax = mapOf("id" to 32)),
-        "notify.listChannels" to ArgSchema(),
+        "notifications.cancel" to ArgSchema(stringMax = mapOf("id" to 64)),
+        "notifications.list" to ArgSchema(),
+        "notifications.createChannel" to ArgSchema(stringMax = mapOf("id" to 32, "name" to 40, "importance" to 16, "description" to 200)),
+        "notifications.deleteChannel" to ArgSchema(stringMax = mapOf("id" to 32)),
+        "notifications.listChannels" to ArgSchema(),
     )
 }

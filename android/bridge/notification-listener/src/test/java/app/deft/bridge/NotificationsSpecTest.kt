@@ -218,21 +218,21 @@ class NotificationsSpecTest {
         assertEquals(S.GROUP, cap.exclusiveGroup)
         assertTrue(cap.available)
         assertTrue(cap.persistentWhileActive)
-        for (m in listOf("notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open")) {
+        for (m in listOf("android.notifications.active", "android.notifications.dismiss", "android.notifications.reply", "android.notifications.open")) {
             assertEquals(m, cap, BridgeCatalog.capabilityFor(m))
         }
-        assertNotNull(BridgeArgs.validate("notifications.reply", obj("""{"key":"k","actionIndex":0}""")))
-        assertNotNull(BridgeArgs.validate("notifications.reply", obj("""{"key":"k","actionIndex":0,"text":"${"x".repeat(1001)}"}""")))
-        assertNull(BridgeArgs.validate("notifications.reply", obj("""{"key":"k","actionIndex":0,"text":"hi"}""")))
-        assertNotNull(BridgeArgs.validate("notifications.dismiss", obj("""{}""")))
-        assertNull(BridgeArgs.validate("notifications.open", obj("""{"key":"k"}""")))
+        assertNotNull(BridgeArgs.validate("android.notifications.reply", obj("""{"key":"k","actionIndex":0}""")))
+        assertNotNull(BridgeArgs.validate("android.notifications.reply", obj("""{"key":"k","actionIndex":0,"text":"${"x".repeat(1001)}"}""")))
+        assertNull(BridgeArgs.validate("android.notifications.reply", obj("""{"key":"k","actionIndex":0,"text":"hi"}""")))
+        assertNotNull(BridgeArgs.validate("android.notifications.dismiss", obj("""{}""")))
+        assertNull(BridgeArgs.validate("android.notifications.open", obj("""{"key":"k"}""")))
     }
 
     @Test
     fun openNeedsTheAppOnScreenTheRestRunInBackground() {
         // BackgroundPolicy.needsForeground answers true for every provider uiMethods entry.
         val ui = app.deft.bridge.notification_listener.NotificationListenerProvider().uiMethods
-        assertEquals(setOf("notifications.open"), ui)
+        assertEquals(setOf("android.notifications.open"), ui)
     }
 
     @Test

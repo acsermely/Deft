@@ -21,13 +21,13 @@ class AdminProvider : BridgeModuleProvider {
     override val catalog = AdminCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "admin" to AdminModule(host),
+        "android.admin" to AdminModule(host),
     )
 
     override val argSchemas = mapOf(
         // No arguments.
-        "admin.lockNow" to ArgSchema(),
-        "admin.status" to ArgSchema(),
+        "android.admin.lockNow" to ArgSchema(),
+        "android.admin.status" to ArgSchema(),
     )
 
     // --- hand-written ---
@@ -44,7 +44,7 @@ class AdminProvider : BridgeModuleProvider {
             )
 
     /**
-     * `device.admin` has no component to switch: the receiver must stay enabled for Android's activation screen, so
+     * `android.admin` has no component to switch: the receiver must stay enabled for Android's activation screen, so
      * with no holder the device admin goes off.
      */
     override suspend fun onRoleSync(context: Context, held: Set<String>) {

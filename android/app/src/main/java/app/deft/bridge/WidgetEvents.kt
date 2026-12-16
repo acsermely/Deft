@@ -8,7 +8,7 @@ package app.deft.bridge
  * and never takes a queued event.
  */
 object WidgetEvents {
-    private val prefixes = listOf("net.", "bluetooth.", "usb.")
+    private val prefixes = listOf("net.", "ble.", "android.ble.", "android.bluetooth.", "usb.")
     private val names = setOf("sensors.reading", "contacts.changed", "location.fix")
 
     fun allowed(event: String): Boolean = event in names || prefixes.any { event.startsWith(it) }

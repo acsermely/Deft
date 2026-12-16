@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Full build, `clipboard.watchStart` in IME mode: Android 10+ also lets the phone's chosen keyboard read
- * the clipboard. When the app holds `ime` and the launcher's keyboard is the chosen one, its keyboard
+ * the clipboard. When the app holds `android.ime` and the launcher's keyboard is the chosen one, its keyboard
  * page may call `watchStart` too: each new copy then goes to that page only, while it listens, never
  * queued, and only while `clipboard.watch` is still granted. It ends with `watchStop` from the page,
  * when the keyboard page is closed, or when the launcher's keyboard is no longer chosen.

@@ -13,9 +13,9 @@ class UsageProvider : BridgeModuleProvider {
     override val catalog = UsageCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "usage" to UsageModule(host),
+        "android.usage" to UsageModule(host),
     )
 
     // Package names are at most 255 characters; usage times are epoch milliseconds.
-    override val argSchemas = mapOf("usage.stats" to ArgSchema(stringMax = mapOf("sinceMs" to 20, "untilMs" to 20)))
+    override val argSchemas = mapOf("android.usage.stats" to ArgSchema(stringMax = mapOf("sinceMs" to 20, "untilMs" to 20)))
 }

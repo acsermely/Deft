@@ -18,21 +18,21 @@ object BackgroundPolicy {
      */
     val UI_METHODS: Set<String> = setOf(
         "files.pickTree", "files.pickMedia", "files.saveAs", "files.share", "files.openWith",
-        "intents.open", "intents.share", "intents.start", "intents.startForResult",
-        "nfc.read", "usb.requestPermission", "bluetooth.bleEnable", "bluetooth.bleCreateBond",
-        "tiles.request", "dnd.requestAccess", "wifi.openPanel", "apps.launch", "auth.start",
+        "android.intents.open", "android.intents.share", "android.intents.start", "android.intents.startForResult",
+        "nfc.read", "usb.requestPermission", "android.ble.enable", "android.ble.createBond",
+        "android.tiles.request", "dnd.requestAccess", "wifi.openPanel", "apps.launch", "auth.start",
         "keystore.sign", "keystore.encrypt", "keystore.decrypt",
         // The system passkey sheet.
         "passkeys.status", "passkeys.create", "passkeys.get",
         // Posts an ongoing notification, and Android 14 starts location and microphone
-        // services only while the launcher is in front. fgs.update and fgs.stop stay allowed.
-        "fgs.start",
+        // services only while the launcher is in front. foreground.update and foreground.stop stay allowed.
+        "foreground.start",
     )
 
     /** True when [method] would show the user something; a run gets `needs_foreground` instead. */
     fun needsForeground(method: String, args: JsonObject, capability: Capability): Boolean {
         if (capability.confirmEach || method in BridgeArgs.ALWAYS_CONFIRM || method in UI_METHODS) return true
-        // notifications.open, and SMS / call log lists large enough to ask first.
+        // android.notifications.open, and SMS / call log lists large enough to ask first.
         return method in app.deft.bridge.BridgeModules.uiMethods || app.deft.bridge.BridgeModules.bulkNeedsConfirm(method, args)
     }
 

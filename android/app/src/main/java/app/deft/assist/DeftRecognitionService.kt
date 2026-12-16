@@ -13,7 +13,7 @@ import app.deft.roles.RoleSpec
  * the assistant it makes that recognizer the phone's default. So that speech to text keeps working
  * for every app, this one only hands each request to another installed recognizer
  * ([RoleSpec.pickRecognizer]) and passes its results back. It never keeps or reads the audio or text.
- * Disabled in the manifest until a web app holds `role.assistant` (RoleComponents).
+ * Disabled in the manifest until a web app holds `android.role.assistant` (RoleComponents).
  */
 class DeftRecognitionService : RecognitionService() {
     private var inner: SpeechRecognizer? = null

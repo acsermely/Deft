@@ -1,20 +1,20 @@
 {
   "capabilities": {
-    "sms.read": { "kind": "read", "risk": "high", "methods": ["sms.listThreads", "sms.listMessages"], "events": ["sms.received", "sms.mmsReceived", "sms.composeRequested"], "summary": "Read SMS", "doc": "people" },
-    "sms.write": { "kind": "write", "risk": "high", "methods": ["sms.markRead", "sms.delete"], "events": [], "summary": "Change SMS", "doc": "people" },
-    "sms.send": { "kind": "write", "risk": "high", "methods": ["sms.send", "sms.sendMms"], "events": [], "summary": "Send SMS", "doc": "people" }
+    "android.sms.read": { "kind": "read", "risk": "high", "methods": ["android.sms.listThreads", "android.sms.listMessages"], "events": ["android.sms.received", "android.sms.mmsReceived", "android.sms.composeRequested"], "summary": "Read SMS", "doc": "people" },
+    "android.sms.write": { "kind": "write", "risk": "high", "methods": ["android.sms.markRead", "android.sms.delete"], "events": [], "summary": "Change SMS", "doc": "people" },
+    "android.sms.send": { "kind": "write", "risk": "high", "methods": ["android.sms.send", "android.sms.sendMms"], "events": [], "summary": "Send SMS", "doc": "people" }
   },
   "methods": {
-    "sms.listThreads": { "args": { "limit": "number?", "offset": "number?" }, "returns": "{threadId, snippet, count}[]" },
-    "sms.listMessages": { "args": { "threadId": "string?", "limit": "number?", "offset": "number?" }, "returns": "{id, address, body, date, type, read, threadId, isMms}[]" },
-    "sms.markRead": { "args": { "id": "string" }, "returns": "null" },
-    "sms.delete": { "args": { "id": "string" }, "returns": "null" },
-    "sms.send": { "args": { "to": "string", "body": "string", "subscriptionId": "number?" }, "returns": "null" },
-    "sms.sendMms": { "args": { "to": "string", "body": "string?", "base64": "string?", "mime": "string?" }, "returns": "null" }
+    "android.sms.listThreads": { "args": { "limit": "number?", "offset": "number?" }, "returns": "{threadId, snippet, count}[]" },
+    "android.sms.listMessages": { "args": { "threadId": "string?", "limit": "number?", "offset": "number?" }, "returns": "{id, address, body, date, type, read, threadId, isMms}[]" },
+    "android.sms.markRead": { "args": { "id": "string" }, "returns": "null" },
+    "android.sms.delete": { "args": { "id": "string" }, "returns": "null" },
+    "android.sms.send": { "args": { "to": "string", "body": "string", "subscriptionId": "number?" }, "returns": "null" },
+    "android.sms.sendMms": { "args": { "to": "string", "body": "string?", "base64": "string?", "mime": "string?" }, "returns": "null" }
   },
   "events": {
-    "sms.received": { "from": "string", "body": "string", "timestamp": "number" },
-    "sms.mmsReceived": { "from": "string", "subject": "string", "timestamp": "number" },
-    "sms.composeRequested": { "to": "string", "body": "string" }
+    "android.sms.received": { "from": "string", "body": "string", "timestamp": "number" },
+    "android.sms.mmsReceived": { "from": "string", "subject": "string", "timestamp": "number" },
+    "android.sms.composeRequested": { "to": "string", "body": "string" }
   }
 }

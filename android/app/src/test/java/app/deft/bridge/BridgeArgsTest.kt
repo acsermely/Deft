@@ -21,7 +21,7 @@ class BridgeArgsTest {
 
     @Test
     fun unknownMethodHasNoRequiredFields() {
-        assertNull(BridgeArgs.validate("bluetooth.bleState", buildJsonObject {}))
+        assertNull(BridgeArgs.validate("ble.state", buildJsonObject {}))
     }
 
     private fun obj(json: String) = kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
@@ -29,15 +29,15 @@ class BridgeArgsTest {
     @Test
     fun unknownArgumentsAreRefusedNamingTheAcceptedOnes() {
         assertEquals(
-            "bluetooth.bleWrite has no argument \"response\"; it takes deviceId, service, characteristic, base64, writeType",
-            BridgeArgs.validate("bluetooth.bleWrite", obj("""{"deviceId":"A","service":"s","characteristic":"c","base64":"AA==","response":true}""")),
+            "ble.write has no argument \"response\"; it takes deviceId, service, characteristic, base64, writeType",
+            BridgeArgs.validate("ble.write", obj("""{"deviceId":"A","service":"s","characteristic":"c","base64":"AA==","response":true}""")),
         )
         assertEquals(
             "contacts.list has no argument \"q\"; it takes query, limit",
             BridgeArgs.validate("contacts.list", obj("""{"q":"x"}""")),
         )
-        assertEquals("bluetooth.bleScanStop takes no arguments, not \"all\"", BridgeArgs.validate("bluetooth.bleScanStop", obj("""{"all":true}""")))
-        assertNull(BridgeArgs.validate("bluetooth.bleScanStart", obj("""{"serviceUuids":["180d"],"options":{"scanMode":"lowLatency"}}""")))
+        assertEquals("ble.scanStop takes no arguments, not \"all\"", BridgeArgs.validate("ble.scanStop", obj("""{"all":true}""")))
+        assertNull(BridgeArgs.validate("ble.scanStart", obj("""{"serviceUuids":["180d"],"options":{"scanMode":"lowLatency"}}""")))
         // The size limits still apply after the key check.
         assertEquals("query exceeds 256 characters", BridgeArgs.validate("contacts.list", obj("""{"query":"${"x".repeat(257)}"}""")))
     }
@@ -47,7 +47,7 @@ class BridgeArgsTest {
         // calendar.listEvents never worked without start and end; the old limits table did not say so.
         assertEquals("missing start", BridgeArgs.validate("calendar.listEvents", obj("""{"end":1}""")))
         assertEquals("missing name", BridgeArgs.validate("contacts.create", obj("""{"phone":"1"}""")))
-        assertEquals("missing deviceId", BridgeArgs.validate("bluetooth.bleConnect", obj("{}")))
+        assertEquals("missing deviceId", BridgeArgs.validate("ble.connect", obj("{}")))
         assertNull(BridgeArgs.validate("files.rename", obj("""{"path":"a.txt","name":"b.txt"}""")))
         assertEquals("missing path", BridgeArgs.validate("files.rename", obj("""{"name":"b.txt"}""")))
         assertNull(BridgeArgs.validate("files.write", obj("""{"path":"a.txt","content":"hi"}""")))

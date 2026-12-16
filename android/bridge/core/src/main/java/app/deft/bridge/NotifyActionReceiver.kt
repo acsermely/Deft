@@ -12,9 +12,9 @@ import kotlinx.serialization.json.buildJsonObject
 
 /**
  * Notification buttons, inline replies and dismissals that do not open the app.
- * Each becomes `notify.action {id, action, reply?}` for the app; if the app is closed the event
+ * Each becomes `notifications.action {id, action, reply?}` for the app; if the app is closed the event
  * waits in the queue until its page subscribes. it also wakes the app's background
- * module when the app declares the `notify.action` trigger.
+ * module when the app declares the `notifications.action` trigger.
  */
 class NotifyActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -54,7 +54,7 @@ class NotifyActionReceiver : BroadcastReceiver() {
         const val EXTRA_ID = "notifyId"
         const val EXTRA_ACTION = "notifyAction"
         const val KEY_REPLY = "deft.reply"
-        const val EVENT = "notify.action"
+        const val EVENT = "notifications.action"
 
         fun payload(id: String, action: String, reply: String?): String = buildJsonObject {
             put("id", JsonPrimitive(id))

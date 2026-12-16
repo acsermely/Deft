@@ -19,7 +19,7 @@ class DeftInCallService : InCallService() {
             val visible = if (handle.any { it == '*' || it == '#' }) "" else handle
             app.deft.bridge.CallEvents.telephonyEvent(
                 applicationContext,
-                "telephony.incoming",
+                "android.calls.incoming",
                 buildJsonObject {
                     put("handle", JsonPrimitive(visible))
                     put("e164", JsonPrimitive(e164))
@@ -32,7 +32,7 @@ class DeftInCallService : InCallService() {
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(callback)
         CallsState.remove(call)
-        app.deft.bridge.CallEvents.telephonyEvent(applicationContext, "telephony.ended", "{}")
+        app.deft.bridge.CallEvents.telephonyEvent(applicationContext, "android.calls.ended", "{}")
     }
 
     private val callback = object : Call.Callback() {
@@ -44,7 +44,7 @@ class DeftInCallService : InCallService() {
     private fun emitState(call: Call) {
         app.deft.bridge.CallEvents.telephonyEvent(
             applicationContext,
-            "telephony.state",
+            "android.calls.state",
             buildJsonObject {
                 put("state", JsonPrimitive(stateName(call.state)))
             }.toString(),

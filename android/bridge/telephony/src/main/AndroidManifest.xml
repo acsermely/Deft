@@ -19,7 +19,7 @@
                 android:name="android.telecom.IN_CALL_SERVICE_UI"
                 android:value="true" />
         </service>
-        <!-- Call screening for the web app holding calls.screen. Starts disabled; RoleComponents
+        <!-- Call screening for the web app holding android.calls.screen. Starts disabled; RoleComponents
              turns it on only while a web app holds the grant (also what qualifies for ROLE_CALL_SCREENING). -->
         <service
             android:name="app.deft.telephony.DeftCallScreeningService"

@@ -1,13 +1,13 @@
 {
   "capabilities": {
-    "tiles": { "kind": "system", "risk": "low", "methods": ["tiles.request", "tiles.update", "tiles.release"], "events": ["tile.clicked"], "summary": "Quick Settings tile", "doc": "calendar-alerts" }
+    "android.tiles": { "kind": "system", "risk": "low", "methods": ["android.tiles.request", "android.tiles.update", "android.tiles.release"], "events": ["android.tiles.clicked"], "summary": "Quick Settings tile", "doc": "calendar-alerts" }
   },
   "methods": {
-    "tiles.request": { "args": { "label": "string" }, "returns": "{slot, added}" },
-    "tiles.update": { "args": { "label": "string?", "subtitle": "string?", "active": "boolean?", "open": "boolean?" }, "returns": "null" },
-    "tiles.release": { "args": {}, "returns": "null" }
+    "android.tiles.request": { "args": { "label": "string" }, "returns": "{slot, added}" },
+    "android.tiles.update": { "args": { "label": "string?", "subtitle": "string?", "active": "boolean?", "open": "boolean?" }, "returns": "null" },
+    "android.tiles.release": { "args": {}, "returns": "null" }
   },
   "events": {
-    "tile.clicked": { "active": "boolean" }
+    "android.tiles.clicked": { "active": "boolean" }
   }
 }

@@ -7,7 +7,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 /**
- * `accounts.*` rules. Pure, unit tested; the Android side is `account.DeftAccounts`,
+ * `android.accounts.*` rules. Pure, unit tested; the Android side is `account.DeftAccounts`,
  * `account.DeftAuthenticator`, `account.DeftSyncAdapter` and `bridge.modules.AccountsModule`.
  *
  * Every app's accounts share one Android account type (`<applicationId>.account`). An account
@@ -84,7 +84,7 @@ object AccountsSpec {
         return AddCheck.Ok
     }
 
-    /** `accounts.setPeriodicSync {name, seconds}`: 0 turns it off, else [MIN_PERIODIC_SECONDS] to [MAX_PERIODIC_SECONDS]. */
+    /** `android.accounts.setPeriodicSync {name, seconds}`: 0 turns it off, else [MIN_PERIODIC_SECONDS] to [MAX_PERIODIC_SECONDS]. */
     fun parsePeriodicSeconds(args: JsonObject): Parsed<Long> {
         val p = args["seconds"] as? JsonPrimitive
         val v = p?.takeIf { !it.isString }?.doubleOrNull?.takeIf { it.isFinite() && it == Math.floor(it) }

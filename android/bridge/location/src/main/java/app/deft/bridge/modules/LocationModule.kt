@@ -22,13 +22,13 @@ import kotlinx.serialization.json.buildJsonObject
 
 // DEVICE-UNCHECKED (location fgs): built and unit-tested, but the developer has not checked it on a
 // real device yet. Check: a track records with the screen off while a location fgs session runs
-// (fgs.start type location), and the watch stops when that session ends. Remove this note once checked.
+// (foreground.start type location), and the watch stops when that session ends. Remove this note once checked.
 /**
  * `location.watchBackground` / `location.watchStop` (capability `location`): fixes while the app is
  * not on screen, through Android's own LocationManager (no Google services). Foreground location
  * stays the standard `navigator.geolocation`.
  *
- * `watchBackground` works only while the same app's `fgs.start {type: "location"}` service runs
+ * `watchBackground` works only while the same app's `foreground.start {type: "location"}` service runs
  * (otherwise an error says to start one) and ends with that session.
  */
 class LocationModule(private val context: Context) : BridgeModule {

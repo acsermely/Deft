@@ -50,7 +50,7 @@ class HcePaymentTest {
         assertEquals(Risk.SPECIAL, cap.risk)
         assertEquals("hce-payment", cap.exclusiveGroup)
         assertTrue(cap.available)
-        for (m in listOf("nfc.paymentRegister", "nfc.paymentUnregister", "nfc.paymentRespond")) {
+        for (m in listOf("android.nfc.payment.register", "android.nfc.payment.unregister", "android.nfc.payment.respond")) {
             assertEquals(m, cap, BridgeCatalog.capabilityFor(m))
         }
     }

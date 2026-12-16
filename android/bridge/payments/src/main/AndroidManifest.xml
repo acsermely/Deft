@@ -5,7 +5,7 @@
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <application>
         <!-- Payment-category card emulation. Declared disabled; RoleComponents turns it on
-             only while a web app holds nfc.hce.payment (disabling it makes Android pick another payment app). -->
+             only while a web app holds android.nfc.payment (disabling it makes Android pick another payment app). -->
         <service
             android:name="app.deft.nfc.DeftPaymentApduService"
             android:enabled="false"

@@ -28,16 +28,16 @@ export function onFix(p) {
   persist();
   draw(state.track);
   const km = (totalMetres(state.track) / 1000).toFixed(2);
-  call('fgs.update', { text: km + ' km' }).catch(() => {});
+  call('foreground.update', { text: km + ' km' }).catch(() => {});
 }
 
 export async function start() {
   if (state.running || !hasBridge()) return;
   try {
-    await call('fgs.start', { type: 'location', title: 'Recording your run', text: '0.00 km' });
-    log('fgs.start OK');
+    await call('foreground.start', { type: 'location', title: 'Recording your run', text: '0.00 km' });
+    log('foreground.start OK');
   } catch (e) {
-    log('fgs.start FAIL ' + (e.code || '') + ' ' + e.message);
+    log('foreground.start FAIL ' + (e.code || '') + ' ' + e.message);
     return;
   }
   let notice = null;
@@ -53,7 +53,7 @@ export async function start() {
       notice = "Location is off. In Android settings, allow Location for Deft.";
     }
     log('watchBackground FAIL ' + (e.code || '') + ' ' + e.message);
-    call('fgs.stop').catch(() => {});
+    call('foreground.stop').catch(() => {});
   }
   show(state.track, state.running);
   if (notice) showNotice(notice);
@@ -64,7 +64,7 @@ export async function stop() {
   if (state.watchId) call('location.watchStop', { watchId: state.watchId }).catch(() => {});
   state.watchId = null;
   state.running = false;
-  try { await call('fgs.stop'); } catch (e) { log('fgs.stop FAIL ' + e.message); }
+  try { await call('foreground.stop'); } catch (e) { log('foreground.stop FAIL ' + e.message); }
   show(state.track, state.running);
 }
 
@@ -79,6 +79,6 @@ export function clear() {
 export function onStopped(p) {
   state.watchId = null;
   state.running = false;
-  log('fgs.stopped ' + (p && p.reason));
+  log('foreground.stopped ' + (p && p.reason));
   show(state.track, state.running);
 }

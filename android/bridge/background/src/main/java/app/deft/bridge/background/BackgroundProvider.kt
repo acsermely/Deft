@@ -17,7 +17,7 @@ class BackgroundProvider : BridgeModuleProvider {
 
     override fun modules(host: BridgeHost) = listOf(
         "background" to BackgroundModule(host),
-        "fgs" to ForegroundModule(host),
+        "foreground" to ForegroundModule(host),
         "media" to MediaSessionModule(host),
     )
 
@@ -34,8 +34,8 @@ class BackgroundProvider : BridgeModuleProvider {
         "media.release" to ArgSchema(),
         "background.done" to ArgSchema(),
         // Type is one of five short names; title and text show in the notification.
-        "fgs.start" to ArgSchema(stringMax = mapOf("type" to 20, "title" to 80, "text" to 200)),
-        "fgs.update" to ArgSchema(stringMax = mapOf("title" to 80, "text" to 200)),
-        "fgs.stop" to ArgSchema(),
+        "foreground.start" to ArgSchema(stringMax = mapOf("type" to 20, "title" to 80, "text" to 200)),
+        "foreground.update" to ArgSchema(stringMax = mapOf("title" to 80, "text" to 200)),
+        "foreground.stop" to ArgSchema(),
     )
 }

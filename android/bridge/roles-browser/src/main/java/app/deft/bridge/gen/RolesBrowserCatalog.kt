@@ -7,11 +7,11 @@ import app.deft.bridge.ModuleCatalog
 object RolesBrowserCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "role.browser" to ModuleCatalog.Cap(listOf(), listOf("intents.viewReceived")),
+            "android.role.browser" to ModuleCatalog.Cap(listOf(), listOf("share.viewReceived")),
         ),
         methods = mapOf(),
         events = mapOf(
-            "intents.viewReceived" to ModuleCatalog.fields("type url items"),
+            "share.viewReceived" to ModuleCatalog.fields("type url items"),
         ),
     )
 }

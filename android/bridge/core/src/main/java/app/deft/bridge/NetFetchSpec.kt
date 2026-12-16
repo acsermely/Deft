@@ -13,7 +13,7 @@ import java.util.zip.GZIPInputStream
  * the sockets.
  *
  * Policy: https only, no user info; the origin must be in the app's allowed list (manifest
- * `network` consented, plus `network.user` servers) or `network.open` must be held; every
+ * `network` consented, plus `net.user` servers) or `net.open` must be held; every
  * redirect hop is checked again; every resolved address is checked ([admit]) and the socket
  * connects to the checked address itself, never to the name.
  */

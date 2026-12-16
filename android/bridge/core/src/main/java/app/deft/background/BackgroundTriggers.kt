@@ -14,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
  */
 object BackgroundTriggers {
     const val ALARMS = "alarms"
-    const val NOTIFY_ACTION = "notify.action"
+    const val NOTIFY_ACTION = "notifications.action"
     const val BOOT = "boot"
     const val NETWORK = "network"
     const val CHARGING = "charging"
@@ -32,14 +32,14 @@ object BackgroundTriggers {
     const val GEOFENCE = "geofence"
 
     /**
-     * Another app posted a (not ongoing) notification while the `notifications.listen`
-     * holder was closed; payload is the `notifications.posted` event.
+     * Another app posted a (not ongoing) notification while the `android.notifications.listen`
+     * holder was closed; payload is the `android.notifications.posted` event.
      */
     const val NOTIFICATION = "notification"
 
     /**
-     * A call to screen came in while the `calls.screen` holder was closed; payload is
-     * the `calls.screening` event. Urgent ([urgentMs]): the answer is only useful within seconds.
+     * A call to screen came in while the `android.calls.screen` holder was closed; payload is
+     * the `android.calls.screening` event. Urgent ([urgentMs]): the answer is only useful within seconds.
      */
     const val SCREENING = "screening"
 

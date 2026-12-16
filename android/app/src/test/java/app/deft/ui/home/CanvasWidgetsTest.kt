@@ -128,7 +128,7 @@ class CanvasWidgetsTest {
     fun specialAccessWarnsThatWidgetsCannotHaveIt() {
         val placed = listOf(WidgetPlacement("myapp:steps", "1x1"))
         val declared = mapOf("myapp:steps" to DeftWidget("/widget.html", listOf("1x1")))
-        val lines = CanvasWidgets.findings(placed, setOf("myapp:steps"), declared, special = mapOf("myapp:steps" to listOf("accessibility"))).map { it.lineText() }
+        val lines = CanvasWidgets.findings(placed, setOf("myapp:steps"), declared, special = mapOf("myapp:steps" to listOf("android.a11y"))).map { it.lineText() }
         assertEquals(1, lines.size)
         assertTrue(lines[0].contains("special access is not for widgets"))
     }

@@ -37,7 +37,7 @@ class DeftJsBridge(
     /** This bridge belongs to a background run; every call is flagged as such. */
     private val background: Boolean = false,
     /**
-     * The grant a [background] page needs on every call: `background` for a run, `wallpaper`
+     * The grant a [background] page needs on every call: `background` for a run, `android.wallpaper`
      * for the live wallpaper's page (same `needs_foreground` rules).
      */
     private val runCapability: Capability = Capability.BACKGROUND,

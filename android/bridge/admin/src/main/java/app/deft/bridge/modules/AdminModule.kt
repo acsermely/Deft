@@ -19,7 +19,7 @@ import kotlinx.serialization.json.put
 // has not checked it on a real device yet. Check: each role can be granted to one origin and reverted in system settings.
 // Remove this note once checked.
 /**
- * `admin.*` (SPECIAL exclusive `device.admin`): lock the screen through the launcher's
+ * `android.admin.*` (SPECIAL exclusive `android.admin`): lock the screen through the launcher's
  * device admin, which can do nothing else (no wipe). Only the holder of group `device-admin` gets
  * here (the grant check in `BridgeService.invoke`; checked again). Works from the app on screen and
  * from background runs (lock on a trigger, such as leaving a place); at most one lock every
@@ -31,12 +31,12 @@ class AdminModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
         val group = Capability.DEVICE_ADMIN.exclusiveGroup!!
         if (HostRuntime.repository.specialHolder(group) != request.webAppId) {
-            return@withContext BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "device.admin is revoked")
+            return@withContext BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "android.admin is revoked")
         }
         val active = DeftDeviceAdminReceiver.isActive(context)
         when (request.method) {
-            "admin.status" -> BridgeOutcome.Ok(buildJsonObject { put("active", active) })
-            "admin.lockNow" -> lockNow(active)
+            "android.admin.status" -> BridgeOutcome.Ok(buildJsonObject { put("active", active) })
+            "android.admin.lockNow" -> lockNow(active)
             else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }
     }

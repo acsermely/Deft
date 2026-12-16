@@ -22,13 +22,13 @@ import kotlinx.coroutines.withContext
  * Entry point for the role components. Has no screen; each [RoleComponent] alias in
  * AndroidManifest.xml points here and is enabled only while a web app holds the role's grant.
  *
- * Browser role: a tapped http/https link goes to the one app holding `role.browser`, as data:
- * event `intents.viewReceived {type: "url", url, items: []}` (same delivery as "Open with", ),
+ * Browser role: a tapped http/https link goes to the one app holding `android.role.browser`, as data:
+ * event `share.viewReceived {type: "url", url, items: []}` (same delivery as "Open with", ),
  * then the app opens on its own page. The app's WebView is never navigated to the link; the
  * same-origin rule stays.
  *
  * Assistant role: on phones that start an activity for the assistant (ACTION_ASSIST) instead of
- * the voice interaction session, this opens the `role.assistant` holder the same way ([AssistLaunch]).
+ * the voice interaction session, this opens the `android.role.assistant` holder the same way ([AssistLaunch]).
  */
 class RoleEntryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,9 +61,9 @@ class RoleEntryActivity : ComponentActivity() {
             }
             withContext(Dispatchers.IO) {
                 // The link itself is not logged (user content); the row keeps the grant from looking unused.
-                repo.log(holder, "inbound", cap.id, "intents.viewReceived", "ok")
+                repo.log(holder, "inbound", cap.id, "share.viewReceived", "ok")
             }
-            InboxDelivery.emit(holder, "intents.viewReceived", RoleSpec.browserPayload(url!!))
+            InboxDelivery.emit(holder, "share.viewReceived", RoleSpec.browserPayload(url!!))
             startActivity(WebViewHostActivity.intent(this@RoleEntryActivity, holder))
             finish()
         }

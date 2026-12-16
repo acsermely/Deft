@@ -14,10 +14,10 @@ class BridgeArgsFullTest {
 
     @Test
     fun smsSendRequiresToAndBody() {
-        val missing = BridgeArgs.validate("sms.send", buildJsonObject { put("to", JsonPrimitive("+1")) })
+        val missing = BridgeArgs.validate("android.sms.send", buildJsonObject { put("to", JsonPrimitive("+1")) })
         assertNotNull(missing)
         val ok = BridgeArgs.validate(
-            "sms.send",
+            "android.sms.send",
             buildJsonObject {
                 put("to", JsonPrimitive("+15551212"))
                 put("body", JsonPrimitive("hi"))
@@ -29,7 +29,7 @@ class BridgeArgsFullTest {
     @Test
     fun bulkListLimitAndOffsetAreBounded() {
         val ok = BridgeArgs.validate(
-            "sms.listMessages",
+            "android.sms.listMessages",
             buildJsonObject {
                 put("limit", JsonPrimitive(50_000))
                 put("offset", JsonPrimitive(1_000))
@@ -37,7 +37,7 @@ class BridgeArgsFullTest {
         )
         assertNull(ok)
         val tooLong = BridgeArgs.validate(
-            "telephony.listCalls",
+            "android.calllog.list",
             buildJsonObject { put("limit", JsonPrimitive("1234567890")) },
         )
         assertNotNull(tooLong)

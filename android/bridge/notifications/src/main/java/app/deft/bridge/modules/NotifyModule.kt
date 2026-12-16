@@ -20,23 +20,23 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import java.util.UUID
 
-/** `notify.*`: channels, rich posts, update, cancel, list. */
+/** `notifications.*`: channels, rich posts, update, cancel, list. */
 class NotifyModule(
     private val context: Context,
 ) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         val appName = HostRuntime.repository.getApp(request.webAppId)?.name ?: "Web app"
         return when (request.method) {
-            "notify.post", "notify.update" -> post(request, appName)
-            "notify.cancel" -> {
+            "notifications.post", "notifications.update" -> post(request, appName)
+            "notifications.cancel" -> {
                 val id = jsonArg(request.args, "id") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "id required")
                 OriginNotifications.cancel(context, request.webAppId, id)
                 BridgeOutcome.Ok()
             }
-            "notify.list" -> BridgeOutcome.Ok(
+            "notifications.list" -> BridgeOutcome.Ok(
                 buildJsonArray { OriginNotifications.active(context, request.webAppId).forEach { add(JsonPrimitive(it)) } },
             )
-            "notify.createChannel" -> {
+            "notifications.createChannel" -> {
                 val ch = NotifySpec.channel(request.args).getOrElse { return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "bad channel") }
                 val existing = OriginNotifications.channels(context, request.webAppId)
                 if (existing.none { it.first == ch.id } && existing.size >= NotifySpec.MAX_CHANNELS) {
@@ -45,12 +45,12 @@ class NotifyModule(
                 OriginNotifications.createChannel(context, request.webAppId, appName, ch)
                 BridgeOutcome.Ok()
             }
-            "notify.deleteChannel" -> {
+            "notifications.deleteChannel" -> {
                 val id = jsonArg(request.args, "id") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "id required")
                 OriginNotifications.deleteChannel(context, request.webAppId, id)
                 BridgeOutcome.Ok()
             }
-            "notify.listChannels" -> BridgeOutcome.Ok(
+            "notifications.listChannels" -> BridgeOutcome.Ok(
                 buildJsonArray {
                     OriginNotifications.channels(context, request.webAppId).forEach { (id, name) ->
                         add(buildJsonObject { put("id", JsonPrimitive(id)); put("name", JsonPrimitive(name)) })
@@ -64,8 +64,8 @@ class NotifyModule(
     private suspend fun post(request: BridgeRequest, appName: String): BridgeOutcome {
         val spec = NotifySpec.post(request.args) { UUID.randomUUID().toString() }
             .getOrElse { return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "bad notification") }
-        if (request.method == "notify.update" && jsonArg(request.args, "id") == null) {
-            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "notify.update needs the id of a posted notification")
+        if (request.method == "notifications.update" && jsonArg(request.args, "id") == null) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "notifications.update needs the id of a posted notification")
         }
         val url = spec.url
         if (url != null && originOf(url) != request.origin) {

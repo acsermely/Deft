@@ -16,20 +16,22 @@ import kotlinx.serialization.json.put
 // has not checked it on a real device yet. Check: a spam-blocker sample rejects a listed number; SIM choice and a safe USSD code work.
 // Remove this note once checked.
 /**
- * `calls.*` (SPECIAL exclusive `calls.screen`): the holder's answer to a
- * `calls.screening` event. Opens no screen, so background runs may call it. Only the app the call
+ * `android.calls.*` (SPECIAL exclusive `android.calls.screen`): the holder's answer to a
+ * `android.calls.screening` event. Opens no screen, so background runs may call it. Only the app the call
  * was sent to may answer it, once, within [ScreeningSpec.DEADLINE_MS]; a late or unknown answer
  * returns `{applied: false}` and changes nothing (the call has already rung as usual).
  */
 class CallsModule : BridgeModule {
+    override fun handles(method: String) = method == "android.calls.screenRespond"
+
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {
-        "calls.screenRespond" -> respond(request)
+        "android.calls.screenRespond" -> respond(request)
         else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
     }
 
     private suspend fun respond(request: BridgeRequest): BridgeOutcome {
         if (HostRuntime.repository.specialHolder(DeftCallScreeningService.GROUP) != request.webAppId) {
-            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "calls.screen is revoked")
+            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "android.calls.screen is revoked")
         }
         val parsed = ScreeningSpec.parseRespond(request.args)
         val callId = parsed.callId

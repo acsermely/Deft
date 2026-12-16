@@ -1,33 +1,33 @@
 {
   "capabilities": {
-    "calls.place": { "kind": "write", "risk": "high", "methods": ["telephony.call", "telephony.listSims"], "events": [], "summary": "Place a call, choosing the SIM", "doc": "people" },
-    "calls.block": { "kind": "write", "risk": "high", "methods": ["telephony.blockedList", "telephony.block", "telephony.unblock"], "events": [], "summary": "Read and change blocked numbers", "doc": "people" },
-    "telephony.ussd": { "kind": "write", "risk": "high", "methods": ["telephony.ussd"], "events": [], "summary": "Send carrier codes such as *100#, after you confirm each one", "confirmEach": true, "doc": "people" },
-    "calls.control": { "kind": "write", "risk": "high", "methods": ["telephony.answer", "telephony.reject", "telephony.end", "telephony.hold", "telephony.dtmf"], "events": ["telephony.incoming", "telephony.state", "telephony.ended"], "summary": "Control a call", "doc": "people" },
-    "calllog.read": { "kind": "read", "risk": "high", "methods": ["telephony.listCalls"], "events": [], "summary": "Read the call log", "doc": "people" },
-    "calllog.write": { "kind": "write", "risk": "high", "methods": ["telephony.deleteCall"], "events": [], "summary": "Change the call log", "doc": "people" },
-    "calls.screen": { "kind": "system", "risk": "special", "methods": ["calls.screenRespond"], "events": ["calls.screening"], "summary": "Screen incoming calls before they ring: allow, silence or reject each one within 4 seconds (else it rings), also from background runs; the number only with calllog.read or contacts.read; emergency calls never (special, one app at a time, asks later; if the launcher is not the phone app, Android also asks to make it the caller ID and spam app)", "doc": "special" }
+    "android.calls.place": { "kind": "write", "risk": "high", "methods": ["android.calls.place", "android.calls.listSims"], "events": [], "summary": "Place a call, choosing the SIM", "doc": "people" },
+    "android.calls.block": { "kind": "write", "risk": "high", "methods": ["android.calls.blockedList", "android.calls.block", "android.calls.unblock"], "events": [], "summary": "Read and change blocked numbers", "doc": "people" },
+    "android.telephony.ussd": { "kind": "write", "risk": "high", "methods": ["android.telephony.ussd"], "events": [], "summary": "Send carrier codes such as *100#, after you confirm each one", "confirmEach": true, "doc": "people" },
+    "android.calls.control": { "kind": "write", "risk": "high", "methods": ["android.calls.answer", "android.calls.reject", "android.calls.end", "android.calls.hold", "android.calls.dtmf"], "events": ["android.calls.incoming", "android.calls.state", "android.calls.ended"], "summary": "Control a call", "doc": "people" },
+    "android.calllog.read": { "kind": "read", "risk": "high", "methods": ["android.calllog.list"], "events": [], "summary": "Read the call log", "doc": "people" },
+    "android.calllog.write": { "kind": "write", "risk": "high", "methods": ["android.calllog.delete"], "events": [], "summary": "Change the call log", "doc": "people" },
+    "android.calls.screen": { "kind": "system", "risk": "special", "methods": ["android.calls.screenRespond"], "events": ["android.calls.screening"], "summary": "Screen incoming calls before they ring: allow, silence or reject each one within 4 seconds (else it rings), also from background runs; the number only with android.calllog.read or contacts.read; emergency calls never (special, one app at a time, asks later; if the launcher is not the phone app, Android also asks to make it the caller ID and spam app)", "doc": "special" }
   },
   "methods": {
-    "telephony.call": { "args": { "e164": "string", "subscriptionId": "number?" }, "returns": "null" },
-    "telephony.listSims": { "args": {}, "returns": "{subscriptionId, displayName, carrierName, slot}[]" },
-    "telephony.blockedList": { "args": {}, "returns": "{number}[]" },
-    "telephony.block": { "args": { "e164": "string" }, "returns": "null" },
-    "telephony.unblock": { "args": { "e164": "string" }, "returns": "null" },
-    "telephony.ussd": { "args": { "code": "string", "subscriptionId": "number?" }, "returns": "{response}" },
-    "telephony.answer": { "args": {}, "returns": "null" },
-    "telephony.reject": { "args": {}, "returns": "null" },
-    "telephony.end": { "args": {}, "returns": "null" },
-    "telephony.hold": { "args": { "hold": "boolean" }, "returns": "null" },
-    "telephony.dtmf": { "args": { "digit": "string" }, "returns": "null" },
-    "telephony.listCalls": { "args": { "limit": "number?", "offset": "number?" }, "returns": "{id, number, type, date, duration}[]" },
-    "telephony.deleteCall": { "args": { "id": "string" }, "returns": "null" },
-    "calls.screenRespond": { "args": { "callId": "string", "action": "string", "skipLog": "boolean?", "skipNotification": "boolean?" }, "returns": "{action, applied, late?}" }
+    "android.calls.place": { "args": { "e164": "string", "subscriptionId": "number?" }, "returns": "null" },
+    "android.calls.listSims": { "args": {}, "returns": "{subscriptionId, displayName, carrierName, slot}[]" },
+    "android.calls.blockedList": { "args": {}, "returns": "{number}[]" },
+    "android.calls.block": { "args": { "e164": "string" }, "returns": "null" },
+    "android.calls.unblock": { "args": { "e164": "string" }, "returns": "null" },
+    "android.telephony.ussd": { "args": { "code": "string", "subscriptionId": "number?" }, "returns": "{response}" },
+    "android.calls.answer": { "args": {}, "returns": "null" },
+    "android.calls.reject": { "args": {}, "returns": "null" },
+    "android.calls.end": { "args": {}, "returns": "null" },
+    "android.calls.hold": { "args": { "hold": "boolean" }, "returns": "null" },
+    "android.calls.dtmf": { "args": { "digit": "string" }, "returns": "null" },
+    "android.calllog.list": { "args": { "limit": "number?", "offset": "number?" }, "returns": "{id, number, type, date, duration}[]" },
+    "android.calllog.delete": { "args": { "id": "string" }, "returns": "null" },
+    "android.calls.screenRespond": { "args": { "callId": "string", "action": "string", "skipLog": "boolean?", "skipNotification": "boolean?" }, "returns": "{action, applied, late?}" }
   },
   "events": {
-    "telephony.incoming": { "handle": "string", "e164": "string" },
-    "telephony.state": { "state": "string" },
-    "telephony.ended": {},
-    "calls.screening": { "callId": "string", "number": "string|null", "verified": "boolean", "direction": "string" }
+    "android.calls.incoming": { "handle": "string", "e164": "string" },
+    "android.calls.state": { "state": "string" },
+    "android.calls.ended": {},
+    "android.calls.screening": { "callId": "string", "number": "string|null", "verified": "boolean", "direction": "string" }
   }
 }

@@ -151,7 +151,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
      * exclusive holder; callers then run [purgeDisallowedEvents] and [recheckForeground].
      */
     private fun afterRevoke(webAppId: String, cap: Capability) {
-        if (cap.id.startsWith("bluetooth.")) BridgeService.instanceOrNull()?.releaseBluetooth(webAppId)
+        if (cap.id.startsWith("ble.") || cap.id.startsWith("android.bluetooth.")) BridgeService.instanceOrNull()?.releaseBluetooth(webAppId)
         if (cap.id.startsWith("net.")) BridgeService.instanceOrNull()?.releaseNetwork(webAppId)
         // The grant toggle is the kill switch; a run in progress ends now.
         if (cap == Capability.BACKGROUND) BridgeService.instanceOrNull()?.cancelBackground(webAppId)
@@ -164,8 +164,8 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     }
 
     /**
-     * A running `fgs.start` ends when `foreground` or the grant its type needs is gone.
-     * Background location watches end when `location` is gone. Accounts go with `accounts.own`.
+     * A running `foreground.start` ends when `foreground` or the grant its type needs is gone.
+     * Background location watches end when `location` is gone. Accounts go with `android.accounts.own`.
      * Review: the live listeners in [app.deft.bridge.RevokeStops] and the `nfc.hce` AIDs too.
      */
     private suspend fun recheckForeground(webAppId: String) {
@@ -411,7 +411,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     }
 
     /**
-     * Manifest `passkeys.rpIds`, but only when the manifest also declares `webauthn`. Read from the served
+     * Manifest `passkeys.rpIds`, but only when the manifest also declares `passkeys`. Read from the served
      * manifest on every call, like [handlesFor]; the website's own opt-in list is what binds an rpId to the app.
      */
     override fun passkeyRpIdsFor(app: InstalledWebApp): List<String> = passkeyRpIdsFor(app.id, app.workspaceSlug)
@@ -601,7 +601,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     }
 
     /**
-     * `connect-src` origins: declared in the manifest **and** allowed on the consent screen, then servers the user added when `network.user` is declared and granted.
+     * `connect-src` origins: declared in the manifest **and** allowed on the consent screen, then servers the user added when `net.user` is declared and granted.
      */
     override suspend fun networkFor(app: InstalledWebApp): List<String> {
         val consented = resolveNetwork(app.id, app.workspaceSlug).served
@@ -611,7 +611,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     }
 
     /**
-     * Everything the app's CSP is built from. `network.open` counts only when the
+     * Everything the app's CSP is built from. `net.open` counts only when the
      * app declares it **and** the user granted it.
      */
     suspend fun cspPolicyFor(app: InstalledWebApp): CspPolicy {
@@ -638,7 +638,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     /**
      * Sockets to servers outside the local network need `net.sockets` **and**
-     * `network.open`, each declared and granted, the same rule as [cspPolicyFor].
+     * `net.open`, each declared and granted, the same rule as [cspPolicyFor].
      */
     override suspend fun internetSocketsAllowed(webAppId: String): Boolean =
         declaredAndGranted(webAppId, Capability.NET_SOCKETS) && declaredAndGranted(webAppId, Capability.NETWORK_OPEN)

@@ -7,11 +7,11 @@
     "start_url": "./index.html",
     "capabilities": [
         {
-            "id": "bluetooth.ble.central",
+            "id": "ble.central",
             "reason": "Scan for and connect to nearby localchat peers over Bluetooth LE"
         },
         {
-            "id": "bluetooth.ble.peripheral",
+            "id": "ble.peripheral",
             "reason": "Advertise this phone so nearby localchat peers can join the mesh"
         },
         {

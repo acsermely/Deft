@@ -64,7 +64,7 @@ class BlePeripheral(
                 subscribers.keys.removeAll { it.startsWith(prefix) }
             }
             emit(
-                "bluetooth.bleServerConnection",
+                "ble.serverConnection",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
                     put("connected", JsonPrimitive(newState == BluetoothProfile.STATE_CONNECTED))
@@ -76,7 +76,7 @@ class BlePeripheral(
         override fun onServiceAdded(status: Int, service: BluetoothGattService) {
             addWait?.complete(status)
             emit(
-                "bluetooth.bleServerService",
+                "ble.serverService",
                 buildJsonObject {
                     put("uuid", JsonPrimitive(service.uuid.toString()))
                     put("status", JsonPrimitive(status))
@@ -96,7 +96,7 @@ class BlePeripheral(
             val body = sliceGatt(@Suppress("DEPRECATION") characteristic.value, offset)
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, body)
             emit(
-                "bluetooth.bleServerReadRequest",
+                "ble.serverReadRequest",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
                     put("service", JsonPrimitive(characteristic.service?.uuid?.toString().orEmpty()))
@@ -126,7 +126,7 @@ class BlePeripheral(
                 pending[id] = Pending(device, requestId, wait)
             }
             emit(
-                "bluetooth.bleServerWriteRequest",
+                "ble.serverWriteRequest",
                 buildJsonObject {
                     put("requestId", JsonPrimitive(id))
                     put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
@@ -179,7 +179,7 @@ class BlePeripheral(
             val key = "$deviceId|$service|${ch.uuid}"
             if (mode == null) subscribers.remove(key) else subscribers[key] = mode
             emit(
-                "bluetooth.bleServerSubscription",
+                "ble.serverSubscription",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(deviceId))
                     put("service", JsonPrimitive(service))
@@ -195,7 +195,7 @@ class BlePeripheral(
             // prepared:true and their offsets. Without this answer the central waits ~30 s and drops the link.
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
             emit(
-                "bluetooth.bleServerExecuteWrite",
+                "ble.serverExecuteWrite",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
                     put("execute", JsonPrimitive(execute))
@@ -206,7 +206,7 @@ class BlePeripheral(
         override fun onMtuChanged(device: BluetoothDevice, mtu: Int) {
             // A notification carries at most mtu - 3 bytes; the app needs this to size its packets as a server.
             emit(
-                "bluetooth.bleServerMtu",
+                "ble.serverMtu",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(bleMac(device.address.orEmpty())))
                     put("mtu", JsonPrimitive(mtu))
@@ -218,13 +218,13 @@ class BlePeripheral(
     private val advertiseCallback = object : AdvertiseCallback() {
         override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
             advertising = true
-            emit("bluetooth.bleAdvertise", buildJsonObject { put("started", JsonPrimitive(true)) }.toString())
+            emit("ble.advertise", buildJsonObject { put("started", JsonPrimitive(true)) }.toString())
         }
 
         override fun onStartFailure(errorCode: Int) {
             advertising = false
             emit(
-                "bluetooth.bleAdvertise",
+                "ble.advertise",
                 buildJsonObject {
                     put("started", JsonPrimitive(false))
                     put("error", JsonPrimitive(errorCode))
@@ -239,7 +239,7 @@ class BlePeripheral(
                 advertiseSet = advertisingSet
                 advertising = status == ADVERTISE_SUCCESS
                 emit(
-                    "bluetooth.bleAdvertise",
+                    "ble.advertise",
                     buildJsonObject {
                         put("started", JsonPrimitive(advertising))
                         if (!advertising) put("error", JsonPrimitive(status))

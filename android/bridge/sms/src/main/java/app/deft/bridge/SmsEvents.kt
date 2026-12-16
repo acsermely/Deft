@@ -68,7 +68,7 @@ object SmsEvents {
             webAppId = holder,
             source = "inbound",
             capability = Capability.SMS_READ.id,
-            method = "sms.received",
+            method = "android.sms.received",
             outcome = if (holder == null) "webAppId=none" else "ok",
         )
         val payload = buildJsonObject {
@@ -77,7 +77,7 @@ object SmsEvents {
             put("timestamp", JsonPrimitive(System.currentTimeMillis()))
         }.toString()
         if (holder != null) {
-            service.emit(holder, "sms.received", payload)
+            service.emit(holder, "android.sms.received", payload)
             SmsNotifications.notify(service, holder, from)
             service.wakeBackground(BackgroundTriggers.SMS, payload, only = holder)
         }
@@ -92,7 +92,7 @@ object SmsEvents {
             webAppId = holder,
             source = "inbound",
             capability = Capability.SMS_READ.id,
-            method = "sms.mmsReceived",
+            method = "android.sms.mmsReceived",
             outcome = if (holder == null) "webAppId=none" else "ok",
         )
         val payload = buildJsonObject {
@@ -101,7 +101,7 @@ object SmsEvents {
             put("timestamp", JsonPrimitive(System.currentTimeMillis()))
         }.toString()
         if (holder != null) {
-            service.emit(holder, "sms.mmsReceived", payload)
+            service.emit(holder, "android.sms.mmsReceived", payload)
             SmsNotifications.notifyMms(service, holder, from)
             service.wakeBackground(BackgroundTriggers.SMS, payload, only = holder)
         }
@@ -115,6 +115,6 @@ object SmsEvents {
             put("to", JsonPrimitive(to))
             put("body", JsonPrimitive(body))
         }.toString()
-        service.emit(holder, "sms.composeRequested", payload)
+        service.emit(holder, "android.sms.composeRequested", payload)
     }
 }

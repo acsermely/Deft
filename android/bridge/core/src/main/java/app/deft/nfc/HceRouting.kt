@@ -44,7 +44,7 @@ object HceRouting {
      */
     fun withPlaceholder(aids: List<String>, placeholder: String): List<String> = (aids + placeholder).distinct()
 
-    /** `nfc.hceDeactivated` / `nfc.paymentDeactivated` (full build) reason for Android's deactivation code. */
+    /** `nfc.hceDeactivated` / `android.nfc.payment.deactivated` (full build) reason for Android's deactivation code. */
     fun deactivationReason(linkLoss: Boolean): String = if (linkLoss) "linkLoss" else "deselected"
 }
 

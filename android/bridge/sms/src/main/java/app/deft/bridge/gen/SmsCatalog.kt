@@ -7,22 +7,22 @@ import app.deft.bridge.ModuleCatalog
 object SmsCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "sms.read" to ModuleCatalog.Cap(listOf("sms.listThreads", "sms.listMessages"), listOf("sms.received", "sms.mmsReceived", "sms.composeRequested")),
-            "sms.write" to ModuleCatalog.Cap(listOf("sms.markRead", "sms.delete"), listOf()),
-            "sms.send" to ModuleCatalog.Cap(listOf("sms.send", "sms.sendMms"), listOf()),
+            "android.sms.read" to ModuleCatalog.Cap(listOf("android.sms.listThreads", "android.sms.listMessages"), listOf("android.sms.received", "android.sms.mmsReceived", "android.sms.composeRequested")),
+            "android.sms.write" to ModuleCatalog.Cap(listOf("android.sms.markRead", "android.sms.delete"), listOf()),
+            "android.sms.send" to ModuleCatalog.Cap(listOf("android.sms.send", "android.sms.sendMms"), listOf()),
         ),
         methods = mapOf(
-            "sms.listThreads" to ModuleCatalog.method("limit offset", "", "threadId snippet count", true),
-            "sms.listMessages" to ModuleCatalog.method("threadId limit offset", "", "id address body date type read threadId isMms", true),
-            "sms.markRead" to ModuleCatalog.method("id", "id", null),
-            "sms.delete" to ModuleCatalog.method("id", "id", null),
-            "sms.send" to ModuleCatalog.method("to body subscriptionId", "to body", null),
-            "sms.sendMms" to ModuleCatalog.method("to body base64 mime", "to", null),
+            "android.sms.listThreads" to ModuleCatalog.method("limit offset", "", "threadId snippet count", true),
+            "android.sms.listMessages" to ModuleCatalog.method("threadId limit offset", "", "id address body date type read threadId isMms", true),
+            "android.sms.markRead" to ModuleCatalog.method("id", "id", null),
+            "android.sms.delete" to ModuleCatalog.method("id", "id", null),
+            "android.sms.send" to ModuleCatalog.method("to body subscriptionId", "to body", null),
+            "android.sms.sendMms" to ModuleCatalog.method("to body base64 mime", "to", null),
         ),
         events = mapOf(
-            "sms.received" to ModuleCatalog.fields("from body timestamp"),
-            "sms.mmsReceived" to ModuleCatalog.fields("from subject timestamp"),
-            "sms.composeRequested" to ModuleCatalog.fields("to body"),
+            "android.sms.received" to ModuleCatalog.fields("from body timestamp"),
+            "android.sms.mmsReceived" to ModuleCatalog.fields("from subject timestamp"),
+            "android.sms.composeRequested" to ModuleCatalog.fields("to body"),
         ),
     )
 }

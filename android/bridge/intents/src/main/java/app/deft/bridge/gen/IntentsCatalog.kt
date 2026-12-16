@@ -7,14 +7,14 @@ import app.deft.bridge.ModuleCatalog
 object IntentsCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "intents.open" to ModuleCatalog.Cap(listOf("intents.open", "intents.share"), listOf()),
-            "intents.start" to ModuleCatalog.Cap(listOf("intents.start", "intents.startForResult"), listOf()),
+            "android.intents.open" to ModuleCatalog.Cap(listOf("android.intents.open", "android.intents.share"), listOf()),
+            "android.intents.start" to ModuleCatalog.Cap(listOf("android.intents.start", "android.intents.startForResult"), listOf()),
         ),
         methods = mapOf(
-            "intents.open" to ModuleCatalog.method("url", "url", null),
-            "intents.share" to ModuleCatalog.method("title text url files", "", null),
-            "intents.start" to ModuleCatalog.method("action type data extras", "action", null),
-            "intents.startForResult" to ModuleCatalog.method("action type data extras", "action", "resultCode data items", false),
+            "android.intents.open" to ModuleCatalog.method("url", "url", null),
+            "android.intents.share" to ModuleCatalog.method("title text url files", "", null),
+            "android.intents.start" to ModuleCatalog.method("action type data extras", "action", null),
+            "android.intents.startForResult" to ModuleCatalog.method("action type data extras", "action", "resultCode data items", false),
         ),
         events = mapOf(),
     )

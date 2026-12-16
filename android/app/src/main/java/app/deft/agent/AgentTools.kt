@@ -168,14 +168,14 @@ class AgentTools(
             required = listOf("triggerAt", "title", "body"),
         ),
         spec(
-            "notify.post",
+            "notifications.post",
             "Post a notification that opens the home screen.",
             mapOf("title" to str("Title"), "body" to str("Body")),
             ToolKind.WRITE,
             required = listOf("title", "body"),
         ),
         spec(
-            "intents.open",
+            "android.intents.open",
             "Open http(s), mailto, sms, geo, or tel via the system chooser.",
             mapOf("url" to str("URL")),
             ToolKind.WRITE,
@@ -204,7 +204,7 @@ class AgentTools(
                             "Optional test, run in order at 360x780: {\"click\":sel} {\"scroll\":sel} {\"type\":sel,\"text\":s} " +
                                 "{\"emit\":\"sensors.reading\",\"data\":obj or [obj,...],\"ms\":20} (feeds the page's on() listeners; data has only the event's documented fields) {\"wait\":ms} " +
                                 "{\"assert\":sel, plus one of \"text\" (exact) | \"contains\" | \"visible\":bool | \"exists\":bool | \"value\" | \"attr\":{\"name\":\"v\"}} " +
-                                "{\"replay\":\"scratch/preview/run-1.txt\",\"events\":[\"bluetooth.bleServerWriteRequest\"]} feeds real events recorded by apps.preview, in order " +
+                                "{\"replay\":\"scratch/preview/run-1.txt\",\"events\":[\"ble.serverWriteRequest\"]} feeds real events recorded by apps.preview, in order " +
                                 "(test decoders on real device data instead of hand-made vectors). " +
                                 "(asserts retry 1.5 s). Max 40 steps, 12 s; stops at the first FAIL. A pass here proves the page logic with a fake bridge, not device behaviour.",
                         ),
@@ -979,7 +979,7 @@ class AgentTools(
                 arm(context, row)
                 row.id
             }
-            "notify.post" -> {
+            "notifications.post" -> {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED
                 ) {
@@ -996,7 +996,7 @@ class AgentTools(
                 )
                 "posted"
             }
-            "intents.open" -> {
+            "android.intents.open" -> {
                 val url = Uri.parse(req(args, "url"))
                 val scheme = url.scheme?.lowercase() ?: throw IllegalArgumentException("invalid url")
                 if (scheme !in setOf("http", "https", "mailto", "geo", "tel", "sms")) {
@@ -1559,7 +1559,7 @@ class AgentTools(
         }
     }
 
-    /** web.fetch: any public https origin, no network.open needed; the global setting is the gate (see requiresApply). */
+    /** web.fetch: any public https origin, no net.open needed; the global setting is the gate (see requiresApply). */
     private suspend fun webFetch(raw: String, refresh: Boolean = false): String {
         val target = NetFetchSpec.parseUrl(raw) ?: throw IllegalArgumentException("url must be an https URL without a user name")
         // Fetched before in this session: answer from the saved file, no network and no rate cost.

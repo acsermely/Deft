@@ -82,13 +82,13 @@ describe("platform shims", () => {
     expect(() => { p.win.PaymentRequest = null; }).toThrow();
   });
 
-  test("navigator.share calls intents.share when granted", async () => {
+  test("navigator.share calls android.intents.share when granted", async () => {
     const p = page();
-    p.deliver({ type: "ready", allowed: ["intents.share"], caps: ["intents.open"] });
+    p.deliver({ type: "ready", allowed: ["android.intents.share"], caps: ["android.intents.open"] });
     const done = p.win.navigator.share({ title: "T", text: "hello" });
     await tick();
     const call = p.sent.find((m) => m.type === "invoke");
-    expect(call.method).toBe("intents.share");
+    expect(call.method).toBe("android.intents.share");
     expect(call.args).toMatchObject({ title: "T", text: "hello", files: [] });
     p.answer();
     await expect(done).resolves.toBeUndefined();
@@ -189,15 +189,15 @@ describe("platform shims", () => {
     expect(p.sent.filter((m) => m.type === "invoke").at(-1).method).toBe("media.release");
   });
 
-  test("mediaSession is sent again after fgs.start mediaPlayback", async () => {
+  test("mediaSession is sent again after foreground.start mediaPlayback", async () => {
     const p = page();
-    p.deliver({ type: "ready", allowed: ["fgs.start", "media.setMetadata", "media.setState", "media.setActions"], caps: [] });
+    p.deliver({ type: "ready", allowed: ["foreground.start", "media.setMetadata", "media.setState", "media.setActions"], caps: [] });
     const ms = p.win.navigator.mediaSession;
     ms.metadata = new p.win.MediaMetadata({ title: "Ep 2" });
     await tick();
     const before = p.sent.filter((m) => m.method === "media.setMetadata").length;
     expect(before).toBe(1);
-    const started = p.win.deftBridge.invoke("fgs.start", { type: "mediaPlayback", title: "Podcast" });
+    const started = p.win.deftBridge.invoke("foreground.start", { type: "mediaPlayback", title: "Podcast" });
     await tick();
     p.answer();
     await started;
@@ -207,7 +207,7 @@ describe("platform shims", () => {
   });
 });
 
-// navigator.credentials maps to passkeys.* only with the webauthn grant.
+// navigator.credentials maps to passkeys.* only with the passkeys grant.
 describe("navigator.credentials shim", () => {
   const b64u = (bytes) => Buffer.from(bytes).toString("base64url");
   const creation = () => ({
@@ -229,7 +229,7 @@ describe("navigator.credentials shim", () => {
 
   test("without the grant the native (disabled) behaviour stays and nothing is sent", async () => {
     const p = page();
-    p.deliver({ type: "ready", allowed: ["intents.share"], caps: [] });
+    p.deliver({ type: "ready", allowed: ["android.intents.share"], caps: [] });
     await expect(p.win.navigator.credentials.create(creation())).rejects.toMatchObject({ name: "NotAllowedError" });
     await expect(p.win.navigator.credentials.get({ publicKey: { challenge: new Uint8Array([1]) } })).rejects.toMatchObject({ name: "NotAllowedError" });
     expect(p.nativeCreds.map((c) => c[0])).toEqual(["create", "get"]);
@@ -238,7 +238,7 @@ describe("navigator.credentials shim", () => {
 
   test("create sends WebAuthn JSON to passkeys.create and returns a PublicKeyCredential", async () => {
     const p = page();
-    p.deliver({ type: "ready", allowed: ["passkeys.create", "passkeys.get", "passkeys.status"], caps: ["webauthn"] });
+    p.deliver({ type: "ready", allowed: ["passkeys.create", "passkeys.get", "passkeys.status"], caps: ["passkeys"] });
     const done = p.win.navigator.credentials.create(creation());
     await tick();
     const call = p.sent.find((m) => m.type === "invoke");
@@ -271,7 +271,7 @@ describe("navigator.credentials shim", () => {
 
   test("get goes to passkeys.get, and bridge errors become WebAuthn errors", async () => {
     const p = page();
-    p.deliver({ type: "ready", allowed: ["passkeys.get"], caps: ["webauthn"] });
+    p.deliver({ type: "ready", allowed: ["passkeys.get"], caps: ["passkeys"] });
     const options = { publicKey: { rpId: "example.com", challenge: new Uint8Array([4]), allowCredentials: [{ type: "public-key", id: new Uint8Array([8]) }] } };
     const cancelled = p.win.navigator.credentials.get(options);
     await tick();
@@ -314,7 +314,7 @@ describe("askable capabilities reach the host", () => {
     const p = page();
     p.deliver({
       type: "ready",
-      allowed: ["intents.share"],
+      allowed: ["android.intents.share"],
       askable: ["location.watchBackground"],
       caps: [],
     });
@@ -332,8 +332,8 @@ describe("askable capabilities reach the host", () => {
 
   test("grants refresh askable, and allowed stays strict for feature detection", async () => {
     const p = page();
-    p.deliver({ type: "ready", allowed: ["intents.share"], askable: [], caps: [] });
-    p.deliver({ type: "grants", allowed: ["intents.share"], askable: ["location.watchBackground"], caps: [] });
+    p.deliver({ type: "ready", allowed: ["android.intents.share"], askable: [], caps: [] });
+    p.deliver({ type: "grants", allowed: ["android.intents.share"], askable: ["location.watchBackground"], caps: [] });
     expect(p.win.deftBridge.allowed.has("location.watchBackground")).toBe(false);
     p.win.deftBridge.invoke("location.watchBackground", {});
     await tick();

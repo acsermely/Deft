@@ -16,14 +16,14 @@ class DisplayArgsTest {
 
     @Test
     fun secureAndHideOverlaysRequireOn() {
-        assertNotNull(BridgeArgs.validate("display.secure", buildJsonObject {}))
-        assertNotNull(BridgeArgs.validate("display.hideOverlays", buildJsonObject {}))
-        assertNull(BridgeArgs.validate("display.secure", buildJsonObject { put("on", JsonPrimitive("true")) }))
-        assertNull(BridgeArgs.validate("display.hideOverlays", buildJsonObject { put("on", JsonPrimitive("false")) }))
+        assertNotNull(BridgeArgs.validate("android.display.secure", buildJsonObject {}))
+        assertNotNull(BridgeArgs.validate("android.display.hideOverlays", buildJsonObject {}))
+        assertNull(BridgeArgs.validate("android.display.secure", buildJsonObject { put("on", JsonPrimitive("true")) }))
+        assertNull(BridgeArgs.validate("android.display.hideOverlays", buildJsonObject { put("on", JsonPrimitive("false")) }))
     }
 
     @Test
     fun onIsLengthLimited() {
-        assertNotNull(BridgeArgs.validate("display.secure", buildJsonObject { put("on", JsonPrimitive("x".repeat(9))) }))
+        assertNotNull(BridgeArgs.validate("android.display.secure", buildJsonObject { put("on", JsonPrimitive("x".repeat(9))) }))
     }
 }

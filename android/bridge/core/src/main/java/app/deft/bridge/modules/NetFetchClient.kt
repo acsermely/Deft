@@ -79,7 +79,7 @@ object NetFetchClient {
     }
 
     /**
-     * Fetches [first] under the origin policy: [open] allows any origin (network.open), otherwise
+     * Fetches [first] under the origin policy: [open] allows any origin (net.open), otherwise
      * the origin must be in [listed]. [local] allows the LAN (net.local); loopback and the phone's own
      * addresses are always refused. Returns `{status, url, headers, body}` on success.
      */

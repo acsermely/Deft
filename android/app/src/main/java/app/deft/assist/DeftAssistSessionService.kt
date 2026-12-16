@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 // Remove this note once checked.
 /**
  * Android starts a session when the user asks for the assistant. The session shows
- * nothing: it opens the app holding `role.assistant` with `assist.invoked {source: "assist-gesture"}` and hides. The
+ * nothing: it opens the app holding `android.role.assistant` with `android.role.assistant.invoked {source: "assist-gesture"}` and hides. The
  * assist data Android may offer (the screen in front) is never read or passed on.
  */
 class DeftAssistSessionService : VoiceInteractionSessionService() {

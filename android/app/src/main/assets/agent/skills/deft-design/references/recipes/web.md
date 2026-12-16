@@ -27,7 +27,7 @@ The family names are the `js-bridge/<file>` files (`skill.read name=js-bridge`).
 | notifications.post (`calendar-alerts`) | `Notification.requestPermission()` from a tap, then `new Notification(title, { body })`. Feature-detect `'Notification' in window`. Works only while the page is open. |
 | `tel:` and `sms:` links (`intents`) | `<a href="sms:NUMBER?body=TEXT">` and `<a href="tel:NUMBER">`. The phone's own app opens; the page cannot send or read. |
 | share (`share()` from `/_deft/v1/app.js`) | `share({ url, title })`. Uses Web Share, else copies the link. Same call in both places. |
-| intents.open (`intents`) | Plain `<a href target="_blank" rel="noopener">` for http, mailto, geo, tel and sms links. |
+| android.intents.open (`intents`) | Plain `<a href target="_blank" rel="noopener">` for http, mailto, geo, tel and sms links. |
 | location, camera, microphone (`device`) | Same standard APIs in both: `navigator.geolocation`, `getUserMedia`. Nothing to branch on. |
 | net.fetch (`connectivity`) | Plain `fetch()` works only where the server sends CORS headers. Otherwise show "This needs Deft" for that feature. |
 | clipboard.read (`device`) | `navigator.clipboard.readText()` after a tap; `writeText()` to copy. Feature-detect, else show a text field. |

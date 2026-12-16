@@ -23,21 +23,21 @@ class A11yProvider : BridgeModuleProvider {
     override val catalog = A11yCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "a11y" to A11yModule(host),
+        "android.a11y" to A11yModule(host),
     )
 
     // --- hand-written ---
     // Numbers are short; setText at most A11ySpec.SET_TEXT_MAX; a path has at most 50 points.
     override val argSchemas = mapOf(
-        "a11y.windowTree" to ArgSchema(stringMax = mapOf("maxDepth" to 8, "maxNodes" to 8)),
-        "a11y.perform" to ArgSchema(
+        "android.a11y.windowTree" to ArgSchema(stringMax = mapOf("maxDepth" to 8, "maxNodes" to 8)),
+        "android.a11y.perform" to ArgSchema(
             stringMax = mapOf("nodeId" to A11ySpec.NODE_ID_MAX, "action" to 32, "text" to A11ySpec.SET_TEXT_MAX),
         ),
-        "a11y.gesture" to ArgSchema(
+        "android.a11y.gesture" to ArgSchema(
             stringMax = mapOf("durationMs" to 8),
             arrayMax = mapOf("path" to A11ySpec.MAX_POINTS),
         ),
-        "a11y.global" to ArgSchema(stringMax = mapOf("action" to 32)),
+        "android.a11y.global" to ArgSchema(stringMax = mapOf("action" to 32)),
     )
 
     /** Lets the accessibility service know when a grant or confirm screen shows, and the launcher whether it runs. */

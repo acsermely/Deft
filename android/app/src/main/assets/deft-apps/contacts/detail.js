@@ -16,8 +16,8 @@ function showDetail() {
   $('add').hidden = true;
 }
 const act = {
-  call: (phone) => call('intents.open', { url: 'tel:' + phone }).catch((e) => showErr(e.message)),
-  message: (phone) => call('intents.open', { url: 'sms:' + phone }).catch((e) => showErr(e.message)),
+  call: (phone) => call('android.intents.open', { url: 'tel:' + phone }).catch((e) => showErr(e.message)),
+  message: (phone) => call('android.intents.open', { url: 'sms:' + phone }).catch((e) => showErr(e.message)),
 };
 function showErr(m) {
   const box = $('detailErr');

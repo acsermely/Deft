@@ -5,7 +5,7 @@ object UsageSpec {
     const val MAX_USAGE_RANGE_MS = 366L * 24 * 60 * 60 * 1000
 
     /**
-     * Epoch milliseconds for `usage.stats`: both ends present, `sinceMs` not negative, `untilMs`
+     * Epoch milliseconds for `android.usage.stats`: both ends present, `sinceMs` not negative, `untilMs`
      * after it, and the window no longer than [MAX_USAGE_RANGE_MS]. Null when the window is refused.
      */
     fun usageRange(sinceText: String?, untilText: String?): Pair<Long, Long>? {

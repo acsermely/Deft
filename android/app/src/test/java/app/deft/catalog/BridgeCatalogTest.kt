@@ -53,7 +53,7 @@ class BridgeCatalogTest {
             if (event in BridgeCatalog.UNGATED_EVENTS) continue
             assertEquals("$event maps to $ids", 1, ids.size)
         }
-        assertEquals(setOf("intents.viewReceived"), BridgeCatalog.UNGATED_EVENTS)
+        assertEquals(setOf("share.viewReceived"), BridgeCatalog.UNGATED_EVENTS)
     }
 
     /** The shipped catalog is the merge of the catalogs of the modules in bridge/modules.txt (and core), and lists exactly the capabilities in the build. */
@@ -77,7 +77,7 @@ class BridgeCatalogTest {
         assertFalse(BridgeCatalog.eventAllowed("contacts.changed", setOf(Capability.CONTACTS_WRITE)))
         // Unknown events are never delivered from the queue.
         assertFalse(BridgeCatalog.eventAllowed("made.up", Capability.entries.toSet()))
-        assertTrue(BridgeCatalog.eventAllowed("intents.viewReceived", emptySet()))
+        assertTrue(BridgeCatalog.eventAllowed("share.viewReceived", emptySet()))
     }
 
     @Test
@@ -112,6 +112,6 @@ class BridgeCatalogTest {
         for ((name, m) in BridgeShapes.methods) {
             assertTrue("$name requires ${m.required} outside its args ${m.args}", m.args.containsAll(m.required))
         }
-        assertEquals(listOf("deviceId", "service", "characteristic", "subscribed", "mode"), BridgeShapes.events["bluetooth.bleServerSubscription"])
+        assertEquals(listOf("deviceId", "service", "characteristic", "subscribed", "mode"), BridgeShapes.events["ble.serverSubscription"])
     }
 }

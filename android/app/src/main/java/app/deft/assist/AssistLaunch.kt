@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * What the assistant does when the user asks for it (long-press Home, the assist
- * gesture or button): open the one app holding `role.assistant` and tell it `assist.invoked
+ * gesture or button): open the one app holding `android.role.assistant` and tell it `android.role.assistant.invoked
  * {source}`. The app gets no screen content and no voice. Shared by the voice interaction session
  * (`assist-gesture`, only the system can start it) and the exported ACTION_ASSIST entry (`intent`:
  * an activity cannot tell who started it, so any app could).

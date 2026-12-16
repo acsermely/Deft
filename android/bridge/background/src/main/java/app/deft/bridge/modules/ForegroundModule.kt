@@ -20,21 +20,21 @@ import app.deft.bridge.jsonArg
 // has not checked it on a real device yet. Check: a workout sample records a GPS track with the screen off, notification visible.
 // Remove this note once checked.
 /**
- * `fgs.*`: keep the app's page running with a notification after the user leaves it.
- * `fgs.start` works only while the app is on screen (and never from a background run, see
+ * `foreground.*`: keep the app's page running with a notification after the user leaves it.
+ * `foreground.start` works only while the app is on screen (and never from a background run, see
  * `BackgroundPolicy.UI_METHODS`): Android 14 starts location and microphone services only from the
  * foreground, and the notification must belong to something the user just used.
  */
 class ForegroundModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {
-        "fgs.start" -> start(request)
-        "fgs.update" -> {
+        "foreground.start" -> start(request)
+        "foreground.update" -> {
             val title = jsonArg(request.args, "title")?.trim()?.take(FgsType.TITLE_MAX)?.takeIf { it.isNotEmpty() }
             val text = jsonArg(request.args, "text")?.trim()?.take(FgsType.TEXT_MAX)
             if (AppForegroundService.update(context, request.webAppId, title, text)) BridgeOutcome.Ok()
-            else BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "call fgs.start first")
+            else BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "call foreground.start first")
         }
-        "fgs.stop" -> {
+        "foreground.stop" -> {
             AppForegroundService.stop(context, request.webAppId, null)
             BridgeOutcome.Ok()
         }

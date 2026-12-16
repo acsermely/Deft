@@ -88,7 +88,7 @@ object LocationSpec {
     }
 
     /**
-     * `location.watchBackground` runs only inside the same app's `fgs.start {type: "location"}`
+     * `location.watchBackground` runs only inside the same app's `foreground.start {type: "location"}`
      * session: Android lets a foreground service of that type read location while the app is not
      * on screen, which is why no "Allow all the time" permission is needed. Null when the
      * session is [running] with the location type, else the error message.
@@ -96,7 +96,7 @@ object LocationSpec {
     fun sessionError(running: Boolean, isLocationType: Boolean): String? =
         if (running && isLocationType) null else NO_FGS
 
-    const val NO_FGS = "start a location foreground session first (fgs.start type location)"
+    const val NO_FGS = "start a location foreground session first (foreground.start type location)"
 
     const val GPS = "gps"
     const val NETWORK = "network"

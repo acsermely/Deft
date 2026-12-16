@@ -111,15 +111,15 @@ class AccountsSpecTest {
         assertEquals(Risk.MEDIUM, Capability.ACCOUNTS_OWN.risk)
         assertEquals(Risk.SPECIAL, Capability.ACCOUNTS_READ.risk)
         assertTrue(Capability.ACCOUNTS_READ.available)
-        for (m in listOf("accounts.add", "accounts.list", "accounts.remove", "accounts.requestSync", "accounts.setPeriodicSync")) {
+        for (m in listOf("android.accounts.add", "android.accounts.list", "android.accounts.remove", "android.accounts.requestSync", "android.accounts.setPeriodicSync")) {
             assertEquals(m, Capability.ACCOUNTS_OWN, BridgeCatalog.capabilityFor(m))
         }
-        assertEquals(Capability.ACCOUNTS_READ, BridgeCatalog.capabilityFor("accounts.listAll"))
-        assertNull(BridgeArgs.validate("accounts.add", obj("""{"name":"work"}""")))
-        assertTrue(BridgeArgs.validate("accounts.add", obj("""{}""")) != null)
-        assertTrue(BridgeArgs.validate("accounts.add", obj("""{"name":"${"a".repeat(200)}"}""")) != null)
-        assertTrue(BridgeArgs.validate("accounts.setPeriodicSync", obj("""{"name":"w"}""")) != null)
-        assertNull(BridgeArgs.validate("accounts.setPeriodicSync", obj("""{"name":"w","seconds":900}""")))
-        assertNull(BridgeArgs.validate("accounts.listAll", obj("""{}""")))
+        assertEquals(Capability.ACCOUNTS_READ, BridgeCatalog.capabilityFor("android.accounts.listAll"))
+        assertNull(BridgeArgs.validate("android.accounts.add", obj("""{"name":"work"}""")))
+        assertTrue(BridgeArgs.validate("android.accounts.add", obj("""{}""")) != null)
+        assertTrue(BridgeArgs.validate("android.accounts.add", obj("""{"name":"${"a".repeat(200)}"}""")) != null)
+        assertTrue(BridgeArgs.validate("android.accounts.setPeriodicSync", obj("""{"name":"w"}""")) != null)
+        assertNull(BridgeArgs.validate("android.accounts.setPeriodicSync", obj("""{"name":"w","seconds":900}""")))
+        assertNull(BridgeArgs.validate("android.accounts.listAll", obj("""{}""")))
     }
 }

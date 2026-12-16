@@ -55,8 +55,8 @@ import kotlinx.coroutines.withContext
 // has not checked it on a real device yet. Check: each role can be granted to one origin and reverted in system settings.
 // Remove this note once checked.
 /**
- * `wallpaper`: Deft's live wallpaper, showing the manifest `wallpaper.page`
- * of the one web app holding the `wallpaper` grant. Disabled in the manifest; [app.deft.roles.RoleComponents]
+ * `android.wallpaper`: Deft's live wallpaper, showing the manifest `wallpaper.page`
+ * of the one web app holding the `android.wallpaper` grant. Disabled in the manifest; [app.deft.roles.RoleComponents]
  * enables it only while an app holds the grant, so revoking it makes Android drop the wallpaper
  * and show its default one.
  *
@@ -72,9 +72,9 @@ import kotlinx.coroutines.withContext
  * view is invisible (the page sees `document.hidden`) and the WebView is paused as soon as that
  * cannot affect an app in front ([WebViewHostRuntime.wallpaperHidden]).
  *
- * The page gets a bridge with the holder's grants, flagged as background with `wallpaper` as its
+ * The page gets a bridge with the holder's grants, flagged as background with `android.wallpaper` as its
  * kill switch: anything that would show a screen or a prompt returns `needs_foreground`, as in a
- * background run. Events: `wallpaper.touch {x, y, action}` and `wallpaper.offsets {xOffset, yOffset}`,
+ * background run. Events: `android.wallpaper.touch {x, y, action}` and `android.wallpaper.offsets {xOffset, yOffset}`,
  * only while the page listens for them, at most 30 a second.
  *
  * No "in use" notification: the wallpaper itself shows the app is running.

@@ -106,7 +106,7 @@ class ShareToActivity : ComponentActivity() {
             put("text", JsonPrimitive(share.text.orEmpty()))
             put("items", InboxDelivery.itemsJson(items))
         }.toString()
-        InboxDelivery.emit(app.id, "intents.shareReceived", payload)
+        InboxDelivery.emit(app.id, "share.received", payload)
     }
 
     private data class SharePayload(

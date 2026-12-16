@@ -7,11 +7,11 @@ import app.deft.bridge.ModuleCatalog
 object AdminCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "device.admin" to ModuleCatalog.Cap(listOf("admin.lockNow", "admin.status"), listOf()),
+            "android.admin" to ModuleCatalog.Cap(listOf("android.admin.lockNow", "android.admin.status"), listOf()),
         ),
         methods = mapOf(
-            "admin.lockNow" to ModuleCatalog.method("", "", "locked", false),
-            "admin.status" to ModuleCatalog.method("", "", "active", false),
+            "android.admin.lockNow" to ModuleCatalog.method("", "", "locked", false),
+            "android.admin.status" to ModuleCatalog.method("", "", "active", false),
         ),
         events = mapOf(),
     )

@@ -6,8 +6,8 @@
   "profile": "myapp",
   "start_url": "./index.html",
   "capabilities": [
-    { "id": "bluetooth.ble.central", "reason": "Link with a nearby phone for the duel" },
-    { "id": "bluetooth.ble.peripheral", "reason": "Advertise so a nearby phone can join" }
+    { "id": "ble.central", "reason": "Link with a nearby phone for the duel" },
+    { "id": "ble.peripheral", "reason": "Advertise so a nearby phone can join" }
   ],
   "network": [],
   "dependencies": {

@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "location": { "kind": "sensor", "risk": "high", "methods": ["location.watchBackground", "location.watchStop"], "events": ["location.fix"], "summary": "Browser geolocation; watchBackground reports fixes while the app has a location foreground session (fgs.start type location)", "doc": "background" },
+    "location": { "kind": "sensor", "risk": "high", "methods": ["location.watchBackground", "location.watchStop"], "events": ["location.fix"], "summary": "Browser geolocation; watchBackground reports fixes while the app has a location foreground session (foreground.start type location)", "doc": "background" },
     "location.background": { "kind": "sensor", "risk": "special", "methods": ["location.geofenceAdd", "location.geofenceRemove", "location.geofenceList"], "events": ["location.geofence"], "summary": "Geofences that wake the app when the phone enters or leaves an area (special, asks later; also needs location)", "doc": "background" }
   },
   "methods": {

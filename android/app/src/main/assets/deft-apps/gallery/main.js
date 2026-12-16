@@ -32,7 +32,7 @@ $('load').addEventListener('click', () => {
 // read it once by id.
 async function showOpened(event) {
   for (const item of event.items || []) {
-    const { mime, base64 } = await call('intents.readShare', { id: item.id });
+    const { mime, base64 } = await call('share.read', { id: item.id });
     const cell = document.createElement('figure');
     const img = document.createElement('img');
     img.alt = item.name;
@@ -46,7 +46,7 @@ async function showOpened(event) {
   }
 }
 
-on('intents.viewReceived', (event) => {
+on('share.viewReceived', (event) => {
   showOpened(event).catch((e) => status('FAIL ' + ((e && (e.name + ': ' + e.message)) || String(e))));
 });
 status('ready');

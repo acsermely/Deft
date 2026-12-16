@@ -349,14 +349,14 @@
       try {
         nav.share = function (data) {
           data = data || {};
-          return gated('intents.share', function () {
+          return gated('android.intents.share', function () {
             var files = Array.prototype.slice.call(data.files || []);
             return Promise.all(files.map(function (f) {
               return blobToBase64(f).then(function (b64) {
                 return { name: f.name || 'file', mime: f.type || 'application/octet-stream', base64: b64 };
               });
             })).then(function (list) {
-              return call('intents.share', { title: data.title, text: data.text, url: data.url, files: list });
+              return call('android.intents.share', { title: data.title, text: data.text, url: data.url, files: list });
             }).then(function () { return undefined; });
           });
         };
@@ -438,7 +438,7 @@
     // has not checked it on a real device yet. Check: an app with a `passkeys` website registers and signs in through navigator.credentials as well as passkeys.*.
     // Remove this note once checked.
     // navigator.credentials.create/get({publicKey}) through passkeys.create/get, only with the
-    // webauthn grant (the app's own website, after it opted in). Without the grant, and for any
+    // passkeys grant (the app's own website, after it opted in). Without the grant, and for any
     // other credential type, the native (disabled) behaviour stays. Options go out as WebAuthn JSON
     // (buffers as base64url); the answer comes back as a PublicKeyCredential-like object whose
     // toJSON() is the provider's JSON, so code written for Chrome works unchanged.
@@ -492,7 +492,7 @@
     } catch (e) {}
 
     // navigator.mediaSession reaches the lock screen, headsets and Bluetooth with the
-    // media.session grant and a running fgs.start {type: 'mediaPlayback'}. The page's own object
+    // media.session grant and a running foreground.start {type: 'mediaPlayback'}. The page's own object
     // keeps working; the shim mirrors it to media.* and calls the page's handlers on media.action.
     try {
       var nativeSession = null;
@@ -649,7 +649,7 @@
       var bridgeInvoke = global.deftBridge.invoke;
       global.deftBridge.invoke = function (method, args) {
         var p = bridgeInvoke(method, args);
-        if (method === 'fgs.start' && args && args.type === 'mediaPlayback') {
+        if (method === 'foreground.start' && args && args.type === 'mediaPlayback') {
           p.then(function () { markMedia(); }, quiet);
         }
         return p;

@@ -41,7 +41,7 @@ object FlavorFeatures {
     /**
      * BridgeService is a foreground service here, so incoming SMS and calls reach it from the background.
      * DEVICE-UNCHECKED (flavors): on Android 14+, with Deft swiped away, send the full build a text and ring it;
-     * the "hosting" notification should appear and the SMS app's `sms.received` / `telephony.incoming` arrive,
+     * the "hosting" notification should appear and the SMS app's `android.sms.received` / `android.calls.incoming` arrive,
      * with no ForegroundServiceStartNotAllowedException in logcat.
      */
     fun onServiceStarted(service: BridgeService) {
@@ -68,11 +68,11 @@ object FlavorFeatures {
     }
 
     fun registerModules(service: BridgeService, modules: MutableMap<String, BridgeModule>) {
-        modules["ime"] = ImeModule()
+        modules["android.ime"] = ImeModule()
     }
 
     /**
-     * `ime.*` only from the keyboard page the launcher's keyboard shows, never from the app's own pages, its
+     * `android.ime.*` only from the keyboard page the launcher's keyboard shows, never from the app's own pages, its
      * background runs or its wallpaper page.
      */
     fun methodRefusal(method: String, background: Boolean, runCapability: Capability): String? =
@@ -101,14 +101,14 @@ object FlavorFeatures {
 
     val argSchemas: Map<String, ArgSchema> = mapOf(
         // Only from the keyboard page; numbers and key names checked in ImeSpec.
-        "ime.commitText" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
-        "ime.deleteBefore" to ArgSchema(stringMax = mapOf("n" to 8)),
-        "ime.sendKey" to ArgSchema(stringMax = mapOf("key" to 16)),
-        "ime.setComposing" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
-        "ime.finishComposing" to ArgSchema(),
-        "ime.hide" to ArgSchema(),
-        "ime.switchKeyboard" to ArgSchema(),
-        "ime.setHeight" to ArgSchema(stringMax = mapOf("dp" to 8)),
+        "android.ime.commitText" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
+        "android.ime.deleteBefore" to ArgSchema(stringMax = mapOf("n" to 8)),
+        "android.ime.sendKey" to ArgSchema(stringMax = mapOf("key" to 16)),
+        "android.ime.setComposing" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
+        "android.ime.finishComposing" to ArgSchema(),
+        "android.ime.hide" to ArgSchema(),
+        "android.ime.switchKeyboard" to ArgSchema(),
+        "android.ime.setHeight" to ArgSchema(stringMax = mapOf("dp" to 8)),
     )
 
     // ---- module extensions ----
@@ -128,7 +128,7 @@ object FlavorFeatures {
     fun keyboardEnabled(context: Context): Boolean = DeftInputMethodService.isEnabled(context)
 
     /**
-     * True while a web app holds `accessibility` and the launcher's service runs: it could press "Keep" in the
+     * True while a web app holds `android.a11y` and the launcher's service runs: it could press "Keep" in the
      * shade (SystemUI windows stay usable for it), so the reminder then has no buttons and keeping happens on the
      * dashboard, which accessibility cannot touch.
      */

@@ -1,14 +1,14 @@
 {
   "capabilities": {
-    "accessibility": { "kind": "system", "risk": "special", "methods": ["a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global"], "events": ["a11y.event"], "summary": "Read other apps' screens and tap, type, scroll and swipe in them (special, one app at a time, asks later; needs the launcher's Accessibility switch)", "doc": "special" }
+    "android.a11y": { "kind": "system", "risk": "special", "methods": ["android.a11y.windowTree", "android.a11y.perform", "android.a11y.gesture", "android.a11y.global"], "events": ["android.a11y.event"], "summary": "Read other apps' screens and tap, type, scroll and swipe in them (special, one app at a time, asks later; needs the launcher's Accessibility switch)", "doc": "special" }
   },
   "methods": {
-    "a11y.windowTree": { "args": { "maxDepth": "number?", "maxNodes": "number?" }, "returns": "{package, truncated, nodes: {id, parentId?, className, text?, contentDescription?, viewId?, bounds, clickable, editable, scrollable, checked?, focused, password}[]}" },
-    "a11y.perform": { "args": { "nodeId": "string", "action": "string", "text": "string?" }, "returns": "{performed}" },
-    "a11y.gesture": { "args": { "path": "number[][]", "durationMs": "number?" }, "returns": "{completed}" },
-    "a11y.global": { "args": { "action": "string" }, "returns": "{performed}" }
+    "android.a11y.windowTree": { "args": { "maxDepth": "number?", "maxNodes": "number?" }, "returns": "{package, truncated, nodes: {id, parentId?, className, text?, contentDescription?, viewId?, bounds, clickable, editable, scrollable, checked?, focused, password}[]}" },
+    "android.a11y.perform": { "args": { "nodeId": "string", "action": "string", "text": "string?" }, "returns": "{performed}" },
+    "android.a11y.gesture": { "args": { "path": "number[][]", "durationMs": "number?" }, "returns": "{completed}" },
+    "android.a11y.global": { "args": { "action": "string" }, "returns": "{performed}" }
   },
   "events": {
-    "a11y.event": { "type": "string", "package": "string", "className": "string?", "text": "string?" }
+    "android.a11y.event": { "type": "string", "package": "string", "className": "string?", "text": "string?" }
   }
 }

@@ -27,24 +27,24 @@ function init(b, handlers){
   if (!bridge) return; // nothing to subscribe to without the JS bridge
 
   // host: guest connections (track deviceId for notify)
-  bridge.subscribe('bluetooth.bleServerConnection', p => {
+  bridge.subscribe('ble.serverConnection', p => {
     if (!p || !p.deviceId) return;
     if (p.connected){ guestDeviceId = p.deviceId; emitStatus('guest connected'); }
     else { guestDeviceId = null; emitStatus('guest disconnected'); }
   });
   // guest: dropped connection
-  bridge.subscribe('bluetooth.bleConnection', p => {
+  bridge.subscribe('ble.connection', p => {
     if (p && !p.connected && role === 'guest') emitStatus('lost connection');
   });
   // host: incoming writes from guest
-  bridge.subscribe('bluetooth.bleServerWriteRequest', async p => {
+  bridge.subscribe('ble.serverWriteRequest', async p => {
     if (p && p.base64) deliver(fromB64(p.base64));
     if (p && p.responseNeeded && p.requestId){
-      try { await bridge.invoke('bluetooth.bleServerRespond', { requestId: p.requestId, status: 0 }); } catch(e){}
+      try { await bridge.invoke('ble.serverRespond', { requestId: p.requestId, status: 0 }); } catch(e){}
     }
   });
   // guest: incoming notify from host
-  bridge.subscribe('bluetooth.bleCharacteristic', p => {
+  bridge.subscribe('ble.characteristic', p => {
     if (p && p.base64) deliver(fromB64(p.base64));
   });
 }
@@ -60,10 +60,10 @@ function deliver(raw){
 // host: enable BT, register service, advertise
 async function startHost(){
   role = 'host';
-  const on = await bridge.invoke('bluetooth.bleEnable', {});
+  const on = await bridge.invoke('android.ble.enable', {});
   if (on && on.enabled === false) throw new Error('Bluetooth is off — turn it on');
-  await bridge.invoke('bluetooth.bleServerClear', {});
-  await bridge.invoke('bluetooth.bleServerAddService', {
+  await bridge.invoke('ble.serverClear', {});
+  await bridge.invoke('ble.serverAddService', {
     uuid: SVC,
     type: 'primary',
     characteristics: [{
@@ -73,7 +73,7 @@ async function startHost(){
     }],
   });
   await new Promise(r => setTimeout(r, 400)); // let the GATT server settle
-  await bridge.invoke('bluetooth.bleAdvertiseStart', {
+  await bridge.invoke('ble.advertiseStart', {
     serviceUuids: [SVC],
     connectable: true,
     includeDeviceName: false,
@@ -84,11 +84,11 @@ async function startHost(){
 
 // guest: scan for a host advertising SVC; returns unsubscribe fn
 function scanForHost(onResult){
-  bridge.invoke('bluetooth.bleScanStart', {
+  bridge.invoke('ble.scanStart', {
     filters: [{ services: [SVC] }],
     options: { scanMode: 'lowLatency' },
   }).catch(e => emitStatus('scan failed: ' + e.message));
-  scanOff = bridge.subscribe('bluetooth.bleScanResult', p => {
+  scanOff = bridge.subscribe('ble.scanResult', p => {
     if (!p || p.error || !p.deviceId) return;
     const uuids = (p.serviceUuids || []).map(u => String(u).toLowerCase());
     if (uuids.length && !uuids.includes(SVC)) return;
@@ -98,16 +98,16 @@ function scanForHost(onResult){
   return () => { if (scanOff){ scanOff(); scanOff = null; } };
 }
 async function stopScan(){
-  try { await bridge.invoke('bluetooth.bleScanStop', {}); } catch(e){}
+  try { await bridge.invoke('ble.scanStop', {}); } catch(e){}
 }
 
 // guest: connect to host and subscribe to notifications
 async function connectGuest(deviceId){
   role = 'guest';
   guestDeviceId = deviceId;
-  await bridge.invoke('bluetooth.bleConnect', { deviceId });
-  await bridge.invoke('bluetooth.bleDiscover', { deviceId });
-  await bridge.invoke('bluetooth.bleNotifyStart', { deviceId, service: SVC, characteristic: CH });
+  await bridge.invoke('ble.connect', { deviceId });
+  await bridge.invoke('ble.discover', { deviceId });
+  await bridge.invoke('ble.notifyStart', { deviceId, service: SVC, characteristic: CH });
   emitStatus('connected to host');
   return role;
 }
@@ -117,11 +117,11 @@ async function send(obj){
   const encoded = b64(JSON.stringify(obj));
   try {
     if (role === 'host' && guestDeviceId){
-      await bridge.invoke('bluetooth.bleServerNotify', {
+      await bridge.invoke('ble.serverNotify', {
         deviceId: guestDeviceId, service: SVC, characteristic: CH, base64: encoded,
       });
     } else if (role === 'guest' && guestDeviceId){
-      await bridge.invoke('bluetooth.bleWrite', {
+      await bridge.invoke('ble.write', {
         deviceId: guestDeviceId, service: SVC, characteristic: CH, base64: encoded, writeType: 'noResponse',
       });
     }

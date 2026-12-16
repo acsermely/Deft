@@ -13,10 +13,10 @@ class ShareProvider : BridgeModuleProvider {
     override val catalog = ShareCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "intents" to ShareModule(host),
+        "share" to ShareModule(host),
     )
 
     override val argSchemas = mapOf(
-        "intents.readShare" to ArgSchema(stringMax = mapOf("id" to 256)),
+        "share.read" to ArgSchema(stringMax = mapOf("id" to 256)),
     )
 }

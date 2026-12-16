@@ -100,7 +100,7 @@ object OsPermissionHelper {
                 // not a runtime permission.
                 // ACCESS_BACKGROUND_LOCATION must be asked on its own after fine location (Android 11+),
                 // so the special-access sheet asks it (SystemAccess.BACKGROUND_LOCATION), never install.
-                // accounts.read needs no permission; Android 8+ shows only accounts visible to the launcher.
+                // android.accounts.read needs no permission; Android 8+ shows only accounts visible to the launcher.
                 Capability.APPS_LIST, Capability.USAGE_READ, Capability.NOTIFICATIONS_LISTEN, Capability.ACCESSIBILITY,
                 Capability.CLIPBOARD_WATCH, Capability.ACCOUNTS_READ, Capability.LOCATION_BACKGROUND,
                 // Roles are asked from the special-access sheet (RoleManager), never at install.

@@ -894,8 +894,8 @@ function embedMatches(entry, origin) {
 }
 
 function flagNetwork(files, manifest, out) {
-  // network.open lets the app reach any host, so no literal URL needs a manifest.network entry.
-  if (manifest && manifest.caps.has("network.open")) return;
+  // net.open lets the app reach any host, so no literal URL needs a manifest.network entry.
+  if (manifest && manifest.caps.has("net.open")) return;
   const allowed = new Set((manifest ? manifest.network : []).map((item) => item.toLowerCase().replace(/\/$/, "")));
   // Embeds count only with web.embed declared, as on the device (FL712 reports the missing capability).
   const embeds = manifest && manifest.caps.has("web.embed") ? manifest.embeds : [];
@@ -956,9 +956,9 @@ function flagBridge(files, manifest, catalog, out) {
         continue;
       }
       used.add(cap);
-      // net.fetch has no capability of its own: manifest `network` origins, network.user or network.open allow it.
+      // net.fetch has no capability of its own: manifest `network` origins, net.user or net.open allow it.
       const netFetch = literal === "net.fetch" &&
-        (declared.has("network.user") || declared.has("network.open") || (manifest && manifest.network.length > 0));
+        (declared.has("net.user") || declared.has("net.open") || (manifest && manifest.network.length > 0));
       if (!declared.has(cap) && !netFetch) {
         const at = indexAt(source);
         const pos = at(m.index);

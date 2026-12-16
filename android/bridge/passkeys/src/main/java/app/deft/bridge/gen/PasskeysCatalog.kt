@@ -7,7 +7,7 @@ import app.deft.bridge.ModuleCatalog
 object PasskeysCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "webauthn" to ModuleCatalog.Cap(listOf("passkeys.status", "passkeys.create", "passkeys.get"), listOf()),
+            "passkeys" to ModuleCatalog.Cap(listOf("passkeys.status", "passkeys.create", "passkeys.get"), listOf()),
         ),
         methods = mapOf(
             "passkeys.status" to ModuleCatalog.method("", "", "supported origin", false),

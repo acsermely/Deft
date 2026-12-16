@@ -97,7 +97,7 @@ enum class Capability(
         risk = Risk.HIGH,
     ),
     SMS_READ(
-        id = "sms.read",
+        id = "android.sms.read",
         kind = CapabilityKind.BRIDGE,
         title = "Read SMS",
         description = "Read SMS threads and messages. Deft must be the default SMS app.",
@@ -106,7 +106,7 @@ enum class Capability(
         exclusiveGroup = "sms",
     ),
     SMS_WRITE(
-        id = "sms.write",
+        id = "android.sms.write",
         kind = CapabilityKind.BRIDGE,
         title = "Change SMS",
         description = "Mark messages read or delete them.",
@@ -115,7 +115,7 @@ enum class Capability(
         exclusiveGroup = "sms",
     ),
     SMS_SEND(
-        id = "sms.send",
+        id = "android.sms.send",
         kind = CapabilityKind.BRIDGE,
         title = "Send SMS",
         description = "Send SMS or MMS. Sends you tap for go straight out; any other send asks you first.",
@@ -125,7 +125,7 @@ enum class Capability(
         exclusiveGroup = "sms",
     ),
     CALLS_PLACE(
-        id = "calls.place",
+        id = "android.calls.place",
         kind = CapabilityKind.BRIDGE,
         title = "Place calls",
         description = "Place a cellular call. Calls you tap for go straight out; any other call asks you first. Deft must be the default dialer.",
@@ -135,7 +135,7 @@ enum class Capability(
         exclusiveGroup = "calls",
     ),
     CALLS_CONTROL(
-        id = "calls.control",
+        id = "android.calls.control",
         kind = CapabilityKind.BRIDGE,
         title = "Control calls",
         description = "Answer, reject, hold, or send DTMF on an in-progress call.",
@@ -144,7 +144,7 @@ enum class Capability(
         exclusiveGroup = "calls",
     ),
     CALLLOG_READ(
-        id = "calllog.read",
+        id = "android.calllog.read",
         kind = CapabilityKind.BRIDGE,
         title = "Read call log",
         description = "Read a limited call history.",
@@ -153,7 +153,7 @@ enum class Capability(
         exclusiveGroup = "calls",
     ),
     CALLLOG_WRITE(
-        id = "calllog.write",
+        id = "android.calllog.write",
         kind = CapabilityKind.BRIDGE,
         title = "Change call log",
         description = "Delete call-log entries.",
@@ -218,7 +218,7 @@ enum class Capability(
         risk = Risk.MEDIUM,
     ),
     INTENTS_OPEN(
-        id = "intents.open",
+        id = "android.intents.open",
         kind = CapabilityKind.BRIDGE,
         title = "Open links",
         description = "Open http(s), mailto, geo, tel, and sms links via the system chooser.",
@@ -275,7 +275,7 @@ enum class Capability(
         risk = Risk.HIGH,
     ),
     BLUETOOTH_SERIAL(
-        id = "bluetooth.serial",
+        id = "android.bluetooth.serial",
         kind = CapabilityKind.BRIDGE,
         title = "Bluetooth Classic serial",
         description = "Connect over Bluetooth Classic SPP.",
@@ -283,7 +283,7 @@ enum class Capability(
         risk = Risk.HIGH,
     ),
     BLUETOOTH_BLE_CENTRAL(
-        id = "bluetooth.ble.central",
+        id = "ble.central",
         kind = CapabilityKind.BRIDGE,
         title = "Bluetooth LE central",
         description = "Scan, connect, and talk to BLE peripherals. Scan results include nearby addresses.",
@@ -291,7 +291,7 @@ enum class Capability(
         risk = Risk.HIGH,
     ),
     BLUETOOTH_BLE_PERIPHERAL(
-        id = "bluetooth.ble.peripheral",
+        id = "ble.peripheral",
         kind = CapabilityKind.BRIDGE,
         title = "Bluetooth LE peripheral",
         description = "Advertise and run a GATT server. One app at a time for advertise/server/bonding.",
@@ -299,7 +299,7 @@ enum class Capability(
         risk = Risk.HIGH,
     ),
     TILES(
-        id = "tiles",
+        id = "android.tiles",
         kind = CapabilityKind.BRIDGE,
         title = "Quick Settings tile",
         description = "Offer a tile in Quick Settings; Android asks you before adding it.",
@@ -391,7 +391,7 @@ enum class Capability(
     ),
     // The app asks another app for something; the user picks which app, every time.
     INTENTS_START(
-        id = "intents.start",
+        id = "android.intents.start",
         kind = CapabilityKind.BRIDGE,
         title = "Use other apps",
         description = "Ask another app to do something, like take a photo, pick a contact or add an event. You choose the app each time.",
@@ -409,7 +409,7 @@ enum class Capability(
     ),
     // Blocked numbers need the dialer role (exclusive with the other call capabilities).
     CALLS_BLOCK(
-        id = "calls.block",
+        id = "android.calls.block",
         kind = CapabilityKind.BRIDGE,
         title = "Blocked numbers",
         description = "See, block and unblock phone numbers. Deft must be the default phone app.",
@@ -418,7 +418,7 @@ enum class Capability(
     ),
     // Carrier codes such as *100# can cost money, so every one asks first.
     USSD(
-        id = "telephony.ussd",
+        id = "android.telephony.ussd",
         kind = CapabilityKind.BRIDGE,
         title = "Carrier codes",
         description = "Send codes such as *100# to your mobile carrier and read the reply. Each code asks you first.",
@@ -438,7 +438,7 @@ enum class Capability(
         available = true,
     ),
     USAGE_READ(
-        id = "usage.read",
+        id = "android.usage.read",
         kind = CapabilityKind.BRIDGE,
         title = "See how you use your phone",
         description = "See which apps you used, when, and for how long.",
@@ -449,7 +449,7 @@ enum class Capability(
         available = true,
     ),
     NOTIFICATIONS_LISTEN(
-        id = "notifications.listen",
+        id = "android.notifications.listen",
         kind = CapabilityKind.BRIDGE,
         title = "Read all your notifications",
         description = "Read, dismiss and reply to notifications from all your apps.",
@@ -460,7 +460,7 @@ enum class Capability(
         persistentWhileActive = true,
     ),
     ACCESSIBILITY(
-        id = "accessibility",
+        id = "android.a11y",
         kind = CapabilityKind.BRIDGE,
         title = "See and control your screen",
         description = "See what is on screen in any app, and tap, type and scroll for you.",
@@ -480,7 +480,7 @@ enum class Capability(
         warning = "Anything you copy while the app is open, such as passwords or codes, goes to this app at once.",
     ),
     ACCOUNTS_READ(
-        id = "accounts.read",
+        id = "android.accounts.read",
         kind = CapabilityKind.BRIDGE,
         title = "See accounts on this phone",
         description = "See the accounts added on this phone, such as email addresses.",
@@ -492,7 +492,7 @@ enum class Capability(
         id = "location.background",
         kind = CapabilityKind.BRIDGE,
         title = "Your location all the time",
-        // Full build only. Following a route with the screen off needs only `location` and an fgs.start location
+        // Full build only. Following a route with the screen off needs only `location` and an foreground.start location
         // session (location.watchBackground); this one is for geofences, which need "Allow all the time".
         description = "Know when you arrive at or leave places the app marks, also when the app is closed.",
         defaultGrant = GrantLevel.WHILE_USING,
@@ -501,7 +501,7 @@ enum class Capability(
         persistentWhileActive = true,
     ),
     NFC_HCE_PAYMENT(
-        id = "nfc.hce.payment",
+        id = "android.nfc.payment",
         kind = CapabilityKind.BRIDGE,
         title = "Tap to pay",
         description = "Act as a contactless payment card at card readers while the app is open and the phone is unlocked.",
@@ -526,7 +526,7 @@ enum class Capability(
     ),
     // Network grants only widen the app's CSP (CspBuilder); there is no bridge method.
     NETWORK_OPEN(
-        id = "network.open",
+        id = "net.open",
         kind = CapabilityKind.STANDARD,
         title = "Any website",
         description = "Connect to any website or server on the internet, and show pictures and videos from it.",
@@ -534,7 +534,7 @@ enum class Capability(
         risk = Risk.HIGH,
     ),
     NETWORK_USER(
-        id = "network.user",
+        id = "net.user",
         kind = CapabilityKind.STANDARD,
         title = "Servers you add",
         description = "Connect to servers you add yourself in Settings, such as your own home server.",
@@ -579,7 +579,7 @@ enum class Capability(
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.HIGH,
     ),
-    // Sockets to servers on the internet. Needs this grant and network.open, both declared.
+    // Sockets to servers on the internet. Needs this grant and net.open, both declared.
     NET_SOCKETS(
         id = "net.sockets",
         kind = CapabilityKind.STANDARD,
@@ -635,7 +635,7 @@ enum class Capability(
     ),
     // Credential Manager for the app's own website, only after that website opts in.
     WEBAUTHN(
-        id = "webauthn",
+        id = "passkeys",
         kind = CapabilityKind.BRIDGE,
         title = "Passkeys",
         description = "Create and use passkeys for this app's own website, after the website allows it.",
@@ -680,7 +680,7 @@ enum class Capability(
     ),
     // The app's own accounts in system Settings, with background sync.
     ACCOUNTS_OWN(
-        id = "accounts.own",
+        id = "android.accounts.own",
         kind = CapabilityKind.BRIDGE,
         title = "Its own accounts",
         description = "Add accounts for this app to the phone's account list, and sync them in the background now and then.",
@@ -689,7 +689,7 @@ enum class Capability(
     ),
     // The launcher becomes the phone's browser on behalf of one app; links reach it as data.
     ROLE_BROWSER(
-        id = "role.browser",
+        id = "android.role.browser",
         kind = CapabilityKind.BRIDGE,
         title = "Open web links",
         description = "Be the phone's browser: web links you tap in other apps go to this app, which gets the address.",
@@ -700,7 +700,7 @@ enum class Capability(
     ),
     // The launcher becomes the phone's assistant on behalf of one app, which opens on long-press Home.
     ROLE_ASSISTANT(
-        id = "role.assistant",
+        id = "android.role.assistant",
         kind = CapabilityKind.BRIDGE,
         title = "Be your assistant",
         description = "Open this app when you hold the Home button or use the assistant gesture.",
@@ -711,7 +711,7 @@ enum class Capability(
     ),
     // The launcher's device admin, for one app; it can only lock the screen (no wipe).
     DEVICE_ADMIN(
-        id = "device.admin",
+        id = "android.admin",
         kind = CapabilityKind.BRIDGE,
         title = "Lock your phone",
         description = "Lock the screen at once, also when the app is closed, through Deft's device admin. It cannot erase the phone or change your screen lock.",
@@ -723,7 +723,7 @@ enum class Capability(
     // The launcher's live wallpaper shows one app's wallpaper page. No ongoing
     // notification: the wallpaper itself shows that the app is running.
     WALLPAPER(
-        id = "wallpaper",
+        id = "android.wallpaper",
         kind = CapabilityKind.BRIDGE,
         title = "Be your wallpaper",
         description = "Draw the phone's wallpaper with a page of this app, which also sees where you touch the home screen.",
@@ -737,7 +737,7 @@ enum class Capability(
     // (the keyboard is on screen, the keyboard switcher shows it) and warns when the user turns it
     // on; an ongoing notification would be there all day for nothing new.
     IME(
-        id = "ime",
+        id = "android.ime",
         kind = CapabilityKind.BRIDGE,
         title = "Be your keyboard",
         description = "Show this app's keyboard page as the phone's keyboard, which types into other apps.",
@@ -748,7 +748,7 @@ enum class Capability(
     ),
     // The launcher's call screening service asks one app about each incoming call.
     CALLS_SCREEN(
-        id = "calls.screen",
+        id = "android.calls.screen",
         kind = CapabilityKind.BRIDGE,
         title = "Screen your calls",
         description = "Decide about each incoming call before your phone rings: let it ring, ring silently, or reject it. Also when the app is closed.",

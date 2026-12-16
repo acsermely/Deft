@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Quick Settings tiles for web apps. Tiles must be declared in the manifest, so the
- * launcher ships [COUNT] slots; an app claims one with `tiles.request` and owns it until it
+ * launcher ships [COUNT] slots; an app claims one with `android.tiles.request` and owns it until it
  * releases it or is uninstalled.
  */
 object TileSlots {

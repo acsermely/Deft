@@ -1,10 +1,10 @@
 {
   "capabilities": {
-    "device.admin": { "kind": "system", "risk": "special", "methods": ["admin.lockNow", "admin.status"], "events": [], "summary": "Lock the screen now, also from background runs, through the launcher's lock-only device admin; never wipe (special, one app at a time, asks later; Android also asks to activate the device admin)", "doc": "special" }
+    "android.admin": { "kind": "system", "risk": "special", "methods": ["android.admin.lockNow", "android.admin.status"], "events": [], "summary": "Lock the screen now, also from background runs, through the launcher's lock-only device admin; never wipe (special, one app at a time, asks later; Android also asks to activate the device admin)", "doc": "special" }
   },
   "methods": {
-    "admin.lockNow": { "args": {}, "returns": "{locked}" },
-    "admin.status": { "args": {}, "returns": "{active}" }
+    "android.admin.lockNow": { "args": {}, "returns": "{locked}" },
+    "android.admin.status": { "args": {}, "returns": "{active}" }
   },
   "events": {}
 }

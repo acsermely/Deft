@@ -81,12 +81,12 @@ object RoleSpec {
     }
 
     /**
-     * `assist.invoked {source}`: no screen content, no voice; only that the assistant was asked for.
+     * `android.role.assistant.invoked {source}`: no screen content, no voice; only that the assistant was asked for.
      * [ASSIST_SOURCE_GESTURE] comes from Android's voice interaction session, which only the system
      * can start. [ASSIST_SOURCE_INTENT] comes from the exported ACTION_ASSIST entry, which any app
      * can start too, so the app must not treat it as proof the user asked.
      */
-    const val ASSIST_EVENT = "assist.invoked"
+    const val ASSIST_EVENT = "android.role.assistant.invoked"
     const val ASSIST_SOURCE_GESTURE = "assist-gesture"
     const val ASSIST_SOURCE_INTENT = "intent"
 
@@ -117,7 +117,7 @@ object RoleSpec {
         return others.firstOrNull()
     }
 
-    /** `intents.viewReceived` for a link from the browser role (same event as "Open with"). */
+    /** `share.viewReceived` for a link from the browser role (same event as "Open with"). */
     fun browserPayload(url: String): String = buildJsonObject {
         put("type", JsonPrimitive("url"))
         put("url", JsonPrimitive(url))

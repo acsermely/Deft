@@ -33,23 +33,23 @@ class BackgroundPolicyTest {
     fun screensAndPickersNeedTheForeground() {
         for (m in BackgroundPolicy.UI_METHODS) assertTrue(m, needs(m))
         assertTrue(needs("files.pickTree"))
-        assertTrue(needs("intents.startForResult"))
+        assertTrue(needs("android.intents.startForResult"))
         assertTrue(needs("auth.start"))
         assertTrue(needs("dnd.requestAccess"))
-        assertTrue(needs("fgs.start"))
+        assertTrue(needs("foreground.start"))
     }
 
     @Test
     fun quietMethodsAreAllowed() {
         assertFalse(needs("contacts.list"))
-        assertFalse(needs("notify.post"))
+        assertFalse(needs("notifications.post"))
         assertFalse(needs("alarms.schedule"))
         assertFalse(needs("background.done"))
         assertFalse(needs("device.id"))
         assertFalse(needs("auth.prepare"))
         // A run may change or end the app's service, never start one.
-        assertFalse(needs("fgs.update"))
-        assertFalse(needs("fgs.stop"))
+        assertFalse(needs("foreground.update"))
+        assertFalse(needs("foreground.stop"))
     }
 
     @Test

@@ -27,7 +27,7 @@ Use when the user wants a value on the home screen that changes: a feed, a count
 ```
 
 - **`network`** lists the feed's origin (`https://host`, no path). `net.fetch` needs **no capability**: the listed origin is the whole permission. The user allows it on the consent sheet; until then `net.fetch` gives `not_granted`.
-- **Do not declare `network.user`** for a feed. It only adds servers the user types. `network.open` (any https origin, high risk) is not needed for a feed.
+- **Do not declare `net.user`** for a feed. It only adds servers the user types. `net.open` (any https origin, high risk) is not needed for a feed.
 - **`capabilities`** only for phone data (`sensors`, `system.stats`), each with a `reason` of 10 to 140 characters. The consent screen asks for them.
 - **`widget`** `{page, sizes}`. The page gets `?size=`.
 

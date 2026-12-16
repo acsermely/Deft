@@ -29,12 +29,12 @@ class SmsModule(
 ) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         return when (request.method) {
-            "sms.listThreads" -> listThreads(request)
-            "sms.listMessages" -> listMessages(request)
-            "sms.send" -> send(request)
-            "sms.sendMms" -> sendMms(request)
-            "sms.markRead" -> markRead(request)
-            "sms.delete" -> delete(request)
+            "android.sms.listThreads" -> listThreads(request)
+            "android.sms.listMessages" -> listMessages(request)
+            "android.sms.send" -> send(request)
+            "android.sms.sendMms" -> sendMms(request)
+            "android.sms.markRead" -> markRead(request)
+            "android.sms.delete" -> delete(request)
             else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }
     }

@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The verify sandbox's `net.fetch`: the page's call is answered by the real [NetFetchClient], under
- * the app's own listed origins only (no network.open). The page reaches it through a WebView
+ * the app's own listed origins only (no net.open). The page reaches it through a WebView
  * message port that only the app's origin may use ([WebViewCompat.addWebMessageListener]); every
  * other bridge method stays a stub or answers from the agent's mocks ([stubJs]). Fetched content is
  * untrusted, so the verify output says so.

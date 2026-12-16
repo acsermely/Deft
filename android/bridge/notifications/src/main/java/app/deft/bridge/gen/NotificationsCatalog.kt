@@ -7,19 +7,19 @@ import app.deft.bridge.ModuleCatalog
 object NotificationsCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "notifications.post" to ModuleCatalog.Cap(listOf("notify.post", "notify.update", "notify.cancel", "notify.list", "notify.createChannel", "notify.deleteChannel", "notify.listChannels"), listOf("notify.action")),
+            "notifications.post" to ModuleCatalog.Cap(listOf("notifications.post", "notifications.update", "notifications.cancel", "notifications.list", "notifications.createChannel", "notifications.deleteChannel", "notifications.listChannels"), listOf("notifications.action")),
         ),
         methods = mapOf(
-            "notify.post" to ModuleCatalog.method("title body id channel url actions reply progress ongoing silent group image", "title body", "id", false),
-            "notify.update" to ModuleCatalog.method("id title body channel url actions reply progress ongoing silent group image", "id title body", "id", false),
-            "notify.cancel" to ModuleCatalog.method("id", "id", null),
-            "notify.list" to ModuleCatalog.method("", "", null),
-            "notify.createChannel" to ModuleCatalog.method("id name importance description", "id name", null),
-            "notify.deleteChannel" to ModuleCatalog.method("id", "id", null),
-            "notify.listChannels" to ModuleCatalog.method("", "", "id name", true),
+            "notifications.post" to ModuleCatalog.method("title body id channel url actions reply progress ongoing silent group image", "title body", "id", false),
+            "notifications.update" to ModuleCatalog.method("id title body channel url actions reply progress ongoing silent group image", "id title body", "id", false),
+            "notifications.cancel" to ModuleCatalog.method("id", "id", null),
+            "notifications.list" to ModuleCatalog.method("", "", null),
+            "notifications.createChannel" to ModuleCatalog.method("id name importance description", "id name", null),
+            "notifications.deleteChannel" to ModuleCatalog.method("id", "id", null),
+            "notifications.listChannels" to ModuleCatalog.method("", "", "id name", true),
         ),
         events = mapOf(
-            "notify.action" to ModuleCatalog.fields("id action reply"),
+            "notifications.action" to ModuleCatalog.fields("id action reply"),
         ),
     )
 }

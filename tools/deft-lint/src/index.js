@@ -1299,7 +1299,7 @@ function validShortcutUrl(url) {
 
 // Manifest `background` {module, triggers}. Keep identical to
 // DeftManifestParser.parseBackground / validBackgroundModule / validBackgroundTrigger (Kotlin).
-export const BACKGROUND_TRIGGERS = new Set(["alarms", "sms", "calls", "notify.action", "boot", "network", "charging", "push", "geofence", "sync", "notification", "screening"]);
+export const BACKGROUND_TRIGGERS = new Set(["alarms", "sms", "calls", "notifications.action", "boot", "network", "charging", "push", "geofence", "sync", "notification", "screening"]);
 
 function scanBackground(path, source, data, at, out) {
   if (data.background == null) return;
@@ -1361,9 +1361,9 @@ function scanWallpaper(path, source, data, at, out) {
       'wallpaper.page must be a same-origin .html path like "./wallpaper.html" (no "..", "//" or "/_deft/")'));
   }
   const declared = Array.isArray(data.capabilities) && data.capabilities.some((entry) =>
-    (typeof entry === "string" ? entry : entry && entry.id) === "wallpaper");
+    (typeof entry === "string" ? entry : entry && entry.id) === "android.wallpaper");
   if (!declared) {
-    out.push(issue("FL715", "error", path, pos.line, pos.col, "wallpaper needs the wallpaper capability"));
+    out.push(issue("FL715", "error", path, pos.line, pos.col, "wallpaper needs the android.wallpaper capability"));
   }
 }
 
@@ -1382,9 +1382,9 @@ function scanKeyboard(path, source, data, at, out) {
       'keyboard.page must be a same-origin .html path like "./keyboard/index.html" (no "..", "//" or "/_deft/")'));
   }
   const declared = Array.isArray(data.capabilities) && data.capabilities.some((entry) =>
-    (typeof entry === "string" ? entry : entry && entry.id) === "ime");
+    (typeof entry === "string" ? entry : entry && entry.id) === "android.ime");
   if (!declared) {
-    out.push(issue("FL716", "error", path, pos.line, pos.col, "keyboard needs the ime capability"));
+    out.push(issue("FL716", "error", path, pos.line, pos.col, "keyboard needs the android.ime capability"));
   }
 }
 
@@ -1582,7 +1582,7 @@ function scanHandles(path, source, data, at, out) {
   const declared = Array.isArray(data.capabilities) && data.capabilities.some((entry) =>
     (typeof entry === "string" ? entry : entry && entry.id) === "share.receive");
   if (Array.isArray(h.mimeTypes) && h.mimeTypes.length > 0 && !declared) {
-    out.push(issue("FL714", "error", path, pos.line, pos.col, "handles.mimeTypes need the share.receive capability (files are read with intents.readShare)"));
+    out.push(issue("FL714", "error", path, pos.line, pos.col, "handles.mimeTypes need the share.receive capability (files are read with share.read)"));
   }
   if (Array.isArray(h.schemes)) {
     for (const scheme of h.schemes) {
@@ -1595,7 +1595,7 @@ function scanHandles(path, source, data, at, out) {
   }
 }
 
-// Manifest `passkeys: {rpIds}` for the `webauthn` bridge.
+// Manifest `passkeys: {rpIds}` for the `passkeys` capability.
 // Keep identical to PasskeyPolicy.validRpId / parseManifest (Kotlin).
 const MAX_RP_IDS = 4;
 const RP_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -1613,11 +1613,11 @@ export function validRpId(value) {
 
 function scanPasskeys(path, source, data, at, out) {
   const declared = Array.isArray(data.capabilities) && data.capabilities.some((entry) =>
-    (typeof entry === "string" ? entry : entry && entry.id) === "webauthn");
+    (typeof entry === "string" ? entry : entry && entry.id) === "passkeys");
   if (data.passkeys == null) {
     if (declared) {
       const pos = at(findKey(source, "capabilities"));
-      out.push(issue("FL719", "error", path, pos.line, pos.col, "webauthn needs passkeys: {rpIds: [\"example.com\"]} naming the app's own website"));
+      out.push(issue("FL719", "error", path, pos.line, pos.col, "the passkeys capability needs passkeys: {rpIds: [\"example.com\"]} naming the app's own website"));
     }
     return;
   }
@@ -1639,7 +1639,7 @@ function scanPasskeys(path, source, data, at, out) {
     out.push(issue("FL719", "error", path, pos.line, pos.col, `invalid passkeys.rpIds entry ${JSON.stringify(entry)}: a lowercase domain like example.com (no IP, localhost, .internal, .local, .localhost, .test)`));
   }
   if (!declared) {
-    out.push(issue("FL719", "error", path, pos.line, pos.col, "passkeys needs the webauthn capability"));
+    out.push(issue("FL719", "error", path, pos.line, pos.col, "manifest passkeys needs the passkeys capability"));
   }
 }
 

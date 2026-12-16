@@ -7,17 +7,17 @@ import app.deft.bridge.ModuleCatalog
 object PaymentsCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "nfc.hce.payment" to ModuleCatalog.Cap(listOf("nfc.paymentRegister", "nfc.paymentUnregister", "nfc.paymentRespond"), listOf("nfc.paymentCommand", "nfc.paymentDeactivated")),
+            "android.nfc.payment" to ModuleCatalog.Cap(listOf("android.nfc.payment.register", "android.nfc.payment.unregister", "android.nfc.payment.respond"), listOf("android.nfc.payment.command", "android.nfc.payment.deactivated")),
             "payments.request" to ModuleCatalog.Cap(listOf(), listOf()),
         ),
         methods = mapOf(
-            "nfc.paymentRegister" to ModuleCatalog.method("aids", "aids", "aids isDefault", false),
-            "nfc.paymentUnregister" to ModuleCatalog.method("", "", null),
-            "nfc.paymentRespond" to ModuleCatalog.method("requestId base64", "requestId base64", null),
+            "android.nfc.payment.register" to ModuleCatalog.method("aids", "aids", "aids isDefault", false),
+            "android.nfc.payment.unregister" to ModuleCatalog.method("", "", null),
+            "android.nfc.payment.respond" to ModuleCatalog.method("requestId base64", "requestId base64", null),
         ),
         events = mapOf(
-            "nfc.paymentCommand" to ModuleCatalog.fields("requestId base64"),
-            "nfc.paymentDeactivated" to ModuleCatalog.fields("reason"),
+            "android.nfc.payment.command" to ModuleCatalog.fields("requestId base64"),
+            "android.nfc.payment.deactivated" to ModuleCatalog.fields("reason"),
         ),
     )
 }

@@ -10,7 +10,7 @@ import java.util.UUID
  *
  * A share's `content://` streams are copied once into a private per-app inbox, because the
  * sender's URI grant does not outlive [ShareToActivity]. The inbox is not a `files.*` root: the
- * app cannot list it, and each item is read exactly once with `intents.readShare {id}`, which
+ * app cannot list it, and each item is read exactly once with `share.read {id}`, which
  * deletes it. Unread items expire after [TTL_MS]. One app holds at most [MAX_APP_ITEMS] unread
  * items and [MAX_APP_BYTES] in total; past that, new items are refused until it reads some.
  */

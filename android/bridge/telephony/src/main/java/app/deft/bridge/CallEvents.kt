@@ -55,7 +55,7 @@ object CallEvents {
         )
         if (holder != null) {
             service.emit(holder, event, payload.ifBlank { "{}" })
-            if (event == "telephony.incoming") {
+            if (event == "android.calls.incoming") {
                 val from = runCatching {
                     BridgeJson.parseToJsonElement(payload).jsonObject["handle"]?.jsonPrimitive?.content
                 }.getOrNull().orEmpty()

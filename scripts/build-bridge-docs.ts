@@ -251,7 +251,7 @@ Declare each capability the app calls, with a plain-language \`reason\` of 10-14
 
 No phone features: \`"capabilities": []\`. Manifest-only ids with no methods: ${noMethod}.
 
-\`net.fetch\` (HTTPS reads of a feed or API) needs no capability: list its origin in manifest \`network\` and the user allows it on the consent sheet. Declare \`network.user\` only for servers the user adds; \`network.open\` (any HTTPS origin, high risk) only when an app truly needs many origins.
+\`net.fetch\` (HTTPS reads of a feed or API) needs no capability: list its origin in manifest \`network\` and the user allows it on the consent sheet. Declare \`net.user\` only for servers the user adds; \`net.open\` (any HTTPS origin, high risk) only when an app truly needs many origins.
 
 ## Capability to file
 

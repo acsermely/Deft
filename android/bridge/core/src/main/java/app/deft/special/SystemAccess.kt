@@ -41,33 +41,33 @@ enum class SystemAccess(
      */
     BACKGROUND_LOCATION("Location: Allow all the time", Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
 
-    /** Deft as the phone's default browser (`role.browser`). */
+    /** Deft as the phone's default browser (`android.role.browser`). */
     ROLE_BROWSER("Default browser", Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, RoleManager.ROLE_BROWSER),
 
     /**
-     * Deft as the digital assistant (`role.assistant`). Many phones do not
+     * Deft as the digital assistant (`android.role.assistant`). Many phones do not
      * let apps request this role; the sheet then sends the user to Default apps.
      */
     ROLE_ASSISTANT("Digital assistant app", Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, RoleManager.ROLE_ASSISTANT),
 
-    /** Deft's device admin, lock only (`device.admin`). Undone in Security settings. */
+    /** Deft's device admin, lock only (`android.admin`). Undone in Security settings. */
     DEVICE_ADMIN("Device admin app", Settings.ACTION_SECURITY_SETTINGS),
 
     /**
-     * Deft's live wallpaper as the phone's wallpaper (`wallpaper`). Android's
+     * Deft's live wallpaper as the phone's wallpaper (`android.wallpaper`). Android's
      * preview screen sets it; the user picks another wallpaper under Wallpaper ([Intent.ACTION_SET_WALLPAPER]).
      */
     WALLPAPER("Live wallpaper", Intent.ACTION_SET_WALLPAPER),
 
     /**
-     * Deft's keyboard as the phone's keyboard (`ime`). Two Android steps: turn
+     * Deft's keyboard as the phone's keyboard (`android.ime`). Two Android steps: turn
      * it on in keyboard settings ([settingsIntent]), then choose it in the system keyboard picker
      * (`InputMethodManager.showInputMethodPicker`). Granted only when it is on and chosen.
      */
     IME("Keyboard", Settings.ACTION_INPUT_METHOD_SETTINGS),
 
     /**
-     * Deft screens calls (`calls.screen`). Already true while it is the
+     * Deft screens calls (`android.calls.screen`). Already true while it is the
      * default phone app (Android binds the dialer's screening service for every call); otherwise
      * Android's call screening role ("Caller ID and spam app") is requested.
      */
@@ -75,7 +75,7 @@ enum class SystemAccess(
 
     /**
      * Deft's payment card emulation service as the phone's default payment
-     * app (`nfc.hce.payment`). Android's own question ([requestIntent]); undone under Contactless payments.
+     * app (`android.nfc.payment`). Android's own question ([requestIntent]); undone under Contactless payments.
      */
     PAYMENT_DEFAULT("Default payment app", Settings.ACTION_NFC_PAYMENT_SETTINGS),
     ;

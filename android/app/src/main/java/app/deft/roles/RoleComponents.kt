@@ -34,7 +34,7 @@ object RoleComponents {
         val held = groups.filter { repository.specialHolder(it) != null }.toSet()
         val on = RoleSpec.enabledComponents(held)
         // Bridge modules first, while Android still knows the components switched off below: with no payment
-        // holder its AIDs go, with no `device.admin` holder the launcher's device admin goes off.
+        // holder its AIDs go, with no `android.admin` holder the launcher's device admin goes off.
         app.deft.bridge.BridgeModules.onRoleSync(context, held)
         val pm = context.packageManager
         for (component in RoleComponent.available) {
@@ -59,7 +59,7 @@ object RoleComponents {
     }
 
     /**
-     * Links the launcher itself opens (a web app's outside link, `intents.open`) must
+     * Links the launcher itself opens (a web app's outside link, `android.intents.open`) must
      * reach a real browser, not come back to the browser-role holder. Adds the role components to
      * a chooser's excluded list.
      */

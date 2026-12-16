@@ -52,8 +52,6 @@ import java.util.concurrent.ConcurrentHashMap
 class NfcModule(
     private val context: Context,
 ) : BridgeModule {
-    // nfc.payment* is the `payments` group's (NfcPayment), under the same prefix.
-    override fun handles(method: String) = !method.startsWith("nfc.payment")
 
     private data class Session(val webAppId: String, val tag: Tag, var tech: TagTechnology? = null)
 

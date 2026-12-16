@@ -11,15 +11,15 @@ import kotlinx.serialization.json.contentOrNull
  * file runs on the JVM.
  */
 object ImeSpec {
-    const val START_EVENT = "ime.start"
-    const val FINISH_EVENT = "ime.finish"
+    const val START_EVENT = "android.ime.start"
+    const val FINISH_EVENT = "android.ime.finish"
     const val FINISH_PAYLOAD = "{}"
 
-    /** Longest text for `ime.commitText` / `ime.setComposing`, and largest `ime.deleteBefore`. */
+    /** Longest text for `android.ime.commitText` / `android.ime.setComposing`, and largest `android.ime.deleteBefore`. */
     const val TEXT_MAX = 1000
     const val DELETE_MAX = 1000
 
-    /** Keyboard height the page may ask for with `ime.setHeight`, in dp; [DEFAULT_HEIGHT_DP] until it does. */
+    /** Keyboard height the page may ask for with `android.ime.setHeight`, in dp; [DEFAULT_HEIGHT_DP] until it does. */
     const val HEIGHT_MIN_DP = 100
     const val HEIGHT_MAX_DP = 600
     const val DEFAULT_HEIGHT_DP = 260
@@ -71,7 +71,7 @@ object ImeSpec {
     fun isNumberPassword(inputType: Int): Boolean =
         inputType and TYPE_MASK_CLASS == TYPE_CLASS_NUMBER && inputType and TYPE_MASK_VARIATION == TYPE_NUMBER_VARIATION_PASSWORD
 
-    /** `inputType` of `ime.start`: text, number, phone, email, url, password or multiline. */
+    /** `inputType` of `android.ime.start`: text, number, phone, email, url, password or multiline. */
     fun inputTypeName(inputType: Int): String {
         if (isPassword(inputType)) return "password"
         return when (inputType and TYPE_MASK_CLASS) {
@@ -86,7 +86,7 @@ object ImeSpec {
         }
     }
 
-    /** `action` of `ime.start`: go, search, send, next, done or none (Enter then types a new line). */
+    /** `action` of `android.ime.start`: go, search, send, next, done or none (Enter then types a new line). */
     fun actionName(imeOptions: Int): String {
         if (imeOptions and IME_FLAG_NO_ENTER_ACTION != 0) return "none"
         return when (imeOptions and IME_MASK_ACTION) {
@@ -110,7 +110,7 @@ object ImeSpec {
     }
 
     /**
-     * The `ime.start` payload. [packageName] is the app the field belongs to. Nothing about the
+     * The `android.ime.start` payload. [packageName] is the app the field belongs to. Nothing about the
      * field's text: the page never gets the text around the cursor.
      */
     fun startPayload(inputType: Int, imeOptions: Int, packageName: String?): String = buildJsonObject {
@@ -119,7 +119,7 @@ object ImeSpec {
         put("package", JsonPrimitive(packageName.orEmpty().take(256)))
     }.toString()
 
-    /** `ime.sendKey` names and their android.view.KeyEvent codes. */
+    /** `android.ime.sendKey` names and their android.view.KeyEvent codes. */
     val KEYS: Map<String, Int> = mapOf(
         "enter" to 66, // KEYCODE_ENTER
         "backspace" to 67, // KEYCODE_DEL
@@ -130,7 +130,7 @@ object ImeSpec {
         "down" to 20, // KEYCODE_DPAD_DOWN
     )
 
-    /** The key code for an `ime.sendKey` key name; null for any other name. */
+    /** The key code for an `android.ime.sendKey` key name; null for any other name. */
     fun keyCode(name: String?): Int? = KEYS[name]
 
     /** A whole number in [min]..[max] from a number or numeric string arg; null otherwise. */
@@ -142,10 +142,10 @@ object ImeSpec {
         return value.toInt()
     }
 
-    /** `ime.deleteBefore {n}`: 1..[DELETE_MAX]; null when out of range or not a whole number. */
+    /** `android.ime.deleteBefore {n}`: 1..[DELETE_MAX]; null when out of range or not a whole number. */
     fun deleteCount(args: JsonObject): Int? = intArg(args, "n", 1, DELETE_MAX)
 
-    /** `ime.setHeight {dp}`: [HEIGHT_MIN_DP]..[HEIGHT_MAX_DP]; null when out of range or not a whole number. */
+    /** `android.ime.setHeight {dp}`: [HEIGHT_MIN_DP]..[HEIGHT_MAX_DP]; null when out of range or not a whole number. */
     fun heightDp(args: JsonObject): Int? = intArg(args, "dp", HEIGHT_MIN_DP, HEIGHT_MAX_DP)
 
     /** Keyboard height in pixels for [dp], never more than [HEIGHT_MAX_SCREEN_SHARE] of [screenPx]. */
@@ -163,16 +163,16 @@ object ImeSpec {
     }
 
     /**
-     * `ime.*` methods are only for the keyboard page the launcher's keyboard shows
-     * (a bridge flagged background with `ime` as its run capability). The app's own pages, its
+     * `android.ime.*` methods are only for the keyboard page the launcher's keyboard shows
+     * (a bridge flagged background with `android.ime` as its run capability). The app's own pages, its
      * background runs and its wallpaper page get `unsupported`.
      */
     fun methodAllowed(method: String, fromKeyboardPage: Boolean): Boolean =
-        !method.startsWith("ime.") || fromKeyboardPage
+        !method.startsWith("android.ime.") || fromKeyboardPage
 
     /** Calls made for each key press; their successful audit rows are thinned out ([shouldLogTyping]). */
     val TYPING_METHODS: Set<String> = setOf(
-        "ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing",
+        "android.ime.commitText", "android.ime.deleteBefore", "android.ime.sendKey", "android.ime.setComposing", "android.ime.finishComposing",
     )
 
     /** Shortest gap between two audit rows for successful [TYPING_METHODS] of one app. */

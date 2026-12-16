@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Each `fgs.start` type needs its own grant and maps to the right service type. */
+/** Each `foreground.start` type needs its own grant and maps to the right service type. */
 class FgsTypeTest {
     @Test
     fun idsParse() {

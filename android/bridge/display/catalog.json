@@ -1,13 +1,13 @@
 {
   "capabilities": {
-    "display": { "kind": "system", "risk": "low", "methods": ["display.keepScreenOn", "display.setOrientation", "display.print", "display.secure", "display.hideOverlays"], "events": [], "summary": "Keep screen on, orientation, print, hide from screenshots", "doc": "device" }
+    "display": { "kind": "system", "risk": "low", "methods": ["display.keepScreenOn", "display.setOrientation", "display.print", "android.display.secure", "android.display.hideOverlays"], "events": [], "summary": "Keep screen on, orientation, print, hide from screenshots", "doc": "device" }
   },
   "methods": {
     "display.keepScreenOn": { "args": { "on": "boolean" }, "returns": "null" },
     "display.setOrientation": { "args": { "orientation": "string" }, "returns": "null" },
     "display.print": { "args": { "title": "string?" }, "returns": "null" },
-    "display.secure": { "args": { "on": "boolean" }, "returns": "null" },
-    "display.hideOverlays": { "args": { "on": "boolean" }, "returns": "null" }
+    "android.display.secure": { "args": { "on": "boolean" }, "returns": "null" },
+    "android.display.hideOverlays": { "args": { "on": "boolean" }, "returns": "null" }
   },
   "events": {}
 }

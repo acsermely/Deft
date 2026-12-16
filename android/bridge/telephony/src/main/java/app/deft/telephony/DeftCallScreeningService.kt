@@ -26,13 +26,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 // has not checked it on a real device yet. Check: a spam-blocker sample rejects a listed number; SIM choice and a safe USSD code work.
 // Remove this note once checked.
 /**
- * The launcher's call screening service, for the one web app holding `calls.screen`.
+ * The launcher's call screening service, for the one web app holding `android.calls.screen`.
  * Declared disabled; `RoleComponents` enables it only while a holder exists. As the default dialer
  * the launcher gets every incoming call here; otherwise it needs Android's call screening role,
  * which the special-access sheet asks for.
  *
- * Each incoming call goes to the holder as `calls.screening` (live if its page is open, else a
- * background run with the urgent trigger `screening`), and its `calls.screenRespond` decides.
+ * Each incoming call goes to the holder as `android.calls.screening` (live if its page is open, else a
+ * background run with the urgent trigger `screening`), and its `android.calls.screenRespond` decides.
  * The call is never held longer than [ScreeningSpec.DEADLINE_MS]: no answer, no holder, no way to
  * reach it, or any failure lets the call ring as usual. Outgoing and emergency calls are allowed
  * at once and never sent. Each decision for a holder is an audit row, without the number.
@@ -162,7 +162,7 @@ class DeftCallScreeningService : CallScreeningService() {
         val CAP = Capability.CALLS_SCREEN
         val GROUP: String = Capability.CALLS_SCREEN.exclusiveGroup!!
 
-        /** Calls waiting for `calls.screenRespond`. */
+        /** Calls waiting for `android.calls.screenRespond`. */
         val registry = ScreeningRegistry { UUID.randomUUID().toString().replace("-", "") }
 
         fun component(context: Context): ComponentName = ComponentName(context, DeftCallScreeningService::class.java)

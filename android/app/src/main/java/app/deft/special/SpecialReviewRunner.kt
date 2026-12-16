@@ -90,7 +90,7 @@ object SpecialReviewRunner {
     /** "Keep" from the reminder: restarts the 30/90-day clock. */
     suspend fun keep(context: Context, webAppId: String, cap: Capability) {
         if (cap.risk != Risk.SPECIAL) return
-        // while a web app holds `accessibility` and the launcher's service runs, it could press "Keep"
+        // while a web app holds `android.a11y` and the launcher's service runs, it could press "Keep"
         // in the shade, so the reminder has no buttons then and keeping happens on the dashboard.
         if (FlavorFeatures.a11yWatching()) return
         val repo = DeftApp.instance.repository

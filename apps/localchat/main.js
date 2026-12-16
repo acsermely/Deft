@@ -120,9 +120,9 @@ function seenCheck(frame) {
 const ble = { scanning: false, advertising: false, links: {}, mtu: {} };
 
 async function bleStart() {
-  const st = await call('bluetooth.bleState');
-  if (!st.enabled) { try { await call('bluetooth.bleEnable'); } catch { /* needs settings */ } }
-  await call('bluetooth.bleServerAddService', {
+  const st = await call('ble.state');
+  if (!st.enabled) { try { await call('android.ble.enable'); } catch { /* needs settings */ } }
+  await call('ble.serverAddService', {
     service: SERVICE_UUID,
     // iOS exposes ONE characteristic with all four properties
     // (BLEService+LinkLayerPeripheralRole.swift):
@@ -136,12 +136,12 @@ async function bleStart() {
       },
     ],
   });
-  await call('bluetooth.bleAdvertiseStart', {
+  await call('ble.advertiseStart', {
     // iOS advertises ONLY the service UUID — no local name, for privacy.
     serviceUuids: [SERVICE_UUID],
   });
   ble.advertising = true;
-  await call('bluetooth.bleScanStart', { serviceUuids: [SERVICE_UUID] });
+  await call('ble.scanStart', { serviceUuids: [SERVICE_UUID] });
   ble.scanning = true;
   updateStatus();
 }
@@ -169,15 +169,15 @@ function onPeerFound(dev) {
 
 async function connectOut(deviceId) {
   ble.links[deviceId] = {};
-  await call('bluetooth.bleConnect', { deviceId });
-  await call('bluetooth.bleDiscover', { deviceId });
+  await call('ble.connect', { deviceId });
+  await call('ble.discover', { deviceId });
   // bleNotifyStart resolves once the subscription is written to the peer
   // (docs): from here we are subscribed, like iOS after
   // didUpdateNotificationStateFor — announce + handshake go out now.
-  await call('bluetooth.bleNotifyStart', { deviceId, service: SERVICE_UUID, characteristic: CHAR_NOTIFY });
+  await call('ble.notifyStart', { deviceId, service: SERVICE_UUID, characteristic: CHAR_NOTIFY });
   ble.mtu[deviceId] = DEFAULT_MTU;
   try {
-    const r = await call('bluetooth.bleRequestMtu', { deviceId, mtu: DEFAULT_MTU });
+    const r = await call('android.ble.requestMtu', { deviceId, mtu: DEFAULT_MTU });
     ble.mtu[deviceId] = r.mtu || DEFAULT_MTU;
   } catch { /* keep default */ }
   const ann = await encodePacketAsync(T.ANNOUNCE, encodeAnnounce(), { senderId: me.peerId });
@@ -198,7 +198,7 @@ function sendToDevice(deviceId, frame) {
       fragmentSend(deviceId, frame);
       return;
     }
-    call('bluetooth.bleServerNotify', {
+    call('ble.serverNotify', {
       deviceId, service: SERVICE_UUID, characteristic: CHAR_NOTIFY, base64: b64(frame),
     }).catch(e => showStatus('ble notify: ' + e.message));
     return;
@@ -209,7 +209,7 @@ function sendToDevice(deviceId, frame) {
       fragmentSend(deviceId, frame);
       return;
     }
-    call('bluetooth.bleWrite', {
+    call('ble.write', {
       deviceId, service: SERVICE_UUID, characteristic: CHAR_WRITE,
       base64: b64(frame), writeType: 'noResponse',
     }).catch(e => showStatus('ble write: ' + e.message));
@@ -256,7 +256,7 @@ function broadcast(frame, exceptDeviceId) {
   if (subs.length) {
     const minLimit = Math.min(...subs.map(d => (serverMtu[d] || DEFAULT_MTU) - 3));
     if (frame.length <= minLimit) {
-      call('bluetooth.bleServerNotify', { service: SERVICE_UUID, characteristic: CHAR_NOTIFY, base64: b64(frame) })
+      call('ble.serverNotify', { service: SERVICE_UUID, characteristic: CHAR_NOTIFY, base64: b64(frame) })
         .then(r => { if (r && r.sent === 0) showStatus('no subscribed peers'); })
         .catch(e => showStatus('ble notify: ' + e.message));
     } else {
@@ -583,7 +583,7 @@ async function sendPrivate(sidHex, text) {
 let fgsRunning = false;
 async function startService() {
   try {
-    await call('fgs.start', { type: 'connectedDevice', title: 'localchat mesh running', text: Object.keys(peers).length + ' peer(s) in range' });
+    await call('foreground.start', { type: 'connectedDevice', title: 'localchat mesh running', text: Object.keys(peers).length + ' peer(s) in range' });
     fgsRunning = true;
   } catch (e) { showStatus('service: ' + e.message); }
   updateSettings();
@@ -591,7 +591,7 @@ async function startService() {
 
 function maybeNotify(who, text, opts = {}) {
   if (opts.mesh && !db.value.notifyMesh) return; // mesh broadcasts notify only if toggled on
-  call('notify.post', { title: 'localchat · ' + who, body: text.slice(0, 80) }).catch(() => {});
+  call('notifications.post', { title: 'localchat · ' + who, body: text.slice(0, 80) }).catch(() => {});
 }
 
 // ---- UI ----
@@ -726,7 +726,7 @@ function handleCommand(input) {
 // bleScanResult events can carry an error (no deviceId): show the code once
 // and drop them, they are not connectable peers.
 const scanErrorsShown = new Set();
-on('bluetooth.bleScanResult', ev => {
+on('ble.scanResult', ev => {
   if (ev.error) {
     if (!scanErrorsShown.has(ev.error.code || ev.error)) {
       scanErrorsShown.add(ev.error.code || ev.error);
@@ -736,7 +736,7 @@ on('bluetooth.bleScanResult', ev => {
   }
   onPeerFound(ev);
 });
-on('bluetooth.bleConnection', ev => {
+on('ble.connection', ev => {
   if (!ev.connected) {
     delete ble.links[ev.deviceId];
     delete ble.mtu[ev.deviceId];
@@ -746,8 +746,8 @@ on('bluetooth.bleConnection', ev => {
     updateStatus();
   }
 });
-on('bluetooth.bleMtu', ev => { if (ev.mtu) ble.mtu[ev.deviceId] = ev.mtu; });
-on('bluetooth.bleServerConnection', ev => {
+on('ble.mtu', ev => { if (ev.mtu) ble.mtu[ev.deviceId] = ev.mtu; });
+on('ble.serverConnection', ev => {
   updateStatus();
   if (!ev.connected) {
     delete subscribed[ev.deviceId];
@@ -758,7 +758,7 @@ on('bluetooth.bleServerConnection', ev => {
   }
 });
 // didSubscribeTo moment: announce so the central learns who we are.
-on('bluetooth.bleServerSubscription', ev => {
+on('ble.serverSubscription', ev => {
   if (ev.subscribed) {
     subscribed[ev.deviceId] = true;
     announce();
@@ -766,22 +766,22 @@ on('bluetooth.bleServerSubscription', ev => {
     delete subscribed[ev.deviceId];
   }
 });
-on('bluetooth.bleServerMtu', ev => {
+on('ble.serverMtu', ev => {
   if (ev.mtu) serverMtu[ev.deviceId] = ev.mtu;
 });
 // Long writes: prepared parts carry an offset; act only on execute.
-on('bluetooth.bleServerWriteRequest', ev => {
+on('ble.serverWriteRequest', ev => {
   if (ev.prepared) {
     const st = inWrites[ev.deviceId] || (inWrites[ev.deviceId] = { parts: {} });
     st.parts[ev.offset || 0] = unB64(ev.base64 || '');
-    if (ev.responseNeeded) call('bluetooth.bleServerRespond', { requestId: ev.requestId, status: 0 }).catch(e => showStatus('ble respond: ' + e.message));
+    if (ev.responseNeeded) call('ble.serverRespond', { requestId: ev.requestId, status: 0 }).catch(e => showStatus('ble respond: ' + e.message));
     return;
   }
   const frame = unB64(ev.base64 || '');
   if (frame.length) handleFrame(frame, ev.deviceId);
-  if (ev.responseNeeded) call('bluetooth.bleServerRespond', { requestId: ev.requestId, status: 0 }).catch(e => showStatus('ble respond: ' + e.message));
+  if (ev.responseNeeded) call('ble.serverRespond', { requestId: ev.requestId, status: 0 }).catch(e => showStatus('ble respond: ' + e.message));
 });
-on('bluetooth.bleServerExecuteWrite', ev => {
+on('ble.serverExecuteWrite', ev => {
   const st = inWrites[ev.deviceId];
   if (!st) return;
   delete inWrites[ev.deviceId];
@@ -794,7 +794,7 @@ on('bluetooth.bleServerExecuteWrite', ev => {
   }
   if (full.length) handleFrame(full, ev.deviceId);
 });
-on('bluetooth.bleCharacteristic', ev => {
+on('ble.characteristic', ev => {
   // Android reports UUIDs in lowercase; ours are uppercase constants.
   if (String(ev.characteristic).toLowerCase() !== CHAR_NOTIFY.toLowerCase() || !ev.base64) return;
   const frame = unB64(ev.base64);

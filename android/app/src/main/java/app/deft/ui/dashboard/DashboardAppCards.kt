@@ -85,7 +85,7 @@ fun InstalledAppCard(
                     Text("No declared capabilities.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     caps.filter { it.risk != Risk.SPECIAL }.forEach { cap ->
-                        val radioCaption = radioOwner?.takeIf { cap.id.startsWith("bluetooth.") }?.let { owner ->
+                        val radioCaption = radioOwner?.takeIf { cap.id.startsWith("ble.") || cap.id.startsWith("android.bluetooth.") }?.let { owner ->
                             val (ownerId, ownerName) = owner
                             if (ownerId == app.id) {
                                 stringResource(R.string.bt_radio_using)
@@ -186,7 +186,7 @@ private fun GrantRow(
 }
 
 /**
- * Servers the user lets this app reach (`network.user`), for example a home server.
+ * Servers the user lets this app reach (`net.user`), for example a home server.
  * Same address rule as manifest origins; they count as consented origins in the app's CSP.
  */
 @Composable

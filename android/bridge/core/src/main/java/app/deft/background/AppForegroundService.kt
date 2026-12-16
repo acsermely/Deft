@@ -31,7 +31,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 // has not checked it on a real device yet. Check: a workout sample records a GPS track with the screen off, notification visible.
 // Remove this note once checked.
 /**
- * One typed foreground service for every app that called `fgs.start`. Each app gets its
+ * One typed foreground service for every app that called `foreground.start`. Each app gets its
  * own ongoing notification ("<App>: <title>", tap opens it, Stop ends it); the first one is the
  * service's own notification. While an app is listed here its host activity keeps its page running
  * when it leaves the screen (the launcher's WebViewHostRuntime listens, see [addListener]).
@@ -355,7 +355,7 @@ class AppForegroundService : Service() {
 
         /**
          * Ends [webAppId]'s session on the main thread. [reason] non-null tells the app with
-         * `fgs.stopped {reason}`; null is the app's own `fgs.stop`.
+         * `foreground.stopped {reason}`; null is the app's own `foreground.stop`.
          */
         fun stop(context: Context, webAppId: String, reason: String?) {
             if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -375,8 +375,8 @@ class AppForegroundService : Service() {
                 val payload = """{"reason":"$reason"}"""
                 scope.launch {
                     val svc = BridgeHost.instanceOrNull()
-                    if (svc != null) svc.emit(webAppId, "fgs.stopped", payload)
-                    else HostRuntime.repository.enqueueEvent(webAppId, "fgs.stopped", payload)
+                    if (svc != null) svc.emit(webAppId, "foreground.stopped", payload)
+                    else HostRuntime.repository.enqueueEvent(webAppId, "foreground.stopped", payload)
                 }
             }
         }

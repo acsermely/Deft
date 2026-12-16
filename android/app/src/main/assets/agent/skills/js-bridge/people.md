@@ -13,40 +13,40 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
   - `contacts.create` `{name, phone?, email?, org?}` → `{rawContactUri}`
   - `contacts.update` `{id, name?, phone?, email?, org?}`
   - `contacts.delete` `{id}`
-- `sms.read` (high): Read SMS.
-  - `sms.listThreads` `{limit?: number, offset?: number}` → `{threadId, snippet, count}[]`
-  - `sms.listMessages` `{threadId?, limit?: number, offset?: number}` → `{id, address, body, date, type, read, threadId, isMms}[]`
-  - event `sms.received` `{from, body, timestamp: number}`
-  - event `sms.mmsReceived` `{from, subject, timestamp: number}`
-  - event `sms.composeRequested` `{to, body}`
-- `sms.write` (high): Change SMS.
-  - `sms.markRead` `{id}`
-  - `sms.delete` `{id}`
-- `sms.send` (high): Send SMS.
-  - `sms.send` `{to, body, subscriptionId?: number}`
-  - `sms.sendMms` `{to, body?, base64?, mime?}`
-- `calls.place` (high): Place a call, choosing the SIM.
-  - `telephony.call` `{e164, subscriptionId?: number}`
-  - `telephony.listSims` `{}` → `{subscriptionId, displayName, carrierName, slot}[]`
-- `calls.block` (high): Read and change blocked numbers.
-  - `telephony.blockedList` `{}` → `{number}[]`
-  - `telephony.block` `{e164}`
-  - `telephony.unblock` `{e164}`
-- `telephony.ussd` (high): Send carrier codes such as *100#, after you confirm each one.
-  - `telephony.ussd` `{code, subscriptionId?: number}` → `{response}`
-- `calls.control` (high): Control a call.
-  - `telephony.answer` `{}`
-  - `telephony.reject` `{}`
-  - `telephony.end` `{}`
-  - `telephony.hold` `{hold: boolean}`
-  - `telephony.dtmf` `{digit}`
-  - event `telephony.incoming` `{handle, e164}`
-  - event `telephony.state` `{state}`
-  - event `telephony.ended` `{}`
-- `calllog.read` (high): Read the call log.
-  - `telephony.listCalls` `{limit?: number, offset?: number}` → `{id, number, type, date, duration}[]`
-- `calllog.write` (high): Change the call log.
-  - `telephony.deleteCall` `{id}`
+- `android.sms.read` (high): Read SMS.
+  - `android.sms.listThreads` `{limit?: number, offset?: number}` → `{threadId, snippet, count}[]`
+  - `android.sms.listMessages` `{threadId?, limit?: number, offset?: number}` → `{id, address, body, date, type, read, threadId, isMms}[]`
+  - event `android.sms.received` `{from, body, timestamp: number}`
+  - event `android.sms.mmsReceived` `{from, subject, timestamp: number}`
+  - event `android.sms.composeRequested` `{to, body}`
+- `android.sms.write` (high): Change SMS.
+  - `android.sms.markRead` `{id}`
+  - `android.sms.delete` `{id}`
+- `android.sms.send` (high): Send SMS.
+  - `android.sms.send` `{to, body, subscriptionId?: number}`
+  - `android.sms.sendMms` `{to, body?, base64?, mime?}`
+- `android.calls.place` (high): Place a call, choosing the SIM.
+  - `android.calls.place` `{e164, subscriptionId?: number}`
+  - `android.calls.listSims` `{}` → `{subscriptionId, displayName, carrierName, slot}[]`
+- `android.calls.block` (high): Read and change blocked numbers.
+  - `android.calls.blockedList` `{}` → `{number}[]`
+  - `android.calls.block` `{e164}`
+  - `android.calls.unblock` `{e164}`
+- `android.telephony.ussd` (high): Send carrier codes such as *100#, after you confirm each one.
+  - `android.telephony.ussd` `{code, subscriptionId?: number}` → `{response}`
+- `android.calls.control` (high): Control a call.
+  - `android.calls.answer` `{}`
+  - `android.calls.reject` `{}`
+  - `android.calls.end` `{}`
+  - `android.calls.hold` `{hold: boolean}`
+  - `android.calls.dtmf` `{digit}`
+  - event `android.calls.incoming` `{handle, e164}`
+  - event `android.calls.state` `{state}`
+  - event `android.calls.ended` `{}`
+- `android.calllog.read` (high): Read the call log.
+  - `android.calllog.list` `{limit?: number, offset?: number}` → `{id, number, type, date, duration}[]`
+- `android.calllog.write` (high): Change the call log.
+  - `android.calllog.delete` `{id}`
 <!-- /generated -->
 
 ## Behaviour
@@ -54,4 +54,4 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
 Errors and events: `skill.read name=js-bridge/basics`. Arguments and payloads are listed above.
 
 - sms: `listThreads` (default 100 rows) and `listMessages` (default 50) are newest first; `limit` 1 to 50 000, `offset` 0 to 50 000. A read above 500 rows asks the user first ("Read up to N messages at once"), and a no gives `cancelled`; paging counts too: once an app has read 500 rows within 10 minutes, the next page asks once for that stretch (a background run gets `needs_foreground` instead). For `listMessages`, `offset + limit` must be at most 10 000, else `invalid_args`. The audit log keeps the number of rows returned, not the content. `sendMms` needs `body` or `base64`.
-- telephony: `listSims` gives display and carrier names and slot only ( never the phone number, IMSI or ICCID; needs READ_PHONE_STATE, else `os_permission_missing`), `hold` `{hold: true}` holds the active call and `{hold: false}` resumes it; `dtmf` `digit` is one of `0`-`9`, `*`, `#`, sent to the active call; `listCalls` (default 50; `limit` 1 to 50 000, `offset` 0 to 50 000; above 500 rows asks the user first, a no gives `cancelled`; pages past 500 rows within 10 minutes ask once, as for `sms`), `blockedList` needs the dialer role; `block` / `unblock` take the same number text as `blockedList`; `ussd` (`code` like `*100#` or `*123*1#`; codes that change call settings — starting with `**`, `##` or `*#`, or a forwarding, barring, waiting, caller id or PIN code such as `*21*…#` or `#31#` — give `invalid_args`; confirmed every time; `response` is the carrier's reply text, or `unsupported` if the carrier does not answer within 30 seconds)
+- telephony: `listSims` gives display and carrier names and slot only ( never the phone number, IMSI or ICCID; needs READ_PHONE_STATE, else `os_permission_missing`), `hold` `{hold: true}` holds the active call and `{hold: false}` resumes it; `dtmf` `digit` is one of `0`-`9`, `*`, `#`, sent to the active call; `android.calllog.list` (default 50; `limit` 1 to 50 000, `offset` 0 to 50 000; above 500 rows asks the user first, a no gives `cancelled`; pages past 500 rows within 10 minutes ask once, as for `sms`), `blockedList` needs the dialer role; `block` / `unblock` take the same number text as `blockedList`; `ussd` (`code` like `*100#` or `*123*1#`; codes that change call settings — starting with `**`, `##` or `*#`, or a forwarding, barring, waiting, caller id or PIN code such as `*21*…#` or `#31#` — give `invalid_args`; confirmed every time; `response` is the carrier's reply text, or `unsupported` if the carrier does not answer within 30 seconds)

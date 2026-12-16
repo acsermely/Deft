@@ -49,20 +49,20 @@ import java.lang.ref.WeakReference
 // Remove this note once checked.
 /**
  * Deft's keyboard, showing the manifest `keyboard.page` of the one
- * web app holding the `ime` grant. Disabled in the manifest; [app.deft.roles.RoleComponents]
+ * web app holding the `android.ime` grant. Disabled in the manifest; [app.deft.roles.RoleComponents]
  * enables it only while an app holds the grant, so revoking it makes Android switch to another keyboard.
  *
  * The page is a WebView inside the keyboard's own window (no virtual display needed), as tall as
- * the page asks with `ime.setHeight` ([ImeSpec.DEFAULT_HEIGHT_DP] until then). Its bridge has the
- * holder's grants, flagged as background with `ime` as its kill switch: anything that would show a
- * screen or a prompt returns `needs_foreground`. Only this page may call `ime.*` (checked in
+ * the page asks with `android.ime.setHeight` ([ImeSpec.DEFAULT_HEIGHT_DP] until then). Its bridge has the
+ * holder's grants, flagged as background with `android.ime` as its kill switch: anything that would show a
+ * screen or a prompt returns `needs_foreground`. Only this page may call `android.ime.*` (checked in
  * `BridgeService.invoke` and again in [ImeModule][app.deft.bridge.modules.ImeModule]).
  *
- * What the page learns: `ime.start {inputType, action, package}` when a field is focused and
- * `ime.finish {}` when it is left. Never the text in the field or around the cursor, never the
+ * What the page learns: `android.ime.start {inputType, action, package}` when a field is focused and
+ * `android.ime.finish {}` when it is left. Never the text in the field or around the cursor, never the
  * selection. **Password fields** (text, visible, web and number passwords) never reach the page:
  * the launcher shows its own small keyboard ([NativeKeyboard]) instead and sends no event, and
- * the page's `ime.*` calls fail until a normal field is focused. The same keyboard shows when no
+ * the page's `android.ime.*` calls fail until a normal field is focused. The same keyboard shows when no
  * app holds the grant or its page cannot be shown.
  */
 class DeftInputMethodService : InputMethodService() {
@@ -84,7 +84,7 @@ class DeftInputMethodService : InputMethodService() {
     /** A normal (not password) field is being edited with the web keyboard; the page may type. */
     private var webSession = false
 
-    /** `ime.start` waiting for the page to subscribe (the page was still loading). */
+    /** `android.ime.start` waiting for the page to subscribe (the page was still loading). */
     private var pendingStart: String? = null
 
     /** The focused field's Enter action (`ImeSpec.actionName`) and whether it takes several lines. */

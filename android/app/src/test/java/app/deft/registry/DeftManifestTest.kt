@@ -35,12 +35,12 @@ class DeftManifestTest {
             """
             {"deft":1,"id":"old","name":"Old","version":"1.0.0","start_url":"./index.html",
              "capabilities":[
-               {"id":"sms.send","reason":"Send a text message"},
+               {"id":"android.sms.send","reason":"Send a text message"},
                {"id":"location.background","reason":"Track runs in the background"},
                {"id":"files.read","reason":"Open notes the user picked"}]}
             """.trimIndent(),
         )
-        val expected = listOf("sms.send", "location.background", "files.read")
+        val expected = listOf("android.sms.send", "location.background", "files.read")
         assertEquals(expected, parsed.capabilities.map { it.first.id })
     }
 
@@ -213,10 +213,10 @@ class DeftManifestTest {
     @Test
     fun parsesBackground() {
         val parsed = DeftManifestParser.parse(
-            withBackground("""{"module":"./bg.js","triggers":["boot","periodic:30","boot","notify.action"]}"""),
+            withBackground("""{"module":"./bg.js","triggers":["boot","periodic:30","boot","notifications.action"]}"""),
         )
         assertEquals("/bg.js", parsed.background?.module)
-        assertEquals(listOf("boot", "periodic:30", "notify.action"), parsed.background?.triggers)
+        assertEquals(listOf("boot", "periodic:30", "notifications.action"), parsed.background?.triggers)
         assertEquals(null, DeftManifestParser.parse(withBackground("null")).background)
         assertEquals("/jobs/run.mjs", DeftManifestParser.parse(withBackground("""{"module":"/jobs/run.mjs","triggers":[]}""")).background?.module)
     }
@@ -246,7 +246,7 @@ class DeftManifestTest {
 
     @Test
     fun backgroundTriggerRule() {
-        for (good in listOf("alarms", "notify.action", "boot", "network", "charging", "push", "sync", "periodic:15", "periodic:10080")) {
+        for (good in listOf("alarms", "notifications.action", "boot", "network", "charging", "push", "sync", "periodic:15", "periodic:10080")) {
             assertTrue(good, DeftManifestParser.validBackgroundTrigger(good))
         }
         for (bad in listOf("periodic:14", "periodic:0", "periodic:", "periodic", "periodic:10081", "periodic:-5", "periodic:1.5", "manual", "SMS", "")) {

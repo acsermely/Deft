@@ -43,19 +43,19 @@ class TelephonyModule(
 ) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         return when (request.method) {
-            "telephony.call" -> call(request)
-            "telephony.listSims" -> listSims(request)
-            "telephony.blockedList" -> withDialer { blockedList() }
-            "telephony.block" -> withDialer { block(request) }
-            "telephony.unblock" -> withDialer { unblock(request) }
-            "telephony.ussd" -> ussd(request)
-            "telephony.answer" -> withDialer { answer() }
-            "telephony.reject" -> withDialer { reject() }
-            "telephony.end" -> withDialer { end() }
-            "telephony.hold" -> withDialer { hold(request) }
-            "telephony.dtmf" -> withDialer { dtmf(request) }
-            "telephony.listCalls" -> withDialer { listCalls(request) }
-            "telephony.deleteCall" -> withDialer { deleteCall(request) }
+            "android.calls.place" -> call(request)
+            "android.calls.listSims" -> listSims(request)
+            "android.calls.blockedList" -> withDialer { blockedList() }
+            "android.calls.block" -> withDialer { block(request) }
+            "android.calls.unblock" -> withDialer { unblock(request) }
+            "android.telephony.ussd" -> ussd(request)
+            "android.calls.answer" -> withDialer { answer() }
+            "android.calls.reject" -> withDialer { reject() }
+            "android.calls.end" -> withDialer { end() }
+            "android.calls.hold" -> withDialer { hold(request) }
+            "android.calls.dtmf" -> withDialer { dtmf(request) }
+            "android.calllog.list" -> withDialer { listCalls(request) }
+            "android.calllog.delete" -> withDialer { deleteCall(request) }
             else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }
     }

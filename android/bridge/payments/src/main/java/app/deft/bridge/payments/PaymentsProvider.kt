@@ -12,20 +12,20 @@ import app.deft.nfc.DeftPaymentApduService
 import app.deft.nfc.NfcPayment
 import app.deft.special.SystemAccess
 
-/** The `payments` bridge module group: tap to pay (`nfc.hce.payment`), under the `nfc` method prefix. */
+/** The `payments` bridge module group: tap to pay (`android.nfc.payment`), under the `android.nfc` method prefix. */
 class PaymentsProvider : BridgeModuleProvider {
     override val group = "payments"
 
     override val catalog = PaymentsCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "nfc" to NfcPayment(host),
+        "android.nfc" to NfcPayment(host),
     )
 
     override val argSchemas = mapOf(
-        "nfc.paymentRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
-        "nfc.paymentUnregister" to ArgSchema(),
-        "nfc.paymentRespond" to ArgSchema(stringMax = mapOf("requestId" to 256, "base64" to 6_000)),
+        "android.nfc.payment.register" to ArgSchema(arrayMax = mapOf("aids" to 16)),
+        "android.nfc.payment.unregister" to ArgSchema(),
+        "android.nfc.payment.respond" to ArgSchema(stringMax = mapOf("requestId" to 256, "base64" to 6_000)),
     )
 
     override fun systemAccessGranted(context: Context, access: SystemAccess): Boolean? =

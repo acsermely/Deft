@@ -121,7 +121,7 @@ class RoleSpecTest {
 
     @Test
     fun assistEventCarriesOnlyItsSource() {
-        assertEquals("assist.invoked", RoleSpec.ASSIST_EVENT)
+        assertEquals("android.role.assistant.invoked", RoleSpec.ASSIST_EVENT)
         for (source in listOf("assist-gesture", "intent")) {
             val payload = Json.parseToJsonElement(RoleSpec.assistPayload(source)).jsonObject
             assertEquals(setOf("source"), payload.keys)

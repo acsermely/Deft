@@ -128,7 +128,7 @@ object DeftAccounts {
         return all(context).firstOrNull { it.first == account }?.second
     }
 
-    /** Removes every account of the app with origin id [origin] (uninstall, `accounts.own` revoked). */
+    /** Removes every account of the app with origin id [origin] (uninstall, `android.accounts.own` revoked). */
     @Synchronized
     fun forgetOwner(context: Context, origin: String) {
         val am = manager(context)
@@ -137,13 +137,13 @@ object DeftAccounts {
         }
     }
 
-    /** Called whenever a grant of the app goes: without `accounts.own` its accounts go too. */
+    /** Called whenever a grant of the app goes: without `android.accounts.own` its accounts go too. */
     suspend fun recheckGrants(context: Context, repository: HostRepository, webAppId: String) {
         val app = repository.getApp(webAppId) ?: return
         if (!repository.grantLevel(webAppId, Capability.ACCOUNTS_OWN).isGranted()) forgetOwner(context, owner(app))
     }
 
-    /** `accounts.listAll`: every account visible to the launcher, without the launcher's own. */
+    /** `android.accounts.listAll`: every account visible to the launcher, without the launcher's own. */
     fun listAll(context: Context): List<Pair<String, String>> {
         val own = accountType(context)
         return manager(context).accounts

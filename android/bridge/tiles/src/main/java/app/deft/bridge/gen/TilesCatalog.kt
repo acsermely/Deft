@@ -7,15 +7,15 @@ import app.deft.bridge.ModuleCatalog
 object TilesCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "tiles" to ModuleCatalog.Cap(listOf("tiles.request", "tiles.update", "tiles.release"), listOf("tile.clicked")),
+            "android.tiles" to ModuleCatalog.Cap(listOf("android.tiles.request", "android.tiles.update", "android.tiles.release"), listOf("android.tiles.clicked")),
         ),
         methods = mapOf(
-            "tiles.request" to ModuleCatalog.method("label", "label", "slot added", false),
-            "tiles.update" to ModuleCatalog.method("label subtitle active open", "", null),
-            "tiles.release" to ModuleCatalog.method("", "", null),
+            "android.tiles.request" to ModuleCatalog.method("label", "label", "slot added", false),
+            "android.tiles.update" to ModuleCatalog.method("label subtitle active open", "", null),
+            "android.tiles.release" to ModuleCatalog.method("", "", null),
         ),
         events = mapOf(
-            "tile.clicked" to ModuleCatalog.fields("active"),
+            "android.tiles.clicked" to ModuleCatalog.fields("active"),
         ),
     )
 }

@@ -7,17 +7,17 @@ import app.deft.bridge.ModuleCatalog
 object NotificationListenerCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "notifications.listen" to ModuleCatalog.Cap(listOf("notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open"), listOf("notifications.posted", "notifications.removed")),
+            "android.notifications.listen" to ModuleCatalog.Cap(listOf("android.notifications.active", "android.notifications.dismiss", "android.notifications.reply", "android.notifications.open"), listOf("android.notifications.posted", "android.notifications.removed")),
         ),
         methods = mapOf(
-            "notifications.active" to ModuleCatalog.method("", "", "key package appLabel title text subText time category ongoing redacted actions", true),
-            "notifications.dismiss" to ModuleCatalog.method("key", "key", null),
-            "notifications.reply" to ModuleCatalog.method("key actionIndex text", "key actionIndex text", null),
-            "notifications.open" to ModuleCatalog.method("key", "key", null),
+            "android.notifications.active" to ModuleCatalog.method("", "", "key package appLabel title text subText time category ongoing redacted actions", true),
+            "android.notifications.dismiss" to ModuleCatalog.method("key", "key", null),
+            "android.notifications.reply" to ModuleCatalog.method("key actionIndex text", "key actionIndex text", null),
+            "android.notifications.open" to ModuleCatalog.method("key", "key", null),
         ),
         events = mapOf(
-            "notifications.posted" to ModuleCatalog.fields("key package appLabel title text subText time category ongoing redacted actions"),
-            "notifications.removed" to ModuleCatalog.fields("key reason"),
+            "android.notifications.posted" to ModuleCatalog.fields("key package appLabel title text subText time category ongoing redacted actions"),
+            "android.notifications.removed" to ModuleCatalog.fields("key reason"),
         ),
     )
 }

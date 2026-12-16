@@ -50,7 +50,7 @@ object DeftNavigation {
 
     fun openHttps(context: Context, url: String) {
         val uri = Uri.parse(url)
-        // While the launcher is the default browser (role.browser), a Custom Tab or a
+        // While the launcher is the default browser (android.role.browser), a Custom Tab or a
         // plain VIEW would come straight back to the holder app; let the user pick a real browser.
         if (app.deft.roles.RoleComponents.resolvesToSelf(context, Intent(Intent.ACTION_VIEW, uri))) {
             openChooser(context, url)

@@ -14,13 +14,13 @@ class VerifyReplayListenTest {
     private fun j(s: String) = Json.parseToJsonElement(s)
 
     private val recording = """
-        +0.010s SUB bluetooth.bleServerWriteRequest
-        +0.500s EVENT bluetooth.bleServerWriteRequest {"requestId":"r1","deviceId":"A","base64":"AQ=="}
+        +0.010s SUB ble.serverWriteRequest
+        +0.500s EVENT ble.serverWriteRequest {"requestId":"r1","deviceId":"A","base64":"AQ=="}
             hex 01
         +0.600s CONSOLE LOG [ble] got 1
-        +0.700s EVENT bluetooth.bleServerConnection {"deviceId":"A","connected":false}
-        +0.800s EVENT bluetooth.bleServerWriteRequest {"requestId":"r2","deviceId":"A","base64":"Ag
-        +0.900s EVENT bluetooth.bleServerWriteRequest {"requestId":"r3","deviceId":"A","base64":"Aw=="}
+        +0.700s EVENT ble.serverConnection {"deviceId":"A","connected":false}
+        +0.800s EVENT ble.serverWriteRequest {"requestId":"r2","deviceId":"A","base64":"Ag
+        +0.900s EVENT ble.serverWriteRequest {"requestId":"r3","deviceId":"A","base64":"Aw=="}
     """.trimIndent()
 
     private fun rejects(raw: String, mode: VerifyScript.Mode, part: String, rec: ((String) -> String)? = null) {
@@ -47,7 +47,7 @@ class VerifyReplayListenTest {
     fun recordedEventsKeepOrderAndSkipCutPayloads() {
         val all = VerifyScript.recordedEvents(recording, null)
         assertEquals(listOf("r1", "connection", "r3"), all.map { (it["d"] as JsonObject)["requestId"]?.toString()?.trim('"') ?: "connection" })
-        val writes = VerifyScript.recordedEvents(recording, setOf("bluetooth.bleServerWriteRequest"))
+        val writes = VerifyScript.recordedEvents(recording, setOf("ble.serverWriteRequest"))
         assertEquals(2, writes.size)
     }
 
@@ -55,11 +55,11 @@ class VerifyReplayListenTest {
     fun replayStepReadsTheRecording() {
         var asked: String? = null
         val s = VerifyScript.parseSteps(
-            j("""[{"replay":"scratch/preview/run-1.txt","events":["bluetooth.bleServerWriteRequest"]}]"""),
+            j("""[{"replay":"scratch/preview/run-1.txt","events":["ble.serverWriteRequest"]}]"""),
             VerifyScript.Mode.VERIFY,
         ) { path -> asked = path; recording }!!.single()
         assertEquals("scratch/preview/run-1.txt", asked)
-        assertEquals("replay 2 events (bluetooth.bleServerWriteRequest) from scratch/preview/run-1.txt", s.label)
+        assertEquals("replay 2 events (ble.serverWriteRequest) from scratch/preview/run-1.txt", s.label)
         assertEquals(2, (s.json["items"] as JsonArray).size)
         assertEquals("0", s.json["ms"].toString())
     }

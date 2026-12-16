@@ -4,7 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Argument rules for `intents.start` and `intents.startForResult`, free of Android
+ * Argument rules for `android.intents.start` and `android.intents.startForResult`, free of Android
  * types so they can be unit tested. Every rule that keeps an app from sending the launcher's own
  * files, or steering other apps with arbitrary actions, lives here.
  */
@@ -51,7 +51,7 @@ object IntentSpec {
         val extras: Map<String, String>,
     )
 
-    /** Checks the args of `intents.start` / `intents.startForResult`. Failures carry a plain message. */
+    /** Checks the args of `android.intents.start` / `android.intents.startForResult`. Failures carry a plain message. */
     fun parse(args: JsonObject): Result<Spec> = runCatching { read(args) }
 
     private fun read(args: JsonObject): Spec {

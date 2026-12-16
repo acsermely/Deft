@@ -78,11 +78,11 @@ class SpecialReviewTest {
         val expected = mapOf(
             "apps.list" to null,
             "clipboard.watch" to null,
-            "accounts.read" to null,
+            "android.accounts.read" to null,
         )
         // Every capability in this list has a module.
         val live = setOf(
-            "apps.list", "clipboard.watch", "accounts.read",
+            "apps.list", "clipboard.watch", "android.accounts.read",
         )
         for ((id, group) in expected) {
             val cap = Capability.fromId(id)!!
@@ -91,7 +91,7 @@ class SpecialReviewTest {
             assertEquals("$id module state", id in live, cap.available)
         }
         val persistent = Capability.supported.filter { it.persistentWhileActive }.map { it.id }.toSet()
-        val expectedPersistent = setOf("notifications.listen", "accessibility", "location.background")
+        val expectedPersistent = setOf("android.notifications.listen", "android.a11y", "location.background")
         assertEquals(expectedPersistent, persistent)
     }
 
@@ -99,9 +99,9 @@ class SpecialReviewTest {
     fun rolesAreExclusiveSpecialCapabilities() {
         // One holder per role, refused (not replaced) while another app has it.
         val expected = mapOf(
-            "role.browser" to "role-browser",
-            "role.assistant" to "role-assistant",
-            "wallpaper" to "role-wallpaper",
+            "android.role.browser" to "role-browser",
+            "android.role.assistant" to "role-assistant",
+            "android.wallpaper" to "role-wallpaper",
         )
         for ((id, group) in expected) {
             val cap = Capability.fromId(id)!!

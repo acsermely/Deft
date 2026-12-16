@@ -32,16 +32,16 @@ import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
 // DEVICE-UNCHECKED (notification listener): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an app granted notifications.listen sees, opens, clears and replies to other apps' notifications, and only the holder gets events.
+// has not checked it on a real device yet. Check: an app granted android.notifications.listen sees, opens, clears and replies to other apps' notifications, and only the holder gets events.
 // Remove this note once checked.
 /**
- * The launcher's notification listener (capability `notifications.listen`). Android
+ * The launcher's notification listener (capability `android.notifications.listen`). Android
  * binds it once the user turns on Notification access for the launcher; the FL grant decides
  * which one web app (the holder of exclusive group `notif-listener`) gets anything.
  *
  * - The holder is read again for every event, so revoking the grant or uninstalling the holder
  *   stops forwarding at once. With no holder, notifications are read and dropped.
- * - The launcher's own notifications (every web app's `notify.post` included) are never forwarded.
+ * - The launcher's own notifications (every web app's `notifications.post` included) are never forwarded.
  * - Events reach only an open page of the holder and are never queued (message text is not
  *   stored by the launcher). While the holder is closed, a non-ongoing posted notification wakes
  *   its background module (trigger `notification`) if it declares that trigger and holds `background`.

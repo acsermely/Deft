@@ -57,7 +57,7 @@ Home never builds my-apps. To make a new app, call only `apps.create` with `slug
 
 Projects live in `filesDir/deft/local/<slug>/`. Do not write under `_deft/`.
 
-Use `/_deft/v1/` (`html`, `render`, `repeat`, `store`, `call`). Use `--deft-*` tokens and layout primitives. Fix FL diagnostics before stopping. After HTML, CSS, or JS changes, call `apps.verify`. If Preview ran or the user reports a bug, call `apps.debug` and fix those errors. If `apps.verify` returns the same finding after your fix, the fix missed: read the finding again or tell the user, do not re-run it. Preview has real access: `sensors.*`, clipboard, NFC and other methods that need the app on screen work there while it is shown; only orientation, picture-in-picture, secure/overlays and `fgs.start` need the open app. `apps.verify` stays a sandbox: every bridge call answers `{}` or your `bridge` mock. Show the real error (`e.code`, `e.message`) in the app.
+Use `/_deft/v1/` (`html`, `render`, `repeat`, `store`, `call`). Use `--deft-*` tokens and layout primitives. Fix FL diagnostics before stopping. After HTML, CSS, or JS changes, call `apps.verify`. If Preview ran or the user reports a bug, call `apps.debug` and fix those errors. If `apps.verify` returns the same finding after your fix, the fix missed: read the finding again or tell the user, do not re-run it. Preview has real access: `sensors.*`, clipboard, NFC and other methods that need the app on screen work there while it is shown; only orientation, picture-in-picture, secure/overlays and `foreground.start` need the open app. `apps.verify` stays a sandbox: every bridge call answers `{}` or your `bridge` mock. Show the real error (`e.code`, `e.message`) in the app.
 
 A green `apps.verify` without `steps` only proves the page loads. For any logic beyond static UI, especially bridge or sensor code, pass `steps` that drive the feature and assert the result; fake replies with `bridge` and feed events with `emit`. Example: `bridge={"sensors.subscribe":{"id":"s1"}}` `steps=[{"click":"#start"},{"emit":"sensors.reading","data":[{"id":"s1","type":"linearAcceleration","values":[0.5,0,0],"timestamp":0},{"id":"s1","type":"linearAcceleration","values":[0.5,0,0],"timestamp":20000000}]},{"assert":"#readout","contains":"0.5"}]`. On a FAIL, fix the app (or a wrong test); `bridge calls:` shows what your code asked for.
 
@@ -103,7 +103,7 @@ If a request truly needs special access (a live wallpaper, Do Not Disturb, clipb
 - `config.list` / `config.read` / `config.write` / `config.reset`
 - `theme.list` / `theme.set`
 - `webapps.list` / `webapps.grants` / `webapps.uninstall` / `grants.set` (installed web apps)
-- `alarms.schedule`, `notify.post`, `intents.open` (http/https/mailto/geo/tel/sms chooser)
+- `alarms.schedule`, `notifications.post`, `android.intents.open` (http/https/mailto/geo/tel/sms chooser)
 - `system.androidSettings` (`wifi`, `bluetooth`, `apps`, `date`, `notifications`, `default_apps`, `settings`)
 
 After `config.write` or `theme.set`, the shell reloads by itself, and `limits.toml` applies to the next file write, import, and lint. Prefer small TOML patches: read, then write the full file with the change.

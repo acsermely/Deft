@@ -18,22 +18,22 @@ class AccountsProvider : BridgeModuleProvider {
     override val catalog = AccountsCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "accounts" to AccountsModule(host),
+        "android.accounts" to AccountsModule(host),
     )
 
     override val argSchemas = mapOf(
-        "accounts.add" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
-        "accounts.list" to ArgSchema(),
-        "accounts.remove" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
-        "accounts.requestSync" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
-        "accounts.setPeriodicSync" to ArgSchema(
+        "android.accounts.add" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
+        "android.accounts.list" to ArgSchema(),
+        "android.accounts.remove" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
+        "android.accounts.requestSync" to ArgSchema(stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2)),
+        "android.accounts.setPeriodicSync" to ArgSchema(
             stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2, "seconds" to 16),
         ),
-        "accounts.listAll" to ArgSchema(),
+        "android.accounts.listAll" to ArgSchema(),
     )
 
     // --- hand-written ---
-    /** Without `accounts.own` (a revoke or an uninstall) the app's accounts go, with their syncs. */
+    /** Without `android.accounts.own` (a revoke or an uninstall) the app's accounts go, with their syncs. */
     override suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) {
         if (Capability.ACCOUNTS_OWN in granted) return
         val app = HostRuntime.repository.getApp(webAppId) ?: return

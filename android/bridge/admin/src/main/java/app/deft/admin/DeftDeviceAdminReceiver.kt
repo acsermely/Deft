@@ -9,7 +9,7 @@ import android.content.Context
 // has not checked it on a real device yet. Check: each role can be granted to one origin and reverted in system settings.
 // Remove this note once checked.
 /**
- * The launcher's device admin (`device.admin`). Its policy file (res/xml/device_admin.xml)
+ * The launcher's device admin (`android.admin`). Its policy file (res/xml/device_admin.xml)
  * declares only `force-lock`: it can lock the screen and nothing else. No wipe, no password rules,
  * no camera switch. The user activates it from the special-access sheet; removing the grant (or the
  * app) deactivates it ([app.deft.roles.RoleComponents.sync]).

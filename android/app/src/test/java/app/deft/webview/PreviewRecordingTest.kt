@@ -51,19 +51,19 @@ class PreviewRecordingTest {
         var now = 1000L
         val r = PreviewRecording { now }
         now = 1250L
-        r.call("bluetooth.bleWrite", """{"deviceId":"A","base64":"AQID"}""")
-        r.result("bluetooth.bleWrite", false, "invalid_args", null, "deviceId required")
-        r.subscribe("bluetooth.bleCharacteristic")
+        r.call("ble.write", """{"deviceId":"A","base64":"AQID"}""")
+        r.result("ble.write", false, "invalid_args", null, "deviceId required")
+        r.subscribe("ble.characteristic")
         now = 2000L
-        r.event("bluetooth.bleCharacteristic", """{"deviceId":"A","base64":"/wA="}""")
+        r.event("ble.characteristic", """{"deviceId":"A","base64":"/wA="}""")
         r.console("LOG", "[ble] in=1\nsecond line")
         assertEquals(
             """
-            +0.250s CALL bluetooth.bleWrite {"deviceId":"A","base64":"AQID"}
+            +0.250s CALL ble.write {"deviceId":"A","base64":"AQID"}
                 hex 010203
-            +0.250s ERR bluetooth.bleWrite invalid_args deviceId required
-            +0.250s SUB bluetooth.bleCharacteristic
-            +1.000s EVENT bluetooth.bleCharacteristic {"deviceId":"A","base64":"/wA="}
+            +0.250s ERR ble.write invalid_args deviceId required
+            +0.250s SUB ble.characteristic
+            +1.000s EVENT ble.characteristic {"deviceId":"A","base64":"/wA="}
                 hex ff00
             +1.000s CONSOLE LOG [ble] in=1
                 second line

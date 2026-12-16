@@ -33,7 +33,7 @@ import kotlin.coroutines.resume
 // has not checked it on a real device yet. Check: an automation sample taps a button in another app; grant screens stay unreadable.
 // Remove this note once checked.
 /**
- * The launcher's accessibility service (capability `accessibility`). Android binds it
+ * The launcher's accessibility service (capability `android.a11y`). Android binds it
  * once the user turns it on under Accessibility; the FL grant decides which one web app (the
  * holder of exclusive group `a11y`) gets anything.
  *

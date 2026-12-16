@@ -2,7 +2,7 @@ package app.deft.share
 
 /**
  * Which inbound `content://` URIs the launcher may read on another app's behalf (share-in,
- * "Open with", `intents.startForResult` results).
+ * "Open with", `android.intents.startForResult` results).
  *
  * The launcher holds contacts, media and calendar permissions and owns its own
  * FileProvider, so reading any URI an app hands it would be a confused deputy: a permissionless

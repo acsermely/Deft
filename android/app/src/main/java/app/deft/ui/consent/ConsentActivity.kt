@@ -131,7 +131,7 @@ class ConsentActivity : ComponentActivity() {
                 // Agent tools the app declares, listed by name and description; allowing the install allows them.
                 var tools by remember { mutableStateOf<List<DeftTool>>(emptyList()) }
                 var downloading by remember { mutableStateOf(false) }
-                // The websites a `webauthn` row is for, shown under that row.
+                // The websites a `passkeys` row is for, shown under that row.
                 var passkeySites by remember { mutableStateOf<List<String>>(emptyList()) }
                 val scope = rememberCoroutineScope()
                 LaunchedEffect(depsAppId) {

@@ -43,14 +43,13 @@ class IntentsModule(
             .requestedPermissions?.contains(Manifest.permission.CAMERA) == true
     }
 
-    // intents.readShare belongs to the `share` group (ShareModule), under the same prefix.
-    override fun handles(method: String): Boolean = method != "intents.readShare"
+    // share.read belongs to the `share` group (ShareModule), under the same prefix.
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
-        if (request.method == "intents.share") return share(request)
-        if (request.method == "intents.start") return start(request, forResult = false)
-        if (request.method == "intents.startForResult") return start(request, forResult = true)
-        if (request.method != "intents.open") {
+        if (request.method == "android.intents.share") return share(request)
+        if (request.method == "android.intents.start") return start(request, forResult = false)
+        if (request.method == "android.intents.startForResult") return start(request, forResult = true)
+        if (request.method != "android.intents.open") {
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }
         val url = jsonArg(request.args, "url")
@@ -75,7 +74,7 @@ class IntentsModule(
     }
 
     /**
-     * `navigator.share` / `intents.share {title?, text?, url?, files?: [{name, mime, base64}]}`.
+     * `navigator.share` / `android.intents.share {title?, text?, url?, files?: [{name, mime, base64}]}`.
      * Always a system chooser; the app never learns which app received it.
      */
     private fun share(request: BridgeRequest): BridgeOutcome {
@@ -132,7 +131,7 @@ class IntentsModule(
     }
 
     /**
-     * `intents.start` / `intents.startForResult {action, type?, data?, extras?}`. The args are
+     * `android.intents.start` / `android.intents.startForResult {action, type?, data?, extras?}`. The args are
      * checked by [IntentSpec] first. The system chooser always shows, so the app never learns which app ran.
      */
     private suspend fun start(request: BridgeRequest, forResult: Boolean): BridgeOutcome {

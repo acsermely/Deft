@@ -13,7 +13,7 @@ class InstallGateTest {
 
     private val plain = manifest(""","capabilities":[{"id":"files.read","reason":"Open notes the user picked"}]""")
     private val sms = manifest(
-        ""","capabilities":[{"id":"files.read","reason":"Open notes"},{"id":"sms.send","reason":"Send a text"},""" +
+        ""","capabilities":[{"id":"files.read","reason":"Open notes"},{"id":"android.sms.send","reason":"Send a text"},""" +
             """{"id":"location.background","reason":"Geofences"}]""",
     )
     private val unknown = manifest(

@@ -17,16 +17,16 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 // DEVICE-UNCHECKED (app list, launch, usage stats and per-app device id): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an app granted apps.list, usage.read and device.id lists apps, launches one, shows per-app usage for today and gets a stable device id.
+// has not checked it on a real device yet. Check: an app granted apps.list, android.usage.read and device.id lists apps, launches one, shows per-app usage for today and gets a stable device id.
 // Remove this note once checked.
 /**
- * `usage.stats` (SPECIAL exclusive `usage.read`): foreground time per app between two
+ * `android.usage.stats` (SPECIAL exclusive `android.usage.read`): foreground time per app between two
  * times, from Android's usage statistics. Needs the Usage access switch the user turns on in
  * system settings; without it the call returns `os_permission_missing`. Foreground only.
  */
 class UsageModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
-        if (request.method != "usage.stats") return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
+        if (request.method != "android.usage.stats") return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         HostSurfaces.forRequest(request)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
         val (since, until) = UsageSpec.usageRange(jsonArg(request.args, "sinceMs"), jsonArg(request.args, "untilMs"))

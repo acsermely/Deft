@@ -23,10 +23,10 @@ class BackgroundPolicyFullTest {
 
     @Test
     fun largeExportsNeedTheForeground() {
-        assertFalse(needs("sms.listMessages"))
-        assertFalse(needs("sms.listMessages", JsonObject(mapOf("limit" to JsonPrimitive(500)))))
-        assertTrue(needs("sms.listMessages", JsonObject(mapOf("limit" to JsonPrimitive(501)))))
-        assertTrue(needs("telephony.listCalls", JsonObject(mapOf("limit" to JsonPrimitive("5000")))))
-        assertFalse(needs("sms.listThreads"))
+        assertFalse(needs("android.sms.listMessages"))
+        assertFalse(needs("android.sms.listMessages", JsonObject(mapOf("limit" to JsonPrimitive(500)))))
+        assertTrue(needs("android.sms.listMessages", JsonObject(mapOf("limit" to JsonPrimitive(501)))))
+        assertTrue(needs("android.calllog.list", JsonObject(mapOf("limit" to JsonPrimitive("5000")))))
+        assertFalse(needs("android.sms.listThreads"))
     }
 }

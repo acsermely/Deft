@@ -92,6 +92,6 @@ class LocationSpecTest {
         assertEquals(LocationSpec.NO_FGS, LocationSpec.sessionError(running = false, isLocationType = false))
         assertEquals(LocationSpec.NO_FGS, LocationSpec.sessionError(running = false, isLocationType = true))
         assertEquals(LocationSpec.NO_FGS, LocationSpec.sessionError(running = true, isLocationType = false))
-        assertTrue("fgs.start type location" in LocationSpec.NO_FGS)
+        assertTrue("foreground.start type location" in LocationSpec.NO_FGS)
     }
 }

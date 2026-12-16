@@ -124,11 +124,11 @@ class ScratchFilesTest {
         val s = ScratchFiles(tmp.root)
         assertNull(s.latestPreview())
         assertEquals("scratch/preview/run-1.txt", s.savePreview("+0.100s EVENT a.b {}\n"))
-        val second = s.savePreview("+0.200s EVENT bluetooth.bleCharacteristic {\"base64\":\"AQ==\"}\n")
+        val second = s.savePreview("+0.200s EVENT ble.characteristic {\"base64\":\"AQ==\"}\n")
         assertEquals("scratch/preview/run-2.txt", second)
         File(tmp.root, "preview/run-2.txt").setLastModified(System.currentTimeMillis() + 5_000)
         assertEquals(second, s.latestPreview())
-        assertTrue(s.grep("bleCharacteristic", "scratch/preview/**", 0).contains("scratch/preview/run-2.txt:1:"))
+        assertTrue(s.grep("ble.characteristic", "scratch/preview/**", 0).contains("scratch/preview/run-2.txt:1:"))
         assertTrue(s.list("scratch/").contains("preview/"))
     }
 }

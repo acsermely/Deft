@@ -26,11 +26,11 @@ import java.util.concurrent.ConcurrentHashMap
 
 // DEVICE-UNCHECKED (location fgs): built and unit-tested, but the developer has not checked it on a
 // real device yet. Check: a track records with the screen off while a location fgs session runs
-// (fgs.start type location), and the watch stops when that session ends. Remove this note once checked.
+// (foreground.start type location), and the watch stops when that session ends. Remove this note once checked.
 /**
  * `location.watchBackground` watches. Each one listens to Android's own GPS and
  * network providers ([LocationManager], no Google services) and only while the app's foreground
- * service of type `location` runs (`fgs.start`): it ends when that service stops or changes type,
+ * service of type `location` runs (`foreground.start`): it ends when that service stops or changes type,
  * when `location` is turned off, and on uninstall. Android lets a location foreground service read
  * location with the screen off, so no "Allow all the time" permission is involved. Fixes go to the
  * app as `location.fix`. The foreground service's own notification is the user's cue.

@@ -105,7 +105,7 @@ object OriginNotifications {
         return PendingIntent.getBroadcast(context, requestCode(webAppId, id, action), intent, flags)
     }
 
-    /** Opens the app and, once its page subscribes, delivers `notify.action {id, action}`. */
+    /** Opens the app and, once its page subscribes, delivers `notifications.action {id, action}`. */
     private fun openIntent(context: Context, webAppId: String, id: String, action: String, url: String?): PendingIntent {
         val event = NotifyActionReceiver.payload(id, action, null)
         val open = HostRuntime.ui.appIntent(context, webAppId, url).putExtra(EXTRA_NOTIFY_EVENT, event)

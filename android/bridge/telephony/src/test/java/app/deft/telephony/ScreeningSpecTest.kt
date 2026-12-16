@@ -97,9 +97,9 @@ class ScreeningSpecTest {
 
     @Test
     fun argLimitsInBridgeArgs() {
-        assertNull(BridgeArgs.validate("calls.screenRespond", args("callId" to id, "action" to "reject", "skipLog" to true)))
-        assertNotNull(BridgeArgs.validate("calls.screenRespond", args("callId" to id)))
-        assertNotNull(BridgeArgs.validate("calls.screenRespond", args("callId" to "a".repeat(65), "action" to "allow")))
+        assertNull(BridgeArgs.validate("android.calls.screenRespond", args("callId" to id, "action" to "reject", "skipLog" to true)))
+        assertNotNull(BridgeArgs.validate("android.calls.screenRespond", args("callId" to id)))
+        assertNotNull(BridgeArgs.validate("android.calls.screenRespond", args("callId" to "a".repeat(65), "action" to "allow")))
     }
 
     @Test
@@ -197,11 +197,11 @@ class ScreeningSpecTest {
 
     @Test
     fun respondWorksFromABackgroundRun() {
-        assertEquals(Capability.CALLS_SCREEN, BridgeCatalog.capabilityFor("calls.screenRespond"))
+        assertEquals(Capability.CALLS_SCREEN, BridgeCatalog.capabilityFor("android.calls.screenRespond"))
         // BackgroundPolicy asks the providers' uiMethods and bulkNeedsConfirm.
         val provider = app.deft.bridge.telephony.TelephonyProvider()
-        assertFalse("calls.screenRespond" in provider.uiMethods)
-        assertFalse(provider.bulkNeedsConfirm("calls.screenRespond", args("callId" to id, "action" to "reject")))
+        assertFalse("android.calls.screenRespond" in provider.uiMethods)
+        assertFalse(provider.bulkNeedsConfirm("android.calls.screenRespond", args("callId" to id, "action" to "reject")))
         assertTrue(ScreeningSpec.validCallId(id))
     }
 }

@@ -19,16 +19,16 @@ Declare each capability the app calls, with a plain-language `reason` of 10-140 
 
 No phone features: `"capabilities": []`. Manifest-only ids with no methods: `wasm` `storage.large` `web.embed`.
 
-`net.fetch` (HTTPS reads of a feed or API) needs no capability: list its origin in manifest `network` and the user allows it on the consent sheet. Declare `network.user` only for servers the user adds; `network.open` (any HTTPS origin, high risk) only when an app truly needs many origins.
+`net.fetch` (HTTPS reads of a feed or API) needs no capability: list its origin in manifest `network` and the user allows it on the consent sheet. Declare `net.user` only for servers the user adds; `net.open` (any HTTPS origin, high risk) only when an app truly needs many origins.
 
 ## Capability to file
 
-- `js-bridge/people` (contacts, SMS, calls, call log): `contacts.read` `contacts.write` `sms.read` `sms.write` `sms.send` `calls.place` `calls.block` `telephony.ussd` `calls.control` `calllog.read` `calllog.write`
+- `js-bridge/people` (contacts, SMS, calls, call log): `contacts.read` `contacts.write` `android.sms.read` `android.sms.write` `android.sms.send` `android.calls.place` `android.calls.block` `android.telephony.ussd` `android.calls.control` `android.calllog.read` `android.calllog.write`
 - `js-bridge/storage` (phone files, photos, video, audio): `files.pick` `files.read` `files.write` `media.read`
-- `js-bridge/calendar-alerts` (calendar, reminders, notifications, tiles, widgets): `alarms` `calendar.read` `calendar.write` `notifications.post` `tiles` `widgets`
-- `js-bridge/intents` (open links, start other apps, receive shares): `intents.open` `intents.start` `share.receive`
+- `js-bridge/calendar-alerts` (calendar, reminders, notifications, tiles, widgets): `alarms` `calendar.read` `calendar.write` `notifications.post` `android.tiles` `widgets`
+- `js-bridge/intents` (open links, start other apps, receive shares): `android.intents.open` `android.intents.start` `share.receive`
 - `js-bridge/device` (sensors, camera, mic, screen, torch, volume, speech, keystore, clipboard): `camera` `microphone` `haptics` `media.drm` `midi` `audio.control` `clipboard.watch` `clipboard.read` `display` `dnd` `keystore` `payments.request` `pip` `sensors` `speech.tts` `speech.recognize` `system.stats` `device.id` `torch`
-- `js-bridge/connectivity` (NFC, USB, Bluetooth, Wi-Fi, local network, internet): `bluetooth.serial` `bluetooth.ble.central` `bluetooth.ble.peripheral` `net.local` `net.sockets` `network.open` `network.user` `nfc.read` `nfc.write` `nfc.tech` `nfc.hce` `nfc.hce.payment` `usb` `wifi.scan` `wifi.control`
-- `js-bridge/system` (installed apps, usage stats, accounts, sign-in, passkeys, push): `accounts.read` `accounts.own` `apps.list` `apps.launch` `auth.session` `webauthn` `push` `usage.read`
-- `js-bridge/special` (notification listener, accessibility, default roles, device admin, call screening): `accessibility` `device.admin` `notifications.listen` `role.assistant` `role.browser` `calls.screen`
-- `js-bridge/background` (background runs, keep running, media controls, GPS in the background, geofences, wallpaper, keyboard): `background` `foreground` `media.session` `ime` `location` `location.background` `wallpaper`
+- `js-bridge/connectivity` (NFC, USB, Bluetooth, Wi-Fi, local network, internet): `android.bluetooth.serial` `ble.central` `ble.peripheral` `net.local` `net.sockets` `net.open` `net.user` `nfc.read` `nfc.write` `nfc.tech` `nfc.hce` `android.nfc.payment` `usb` `wifi.scan` `wifi.control`
+- `js-bridge/system` (installed apps, usage stats, accounts, sign-in, passkeys, push): `android.accounts.read` `android.accounts.own` `apps.list` `apps.launch` `auth.session` `passkeys` `push` `android.usage.read`
+- `js-bridge/special` (notification listener, accessibility, default roles, device admin, call screening): `android.a11y` `android.admin` `android.notifications.listen` `android.role.assistant` `android.role.browser` `android.calls.screen`
+- `js-bridge/background` (background runs, keep running, media controls, GPS in the background, geofences, wallpaper, keyboard): `background` `foreground` `media.session` `android.ime` `location` `location.background` `android.wallpaper`

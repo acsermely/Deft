@@ -89,7 +89,7 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL206 | I | Network URL not statically known. |
 | FL207 | E | `call()` method name must be a literal. |
 | FL208 | E | `call()` passes an argument the method does not take (shapes in the js-bridge docs); the bridge would reject it with `invalid_args`. |
-| FL209 | E | An event handler reads a field the event payload does not have (e.g. `ev.state` on `bluetooth.bleServerSubscription`). |
+| FL209 | E | An event handler reads a field the event payload does not have (e.g. `ev.state` on `ble.serverSubscription`). |
 | FL300 | W | JS refers to an id that is not in the HTML. |
 | FL301 | E | Duplicate `id`. |
 | FL303 | W | File not reachable from `index.html` (a manifest `wallpaper.page`, `keyboard.page` or `background.module` counts as an entry point). |
@@ -130,11 +130,11 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL712 | E | Bad `embeds`. |
 | FL713 | E | Bad `background`. |
 | FL714 | E/W | Bad `handles`. |
-| FL715 | E | Bad `wallpaper`. |
+| FL715 | E | Bad `android.wallpaper`. |
 | FL716 | E | Bad `keyboard` (Deft Full only). |
 | FL717 | E | Bad `widget` (page or sizes; canvas forbids it). |
 | FL718 | E/W | Bad `tools` (name, description, params schema subset, handler ref; canvas forbids them), or a handler file that is missing, does not export its function (W), or, for an `isolate` handler, is not a plain synchronous script. |
-| FL719 | E | Bad `passkeys` (rpIds: 1–4 lowercase domains, no IP, localhost, .internal, .local, .localhost, .test; canvas forbids it), `passkeys` without `webauthn`, or `webauthn` without `passkeys`. |
+| FL719 | E | Bad `passkeys` (rpIds: 1–4 lowercase domains, no IP, localhost, .internal, .local, .localhost, .test; canvas forbids it), the `passkeys` member without the `passkeys` capability, or the capability without the member. |
 | FL720 | E | Theme `palette.json` invalid. |
 | FL721 | E | Theme `palette.json` has a bad or missing value. |
 | FL722 | E | Theme package contains code or SVG. |

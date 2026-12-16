@@ -10,7 +10,7 @@ import app.deft.registry.EmbedSuffixes
  * the host passes only flags whose capability is declared **and** granted.
  */
 enum class CspFlag {
-    /** `network.open`: any HTTPS / WSS origin for fetch, XHR, WebSocket, EventSource, images, media. */
+    /** `net.open`: any HTTPS / WSS origin for fetch, XHR, WebSocket, EventSource, images, media. */
     OPEN_NETWORK,
 
     /** No network at all (`connect-src 'none'`, or `'self'` with placed widgets; `worker-src 'none'`); the Home canvas. Wins over [OPEN_NETWORK]. */
@@ -21,7 +21,7 @@ enum class CspFlag {
 
     /**
      * The user's "Block network" switch on the dashboard. No remote origin
-     * at all (consented, user servers, `network.open`, embeds); same-origin fetches and workers keep
+     * at all (consented, user servers, `net.open`, embeds); same-origin fetches and workers keep
      * working. Wins over [OPEN_NETWORK].
      */
     BLOCKED,
@@ -29,7 +29,7 @@ enum class CspFlag {
 
 /** What one app's CSP is built from. Compared by value: a change means the page must reload. */
 data class CspPolicy(
-    /** Consented origins (manifest + consent screen, plus user servers with `network.user`). */
+    /** Consented origins (manifest + consent screen, plus user servers with `net.user`). */
     val connectOrigins: List<String> = emptyList(),
     val flags: Set<CspFlag> = emptySet(),
     /**
@@ -98,12 +98,12 @@ object CspBuilder {
         val origins = if (offline || blocked || open) emptyList() else connectOrigins.filter { SAFE_ORIGIN.matches(it) }.distinct()
         // Approved embed origins; none at all for an offline or blocked document.
         val embeds = if (offline || blocked) emptyList() else safeEmbeds(embedOrigins)
-        // Images and media follow connect-src (consented origins, or https: with network.open).
+        // Images and media follow connect-src (consented origins, or https: with net.open).
         val remote = when {
             open -> listOf("https:")
             else -> origins
         }
-        // Embeds widen script, frame, connect and img; with network.open, https: already covers the last two.
+        // Embeds widen script, frame, connect and img; with net.open, https: already covers the last two.
         val embedRemote = if (open) emptyList() else embeds.filter { it !in origins }
         val frames = embeds + frameOrigins.filter { SAFE_FRAME.matches(it) }.distinct()
         // The Home canvas with placed widgets reads its own `/_deft/v1/widgets.json`: same-origin only, and the

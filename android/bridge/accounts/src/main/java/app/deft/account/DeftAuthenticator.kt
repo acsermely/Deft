@@ -18,7 +18,7 @@ import android.widget.Toast
 // Remove this note once checked.
 /**
  * The authenticator behind the launcher's account type. Accounts are added only by
- * apps through `accounts.add`; "Add account" in system Settings explains that and adds nothing.
+ * apps through `android.accounts.add`; "Add account" in system Settings explains that and adds nothing.
  * There are no passwords or auth tokens: an app keeps its own sign-in data. Removing an account
  * in Settings is allowed. Android lets only the system call this binder (ACCOUNT_MANAGER).
  */

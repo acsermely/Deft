@@ -12,13 +12,13 @@ class DisplayProvider : BridgeModuleProvider {
 
     override val catalog = DisplayCatalog.catalog
 
-    override fun modules(host: BridgeHost) = listOf("display" to DisplayModule())
+    override fun modules(host: BridgeHost) = DisplayModule().let { m -> listOf("display" to m, "android.display" to m) }
 
     override val argSchemas = mapOf(
         "display.keepScreenOn" to ArgSchema(stringMax = mapOf("on" to 8)),
         "display.setOrientation" to ArgSchema(stringMax = mapOf("orientation" to 32)),
         "display.print" to ArgSchema(stringMax = mapOf("title" to 256)),
-        "display.secure" to ArgSchema(stringMax = mapOf("on" to 8)),
-        "display.hideOverlays" to ArgSchema(stringMax = mapOf("on" to 8)),
+        "android.display.secure" to ArgSchema(stringMax = mapOf("on" to 8)),
+        "android.display.hideOverlays" to ArgSchema(stringMax = mapOf("on" to 8)),
     )
 }

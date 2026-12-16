@@ -8,7 +8,7 @@ import app.deft.catalog.Capability
 // has not checked it on a real device yet. Check: a workout sample records a GPS track with the screen off, notification visible.
 // Remove this note once checked.
 /**
- * The kinds of work an app may keep running with `fgs.start`, what each needs and how
+ * The kinds of work an app may keep running with `foreground.start`, what each needs and how
  * Android calls it. Pure, unit tested.
  */
 enum class FgsType(

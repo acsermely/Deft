@@ -18,7 +18,7 @@ object AgentNotify {
 
     /**
      * Its own group: ungrouped, Android auto-bundled the agent's notification with other Deft foreground notifications
-     * (an app's fgs.start notice), and the bundle's status-bar icon replaced the agent's own, so news from the agent looked like
+     * (an app's foreground.start notice), and the bundle's status-bar icon replaced the agent's own, so news from the agent looked like
      * any other Deft notification. A group key alone is not enough: Android 15 (and One UI) also bundle a group that
      * has no summary, so the agent posts its own summary ([SUMMARY_ID]) with the send-button icon.
      */
@@ -90,7 +90,7 @@ object AgentNotify {
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
-        // DEVICE-UNCHECKED (agent notify): with an app's foreground notification showing (fgs.start), an agent
+        // DEVICE-UNCHECKED (agent notify): with an app's foreground notification showing (foreground.start), an agent
         // notification should put the lone send-button disc in the status bar on its own and stay there, not fold
         // into the Deft bundle.
         runCatching {

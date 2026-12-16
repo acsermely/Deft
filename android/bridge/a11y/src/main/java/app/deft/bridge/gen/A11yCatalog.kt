@@ -7,16 +7,16 @@ import app.deft.bridge.ModuleCatalog
 object A11yCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "accessibility" to ModuleCatalog.Cap(listOf("a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global"), listOf("a11y.event")),
+            "android.a11y" to ModuleCatalog.Cap(listOf("android.a11y.windowTree", "android.a11y.perform", "android.a11y.gesture", "android.a11y.global"), listOf("android.a11y.event")),
         ),
         methods = mapOf(
-            "a11y.windowTree" to ModuleCatalog.method("maxDepth maxNodes", "", "package truncated nodes", false),
-            "a11y.perform" to ModuleCatalog.method("nodeId action text", "nodeId action", "performed", false),
-            "a11y.gesture" to ModuleCatalog.method("path durationMs", "path", "completed", false),
-            "a11y.global" to ModuleCatalog.method("action", "action", "performed", false),
+            "android.a11y.windowTree" to ModuleCatalog.method("maxDepth maxNodes", "", "package truncated nodes", false),
+            "android.a11y.perform" to ModuleCatalog.method("nodeId action text", "nodeId action", "performed", false),
+            "android.a11y.gesture" to ModuleCatalog.method("path durationMs", "path", "completed", false),
+            "android.a11y.global" to ModuleCatalog.method("action", "action", "performed", false),
         ),
         events = mapOf(
-            "a11y.event" to ModuleCatalog.fields("type package className text"),
+            "android.a11y.event" to ModuleCatalog.fields("type package className text"),
         ),
     )
 }

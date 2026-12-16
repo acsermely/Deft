@@ -7,16 +7,16 @@ import app.deft.bridge.ModuleCatalog
 object AccountsCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "accounts.read" to ModuleCatalog.Cap(listOf("accounts.listAll"), listOf()),
-            "accounts.own" to ModuleCatalog.Cap(listOf("accounts.add", "accounts.list", "accounts.remove", "accounts.requestSync", "accounts.setPeriodicSync"), listOf()),
+            "android.accounts.read" to ModuleCatalog.Cap(listOf("android.accounts.listAll"), listOf()),
+            "android.accounts.own" to ModuleCatalog.Cap(listOf("android.accounts.add", "android.accounts.list", "android.accounts.remove", "android.accounts.requestSync", "android.accounts.setPeriodicSync"), listOf()),
         ),
         methods = mapOf(
-            "accounts.listAll" to ModuleCatalog.method("", "", "name type", true),
-            "accounts.add" to ModuleCatalog.method("name", "name", "name shownAs", false),
-            "accounts.list" to ModuleCatalog.method("", "", "name periodicSeconds", true),
-            "accounts.remove" to ModuleCatalog.method("name", "name", null),
-            "accounts.requestSync" to ModuleCatalog.method("name", "name", null),
-            "accounts.setPeriodicSync" to ModuleCatalog.method("name seconds", "name seconds", null),
+            "android.accounts.listAll" to ModuleCatalog.method("", "", "name type", true),
+            "android.accounts.add" to ModuleCatalog.method("name", "name", "name shownAs", false),
+            "android.accounts.list" to ModuleCatalog.method("", "", "name periodicSeconds", true),
+            "android.accounts.remove" to ModuleCatalog.method("name", "name", null),
+            "android.accounts.requestSync" to ModuleCatalog.method("name", "name", null),
+            "android.accounts.setPeriodicSync" to ModuleCatalog.method("name seconds", "name seconds", null),
         ),
         events = mapOf(),
     )

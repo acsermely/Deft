@@ -23,7 +23,7 @@ object BridgeCatalog {
 
     /**
      * Which capability owns each method: the merge of the module catalogs of the build ([BridgeModuleProvider.catalog]),
-     * so a module that is not in the build owns no method. `net.fetch` is listed under `network.user` for the docs but
+     * so a module that is not in the build owns no method. `net.fetch` is listed under `net.user` for the docs but
      * has no grant of its own (BridgeService.invokeFetch checks the origin policy), so it maps to no capability.
      */
     private val methodToCap: Map<String, Capability> by lazy {
@@ -51,11 +51,11 @@ object BridgeCatalog {
     }
 
     /**
-     * Events an app may get without any capability. `intents.viewReceived` is listed under
-     * `share.receive` and `role.browser`, but a `mailto:` / `web+deft:` link the app declares in
+     * Events an app may get without any capability. `share.viewReceived` is listed under
+     * `share.receive` and `android.role.browser`, but a `mailto:` / `web+deft:` link the app declares in
      * `handles` reaches it with neither.
      */
-    val UNGATED_EVENTS: Set<String> = setOf("intents.viewReceived")
+    val UNGATED_EVENTS: Set<String> = setOf("share.viewReceived")
 
     fun capabilityFor(method: String): Capability? = methodToCap[method]
 

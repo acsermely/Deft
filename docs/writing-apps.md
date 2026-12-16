@@ -38,8 +38,8 @@ Optional extras, each needing its own capability where it gives the app more pow
 | `background` | A script that runs when something happens while the app is closed, such as a due alarm. |
 | `shortcuts` | Up to 8 entries in the icon's long-press menu. |
 | `handles` | File types and link types the app can open from other apps (`samples/gallery`). |
-| `widget`, `wallpaper` | A home-screen widget or a live wallpaper, each its own HTML page. |
-| `keyboard` | A keyboard page (Deft Full only, with the `ime` capability). |
+| `widget`, `android.wallpaper` | A home-screen widget or a live wallpaper, each its own HTML page. |
+| `keyboard` | A keyboard page (Deft Full only, with the `android.ime` capability). |
 | `dependencies` | Libraries from a CDN, each pinned to a hash so a changed file is refused (`samples/three-tps`). |
 | `embeds` | Third-party sites the app may frame, such as a payment form. |
 | `passkeys` | Websites the app may use passkeys for. |

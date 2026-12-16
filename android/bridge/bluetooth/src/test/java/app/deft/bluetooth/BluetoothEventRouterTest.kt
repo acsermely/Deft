@@ -11,10 +11,10 @@ class BluetoothEventRouterTest {
     fun dropsScanFlagOnError() {
         assertEquals(
             BluetoothRadioLock.Flag.Scanning,
-            BluetoothEventRouter.flagToDrop("bluetooth.bleScanResult", scanError = true, advertiseStarted = null),
+            BluetoothEventRouter.flagToDrop("ble.scanResult", scanError = true, advertiseStarted = null),
         )
         assertNull(
-            BluetoothEventRouter.flagToDrop("bluetooth.bleScanResult", scanError = false, advertiseStarted = null),
+            BluetoothEventRouter.flagToDrop("ble.scanResult", scanError = false, advertiseStarted = null),
         )
     }
 
@@ -22,10 +22,10 @@ class BluetoothEventRouterTest {
     fun dropsAdvertiseFlagOnStartFailure() {
         assertEquals(
             BluetoothRadioLock.Flag.Advertising,
-            BluetoothEventRouter.flagToDrop("bluetooth.bleAdvertise", scanError = false, advertiseStarted = false),
+            BluetoothEventRouter.flagToDrop("ble.advertise", scanError = false, advertiseStarted = false),
         )
         assertNull(
-            BluetoothEventRouter.flagToDrop("bluetooth.bleAdvertise", scanError = false, advertiseStarted = true),
+            BluetoothEventRouter.flagToDrop("ble.advertise", scanError = false, advertiseStarted = true),
         )
     }
 
@@ -59,7 +59,7 @@ class BluetoothEventRouterTest {
         assertEquals(
             setOf("mesh"),
             BluetoothEventRouter.targets(
-                "bluetooth.bleScanResult",
+                "ble.scanResult",
                 deviceId = "AA:AA",
                 radioOwnerId = "mesh",
                 gattOwner = "hr",
@@ -69,7 +69,7 @@ class BluetoothEventRouterTest {
         assertEquals(
             setOf("hr"),
             BluetoothEventRouter.targets(
-                "bluetooth.bleCharacteristic",
+                "ble.characteristic",
                 deviceId = "AA:AA",
                 radioOwnerId = "mesh",
                 gattOwner = "hr",

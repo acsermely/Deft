@@ -1,9 +1,9 @@
 {
   "capabilities": {
     "net.local": { "kind": "system", "risk": "high", "methods": ["net.discover", "net.discoverStop", "net.resolve", "net.tcpConnect", "net.tcpSend", "net.udpSend", "net.udpListen", "net.close"], "events": ["net.found", "net.lost", "net.data", "net.closed"], "summary": "Find devices and services on the Wi-Fi or home network (mDNS) and open TCP or UDP sockets to them, while the app is open", "doc": "connectivity" },
-    "net.sockets": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "TCP and UDP sockets to servers on the internet; also needs network.open", "doc": "connectivity" },
-    "network.open": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "fetch, WebSocket, EventSource, images and media from any HTTPS origin", "doc": "connectivity" },
-    "network.user": { "kind": "system", "risk": "medium", "methods": ["net.fetch"], "events": [], "summary": "Servers the user adds on the dashboard, read with net.fetch (no CORS limits). net.fetch to manifest network origins needs no capability; declare this only for user-added servers", "doc": "connectivity" }
+    "net.sockets": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "TCP and UDP sockets to servers on the internet; also needs net.open", "doc": "connectivity" },
+    "net.open": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "fetch, WebSocket, EventSource, images and media from any HTTPS origin", "doc": "connectivity" },
+    "net.user": { "kind": "system", "risk": "medium", "methods": ["net.fetch"], "events": [], "summary": "Servers the user adds on the dashboard, read with net.fetch (no CORS limits). net.fetch to manifest network origins needs no capability; declare this only for user-added servers", "doc": "connectivity" }
   },
   "methods": {
     "net.discover": { "args": { "type": "string" }, "returns": "null" },

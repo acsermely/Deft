@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <!-- Notification listener (notifications.listen). Only the system may bind it;
+        <!-- Notification listener (android.notifications.listen). Only the system may bind it;
              it does anything only after the user turns on Notification access for the launcher. -->
         <service
             android:name="app.deft.notifications.DeftNotificationListener"

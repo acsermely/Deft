@@ -32,7 +32,7 @@ object HandlerAliases {
 
     /**
      * What [app] can actually receive: declared `handles`, with `mimeTypes` dropped unless the app
-     * holds `share.receive` (files arrive in its share inbox and are read with `intents.readShare`).
+     * holds `share.receive` (files arrive in its share inbox and are read with `share.read`).
      */
     suspend fun effectiveHandles(repository: AppRepository, app: InstalledWebApp): DeftHandles? {
         val declared = repository.handlesFor(app) ?: return null

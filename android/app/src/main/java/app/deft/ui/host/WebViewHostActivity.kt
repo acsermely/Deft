@@ -744,7 +744,7 @@ class WebViewHostActivity : ComponentActivity() {
     }
 
     /**
-     * Opened from a notification tap or an "open" action: queue `notify.action` so the
+     * Opened from a notification tap or an "open" action: queue `notifications.action` so the
      * page gets it as soon as it subscribes. Only for this activity's own app.
      */
     private fun queueNotifyEvent(intent: Intent?) {
@@ -753,8 +753,8 @@ class WebViewHostActivity : ComponentActivity() {
         intent.removeExtra(OriginNotifications.EXTRA_NOTIFY_EVENT)
         lifecycleScope.launch(Dispatchers.IO) {
             val service = BridgeService.instanceOrNull()
-            if (service != null) service.emit(id, "notify.action", payload)
-            else DeftApp.instance.repository.enqueueEvent(id, "notify.action", payload)
+            if (service != null) service.emit(id, "notifications.action", payload)
+            else DeftApp.instance.repository.enqueueEvent(id, "notifications.action", payload)
         }
     }
 

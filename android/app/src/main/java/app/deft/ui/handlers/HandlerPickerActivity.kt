@@ -47,7 +47,7 @@ import kotlinx.serialization.json.buildJsonObject
  * "Open with" target for other Android apps. Every alias in [HandlerAlias] points here.
  * Lists the installed apps whose manifest `handles` the request, with "Always" per alias, then
  * copies `content://` items into the chosen app's share inbox (same rules as share-in) or passes
- * the `mailto:` / `web+deft:` URL as data, opens the app and delivers `intents.viewReceived`.
+ * the `mailto:` / `web+deft:` URL as data, opens the app and delivers `share.viewReceived`.
  * Raw content URIs never reach the page.
  */
 class HandlerPickerActivity : ComponentActivity() {
@@ -188,7 +188,7 @@ class HandlerPickerActivity : ComponentActivity() {
                 put("items", InboxDelivery.itemsJson(emptyList()))
             }
         }.toString()
-        InboxDelivery.emit(app.id, "intents.viewReceived", payload)
+        InboxDelivery.emit(app.id, "share.viewReceived", payload)
         startActivity(WebViewHostActivity.intent(this, app.id))
         finish()
     }

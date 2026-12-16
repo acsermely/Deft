@@ -28,7 +28,7 @@ import java.io.ByteArrayOutputStream
 // has not checked it on a real device yet. Check: a sample opens the system camera via IMAGE_CAPTURE and gets the photo back.
 // Remove this note once checked.
 /**
- * Runs one outbound intent for `intents.startForResult` and hands back what it
+ * Runs one outbound intent for `android.intents.startForResult` and hands back what it
  * returned. Content the other app grants us is copied into the app's [ShareInbox] before this
  * activity finishes, because the grant does not outlive it. Only inbox items go back to the app.
  */

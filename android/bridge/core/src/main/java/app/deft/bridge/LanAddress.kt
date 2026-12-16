@@ -9,7 +9,7 @@ import java.net.InetAddress
  * - [Class.LAN]: RFC 1918 (10/8, 172.16/12, 192.168/16), IPv4 link-local 169.254/16, IPv6 ULA
  *   fc00::/7 and link-local fe80::/10. Allowed with `net.local`.
  * - [Class.INTERNET]: any other unicast address, including 100.64/10 (carrier NAT) and IPv6
- *   site-local fec0::/10. Needs `net.sockets` and `network.open`.
+ *   site-local fec0::/10. Needs `net.sockets` and `net.open`.
  * - [Class.REFUSED]: loopback, multicast, unspecified ("this network" 0/8) and broadcast.
  *   [NetSpec.admit] also refuses the phone's own addresses ([isOwn]).
  *

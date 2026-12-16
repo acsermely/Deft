@@ -21,35 +21,35 @@ import kotlinx.serialization.json.put
 // has not checked it on a real device yet. Check: an app registers its own account and a sync job runs.
 // Remove this note once checked.
 /**
- * `accounts.*`.
+ * `android.accounts.*`.
  *
- * - `accounts.own` (medium): the app's own accounts under the launcher's account type, shown in
+ * - `android.accounts.own` (medium): the app's own accounts under the launcher's account type, shown in
  *   system Settings as "<name> · <App name>", with a sync adapter that wakes the app's background
  *   runner (trigger `sync`). An app only ever sees and changes its own accounts.
- * - `accounts.read` (special): `listAll`, the other accounts on the phone that Android lets the
+ * - `android.accounts.read` (special): `listAll`, the other accounts on the phone that Android lets the
  *   launcher see. Foreground only.
  */
 class AccountsModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
-        if (request.method == "accounts.listAll") return@withContext listAll(request)
+        if (request.method == "android.accounts.listAll") return@withContext listAll(request)
         val app = HostRuntime.repository.getApp(request.webAppId)
             ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Unknown app")
         when (request.method) {
-            "accounts.add" -> add(request, app)
-            "accounts.list" -> BridgeOutcome.Ok(
+            "android.accounts.add" -> add(request, app)
+            "android.accounts.list" -> BridgeOutcome.Ok(
                 buildJsonArray {
                     for ((name, period) in DeftAccounts.list(context, app)) {
                         add(buildJsonObject { put("name", name); put("periodicSeconds", period) })
                     }
                 },
             )
-            "accounts.remove" -> withName(request) { name ->
+            "android.accounts.remove" -> withName(request) { name ->
                 if (DeftAccounts.remove(context, app, name)) BridgeOutcome.Ok() else noSuch()
             }
-            "accounts.requestSync" -> withName(request) { name ->
+            "android.accounts.requestSync" -> withName(request) { name ->
                 if (DeftAccounts.requestSync(context, app, name)) BridgeOutcome.Ok() else noSuch()
             }
-            "accounts.setPeriodicSync" -> withName(request) { name ->
+            "android.accounts.setPeriodicSync" -> withName(request) { name ->
                 when (val s = AccountsSpec.parsePeriodicSeconds(request.args)) {
                     is AccountsSpec.Parsed.Bad -> BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, s.message)
                     is AccountsSpec.Parsed.Ok ->

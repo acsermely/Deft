@@ -37,12 +37,12 @@ class A11ySpecTest {
     @Test
     fun capabilityIsSpecialExclusivePersistentAndLive() {
         val cap = Capability.ACCESSIBILITY
-        assertEquals("accessibility", cap.id)
+        assertEquals("android.a11y", cap.id)
         assertEquals(Risk.SPECIAL, cap.risk)
         assertEquals(S.GROUP, cap.exclusiveGroup)
         assertTrue(cap.persistentWhileActive)
         assertTrue(cap.available)
-        for (m in listOf("a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global")) {
+        for (m in listOf("android.a11y.windowTree", "android.a11y.perform", "android.a11y.gesture", "android.a11y.global")) {
             assertEquals(m, cap, BridgeCatalog.capabilityFor(m))
         }
         // None needs the app on screen: background runs may act (BackgroundPolicy asks providers' uiMethods).
@@ -154,7 +154,7 @@ class A11ySpecTest {
         assertNull(S.shapeEvent(ev(pkg = own), own, guardedVisible = true))
         // A guarded launcher screen opening, even before the guard noticed it.
         assertNull(S.shapeEvent(ev(pkg = own, type = 0x20, cls = "$ns.ui.consent.ConsentActivity"), own, false))
-        // The launcher's own notifications (other web apps' notify.post).
+        // The launcher's own notifications (other web apps' notifications.post).
         assertNull(S.shapeEvent(ev(pkg = own, type = 0x40), own, false))
         // Unknown and unforwarded types.
         assertNull(S.shapeEvent(ev(type = 0x80), own, false))
@@ -342,11 +342,11 @@ class A11ySpecTest {
 
     @Test
     fun bridgeArgsLimits() {
-        assertNull(BridgeArgs.validate("a11y.perform", obj("""{"nodeId":"1:0","action":"click"}""")))
-        assertNotNull(BridgeArgs.validate("a11y.perform", obj("""{"action":"click"}""")))
+        assertNull(BridgeArgs.validate("android.a11y.perform", obj("""{"nodeId":"1:0","action":"click"}""")))
+        assertNotNull(BridgeArgs.validate("android.a11y.perform", obj("""{"action":"click"}""")))
         val many = (1..51).joinToString(",") { "[$it,$it]" }
-        assertNotNull(BridgeArgs.validate("a11y.gesture", obj("""{"path":[$many]}""")))
-        assertNotNull(BridgeArgs.validate("a11y.global", obj("{}")))
+        assertNotNull(BridgeArgs.validate("android.a11y.gesture", obj("""{"path":[$many]}""")))
+        assertNotNull(BridgeArgs.validate("android.a11y.global", obj("{}")))
     }
 
     // ---- system switch -----------------------------------------------------------------------

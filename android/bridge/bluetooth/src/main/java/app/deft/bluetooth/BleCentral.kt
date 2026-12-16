@@ -42,16 +42,16 @@ class BleCentral(
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
-            emit("bluetooth.bleScanResult", scanJson(result).toString())
+            emit("ble.scanResult", scanJson(result).toString())
         }
 
         override fun onBatchScanResults(results: MutableList<ScanResult>) {
-            for (r in results) emit("bluetooth.bleScanResult", scanJson(r).toString())
+            for (r in results) emit("ble.scanResult", scanJson(r).toString())
         }
 
         override fun onScanFailed(errorCode: Int) {
             emit(
-                "bluetooth.bleScanResult",
+                "ble.scanResult",
                 buildJsonObject { put("error", JsonPrimitive(errorCode)) }.toString(),
             )
         }
@@ -67,7 +67,7 @@ class BleCentral(
             }
             connectWait.remove(id)?.complete(connected && status == BluetoothGatt.GATT_SUCCESS)
             emit(
-                "bluetooth.bleConnection",
+                "ble.connection",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(id))
                     put("status", JsonPrimitive(status))
@@ -159,7 +159,7 @@ class BleCentral(
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
             mtuWait.remove(bleMac(gatt.device.address))?.complete(if (status == BluetoothGatt.GATT_SUCCESS) mtu else -1)
             emit(
-                "bluetooth.bleMtu",
+                "ble.mtu",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(bleMac(gatt.device.address)))
                     put("mtu", JsonPrimitive(mtu))
@@ -174,7 +174,7 @@ class BleCentral(
         override fun onPhyUpdate(gatt: BluetoothGatt, txPhy: Int, rxPhy: Int, status: Int) {
             phyWait.remove(bleMac(gatt.device.address))?.complete(txPhy to rxPhy)
             emit(
-                "bluetooth.blePhy",
+                "android.ble.phy",
                 buildJsonObject {
                     put("deviceId", JsonPrimitive(bleMac(gatt.device.address)))
                     put("txPhy", JsonPrimitive(txPhy))
@@ -190,7 +190,7 @@ class BleCentral(
 
     private fun emitChar(gatt: BluetoothGatt, ch: BluetoothGattCharacteristic, value: ByteArray) {
         emit(
-            "bluetooth.bleCharacteristic",
+            "ble.characteristic",
             buildJsonObject {
                 put("deviceId", JsonPrimitive(bleMac(gatt.device.address)))
                 put("service", JsonPrimitive(ch.service?.uuid?.toString().orEmpty()))

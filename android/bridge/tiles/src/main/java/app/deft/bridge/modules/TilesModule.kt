@@ -17,12 +17,12 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlin.coroutines.resume
 
-/** `tiles.*`: claim a Quick Settings tile slot, update it, release it. */
+/** `android.tiles.*`: claim a Quick Settings tile slot, update it, release it. */
 class TilesModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {
-        "tiles.request" -> request(request)
-        "tiles.update" -> update(request)
-        "tiles.release" -> {
+        "android.tiles.request" -> request(request)
+        "android.tiles.update" -> update(request)
+        "android.tiles.release" -> {
             TileSlots.slotOf(context, request.webAppId)?.let { refresh(it) }
             TileSlots.release(context, request.webAppId)
             BridgeOutcome.Ok()
@@ -63,7 +63,7 @@ class TilesModule(private val context: Context) : BridgeModule {
 
     private fun update(request: BridgeRequest): BridgeOutcome {
         val slot = TileSlots.slotOf(context, request.webAppId)
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "call tiles.request first")
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "call android.tiles.request first")
         TileSlots.update(
             context,
             slot,

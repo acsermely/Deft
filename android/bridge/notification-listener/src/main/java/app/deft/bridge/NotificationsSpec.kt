@@ -10,12 +10,12 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
 /**
- * `notifications.*` (capability `notifications.listen`) rules. Pure, unit tested; the
+ * `notifications.*` (capability `android.notifications.listen`) rules. Pure, unit tested; the
  * Android side is `notifications.DeftNotificationListener` and `bridge.modules.NotificationsModule`.
  *
  * What the holder sees of another app's notification:
  * - Never the launcher's own notifications ([forwardable]); those include every web app's
- *   `notify.post`, so one web app never reads another's through this power.
+ *   `notifications.post`, so one web app never reads another's through this power.
  * - `VISIBILITY_SECRET` (the app asked never to show it on the lock screen, or the channel was set
  *   so by the user): title, text and subText are left out and `redacted` is true.
  * - The lock-screen case: while the phone is locked and the user chose to hide sensitive content
@@ -25,8 +25,8 @@ import kotlinx.serialization.json.put
  */
 object NotificationsSpec {
     const val GROUP = "notif-listener"
-    const val EVENT_POSTED = "notifications.posted"
-    const val EVENT_REMOVED = "notifications.removed"
+    const val EVENT_POSTED = "android.notifications.posted"
+    const val EVENT_REMOVED = "android.notifications.removed"
 
     const val TEXT_MAX = 1000
     const val LABEL_MAX = 200

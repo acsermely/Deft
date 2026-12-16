@@ -11,7 +11,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
 /**
- * `a11y.*` (capability `accessibility`) rules. Pure, unit tested; the Android side is
+ * `android.a11y.*` (capability `android.a11y`) rules. Pure, unit tested; the Android side is
  * `a11y.DeftAccessibilityService`, `a11y.A11yGuard` and `bridge.modules.A11yModule`.
  *
  * - One holder (exclusive group [GROUP]); events reach only an open page of it, never queued.
@@ -29,7 +29,7 @@ import kotlinx.serialization.json.put
  */
 object A11ySpec {
     const val GROUP = "a11y"
-    const val EVENT = "a11y.event"
+    const val EVENT = "android.a11y.event"
 
     const val TEXT_MAX = 1000
     const val CLASS_MAX = 200
@@ -148,10 +148,10 @@ object A11ySpec {
     )
 
     /**
-     * The `a11y.event` payload `{type, package, className?, text?}`, or null when the event is
+     * The `android.a11y.event` payload `{type, package, className?, text?}`, or null when the event is
      * not forwarded: unknown type, a blocked package, a launcher window while a guarded screen
      * shows or a guarded launcher screen opening, and the launcher's own notifications (the
-     * notification listener rule: one web app never reads another's `notify.post`).
+     * notification listener rule: one web app never reads another's `notifications.post`).
      */
     fun shapeEvent(raw: RawEvent, ownPackage: String, guardedVisible: Boolean): JsonObject? {
         val name = eventName(raw.type) ?: return null
@@ -366,8 +366,8 @@ object A11ySpec {
     /** `{nodeId, action, text?}`; `text` (0 to [SET_TEXT_MAX] characters) is required for `setText` only. */
     fun parsePerform(args: JsonObject): Parsed<PerformArgs> {
         val idp = args["nodeId"] as? JsonPrimitive
-        if (idp == null || !idp.isString) return Parsed.Bad("nodeId must be a string from a11y.windowTree")
-        val ref = parseNodeId(idp.content) ?: return Parsed.Bad("nodeId is not one a11y.windowTree returned")
+        if (idp == null || !idp.isString) return Parsed.Bad("nodeId must be a string from android.a11y.windowTree")
+        val ref = parseNodeId(idp.content) ?: return Parsed.Bad("nodeId is not one android.a11y.windowTree returned")
         val ap = args["action"] as? JsonPrimitive
         val action = ap?.takeIf { it.isString }?.contentOrNull?.let { Action.of(it) }
             ?: return Parsed.Bad("action must be one of ${Action.entries.joinToString(", ") { it.wire }}")

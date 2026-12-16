@@ -16,10 +16,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 
 // DEVICE-UNCHECKED (notification listener): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an app granted notifications.listen sees, opens, clears and replies to other apps' notifications, and only the holder gets events.
+// has not checked it on a real device yet. Check: an app granted android.notifications.listen sees, opens, clears and replies to other apps' notifications, and only the holder gets events.
 // Remove this note once checked.
 /**
- * `notifications.*` (SPECIAL exclusive `notifications.listen`): read, dismiss, reply
+ * `notifications.*` (SPECIAL exclusive `android.notifications.listen`): read, dismiss, reply
  * to and open other apps' notifications through [DeftNotificationListener]. Only the holder of
  * group `notif-listener` gets here (the grant check in `BridgeService.invoke`; checked again).
  * The launcher's own notifications are invisible to every method. `open` needs the app on
@@ -29,7 +29,7 @@ class NotificationsModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
         val holder = HostRuntime.repository.specialHolder(NotificationsSpec.GROUP)
         if (holder != request.webAppId) {
-            return@withContext BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "notifications.listen is revoked")
+            return@withContext BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "android.notifications.listen is revoked")
         }
         if (!SystemAccess.NOTIFICATION_LISTENER.isGranted(context)) {
             return@withContext BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, "Notification access")
@@ -40,18 +40,18 @@ class NotificationsModule(private val context: Context) : BridgeModule {
             return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Notification access is starting; try again in a moment")
         }
         when (request.method) {
-            "notifications.active" -> {
+            "android.notifications.active" -> {
                 val rows = listener.activeShaped()
                 BridgeOutcome.Ok(JsonArray(rows), metadata = """{"count":${rows.size}}""")
             }
-            "notifications.dismiss" -> withKey(request) { key ->
+            "android.notifications.dismiss" -> withKey(request) { key ->
                 if (listener.dismiss(key)) BridgeOutcome.Ok() else noSuch()
             }
-            "notifications.reply" -> when (val r = NotificationsSpec.parseReply(request.args)) {
+            "android.notifications.reply" -> when (val r = NotificationsSpec.parseReply(request.args)) {
                 is NotificationsSpec.Parsed.Bad -> BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, r.message)
                 is NotificationsSpec.Parsed.Ok -> outcome(listener.reply(r.value.key, r.value.actionIndex, r.value.text))
             }
-            "notifications.open" -> {
+            "android.notifications.open" -> {
                 if (HostSurfaces.forRequest(request) == null) {
                     return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
                 }

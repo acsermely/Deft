@@ -279,7 +279,7 @@ object DeftManifestParser {
     /** Trigger names a manifest may declare, besides `periodic:N`. */
     val BACKGROUND_TRIGGERS: Set<String> =
         setOf(
-            "alarms", "notify.action", "boot", "network", "charging", "push", "sync",
+            "alarms", "notifications.action", "boot", "network", "charging", "push", "sync",
             "sms", "calls", "geofence", "notification", "screening",
         )
     const val MIN_PERIODIC_MINUTES = 15
