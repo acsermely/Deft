@@ -1,12 +1,10 @@
 package app.deft.bridge
 
-import app.deft.background.BackgroundPolicy
 import app.deft.bridge.NotificationsSpec as S
 import app.deft.background.BackgroundTriggers
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
 import app.deft.catalog.Risk
-import app.deft.registry.DeftManifestParser
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -22,6 +20,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotificationsSpecTest {
+    init {
+        BridgeModules.install(listOf(app.deft.bridge.notification_listener.NotificationListenerProvider()))
+    }
+
     private fun obj(json: String): JsonObject = BridgeJson.parseToJsonElement(json).jsonObject
 
     private val locked = S.Privacy(locked = true, hideSensitiveOnLockScreen = true)
@@ -219,8 +221,6 @@ class NotificationsSpecTest {
         for (m in listOf("notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open")) {
             assertEquals(m, cap, BridgeCatalog.capabilityFor(m))
         }
-        // The app's own notifications stay with notify.*.
-        assertEquals(Capability.NOTIFICATIONS_POST, BridgeCatalog.capabilityFor("notify.post"))
         assertNotNull(BridgeArgs.validate("notifications.reply", obj("""{"key":"k","actionIndex":0}""")))
         assertNotNull(BridgeArgs.validate("notifications.reply", obj("""{"key":"k","actionIndex":0,"text":"${"x".repeat(1001)}"}""")))
         assertNull(BridgeArgs.validate("notifications.reply", obj("""{"key":"k","actionIndex":0,"text":"hi"}""")))
@@ -230,18 +230,14 @@ class NotificationsSpecTest {
 
     @Test
     fun openNeedsTheAppOnScreenTheRestRunInBackground() {
-        val cap = Capability.NOTIFICATIONS_LISTEN
-        val none = obj("{}")
-        assertTrue(BackgroundPolicy.needsForeground("notifications.open", none, cap))
-        for (m in listOf("notifications.active", "notifications.dismiss", "notifications.reply")) {
-            assertFalse(m, BackgroundPolicy.needsForeground(m, none, cap))
-        }
+        // BackgroundPolicy.needsForeground answers true for every provider uiMethods entry.
+        val ui = app.deft.bridge.notification_listener.NotificationListenerProvider().uiMethods
+        assertEquals(setOf("notifications.open"), ui)
     }
 
     @Test
     fun notificationIsADeclarableTrigger() {
         assertEquals("notification", BackgroundTriggers.NOTIFICATION)
-        assertTrue(BackgroundTriggers.NOTIFICATION in DeftManifestParser.BACKGROUND_TRIGGERS)
         val c = BackgroundTriggers.Candidate("a", declaresCapability = true, granted = true, triggers = listOf("notification"))
         assertTrue(BackgroundTriggers.wants(c, BackgroundTriggers.NOTIFICATION))
         assertFalse(BackgroundTriggers.wants(c.copy(granted = false), BackgroundTriggers.NOTIFICATION))

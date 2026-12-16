@@ -54,7 +54,6 @@ class LauncherProvider : BridgeModuleProvider {
     }
 
     override fun systemAccessComponent(context: Context, access: SystemAccess): String? = when (access) {
-        SystemAccess.NOTIFICATION_LISTENER -> FlavorFeatures.notificationListenerComponent(context)
         SystemAccess.ACCESSIBILITY -> FlavorFeatures.accessibilityComponent(context)
         else -> null
     }

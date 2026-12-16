@@ -34,7 +34,7 @@ object BackgroundPolicy {
     fun needsForeground(method: String, args: JsonObject, capability: Capability): Boolean {
         if (capability.confirmEach || method in BridgeArgs.ALWAYS_CONFIRM || method in UI_METHODS) return true
         // notifications.open, and SMS / call log lists large enough to ask first.
-        return method in FlavorFeatures.uiMethods || FlavorFeatures.bulkNeedsConfirm(method, args)
+        return method in app.deft.bridge.BridgeModules.uiMethods || FlavorFeatures.bulkNeedsConfirm(method, args)
     }
 
     /**
@@ -43,7 +43,7 @@ object BackgroundPolicy {
      * `needs_foreground`: the agent must not drive full screens.
      */
     fun needsForegroundForTool(method: String, args: JsonObject): Boolean {
-        return method in UI_METHODS || method in FlavorFeatures.uiMethods || FlavorFeatures.bulkNeedsConfirm(method, args)
+        return method in UI_METHODS || method in app.deft.bridge.BridgeModules.uiMethods || FlavorFeatures.bulkNeedsConfirm(method, args)
     }
 
     /** Whether [triggers] (manifest entries) cover the trigger [name]; `periodic` matches `periodic:N`. */

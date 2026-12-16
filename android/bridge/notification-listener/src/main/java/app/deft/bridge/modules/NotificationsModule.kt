@@ -1,7 +1,7 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
-import app.deft.DeftApp
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
@@ -27,7 +27,7 @@ import kotlinx.serialization.json.JsonArray
  */
 class NotificationsModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
-        val holder = DeftApp.instance.repository.specialHolder(NotificationsSpec.GROUP)
+        val holder = HostRuntime.repository.specialHolder(NotificationsSpec.GROUP)
         if (holder != request.webAppId) {
             return@withContext BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "notifications.listen is revoked")
         }

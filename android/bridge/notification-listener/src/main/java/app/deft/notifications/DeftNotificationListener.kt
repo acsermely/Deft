@@ -1,5 +1,7 @@
 package app.deft.notifications
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.app.ActivityOptions
 import android.app.KeyguardManager
 import android.app.Notification
@@ -14,10 +16,8 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import app.deft.DeftApp
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
-import app.deft.bridge.BridgeService
 import app.deft.bridge.NotificationsSpec
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
@@ -102,14 +102,14 @@ class DeftNotificationListener : NotificationListenerService() {
     }
 
     private suspend fun currentHolder(): String? =
-        DeftApp.instance.repository.specialHolder(NotificationsSpec.GROUP)
+        HostRuntime.repository.specialHolder(NotificationsSpec.GROUP)
 
     private suspend fun deliver(event: String, payload: String, wake: Boolean) {
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         val holder = currentHolder()
         syncUse(holder)
         if (holder == null || !repo.grantLevel(holder, CAP).isGranted()) return
-        val svc = BridgeService.instanceOrNull()
+        val svc = BridgeHost.instanceOrNull()
         // Live only: emit() would queue the text to disk if the page closed after an isLive check.
         if (svc != null && svc.emitLive(holder, event, payload)) {
             audit(holder, event)
@@ -122,7 +122,7 @@ class DeftNotificationListener : NotificationListenerService() {
         val now = System.currentTimeMillis()
         if (!NotificationsSpec.auditDue(lastAudit, now)) return
         lastAudit = now
-        DeftApp.instance.repository.log(holder, "notifications", CAP.id, event, "ok")
+        HostRuntime.repository.log(holder, "notifications", CAP.id, event, "ok")
     }
 
     /** Shows or moves the "in use" notification to match [holder] while connected. */

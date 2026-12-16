@@ -107,7 +107,6 @@ object FlavorFeatures {
     fun registerModules(service: BridgeService, modules: MutableMap<String, BridgeModule>) {
         modules["telephony"] = TelephonyModule(service)
         modules["sms"] = SmsModule(service)
-        modules["notifications"] = NotificationsModule(service)
         modules["a11y"] = A11yModule(service)
         modules["ime"] = ImeModule()
         modules["calls"] = CallsModule()
@@ -186,13 +185,6 @@ object FlavorFeatures {
         "ime.hide" to ArgSchema(),
         "ime.switchKeyboard" to ArgSchema(),
         "ime.setHeight" to ArgSchema(stringMax = mapOf("dp" to 8)),
-        // Android notification keys are "<user>|<package>|<id>|<tag>|<uid>"; replies at most 1000 characters.
-        "notifications.active" to ArgSchema(),
-        "notifications.dismiss" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
-        "notifications.reply" to ArgSchema(
-            stringMax = mapOf("key" to NotificationsSpec.KEY_MAX, "actionIndex" to 4, "text" to NotificationsSpec.REPLY_MAX),
-        ),
-        "notifications.open" to ArgSchema(stringMax = mapOf("key" to NotificationsSpec.KEY_MAX)),
         // Numbers are short; setText at most A11ySpec.SET_TEXT_MAX; a path has at most 50 points.
         "a11y.windowTree" to ArgSchema(stringMax = mapOf("maxDepth" to 8, "maxNodes" to 8)),
         "a11y.perform" to ArgSchema(
@@ -231,7 +223,6 @@ object FlavorFeatures {
         Capability.CALLLOG_WRITE to listOf("telephony.deleteCall"),
         Capability.USAGE_READ to listOf("usage.stats"),
         Capability.MEDIA_READ to listOf("media.query", "media.thumbnail", "media.read"),
-        Capability.NOTIFICATIONS_LISTEN to listOf("notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open"),
         Capability.ACCESSIBILITY to listOf("a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global"),
         Capability.IME to listOf(
             "ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing",
@@ -243,20 +234,12 @@ object FlavorFeatures {
     val eventCaps: List<Pair<Capability, List<String>>> = listOf(
         Capability.SMS_READ to listOf("sms.received", "sms.mmsReceived", "sms.composeRequested"),
         Capability.CALLS_CONTROL to listOf("telephony.incoming", "telephony.state", "telephony.ended"),
-        Capability.NOTIFICATIONS_LISTEN to listOf("notifications.posted", "notifications.removed"),
         Capability.ACCESSIBILITY to listOf("a11y.event"),
         Capability.IME to listOf("ime.start", "ime.finish"),
         Capability.CALLS_SCREEN to listOf("calls.screening"),
     )
 
     // ---- background runs ----
-
-    /**
-     * Sends another app's tap action, which usually opens a screen. No a11y.* method is listed: they act on
-     * whatever app is in front, never the holder's hidden run page. admin.lockNow is not listed either: locking
-     * on a trigger is its point; it is limited to one lock every 30 seconds instead.
-     */
-    val uiMethods: Set<String> = setOf("notifications.open")
 
     /** List calls that ask the user first above [BulkRows.CONFIRM_ABOVE] rows, with their default limit. */
     private val BULK_DEFAULTS: Map<String, Int> = mapOf(
@@ -293,14 +276,9 @@ object FlavorFeatures {
             context.packageName,
             DeftAccessibilityService::class.java.name,
         )
-        // The launcher's own listener component, not just any listener of this package.
-        SystemAccess.NOTIFICATION_LISTENER -> context.getSystemService(NotificationManager::class.java)
-            ?.isNotificationListenerAccessGranted(DeftNotificationListener.component(context)) == true
         SystemAccess.IME -> DeftInputMethodService.isCurrent(context)
         else -> null
     }
-
-    fun notificationListenerComponent(context: Context): String = DeftNotificationListener.component(context).flattenToString()
 
     fun accessibilityComponent(context: Context): String =
         ComponentName(context, DeftAccessibilityService::class.java).flattenToString()
@@ -309,7 +287,6 @@ object FlavorFeatures {
 
     /** A connected listener or accessibility service starts forwarding and shows "in use" now. */
     fun onSpecialGranted(context: Context, cap: Capability) {
-        if (cap == Capability.NOTIFICATIONS_LISTEN) DeftNotificationListener.syncUse(context)
         if (cap == Capability.ACCESSIBILITY) DeftAccessibilityService.syncUse(context)
     }
 
