@@ -710,9 +710,9 @@ test("FL108 flags iframe and meta http-equiv", () => {
   ]);
 });
 
-test("FL109 flags service worker registration", () => {
-  const diags = lint({ "main.js": "navigator.serviceWorker.register('./sw.js');\n" });
-  expect(ofId(diags, "FL109")[0].severity).toBe("error");
+test("FL109 flags SharedWorker and allows service worker registration", () => {
+  expect(ofId(lint({ "main.js": "new SharedWorker('./w.js');\n" }), "FL109")[0].severity).toBe("error");
+  expect(ofId(lint({ "main.js": "navigator.serviceWorker.register('./sw.js');\n" }), "FL109")).toHaveLength(0);
 });
 
 test("FL110 flags window.open", () => {

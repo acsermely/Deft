@@ -75,7 +75,7 @@ Checked for a canvas package and for a package with a manifest `widget`. The hom
 | FL106 | E | `style` attribute. |
 | FL107 | E | `javascript:` URL. |
 | FL108 | E | Unsupported element or `meta http-equiv`. |
-| FL109 | E | Unsupported API (service worker and similar). |
+| FL109 | E | `SharedWorker` (Android WebView has none). Service workers are allowed. |
 | FL110 | E | `window.open`. |
 | FL112 | E | Line over 400 characters (publish mode). |
 | FL113 | E | Access to host internals (`__deft*`). |

@@ -169,13 +169,11 @@ export function afterJs(path, source, tokens, at, out, mode) {
           out.push(issue("FL100", "error", path, pos.line, pos.col, "document.writeln is not allowed"));
         }
       }
-      if ((t.value === "serviceWorker" || t.value === "SharedWorker") && !dotted) {
+      // Service workers are allowed (the host serves them from the app's own files). SharedWorker is not: Android
+      // WebView does not implement it.
+      if (t.value === "SharedWorker" && !dotted) {
         const pos = at(t.index);
-        out.push(issue("FL109", "error", path, pos.line, pos.col, `${t.value} is not supported`));
-      }
-      if (t.value === "serviceWorker" && dotted) {
-        const pos = at(t.index);
-        out.push(issue("FL109", "error", path, pos.line, pos.col, "service worker registration is not supported"));
+        out.push(issue("FL109", "error", path, pos.line, pos.col, "SharedWorker is not supported"));
       }
       if (t.value === "open" && dotted && call) {
         const obj = tokens[i - 2];

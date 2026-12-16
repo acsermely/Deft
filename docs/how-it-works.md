@@ -23,8 +23,8 @@ The bridge catalog marks what only the full build has, and each build ships its 
 
 ## Each app is kept apart
 
-- **Its own address.** Every app is served from `https://<id>.app.deft.internal`. Nothing at that address exists on the internet: the launcher answers those requests itself (`LocalOriginPathHandler`). The id comes from the author's signing key and the app id, so it stays the same across updates. A copy you edit gets a new id and starts with its own data.
-- **Its own storage.** Each app gets a separate WebView profile: its own cookies, local storage and cache (`ProfileStore`).
+- **Its own address.** An app made with the agent (or a sample bundled with the launcher) is served from `https://<id>.app.deft.internal`; an installed website runs from its real address instead (see [Installing any website](#installing-any-website)). Nothing at that address exists on the internet: the launcher answers those requests itself (`LocalOriginPathHandler`). The id comes from the author's signing key and the app id, so it stays the same across updates. A copy you edit gets a new id and starts with its own data.
+- **Its own storage.** Each app gets a separate WebView profile: its own cookies, local storage, cache and service workers (`ProfileStore`). A service worker of an app made in Deft is served from the app's own files with the app's security policy, in the app window and the agent preview.
 - **A strict content security policy.** Every response carries one (`CspBuilder`). By default an app can run only its own script files: no inline script, no `eval`, no frames, no network. It reaches a website only if its manifest lists it and you approved it.
 - **It stays on its own page.** A link to another website asks you first; other link types are dropped, except phone, mail and SMS links, which open the matching app (`DeftNavigation`). File access, pop-up windows and downloads are off (`DeftWebViewConfig`).
 - **The bridge answers one page only.** The connection between a page and the launcher is locked to that app's exact address, and replies go only to the frame that asked (`DeftJsBridge`).

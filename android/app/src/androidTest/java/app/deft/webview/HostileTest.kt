@@ -90,8 +90,9 @@ class HostileTest {
         )
     }
 
+    /** A page with no app profile (and no [DeftWebViewConfig.serveLocalServiceWorkers]) gets no service worker. */
     @Test
-    fun serviceWorkerRegisterFails() {
+    fun serviceWorkerRegisterFailsWithoutProfile() {
         val probe = loadPage(
             host = "hostile-sw.app.deft.internal",
             html = """<!doctype html><html><head>

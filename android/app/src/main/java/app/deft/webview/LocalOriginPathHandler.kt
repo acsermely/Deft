@@ -17,6 +17,11 @@ import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 
+/**
+ * Serves a local-origin app (`https://<id>.app.deft.internal`): an app the agent made or edits (and, for now, the
+ * bundled samples and package installs), with the `/_deft/v1/` runtime and the launcher's CSP on every response.
+ * Installed websites never come here; they load from their own origin.
+ */
 class LocalOriginPathHandler(
     private val dir: File,
     /** What the CSP allows; built by [CspBuilder]. */

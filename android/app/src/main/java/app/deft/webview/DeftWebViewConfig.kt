@@ -29,7 +29,9 @@ object DeftWebViewConfig {
     @SuppressLint("SetJavaScriptEnabled")
     /**
      * [remote] is an installed website on its own origin: it uses the HTTP cache and its service workers like in a
-     * browser (offline PWAs need both). Local-origin apps are served fresh from disk and get no service worker.
+     * browser (offline PWAs need both). Local-origin apps are served fresh from disk; their service workers work only
+     * where a host has called [serveLocalServiceWorkers] for the app's profile (the app window and the agent preview).
+     * A WebView with no profile (or without multi-profile support) gets none.
      */
     fun apply(view: WebView, geolocation: Boolean, profileName: String? = null, remote: Boolean = false) {
         view.settings.javaScriptEnabled = true
@@ -137,14 +139,43 @@ object DeftWebViewConfig {
         setPendingDelete(name, false)
         runCatching {
             val profile = ProfileStore.getInstance().getOrCreateProfile(name)
-            if (allowServiceWorkers) {
-                runCatching { profile.serviceWorkerController.setServiceWorkerClient(null) }
-            } else {
-                blockServiceWorkers(profile.serviceWorkerController)
-            }
+            // A local-origin app's profile is left as the last host set it ([serveLocalServiceWorkers]): a headless
+            // run or a widget of the same app must not switch off the service worker of its open window. A fresh
+            // profile has no client, so a worker script for the internal host goes to the network and fails to load.
+            if (allowServiceWorkers) runCatching { profile.serviceWorkerController.setServiceWorkerClient(null) }
             WebViewCompat.setProfile(view, name)
         }.onFailure { Log.w(TAG, "profile $name not applied", it) }
     }
+
+    /**
+     * Service workers for a local-origin app (one the agent made, or a bundled sample). Worker requests do not pass
+     * through the WebView's client, so the profile's service-worker client serves the app's own host from [assets]
+     * (same files, CSP and overlay as the page; the worker script carries the app's CSP, which limits what it can
+     * fetch). Requests to other hosts go to the network under that CSP, or are refused when [blocked] (the app's
+     * "Block network" switch). Call again with a new loader when the policy changes; the last call wins.
+     *
+     * DEVICE-UNCHECKED (local-sw): in an agent-made app register `./sw.js` that caches index.html, open it once,
+     * switch on airplane mode, reopen it and check it loads; then edit a file and check the preview shows the edit
+     * when the worker fetches network-first.
+     */
+    fun serveLocalServiceWorkers(profileName: String, host: String, assets: androidx.webkit.WebViewAssetLoader, blocked: Boolean) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+        runCatching {
+            val profile = ProfileStore.getInstance().getOrCreateProfile(profileName)
+            profile.serviceWorkerController.setServiceWorkerClient(object : android.webkit.ServiceWorkerClient() {
+                override fun shouldInterceptRequest(request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? {
+                    if (request.url.host.equals(host, ignoreCase = true)) {
+                        return assets.shouldInterceptRequest(request.url) ?: forbidden(404, "Not Found")
+                    }
+                    return if (blocked) forbidden(403, "Forbidden") else null
+                }
+            })
+        }.onFailure { Log.w(TAG, "service workers for $profileName not served", it) }
+    }
+
+    private fun forbidden(code: Int, reason: String) = android.webkit.WebResourceResponse(
+        "text/plain", "utf-8", code, reason, emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)),
+    )
 
     private fun blockServiceWorkers(controller: android.webkit.ServiceWorkerController) {
         runCatching {

@@ -783,6 +783,12 @@ private fun createPreviewWebView(
         depStore = app.deft.workspace.DepStore.root(context),
         webAppId = installed.id,
     )
+    app.deft.webview.DeftWebViewConfig.serveLocalServiceWorkers(
+        app.deft.webview.DeftWebViewConfig.profileName(installed.originId, installed.origin),
+        LocalOriginPathHandler.hostOfOrigin(installed.origin),
+        loader,
+        blocked = app.deft.webview.CspFlag.BLOCKED in network.flags,
+    )
     webViewClient = previewClient(installed, slug, loader, embedsActive = network.embedOrigins.isNotEmpty(), onGone = onGone) {
         applyDeftTheme(tokens())
     }

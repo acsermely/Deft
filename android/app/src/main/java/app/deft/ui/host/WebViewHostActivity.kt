@@ -554,6 +554,7 @@ class WebViewHostActivity : ComponentActivity() {
             servedPolicy = policy
             assetsFor?.invoke(policy)
         }
+        serveServiceWorkers(installed)
         applyNetwork()
 
         val gates = withContext(Dispatchers.IO) { gatesOf(installed) }
@@ -983,12 +984,24 @@ class WebViewHostActivity : ComponentActivity() {
         if (destroyed || policy == served) return false
         servedPolicy = policy
         localAssets = build(policy)
+        serveServiceWorkers(installed)
         // The Trusted Types default policy carries the approved embed list.
         if (policy.embedOrigins != served.embedOrigins) {
             webView?.let { registerDocumentStartScript(it, installed, policy.embedOrigins) }
         }
         webView?.reload()
         return true
+    }
+
+    /** A local-origin app's service workers read the same files and policy as the page ([localAssets]). */
+    private fun serveServiceWorkers(installed: InstalledWebApp) {
+        val assets = localAssets ?: return
+        DeftWebViewConfig.serveLocalServiceWorkers(
+            DeftWebViewConfig.profileName(installed.originId, installed.origin),
+            LocalOriginPathHandler.hostOfOrigin(installed.origin),
+            assets,
+            blocked = servedPolicy?.flags?.contains(CspFlag.BLOCKED) == true,
+        )
     }
 
     private suspend fun gatesOf(installed: InstalledWebApp): GrantedPrefixes.Gates =

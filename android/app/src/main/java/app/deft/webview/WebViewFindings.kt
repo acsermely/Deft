@@ -105,13 +105,6 @@ object WebViewFindings {
   try { window.alert = function(){ console.warn('alert is disabled; use dialog()'); }; } catch (e) {}
   try { window.confirm = function(){ console.warn('confirm is disabled; use dialog()'); return false; }; } catch (e) {}
   try { window.prompt = function(){ console.warn('prompt is disabled; use dialog()'); return null; }; } catch (e) {}
-  try {
-    if (navigator.serviceWorker && navigator.serviceWorker.register) {
-      navigator.serviceWorker.register = function() {
-        return Promise.reject(new Error('service workers are not supported'));
-      };
-    }
-  } catch (e) {}
 })();
 """
 

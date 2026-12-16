@@ -88,7 +88,7 @@ Some calls, such as reading the clipboard or starting speech recognition, work o
 
 ## The runtime
 
-The launcher serves a small library at `/_deft/v1/` to every app. Use it instead of writing your own:
+The launcher serves a small library at `/_deft/v1/` to every app made in Deft (installed websites get only the bridge client and the theme variables). Use it instead of writing your own:
 
 - `bridge.js`: the bridge.
 - `core.js`, `dom.js`, `route.js`, `store.js`, `events.js`: reactive values, HTML templates, routing, saved state and event handling.
@@ -108,6 +108,8 @@ Link the stylesheets in this order, before your own:
 ```
 
 How to build screens with it (templates, components, colour, motion) is in [skill/deft-design/SKILL.md](../skill/deft-design/SKILL.md).
+
+An app made in Deft may register a service worker (`navigator.serviceWorker.register('./sw.js')`); it is served from the app's own files. Fetch the app's own files network-first, or the app keeps showing old files after an edit.
 
 ## Checking your app
 

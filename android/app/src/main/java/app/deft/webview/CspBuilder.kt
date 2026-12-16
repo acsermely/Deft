@@ -120,10 +120,11 @@ object CspBuilder {
         val img = (listOf("'self'", "data:", "blob:") + remote + embedRemote).joinToString(" ")
         val media = (listOf("'self'", "blob:", "mediastream:") + remote).joinToString(" ")
         val frame = if (frames.isEmpty()) "'none'" else frames.joinToString(" ")
-        // Stripe.js loads more scripts at run time (a Trusted Types script-URL sink). The host
-        // creates a `default` policy that passes only approved embed origins (EmbedScriptPolicy);
-        // the CSP must allow that one extra policy name. Trusted Types stays enforced.
-        val trusted = if (embeds.isEmpty()) "deft" else "deft default"
+        // Script URLs are a Trusted Types sink: `navigator.serviceWorker.register('./sw.js')`, and Stripe.js loading
+        // more scripts at run time. The host creates a `default` policy that passes only same-origin URLs and approved
+        // embed origins (EmbedScriptPolicy); the CSP must allow that one extra policy name. Trusted Types stays
+        // enforced, and script-src still decides what may load.
+        val trusted = "deft default"
         return buildString {
             append("default-src 'none'; script-src 'self'$extraScript$wasm$scriptEmbeds; style-src 'self'; ")
             append("img-src $img; font-src 'self'; media-src $media; ")
@@ -136,17 +137,16 @@ object CspBuilder {
 }
 
 /**
- * The Trusted Types `default` policy for an app with approved embed origins, added to
- * the host's document-start script (app origin only, before any page script, so page code cannot
- * create its own `default`). It answers only `createScriptURL`, and only for `https:` URLs on an
- * approved origin (`*.` matches any subdomain, as in CSP). Every other string is refused, so HTML
- * and script sinks stay closed. This is Stripe's documented Trusted Types setup, generalised to the
- * approved list. Empty string when there is nothing approved.
+ * The Trusted Types `default` policy of a local-origin app, added to the host's document-start script (app origin
+ * only, before any page script, so page code cannot create its own `default`). It answers only `createScriptURL`, and
+ * only for a URL on the page's own origin (a service worker or worker script; script-src allows 'self' anyway) or an
+ * `https:` URL on an approved embed origin (`*.` matches any subdomain, as in CSP). Every other string is refused, so
+ * HTML and script sinks stay closed. For embeds this is Stripe's documented Trusted Types setup, generalised to the
+ * approved list.
  */
 object EmbedScriptPolicy {
     fun js(embedOrigins: List<String>): String {
         val safe = CspBuilder.safeEmbeds(embedOrigins)
-        if (safe.isEmpty()) return ""
         // Safe origins hold only [a-z0-9.-:*/]; quoting them cannot break out of the string.
         val list = safe.joinToString(",") { "\"" + it.removePrefix("https://") + "\"" }
         return """
@@ -157,7 +157,9 @@ object EmbedScriptPolicy {
     var ok = function (u) {
       var x;
       try { x = new URL(String(u), location.href); } catch (e) { return false; }
-      if (x.protocol !== 'https:' || x.username || x.password) return false;
+      if (x.username || x.password) return false;
+      if (x.origin === location.origin) return true;
+      if (x.protocol !== 'https:') return false;
       for (var i = 0; i < allowed.length; i++) {
         var a = allowed[i];
         if (a.indexOf('*.') === 0) {

@@ -18,7 +18,7 @@ class CspBuilderTest {
             append("connect-src $connectSrc; worker-src $workerSrc; ")
             append("manifest-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; ")
             append("frame-ancestors 'none'; base-uri 'none'; form-action 'none'; ")
-            append("require-trusted-types-for 'script'; trusted-types deft")
+            append("require-trusted-types-for 'script'; trusted-types deft default")
         }
 
     private val noGrants =
@@ -27,7 +27,7 @@ class CspBuilderTest {
             "connect-src 'self'; worker-src 'self'; " +
             "manifest-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; " +
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; " +
-            "require-trusted-types-for 'script'; trusted-types deft"
+            "require-trusted-types-for 'script'; trusted-types deft default"
 
     private val consented =
         "default-src 'none'; script-src 'self'; style-src 'self'; " +
@@ -36,7 +36,7 @@ class CspBuilderTest {
             "connect-src 'self' https://api.example.com https://cdn.example.org:8443; worker-src 'self'; " +
             "manifest-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; " +
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; " +
-            "require-trusted-types-for 'script'; trusted-types deft"
+            "require-trusted-types-for 'script'; trusted-types deft default"
 
     private val open =
         "default-src 'none'; script-src 'self'; style-src 'self'; " +
@@ -44,7 +44,7 @@ class CspBuilderTest {
             "connect-src 'self' https: wss:; worker-src 'self'; " +
             "manifest-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; " +
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; " +
-            "require-trusted-types-for 'script'; trusted-types deft"
+            "require-trusted-types-for 'script'; trusted-types deft default"
 
     private val offline =
         "default-src 'none'; script-src 'self'; style-src 'self'; " +
@@ -52,7 +52,7 @@ class CspBuilderTest {
             "connect-src 'none'; worker-src 'none'; " +
             "manifest-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; " +
             "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; " +
-            "require-trusted-types-for 'script'; trusted-types deft"
+            "require-trusted-types-for 'script'; trusted-types deft default"
 
     /** `'wasm-unsafe-eval'` is appended to script-src, after 'self' and any import-map hash. */
     private fun wasm(csp: String): String = csp.replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';")
@@ -115,7 +115,7 @@ class CspBuilderTest {
                 "connect-src 'self'; worker-src 'self'; " +
                 "manifest-src 'none'; object-src 'none'; frame-src 'none'; child-src 'none'; " +
                 "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; " +
-                "require-trusted-types-for 'script'; trusted-types deft",
+                "require-trusted-types-for 'script'; trusted-types deft default",
             CspBuilder.build(emptyList(), setOf(CspFlag.WASM)),
         )
         assertEquals(wasm(noGrants), CspBuilder.build(emptyList(), setOf(CspFlag.WASM)))
@@ -241,8 +241,7 @@ class CspBuilderTest {
         assertEquals(
             open
                 .replace("script-src 'self';", "script-src 'self' $stripe;")
-                .replace("frame-src 'none';", "frame-src $stripe;")
-                .replace("trusted-types deft", "trusted-types deft default"),
+                .replace("frame-src 'none';", "frame-src $stripe;"),
             csp,
         )
     }
@@ -262,7 +261,7 @@ class CspBuilderTest {
     fun noEmbedsKeepsFramesClosedAndOnePolicy() {
         val csp = CspBuilder.build(CspPolicy(embedOrigins = emptyList()))
         assertEquals(noGrants, csp)
-        assertTrue(csp.endsWith("trusted-types deft"))
+        assertTrue(csp.endsWith("trusted-types deft default"))
     }
 
     @Test
@@ -313,14 +312,16 @@ class CspBuilderTest {
             assertFalse(csp, csp.replace("'wasm-unsafe-eval'", "").contains("unsafe"))
             // Without embeds the same flags gives exactly the policy with no embed origins.
             val plain = CspBuilder.build(listOf(a), flags)
-            assertTrue(plain, plain.contains("frame-src 'none'") && plain.endsWith("trusted-types deft"))
+            assertTrue(plain, plain.contains("frame-src 'none'") && plain.endsWith("trusted-types deft default"))
         }
     }
 
     @Test
     fun embedScriptPolicyPassesOnlyApprovedScriptUrls() {
-        assertEquals("", EmbedScriptPolicy.js(emptyList()))
-        assertEquals("", EmbedScriptPolicy.js(listOf("https://*.com", "http://js.stripe.com", "\";alert(1)//")))
+        // With no approved embed only same-origin script URLs pass (service workers).
+        assertTrue(EmbedScriptPolicy.js(emptyList()).contains("var allowed = [];"))
+        assertTrue(EmbedScriptPolicy.js(listOf("https://*.com", "http://js.stripe.com", "\";alert(1)//")).contains("var allowed = [];"))
+        assertTrue(EmbedScriptPolicy.js(emptyList()).contains("x.origin === location.origin"))
         val js = EmbedScriptPolicy.js(listOf(stripe, stripeFrames, "https://x.example.com\"];alert(1)//"))
         assertTrue(js, js.contains("var allowed = [\"js.stripe.com\",\"*.js.stripe.com\"];"))
         assertTrue(js, js.contains("trustedTypes.createPolicy('default'"))
