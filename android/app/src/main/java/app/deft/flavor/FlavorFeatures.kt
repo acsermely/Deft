@@ -25,9 +25,9 @@ import app.deft.workspace.SharedFoldersImpl
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * The seam between shared code and the heavier modules (SMS, calls, call log, carrier codes, accessibility,
- * keyboard, notification listener, usage stats, device admin, tap to pay, media reads, geofences, Documents
- * folders). A later phase may fold these into the bridge modules themselves.
+ * What is left of the seam between the launcher and its heavier features: the foreground hosting notification,
+ * the keyboard (its service hosts a web page with the launcher's WebView setup, so it stays in the app), the
+ * accessibility hooks the launcher UI calls, and Documents folders. The rest moved into bridge modules.
  */
 object FlavorFeatures {
     private const val TAG = "FlavorFeatures"
@@ -99,9 +99,6 @@ object FlavorFeatures {
         context.startForegroundService(intent)
     }
 
-    private const val SHORT = 256
-    private const val BODY = 4_096
-
     val argSchemas: Map<String, ArgSchema> = mapOf(
         // Only from the keyboard page; numbers and key names checked in ImeSpec.
         "ime.commitText" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
@@ -114,28 +111,12 @@ object FlavorFeatures {
         "ime.setHeight" to ArgSchema(stringMax = mapOf("dp" to 8)),
     )
 
-    val methodCaps: List<Pair<Capability, List<String>>> = listOf(
-        Capability.USAGE_READ to listOf("usage.stats"),
-        Capability.MEDIA_READ to listOf("media.query", "media.thumbnail", "media.read"),
-        Capability.IME to listOf(
-            "ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing",
-            "ime.hide", "ime.switchKeyboard", "ime.setHeight",
-        ),
-    )
-
-    val eventCaps: List<Pair<Capability, List<String>>> = listOf(
-        Capability.IME to listOf("ime.start", "ime.finish"),
-    )
-
     // ---- module extensions ----
 
     suspend fun clipboardWatchStartIme(context: Context, webAppId: String): BridgeOutcome =
         ImeClipboard.watchStart(context, webAppId)
 
     fun clipboardStopIme(webAppId: String) = ImeClipboard.stop(webAppId)
-
-
-    // ---- grants, roles, uninstall ----
 
     // ---- special access ----
 
