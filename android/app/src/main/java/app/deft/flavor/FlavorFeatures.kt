@@ -108,7 +108,7 @@ object FlavorFeatures {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(service, FGS_CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle(service.getString(R.string.fgs_title))
             .setContentText(service.getString(R.string.fgs_text))
             .setContentIntent(pending)

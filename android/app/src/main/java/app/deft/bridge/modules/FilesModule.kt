@@ -150,7 +150,7 @@ class FilesModule(
                     put("uri", JsonPrimitive(result.uri))
                     put("mime", JsonPrimitive(mime))
                     // Same-origin URL the page can load in an <img>; the uri itself is a content:// one.
-                    put("url", JsonPrimitive(app.deft.webview.PickedMedia.register(request.webAppId, result.uri, mime)))
+                    put("url", JsonPrimitive(app.deft.webview.PickedMedia.register(request.webAppId, result.uri!!, mime)))
                 },
             )
         }

@@ -5,11 +5,10 @@ import android.content.Context
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import app.deft.DeftApp
-import app.deft.R
+import app.deft.bridge.HostRuntime
+import app.deft.bridge.core.R
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
-import app.deft.ui.dashboard.DashboardActivity
 import java.util.concurrent.ConcurrentHashMap
 
 // DEVICE-UNCHECKED (special access tier): built and unit-tested, but the developer
@@ -31,7 +30,7 @@ object SpecialUse {
 
     /** Posts the ongoing notification. Returns false (and posts nothing) without an active grant. */
     suspend fun start(context: Context, webAppId: String, cap: Capability): Boolean {
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         if (!repo.grantLevel(webAppId, cap).isGranted()) return false
         val app = repo.getApp(webAppId) ?: return false
         val ctx = context.applicationContext
@@ -45,7 +44,7 @@ object SpecialUse {
         val open = PendingIntent.getActivity(
             ctx,
             notificationId(webAppId, cap),
-            DashboardActivity.intent(ctx, "apps"),
+            HostRuntime.ui.dashboardIntent(ctx, "apps"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL)

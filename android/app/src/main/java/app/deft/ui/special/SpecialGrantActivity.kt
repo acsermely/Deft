@@ -391,7 +391,7 @@ class SpecialGrantActivity : ComponentActivity() {
                 withContext(Dispatchers.IO) { repo.log(s.app.id, "special", s.cap.id, null, "granted") }
                 // a connected notification listener or accessibility service starts forwarding and
                 // shows "in use" now.
-                FlavorFeatures.onSpecialGranted(this, s.cap)
+                app.deft.bridge.BridgeModules.onSpecialGranted(this, s.cap)
                 // The role's launcher component must be on before Android's role request.
                 withContext(Dispatchers.IO) { app.deft.roles.RoleComponents.sync(this@SpecialGrantActivity, repo) }
                 val access = SystemAccess.forCapability(s.cap)

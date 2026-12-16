@@ -1,6 +1,6 @@
 package app.deft.special
 
-import app.deft.flavor.FlavorFeatures
+import app.deft.bridge.BridgeModules
 import android.Manifest
 import android.app.AppOpsManager
 import android.app.NotificationManager
@@ -107,12 +107,7 @@ enum class SystemAccess(
      */
     fun requestIntent(context: Context): Intent? = when (this) {
         // the device admin activation and the default payment app question.
-        DEVICE_ADMIN, PAYMENT_DEFAULT -> FlavorFeatures.systemAccessRequestIntent(context, this)
-        WALLPAPER -> Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
-            .putExtra(
-                android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                app.deft.wallpaper.DeftWallpaperService.component(context),
-            )
+        DEVICE_ADMIN, PAYMENT_DEFAULT, WALLPAPER -> BridgeModules.systemAccessRequestIntent(context, this)
         else -> roleRequestIntent(context)
     }
 
@@ -132,8 +127,8 @@ enum class SystemAccess(
         return when (this) {
             // the launcher's own accessibility service, notification listener, device admin,
             // keyboard and payment service. The play build has none of these components, so never granted.
-            ACCESSIBILITY, NOTIFICATION_LISTENER, DEVICE_ADMIN, IME, PAYMENT_DEFAULT ->
-                FlavorFeatures.systemAccessGranted(context, this)
+            ACCESSIBILITY, NOTIFICATION_LISTENER, DEVICE_ADMIN, IME, PAYMENT_DEFAULT, WALLPAPER ->
+                BridgeModules.systemAccessGranted(context, this)
             USAGE_ACCESS -> {
                 val ops = context.getSystemService(AppOpsManager::class.java) ?: return false
                 ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), pkg) ==
@@ -146,7 +141,6 @@ enum class SystemAccess(
                 Manifest.permission.ACCESS_BACKGROUND_LOCATION,
             ) == PackageManager.PERMISSION_GRANTED
             ROLE_BROWSER, ROLE_ASSISTANT, CALL_SCREENING -> false // handled above
-            WALLPAPER -> app.deft.wallpaper.DeftWallpaperService.isCurrent(context)
         }
     }
 

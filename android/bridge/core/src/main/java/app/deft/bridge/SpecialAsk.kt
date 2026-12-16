@@ -5,10 +5,7 @@ import android.util.Log
 import app.deft.catalog.Capability
 import app.deft.catalog.Risk
 import app.deft.catalog.isGranted
-import app.deft.data.AppRepository
 import app.deft.special.SystemAccess
-import app.deft.ui.consent.ConsentActivity
-import app.deft.ui.special.SpecialGrantActivity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,9 +15,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * A capability a bridge call needs but cannot use yet: the launcher grant is missing, or (special only) the Android
- * access behind it is off. A special capability opens the launcher's own sheet ([SpecialGrantActivity]), where the
+ * access behind it is off. A special capability opens the launcher's own sheet (the special-access sheet), where the
  * screen lock is the grant. A plain launcher capability (for example `location`) opens the consent screen
- * ([ConsentActivity]) restricted to that one capability, where the user's tap on Allow is the grant. Both run on the
+ * (the consent screen) restricted to that one capability, where the user's tap on Allow is the grant. Both run on the
  * same gates as [OsPermissions], and the call re-reads the state after the screen closes.
  */
 object SpecialAsk {
@@ -52,7 +49,7 @@ object SpecialAsk {
      */
     suspend fun ensure(
         context: Context,
-        repository: AppRepository,
+        repository: HostRepository,
         webAppId: String,
         capability: Capability,
         background: Boolean,
@@ -77,7 +74,7 @@ object SpecialAsk {
      */
     suspend fun ensureConsent(
         context: Context,
-        repository: AppRepository,
+        repository: HostRepository,
         webAppId: String,
         capabilities: List<Capability>,
         background: Boolean,
@@ -94,7 +91,7 @@ object SpecialAsk {
     )
 
     /** The consent-set decision, with every platform call behind [env] so it can be tested. */
-    internal suspend fun ensureConsentWith(
+    suspend fun ensureConsentWith(
         env: SpecialEnv,
         cooldown: DenyCooldown,
         webAppId: String,
@@ -157,7 +154,7 @@ object SpecialAsk {
     }
 
     /** The decision, with every platform call behind [env] so it can be tested. */
-    internal suspend fun ensureWith(
+    suspend fun ensureWith(
         env: SpecialEnv,
         cooldown: DenyCooldown,
         webAppId: String,
@@ -227,12 +224,12 @@ object SpecialAsk {
 }
 
 /** What the bridge knows about one special capability of one app, read fresh. */
-internal data class SpecialState(
+data class SpecialState(
     /** The app's current manifest declares the capability. */
     val declared: Boolean,
     /** The launcher grant is held (not DENIED). */
     val granted: Boolean,
-    /** The user turned the grant off (see [AppRepository.deniedByUser]); a never-asked grant is false. */
+    /** The user turned the grant off (see [HostRepository.deniedByUser]); a never-asked grant is false. */
     val deniedByUser: Boolean,
     /** An exclusive group this capability belongs to is held by another app. */
     val heldByOther: Boolean,
@@ -243,7 +240,7 @@ internal data class SpecialState(
 }
 
 /** Everything [SpecialAsk] needs from the repository, Android and the host screen. */
-internal interface SpecialEnv {
+interface SpecialEnv {
     suspend fun state(webAppId: String, capability: Capability): SpecialState
     fun onScreen(webAppId: String): Boolean
     fun tapRecent(webAppId: String): Boolean
@@ -263,7 +260,7 @@ internal interface SpecialEnv {
 
 private class SpecialAndroidEnv(
     private val context: Context,
-    private val repository: AppRepository,
+    private val repository: HostRepository,
     private val slot: RequestSlot,
 ) : SpecialEnv {
     override suspend fun state(webAppId: String, capability: Capability): SpecialState {
@@ -298,7 +295,7 @@ private class SpecialAndroidEnv(
             val token = UUID.randomUUID().toString()
             val closed = SpecialAsks.open(token)
             try {
-                val intent = SpecialGrantActivity.intent(
+                val intent = HostRuntime.ui.specialSheetIntent(
                     context,
                     webAppId,
                     capability,
@@ -324,7 +321,7 @@ private class SpecialAndroidEnv(
             val token = UUID.randomUUID().toString()
             val closed = SpecialAsks.open(token)
             try {
-                val intent = ConsentActivity.pointOfUseIntent(context, app, capabilities, token)
+                val intent = HostRuntime.ui.consentIntent(context, app, capabilities, token)
                 val started = intent != null && withContext(Dispatchers.Main) { surface.openSpecialSheet(intent) }
                 if (started) withTimeoutOrNull(SpecialAsk.SHEET_TIMEOUT_MS) { closed.await() }
                 started
@@ -336,13 +333,13 @@ private class SpecialAndroidEnv(
 }
 
 /**
- * The waiting side of a sheet opened by a bridge call. [SpecialGrantActivity] reports its close here by the
+ * The waiting side of a sheet opened by a bridge call. the special-access sheet reports its close here by the
  * request token it was given. Nothing is granted here: the caller re-reads the grant after the close.
  */
 object SpecialAsks {
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
 
-    internal fun open(token: String): CompletableDeferred<Unit> =
+    fun open(token: String): CompletableDeferred<Unit> =
         CompletableDeferred<Unit>().also { waiting[token] = it }
 
     /** Called when the sheet ends for good (not on a rotation). Unknown tokens are ignored. */
@@ -350,7 +347,7 @@ object SpecialAsks {
         waiting.remove(token)?.complete(Unit)
     }
 
-    internal fun forget(token: String) {
+    fun forget(token: String) {
         waiting.remove(token)?.cancel()
     }
 }

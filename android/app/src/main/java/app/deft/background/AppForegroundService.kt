@@ -169,7 +169,7 @@ class AppForegroundService : Service() {
         )
         val media = s.media
         val builder = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle("${s.appName}: ${s.title}")
             .setContentText(s.text ?: "Keeps running after you leave the app.")
             .setContentIntent(open)

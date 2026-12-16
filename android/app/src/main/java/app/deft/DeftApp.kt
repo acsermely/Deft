@@ -60,6 +60,10 @@ class DeftApp : Application() {
             .fallbackToDestructiveMigration()
             .build()
         repository = AppRepository(database)
+        // What the bridge modules reach from receivers, tiles and listeners: the launcher's repository, screens and service.
+        app.deft.bridge.HostRuntime.install(this, repository, LauncherHost.ui)
+        app.deft.bridge.BridgeHost.install(LauncherHost.launcher)
+        app.deft.bridge.BridgeModules.onAppCreate(this)
         app.deft.webview.LocalOriginPathHandler.assets = assets
         configStore = ConfigStore(this).also { it.start() }
         // Accent from wallpaper (8.3): re-resolve when the system wallpaper colours change, without a restart.

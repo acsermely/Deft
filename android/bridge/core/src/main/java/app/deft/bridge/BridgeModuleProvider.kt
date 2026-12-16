@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import app.deft.catalog.Capability
+import app.deft.special.SystemAccess
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -57,6 +58,20 @@ interface BridgeModuleProvider {
     /** Methods that show another app's screen (refused in a background run). */
     val uiMethods: Set<String> get() = emptySet()
 
+    // ---- special access ----
+
+    /** Whether Android's own switch behind [access] is on, for the accesses this group owns; null when it owns none. */
+    fun systemAccessGranted(context: Context, access: SystemAccess): Boolean? = null
+
+    /** Android's own request screen for [access] (device admin activation, default payment app, live wallpaper), or null. */
+    fun systemAccessRequestIntent(context: Context, access: SystemAccess): Intent? = null
+
+    /** The flattened component of this group's service that [access] switches on (accessibility, notification listener), or null. */
+    fun systemAccessComponent(context: Context, access: SystemAccess): String? = null
+
+    /** A special grant for [cap] was just given: start what only runs once it is on (a connected listener). */
+    fun onSpecialGranted(context: Context, cap: Capability) {}
+
     // ---- lifecycle ----
 
     /** The app left the screen: stop what only runs while it is in front. */
@@ -103,6 +118,13 @@ object BridgeModules {
     fun leftScreen(webAppId: String, context: Context) = providers.forEach { runCatching { it.leftScreen(webAppId, context) } }
     suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) =
         providers.forEach { runCatching { it.grantsChanged(context, webAppId, granted) } }
+    fun systemAccessGranted(context: Context, access: SystemAccess): Boolean =
+        providers.firstNotNullOfOrNull { it.systemAccessGranted(context, access) } ?: false
+    fun systemAccessRequestIntent(context: Context, access: SystemAccess): Intent? =
+        providers.firstNotNullOfOrNull { it.systemAccessRequestIntent(context, access) }
+    fun systemAccessComponent(context: Context, access: SystemAccess): String =
+        providers.firstNotNullOfOrNull { it.systemAccessComponent(context, access) }.orEmpty()
+    fun onSpecialGranted(context: Context, cap: Capability) = providers.forEach { runCatching { it.onSpecialGranted(context, cap) } }
     fun onUninstall(context: Context, webAppId: String) = providers.forEach { runCatching { it.onUninstall(context, webAppId) } }
 
     /** The ids of the capabilities the modules of the build define. */

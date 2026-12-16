@@ -25,7 +25,7 @@ object SmsNotifications {
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle("SMS from $from")
             .setContentText("Open the SMS web app to read it. Message body is not shown here.")
             .setContentIntent(pending)
@@ -49,7 +49,7 @@ object SmsNotifications {
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle("MMS from $from")
             .setContentText("Open the SMS web app to read it. Attachment is not shown here.")
             .setContentIntent(pending)

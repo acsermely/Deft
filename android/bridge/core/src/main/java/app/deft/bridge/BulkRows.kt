@@ -1,7 +1,6 @@
 package app.deft.bridge
 
 import android.content.Context
-import app.deft.DeftApp
 
 /**
  * Row limits for bulk reads of SMS and the call log (P16). Pure logic, unit tested.
@@ -33,13 +32,13 @@ object BulkRows {
      * Returns false when the user says no, or when the app is unknown.
      */
     suspend fun confirm(context: Context, webAppId: String, title: String, limit: Int, noun: String, paged: Boolean = false): Boolean {
-        val app = DeftApp.instance.repository.getApp(webAppId) ?: return false
-        val choice = GrantPrompt.ask(
+        val app = HostRuntime.repository.getApp(webAppId) ?: return false
+        val choice = HostRuntime.ui.confirm(
             context,
             app,
-            title = title,
-            message = if (paged) "Read more than $CONFIRM_ABOVE $noun within a few minutes" else "Read up to $limit $noun at once",
-            biometric = false,
+            title,
+            if (paged) "Read more than $CONFIRM_ABOVE $noun within a few minutes" else "Read up to $limit $noun at once",
+            false,
         )
         return choice == ConfirmChoice.ALLOW
     }

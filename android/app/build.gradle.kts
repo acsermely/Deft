@@ -98,7 +98,7 @@ val bridgeModules: List<String> = file("bridge/modules.txt").readLines()
     .map { it.substringBefore('#').trim() }
     .filter { it.isNotEmpty() }
 
-// app.deft.BridgeProviders: one provider instance per bridge module in the list (core's included), generated so the
+// app.deft.BridgeProviders: one provider instance per bridge module in the list (core's and the launcher's own included), generated so the
 // registry never needs reflection over the dependency list. A provider is app.deft.bridge.<name_with_underscores>.<Name>Provider.
 abstract class GenerateBridgeProviders : DefaultTask() {
     @get:Input
@@ -110,7 +110,7 @@ abstract class GenerateBridgeProviders : DefaultTask() {
     @TaskAction
     fun generate() {
         fun camel(name: String) = name.split("-").joinToString("") { it.replaceFirstChar(Char::uppercase) }
-        val providers = listOf("app.deft.bridge.CoreProvider") +
+        val providers = listOf("app.deft.bridge.CoreProvider", "app.deft.LauncherProvider") +
             modules.get().sorted().map { "app.deft.bridge.${it.replace('-', '_')}.${camel(it)}Provider" }
         val file = outDir.get().file("app/deft/BridgeProviders.kt").asFile
         file.parentFile.mkdirs()

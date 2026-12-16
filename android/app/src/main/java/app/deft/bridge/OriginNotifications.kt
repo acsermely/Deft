@@ -35,7 +35,7 @@ object OriginNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setContentIntent(pending)
@@ -127,7 +127,7 @@ object OriginNotifications {
             createChannel(context, webAppId, appName, NotifySpec.Channel(NotifySpec.DEFAULT_CHANNEL, "Notifications", NotifySpec.Importance.DEFAULT, null))
         }
         val b = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle(spec.title)
             .setContentText(spec.body)
             .setSubText(appName)

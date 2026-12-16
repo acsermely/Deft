@@ -153,7 +153,7 @@ object SpecialReviewRunner {
         ensureChannel(ctx)
         val id = reminderId(webAppId, cap.id)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle("Still want $name to have \"${cap.title}\"?")
             .setContentText("It has not used it for 30 days. It is removed after 90 days without use.")
             .setStyle(
@@ -177,7 +177,7 @@ object SpecialReviewRunner {
         ensureChannel(ctx)
         val id = reminderId(webAppId, cap.id)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(app.deft.bridge.core.R.drawable.ic_notification)
             .setContentTitle("Removed from $name: ${cap.title}")
             .setContentText("It was not used for 90 days. You can allow it again from the app's card.")
             .setContentIntent(openDashboard(ctx, id))

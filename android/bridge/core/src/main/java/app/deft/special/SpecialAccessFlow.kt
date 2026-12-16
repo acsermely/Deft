@@ -1,6 +1,6 @@
 package app.deft.special
 
-import app.deft.flavor.FlavorFeatures
+import app.deft.bridge.BridgeModules
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -12,7 +12,7 @@ import android.provider.Settings
  * One screen to try for a special access, with the extra that points it at this app or component.
  * [packageData] adds the `package:` URI that highlights this app where Android supports it.
  */
-internal data class SettingsTarget(
+data class SettingsTarget(
     val action: String,
     val packageData: Boolean = false,
     val extraKey: String? = null,
@@ -62,7 +62,7 @@ object SpecialAccessFlow {
     private const val EXTRA_COMPONENT_NAME = "android.intent.extra.COMPONENT_NAME"
 
     /** Pure: the screens to try for [access] on an [sdk] level, deepest first. The last entry is the plain list. */
-    internal fun targets(
+    fun targets(
         access: SystemAccess,
         sdk: Int,
         pkg: String,
@@ -99,7 +99,7 @@ object SpecialAccessFlow {
     }
 
     /** Pure: exact alarms (Android 12+) on this app's package; the app's own page when the request screen is missing. */
-    internal fun exactAlarmTargets(sdk: Int): List<SettingsTarget> = listOfNotNull(
+    fun exactAlarmTargets(sdk: Int): List<SettingsTarget> = listOfNotNull(
         if (sdk >= 31) SettingsTarget(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageData = true) else null,
         SettingsTarget(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageData = true),
     )
@@ -108,24 +108,24 @@ object SpecialAccessFlow {
      * Pure: the one-time restricted-settings steps are due for accessibility on Android 13+ when the app was not
      * installed from the Play Store, the switch is off, and the steps were not shown before.
      */
-    internal fun restrictedHintDue(access: SystemAccess, sdk: Int, installer: String?, alreadyShown: Boolean): Boolean =
+    fun restrictedHintDue(access: SystemAccess, sdk: Int, installer: String?, alreadyShown: Boolean): Boolean =
         access == SystemAccess.ACCESSIBILITY && sdk >= 33 && installer != PLAY_STORE && !alreadyShown
 
     /** Pure: the stage when an Android step begins. A switch that is already on is done. */
-    internal fun start(systemOn: Boolean, hintDue: Boolean): Stage = when {
+    fun start(systemOn: Boolean, hintDue: Boolean): Stage = when {
         systemOn -> Stage.DONE
         hintDue -> Stage.RESTRICTED_HINT
         else -> Stage.READY
     }
 
     /** Pure: the user tapped the step that opens Android's screen. */
-    internal fun open(stage: Stage): Stage = when (stage) {
+    fun open(stage: Stage): Stage = when (stage) {
         Stage.RESTRICTED_HINT, Stage.READY -> Stage.OPENED
         else -> stage
     }
 
     /** Pure: the user came back (or the sheet was shown again). Android reporting the access on finishes the step. */
-    internal fun resumed(stage: Stage, systemOn: Boolean): Stage =
+    fun resumed(stage: Stage, systemOn: Boolean): Stage =
         if (systemOn) Stage.DONE else stage
 
     /** The stage for [access] when its Android step begins on this phone. Marks the one-time hint as shown when it is due. */
@@ -142,10 +142,9 @@ object SpecialAccessFlow {
     /** The screens for [access] that resolve on this phone, deepest first. Empty when none does. */
     fun intents(context: Context, access: SystemAccess): List<Intent> {
         val pkg = context.packageName
-        // the launcher's notification listener and accessibility service ("" in play, which
-        // never asks for either).
-        val listener = FlavorFeatures.notificationListenerComponent(context)
-        val a11y = FlavorFeatures.accessibilityComponent(context)
+        // the launcher's notification listener and accessibility service ("" when the build has no such module).
+        val listener = BridgeModules.systemAccessComponent(context, SystemAccess.NOTIFICATION_LISTENER)
+        val a11y = BridgeModules.systemAccessComponent(context, SystemAccess.ACCESSIBILITY)
         return targets(access, Build.VERSION.SDK_INT, pkg, listener, a11y).map { it.toIntent(pkg) }
             .filter { it.resolveActivity(context.packageManager) != null }
     }

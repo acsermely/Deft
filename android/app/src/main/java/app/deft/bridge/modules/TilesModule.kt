@@ -53,7 +53,7 @@ class TilesModule(private val context: Context) : BridgeModule {
             sbm.requestAddTileService(
                 component(slot),
                 label,
-                Icon.createWithResource(context, R.drawable.ic_notification),
+                Icon.createWithResource(context, app.deft.bridge.core.R.drawable.ic_notification),
                 context.mainExecutor,
             ) { code -> if (cont.isActive) cont.resume(code) }
         }
