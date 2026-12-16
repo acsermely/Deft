@@ -15,7 +15,7 @@ import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgePicks
 import app.deft.bridge.IntentReply
-import app.deft.roles.RoleComponents
+import app.deft.bridge.HostRuntime
 import app.deft.share.InboxDelivery
 import app.deft.share.ShareInbox
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +58,7 @@ class IntentResultActivity : ComponentActivity() {
         // Always a chooser: the app never picks the receiving app.
         // Never the launcher's own browser-role entries.
         try {
-            launch.launch(RoleComponents.excludeSelf(this, Intent.createChooser(target, null)))
+            launch.launch(HostRuntime.ui.excludeSelf(this, Intent.createChooser(target, null)))
         } catch (e: SecurityException) {
             // Fallback only: IntentsModule's pre-flight checks are the real guard. This catches a launch
             // Android refuses anyway (for example a revoked permission), reported as an error, not a cancel.

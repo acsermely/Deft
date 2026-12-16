@@ -43,9 +43,4 @@ class UsbTransfersTest {
         assertEquals(0, UsbTransfers.timeout(buildJsonObject { put("timeout", JsonPrimitive(-5)) }))
     }
 
-    @Test
-    fun irreversibleMethodsAlwaysConfirm() {
-        assertTrue("nfc.makeReadOnly" in BridgeArgs.ALWAYS_CONFIRM)
-        assertTrue(BridgeArgs.confirmSummary("nfc.makeReadOnly", buildJsonObject { }).contains("cannot be undone"))
-    }
 }

@@ -158,8 +158,6 @@ dependencies {
     implementation("androidx.credentials:credentials:1.5.0")
     // `periodic:N` background triggers. 2.11+ pulls Room 2.7 and Kotlin 2.1 stdlib.
     implementation("androidx.work:work-runtime-ktx:2.10.5")
-    // MediaSessionCompat and MediaStyle notifications. 1.8.0 would pull kotlin-stdlib 2.1.
-    implementation("androidx.media:media:1.7.1")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

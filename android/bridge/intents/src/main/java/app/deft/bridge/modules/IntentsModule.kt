@@ -12,6 +12,7 @@ import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgePicks
 import app.deft.bridge.BridgeRequest
 import app.deft.bridge.IntentReply
+import app.deft.bridge.HostRuntime
 import app.deft.bridge.IntentSpec
 import app.deft.bridge.OsPermissions
 import app.deft.bridge.jsonArg
@@ -42,8 +43,10 @@ class IntentsModule(
             .requestedPermissions?.contains(Manifest.permission.CAMERA) == true
     }
 
+    // intents.readShare belongs to the `share` group (ShareModule), under the same prefix.
+    override fun handles(method: String): Boolean = method != "intents.readShare"
+
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
-        if (request.method == "intents.readShare") return readShare(request)
         if (request.method == "intents.share") return share(request)
         if (request.method == "intents.start") return start(request, forResult = false)
         if (request.method == "intents.startForResult") return start(request, forResult = true)
@@ -63,7 +66,7 @@ class IntentsModule(
         }
         // The launcher's own browser-role entry is left out, so a link never loops back.
         context.startActivity(
-            app.deft.roles.RoleComponents.excludeSelf(
+            HostRuntime.ui.excludeSelf(
                 context,
                 Intent.createChooser(intent, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             ),
@@ -148,7 +151,7 @@ class IntentsModule(
         if (!forResult) {
             // Never the launcher's own browser-role entries.
             context.startActivity(
-                app.deft.roles.RoleComponents.excludeSelf(
+                HostRuntime.ui.excludeSelf(
                     context,
                     Intent.createChooser(target, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 ),
@@ -185,21 +188,6 @@ class IntentsModule(
             }
             spec.extras.forEach { (key, value) -> putExtra(key, value) }
         }
-    }
-
-    /** One shared item from an `intents.shareReceived` event, read once. */
-    private fun readShare(request: BridgeRequest): BridgeOutcome {
-        val id = jsonArg(request.args, "id")
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "id required")
-        val (bytes, mime) = ShareInbox.forFilesDir(context.filesDir)
-            .take(request.webAppId, id, System.currentTimeMillis())
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "unknown, expired or already read")
-        return BridgeOutcome.Ok(
-            buildJsonObject {
-                put("mime", JsonPrimitive(mime))
-                put("base64", JsonPrimitive(Base64.encodeToString(bytes, Base64.NO_WRAP)))
-            },
-        )
     }
 
     companion object {

@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
 import android.content.Intent
 import android.security.keystore.KeyGenParameterSpec
@@ -10,7 +11,6 @@ import android.security.keystore.UserNotAuthenticatedException
 import android.util.Base64
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import app.deft.DeftApp
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
@@ -63,7 +63,7 @@ class KeystoreModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
-        val app = DeftApp.instance.repository.getApp(request.webAppId)
+        val app = HostRuntime.repository.getApp(request.webAppId)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The app is not installed")
         return try {
             withContext(Dispatchers.IO) { dispatch(request, app) }

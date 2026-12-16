@@ -6,19 +6,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- A multicast lock keeps mDNS (service discovery) answers arriving on Wi-Fi. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Wi-Fi scan and info (ACCESS_WIFI_STATE), network suggestions (CHANGE_WIFI_STATE). -->
-    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <!-- Runtime on Android 13 and newer; not neverForLocation, because scans give locations. -->
-    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <!-- The types an app may keep running with fgs.start. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
@@ -46,7 +36,6 @@
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
-    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <!-- The live wallpaper (role wallpaper) is optional. -->
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
@@ -239,12 +228,6 @@
             android:theme="@style/Theme.Deft.Dialog"
             android:taskAffinity="" />
 
-        <activity
-            android:name=".ui.intents.IntentResultActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
-            android:taskAffinity="" />
 
 
         <!-- Special-access grant sheet, opened from the dashboard app card. -->
@@ -255,13 +238,6 @@
             android:theme="@style/Theme.Deft.Dialog"
             android:taskAffinity="" />
 
-        <activity
-            android:name=".ui.keystore.KeystoreAuthActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
-            android:taskAffinity="" />
 
         <activity
             android:name=".ui.files.SaveAsActivity"
@@ -277,12 +253,6 @@
             android:theme="@style/Theme.Deft.Dialog"
             android:taskAffinity="" />
 
-        <activity
-            android:name=".ui.usb.UsbPermissionActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
-            android:taskAffinity="" />
 
         <activity
             android:name=".ui.bluetooth.BluetoothEnableActivity"
@@ -490,38 +460,8 @@
             </intent-filter>
         </activity>
 
-        <service
-            android:name=".tiles.DeftTile1"
-            android:exported="true"
-            android:icon="@drawable/ic_notification"
-            android:label="Deft tile 1"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
 
-        <service
-            android:name=".tiles.DeftTile2"
-            android:exported="true"
-            android:icon="@drawable/ic_notification"
-            android:label="Deft tile 2"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
 
-        <service
-            android:name=".tiles.DeftTile3"
-            android:exported="true"
-            android:icon="@drawable/ic_notification"
-            android:label="Deft tile 3"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
 
 
 
@@ -547,11 +487,6 @@
                 android:value="Keeps hosted web apps alive and delivers SMS, MMS, contact, telephony, alarm, and Bluetooth events to granted origins." />
         </service>
 
-        <!-- Keeps an app's page running with its own notification after the user leaves it. -->
-        <service
-            android:name=".background.AppForegroundService"
-            android:exported="false"
-            android:foregroundServiceType="location|mediaPlayback|microphone|connectedDevice|dataSync" />
 
         <receiver
             android:name=".alarms.AlarmReceiver"

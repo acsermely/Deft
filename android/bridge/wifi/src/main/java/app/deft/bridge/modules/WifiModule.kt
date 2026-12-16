@@ -1,6 +1,6 @@
 package app.deft.bridge.modules
 
-import app.deft.flavor.FlavorFeatures
+import app.deft.bridge.HostRuntime
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -13,7 +13,6 @@ import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSuggestion
 import android.provider.Settings
 import androidx.core.content.ContextCompat
-import app.deft.DeftApp
 import app.deft.bridge.OsPermissions
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
@@ -133,7 +132,7 @@ class WifiModule(private val context: Context) : BridgeModule {
     /** Null when the app may read Wi-Fi networks; otherwise the error to return. */
     private suspend fun locationGate(request: BridgeRequest): BridgeOutcome.Err? {
         val webAppId = request.webAppId
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         if (!repo.grantLevel(webAppId, Capability.LOCATION).isGranted()) {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "location")
         }
@@ -141,7 +140,8 @@ class WifiModule(private val context: Context) : BridgeModule {
         // run of an app that keeps a location foreground session going (or, in the full build, holds
         // `location.background`).
         val backgroundOk = request.background && (
-            app.deft.location.BackgroundLocation.fgsLocationActive(webAppId) ||
+            app.deft.background.AppForegroundService.session(webAppId)
+                ?.let { it.running && it.type == app.deft.background.FgsType.LOCATION } == true ||
                 (repo.grantLevel(webAppId, Capability.LOCATION_BACKGROUND).isGranted())
             )
         if (HostSurfaces.forRequest(request) == null && !backgroundOk) {

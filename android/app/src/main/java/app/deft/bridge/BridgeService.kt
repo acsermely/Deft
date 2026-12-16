@@ -167,17 +167,11 @@ class BridgeService : BridgeHost() {
         synchronized(modules) {
             if (modules.isNotEmpty()) return
             modules["files"] = FilesModule(this)
-            modules["intents"] = IntentsModule(this)
             modules["alarms"] = AlarmsModule(this)
             modules["nfc"] = NfcModule(this)
             modules["bluetooth"] = BluetoothModule(this)
-            modules["usb"] = UsbModule(this)
-            modules["tiles"] = TilesModule(this)
-            modules["keystore"] = KeystoreModule(this)
             modules["media"] = MediaSessionModule(this)
-            modules["widgets"] = WidgetsModule(this)
             modules["net"] = NetModule(this)
-            modules["wifi"] = WifiModule(this)
             modules["passkeys"] = app.deft.bridge.modules.PasskeysModule(this)
             modules["background"] = BackgroundModule(this)
             modules["fgs"] = ForegroundModule(this)

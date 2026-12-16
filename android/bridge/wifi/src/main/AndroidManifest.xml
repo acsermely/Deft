@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Wi-Fi scan and info (ACCESS_WIFI_STATE), network suggestions (CHANGE_WIFI_STATE). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Runtime on Android 13 and newer; not neverForLocation, because scans give locations. -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+</manifest>

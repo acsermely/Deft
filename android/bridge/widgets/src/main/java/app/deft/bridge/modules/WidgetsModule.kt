@@ -1,7 +1,7 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
-import app.deft.DeftApp
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
@@ -24,7 +24,7 @@ class WidgetsModule(private val context: Context) : BridgeModule {
                 val title = jsonArg(request.args, "title")?.take(40) ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "title required")
                 val url = jsonArg(request.args, "url")
                 if (url != null && originOf(url) != request.origin) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "url must be same origin")
-                val name = DeftApp.instance.repository.getApp(request.webAppId)?.name ?: "Web app"
+                val name = HostRuntime.repository.getApp(request.webAppId)?.name ?: "Web app"
                 val ok = store.upsert(
                     WidgetStore.Card(
                         webAppId = request.webAppId,

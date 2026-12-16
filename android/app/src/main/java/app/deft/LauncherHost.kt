@@ -19,6 +19,9 @@ object LauncherHost {
         override fun appIntent(context: Context, webAppId: String, url: String?): Intent =
             app.deft.ui.host.WebViewHostActivity.intent(context, webAppId, url)
 
+        override fun excludeSelf(context: Context, chooser: Intent): Intent =
+            app.deft.roles.RoleComponents.excludeSelf(context, chooser)
+
         override fun dashboardIntent(context: Context, tab: String?): Intent = DashboardActivity.intent(context, tab)
 
         override fun specialSheetIntent(

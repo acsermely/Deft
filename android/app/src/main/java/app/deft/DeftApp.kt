@@ -62,6 +62,10 @@ class DeftApp : Application() {
         app.deft.bridge.HostRuntime.install(this, repository, LauncherHost.ui)
         app.deft.bridge.BridgeHost.install(LauncherHost.launcher)
         app.deft.bridge.BridgeModules.onAppCreate(this)
+        // An app that keeps running with a foreground service keeps its WebViews resumed until the last one ends.
+        app.deft.background.AppForegroundService.addListener { _, active ->
+            if (active) app.deft.webview.WebViewHostRuntime.fgsStarted() else app.deft.webview.WebViewHostRuntime.fgsEnded()
+        }
         app.deft.webview.LocalOriginPathHandler.assets = assets
         configStore = ConfigStore(this).also { it.start() }
         // Accent from wallpaper (8.3): re-resolve when the system wallpaper colours change, without a restart.

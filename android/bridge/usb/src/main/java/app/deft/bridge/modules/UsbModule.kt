@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeHost
 import android.content.Context
 import android.content.Intent
 import android.hardware.usb.UsbDevice
@@ -9,7 +10,6 @@ import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgeRequest
-import app.deft.bridge.BridgeService
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import app.deft.bridge.jsonArg
@@ -219,7 +219,7 @@ class UsbModule(
             claimed.remove(k)
             val webAppId = k.removeSuffix(suffix)
             val payload = buildJsonObject { put("deviceName", JsonPrimitive(deviceName)) }.toString()
-            BridgeService.instanceOrNull()?.let { svc ->
+            BridgeHost.instanceOrNull()?.let { svc ->
                 kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
                     svc.emit(webAppId, "usb.disconnected", payload)
                 }

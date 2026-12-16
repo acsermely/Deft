@@ -1038,7 +1038,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         // Review: the app's Keystore keys go with it, unless another installed row shares its origin id.
         val owner = row?.originId ?: id
         if (db.webApps().all().none { it.id != id && (it.originId ?: it.id) == owner }) {
-            runCatching { app.deft.bridge.modules.KeystoreModule.forgetOwner(owner) }
+            app.deft.bridge.BridgeModules.onOriginGone(ctx, owner)
         }
         runCatching { app.deft.special.SpecialReviewRunner.forgetApp(ctx, id) }
         if (row != null) {
@@ -1061,7 +1061,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         app.deft.bridge.BridgeModules.onUninstall(ctx, id)
         db.networkConsent().deleteForApp(id)
         runCatching { app.deft.bridge.OriginNotifications.removeAll(ctx, id) }
-        runCatching { app.deft.tiles.TileSlots.release(ctx, id) }
         runCatching { app.deft.widgets.WidgetStore.get(ctx).remove(id) }
         runCatching { app.deft.share.ShareInbox.forFilesDir(ctx.filesDir).sweep(System.currentTimeMillis(), id) }
         runCatching { app.deft.ui.handlers.HandlerDefaults(ctx).removeApp(id) }

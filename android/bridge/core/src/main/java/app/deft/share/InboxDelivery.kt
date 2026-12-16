@@ -1,5 +1,7 @@
 package app.deft.share
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -7,8 +9,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Process
 import android.provider.OpenableColumns
-import app.deft.DeftApp
-import app.deft.bridge.BridgeService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -89,11 +89,11 @@ object InboxDelivery {
 
     /** Live if the app is open, else queued until it subscribes. */
     suspend fun emit(webAppId: String, event: String, payloadJson: String) {
-        val service = BridgeService.instanceOrNull()
+        val service = BridgeHost.instanceOrNull()
         if (service != null) {
             service.emit(webAppId, event, payloadJson)
         } else {
-            DeftApp.instance.repository.enqueueEvent(webAppId, event, payloadJson)
+            HostRuntime.repository.enqueueEvent(webAppId, event, payloadJson)
         }
     }
 

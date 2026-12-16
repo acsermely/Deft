@@ -1,5 +1,7 @@
 package app.deft.background
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -13,14 +15,9 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
-import app.deft.DeftApp
-import app.deft.R
-import app.deft.bridge.BridgeService
 import app.deft.bridge.MediaSessionSpec
 import app.deft.catalog.Capability
-import app.deft.data.AppRepository
-import app.deft.ui.host.WebViewHostActivity
-import app.deft.webview.WebViewHostRuntime
+import app.deft.bridge.HostRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +34,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * One typed foreground service for every app that called `fgs.start`. Each app gets its
  * own ongoing notification ("<App>: <title>", tap opens it, Stop ends it); the first one is the
  * service's own notification. While an app is listed here its host activity keeps its page running
- * when it leaves the screen (see [WebViewHostRuntime] and `WebViewHostActivity.onStop`).
+ * when it leaves the screen (the launcher's WebViewHostRuntime listens, see [addListener]).
  *
  * Started with `startService` from the bridge while the app is on screen, so Android allows the
  * `location` and `microphone` types (Android 14 starts those only from the foreground) and there is
@@ -139,7 +136,6 @@ class AppForegroundService : Service() {
         for (s in list) {
             if (!s.running) {
                 s.running = true
-                WebViewHostRuntime.fgsStarted()
                 notifyListeners(s.webAppId, true)
             }
             s.ready.complete(null)
@@ -151,7 +147,7 @@ class AppForegroundService : Service() {
         val open = PendingIntent.getActivity(
             this,
             code,
-            WebViewHostActivity.intent(this, s.webAppId),
+            HostRuntime.ui.appIntent(this, s.webAppId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
@@ -325,7 +321,6 @@ class AppForegroundService : Service() {
                     old?.media?.release()
                     if (old?.running == true) {
                         // A new type is a new start; the page keeps running while it is on screen anyway.
-                        WebViewHostRuntime.fgsEnded()
                         notifyListeners(session.webAppId, false)
                     }
                 }
@@ -373,16 +368,15 @@ class AppForegroundService : Service() {
             NotificationManagerCompat.from(context.applicationContext).cancel(notificationId(webAppId))
             if (!s.ready.isCompleted) s.ready.complete("Stopped")
             if (s.running) {
-                WebViewHostRuntime.fgsEnded()
                 notifyListeners(webAppId, false)
             }
             instance?.refresh()
             if (reason != null && s.running) {
                 val payload = """{"reason":"$reason"}"""
                 scope.launch {
-                    val svc = BridgeService.instanceOrNull()
+                    val svc = BridgeHost.instanceOrNull()
                     if (svc != null) svc.emit(webAppId, "fgs.stopped", payload)
-                    else DeftApp.instance.repository.enqueueEvent(webAppId, "fgs.stopped", payload)
+                    else HostRuntime.repository.enqueueEvent(webAppId, "fgs.stopped", payload)
                 }
             }
         }
@@ -392,7 +386,7 @@ class AppForegroundService : Service() {
          * `foreground` or the last grant its type needs (`location`, `microphone`, a device cap).
          * Losing `media.session` ends only the media session.
          */
-        suspend fun recheckGrants(context: Context, repository: AppRepository, webAppId: String) {
+        suspend fun recheckGrants(context: Context, repository: HostRepository, webAppId: String) {
             val s = session(webAppId) ?: return
             val granted = repository.grantedCapabilities(webAppId).toSet()
             if (!FgsType.stillAllowed(s.type, granted)) {
@@ -416,7 +410,7 @@ class AppForegroundService : Service() {
             val open = PendingIntent.getActivity(
                 ctx,
                 notificationId(webAppId),
-                WebViewHostActivity.intent(ctx, webAppId),
+                HostRuntime.ui.appIntent(ctx, webAppId),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             return AppMediaSession(ctx, webAppId, open, ::emitMediaAction).also { s.media = it }
@@ -439,7 +433,7 @@ class AppForegroundService : Service() {
         /** Buttons only matter to a page that is running; nothing is queued for later. */
         private fun emitMediaAction(webAppId: String, payload: String) {
             scope.launch {
-                val svc = BridgeService.instanceOrNull() ?: return@launch
+                val svc = BridgeHost.instanceOrNull() ?: return@launch
                 if (svc.isLive(webAppId)) svc.emit(webAppId, "media.action", payload)
             }
         }

@@ -14,6 +14,9 @@ interface HostUi {
     /** The app's own screen (its WebView host), at [url] when given. */
     fun appIntent(context: Context, webAppId: String, url: String? = null): Intent
 
+    /** [chooser] without the launcher's own role entries (browser, assistant), so a link never loops back to it. */
+    fun excludeSelf(context: Context, chooser: Intent): Intent
+
     /** The dashboard, on [tab] when it has one by that name. */
     fun dashboardIntent(context: Context, tab: String? = null): Intent
 

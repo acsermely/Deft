@@ -158,22 +158,4 @@ class MediaSessionSpecTest {
         assertEquals(8, MediaSessionSpec.sampleSize(100, 4096))
     }
 
-    @Test
-    fun argLimits() {
-        fun args(vararg pairs: Pair<String, String>): JsonObject =
-            buildJsonObject { for ((k, v) in pairs) put(k, JsonPrimitive(v)) }
-        assertNull(BridgeArgs.validate("media.setMetadata", args("title" to "Episode 1", "artist" to "Me")))
-        assertNotNull(BridgeArgs.validate("media.setMetadata", args("artist" to "Me")))
-        assertNotNull(BridgeArgs.validate("media.setMetadata", args("title" to "x".repeat(257))))
-        assertNotNull(
-            BridgeArgs.validate("media.setMetadata", args("title" to "t", "artworkUrl" to "x".repeat(MediaSessionSpec.ARTWORK_URL_MAX + 1))),
-        )
-        assertNull(BridgeArgs.validate("media.setState", args("state" to "playing", "positionMs" to "1000")))
-        assertNotNull(BridgeArgs.validate("media.setState", args("positionMs" to "1000")))
-        val nine = buildJsonObject { put("actions", buildJsonArray { repeat(9) { add(JsonPrimitive("play")) } }) }
-        assertNotNull(BridgeArgs.validate("media.setActions", nine))
-        val ok = buildJsonObject { put("actions", buildJsonArray { add(JsonPrimitive("play")) }) }
-        assertNull(BridgeArgs.validate("media.setActions", ok))
-        assertNotNull(BridgeArgs.validate("media.setActions", args("actions" to "play")))
-    }
 }

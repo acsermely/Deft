@@ -11,7 +11,9 @@ class OverlayGuardTest {
         val root = "src/main/java/app/deft/ui"
         for (path in listOf(
             "consent/ConsentActivity.kt", "confirm/ConfirmActivity.kt", "special/SpecialGrantActivity.kt",
-            "keystore/KeystoreAuthActivity.kt", "handlers/HandlerPickerActivity.kt", "dashboard/DashboardActivity.kt",
+            "handlers/HandlerPickerActivity.kt", "dashboard/DashboardActivity.kt",
+            // Bridge modules' own approval screens.
+            "../../../../../../../bridge/keystore/src/main/java/app/deft/ui/keystore/KeystoreAuthActivity.kt",
         )) {
             val source = File("$root/$path").readText()
             assertTrue(path, Regex("""super\.onCreate\(savedInstanceState\)\s+OverlayGuard\.protect\(this\)""").containsMatchIn(source))

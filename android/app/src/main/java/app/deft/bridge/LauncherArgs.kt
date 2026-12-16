@@ -40,37 +40,9 @@ object LauncherArgs {
         ),
         "alarms.cancel" to ArgSchema(stringMax = mapOf("id" to SHORT)),
         "alarms.list" to ArgSchema(),
-        "intents.open" to ArgSchema(stringMax = mapOf("url" to DEFAULT_STRING)),
-        "intents.start" to ArgSchema(
-            stringMax = mapOf("action" to SHORT, "type" to SHORT, "data" to DEFAULT_STRING),
-        ),
-        "intents.startForResult" to ArgSchema(
-            stringMax = mapOf("action" to SHORT, "type" to SHORT, "data" to DEFAULT_STRING),
-        ),
-        "intents.readShare" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "intents.share" to ArgSchema(
-            stringMax = mapOf("title" to SHORT, "text" to 64 * 1024, "url" to DEFAULT_STRING),
-            arrayMax = mapOf("files" to 10),
-        ),
         "files.saveAs" to ArgSchema(
             stringMax = mapOf("name" to SHORT, "mime" to SHORT, "base64" to 7_000_000),
         ),
-        "tiles.request" to ArgSchema(stringMax = mapOf("label" to 30)),
-        "tiles.update" to ArgSchema(stringMax = mapOf("label" to 30, "subtitle" to 40, "active" to 8, "open" to 8)),
-        "tiles.release" to ArgSchema(),
-        "widgets.update" to ArgSchema(stringMax = mapOf("id" to 32, "title" to 40, "text" to 120, "value" to 16, "url" to DEFAULT_STRING)),
-        "widgets.remove" to ArgSchema(stringMax = mapOf("id" to 32)),
-        "widgets.list" to ArgSchema(),
-        "keystore.generate" to ArgSchema(
-            stringMax = mapOf("alias" to KeystoreAliases.MAX_LENGTH, "alg" to 16, "requireBiometric" to 8, "validitySeconds" to 8),
-        ),
-        "keystore.sign" to ArgSchema(stringMax = mapOf("alias" to KeystoreAliases.MAX_LENGTH, "base64" to 400_000)),
-        "keystore.encrypt" to ArgSchema(stringMax = mapOf("alias" to KeystoreAliases.MAX_LENGTH, "base64" to 400_000)),
-        "keystore.decrypt" to ArgSchema(
-            stringMax = mapOf("alias" to KeystoreAliases.MAX_LENGTH, "iv" to 64, "ciphertext" to 400_000),
-        ),
-        "keystore.list" to ArgSchema(),
-        "keystore.delete" to ArgSchema(stringMax = mapOf("alias" to KeystoreAliases.MAX_LENGTH)),
         "nfc.read" to ArgSchema(),
         "nfc.scanStart" to ArgSchema(),
         "nfc.scanStop" to ArgSchema(),
@@ -80,17 +52,6 @@ object LauncherArgs {
         "nfc.hceRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
         "nfc.makeReadOnly" to ArgSchema(stringMax = mapOf("tagId" to SHORT)),
         "nfc.transceive" to ArgSchema(stringMax = mapOf("tagId" to SHORT, "tech" to 32, "base64" to 6_000)),
-        "usb.list" to ArgSchema(),
-        "usb.requestPermission" to ArgSchema(stringMax = mapOf("deviceName" to SHORT)),
-        "usb.open" to ArgSchema(stringMax = mapOf("deviceName" to SHORT)),
-        "usb.close" to ArgSchema(stringMax = mapOf("deviceName" to SHORT)),
-        "usb.claimInterface" to ArgSchema(stringMax = mapOf("deviceName" to SHORT)),
-        "usb.releaseInterface" to ArgSchema(stringMax = mapOf("deviceName" to SHORT)),
-        "usb.controlTransfer" to ArgSchema(
-            stringMax = mapOf("deviceName" to SHORT, "base64" to 90_000),
-        ),
-        "usb.bulkTransfer" to ArgSchema(stringMax = mapOf("deviceName" to SHORT, "base64" to 90_000)),
-        "usb.interruptTransfer" to ArgSchema(stringMax = mapOf("deviceName" to SHORT, "base64" to 90_000)),
         // Base64 of at most 64 KiB (65,536 bytes is 87,384 characters).
         "net.discover" to ArgSchema(stringMax = mapOf("type" to 64)),
         "net.discoverStop" to ArgSchema(),
@@ -102,10 +63,6 @@ object LauncherArgs {
         ),
         "net.udpListen" to ArgSchema(stringMax = mapOf("port" to 8)),
         "net.close" to ArgSchema(stringMax = mapOf("socketId" to 32)),
-        "wifi.scan" to ArgSchema(),
-        "wifi.info" to ArgSchema(),
-        "wifi.openPanel" to ArgSchema(),
-        "wifi.suggest" to ArgSchema(stringMax = mapOf("ssid" to 128, "passphrase" to 64)),
         // WebAuthn options JSON, at most 16 KiB (PasskeyPolicy.MAX_REQUEST_BYTES also counts bytes).
         "passkeys.status" to ArgSchema(),
         "passkeys.create" to ArgSchema(stringMax = mapOf("requestJson" to PasskeyPolicy.MAX_REQUEST_BYTES)),
@@ -139,16 +96,13 @@ object LauncherArgs {
     )
 
 
-    val alwaysConfirm: Set<String> = setOf("nfc.makeReadOnly", "keystore.delete", "wifi.suggest") + FlavorFeatures.alwaysConfirm
+    val alwaysConfirm: Set<String> = setOf("nfc.makeReadOnly") + FlavorFeatures.alwaysConfirm
 
     fun confirmSummary(method: String, args: JsonObject): String? {
         fun s(key: String) = (args[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         FlavorFeatures.confirmSummary(method, args)?.let { return it }
         return when (method) {
             "nfc.makeReadOnly" -> "Lock this NFC tag read-only. This cannot be undone."
-            "keystore.delete" -> "Delete the key ${s("alias")}. Anything locked with it can no longer be opened. This cannot be undone."
-            "wifi.suggest" -> "Suggest the Wi-Fi network ${s("ssid")} for this phone to join" +
-                if (args["passphrase"] != null) " (with a password)." else " (open network, no password)."
             else -> null
         }
     }
