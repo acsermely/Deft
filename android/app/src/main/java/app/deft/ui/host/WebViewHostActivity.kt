@@ -86,6 +86,8 @@ import app.deft.workspace.DepStore
 import app.deft.ui.consent.ConsentActivity
 import app.deft.registry.WebsiteApps
 import app.deft.config.parseColor
+import app.deft.webview.DeftRuntimeTheme
+import app.deft.webview.RemoteTheme
 import app.deft.webview.LinkRouting
 import app.deft.webview.LinkRouter
 import androidx.compose.ui.graphics.toArgb
@@ -795,7 +797,14 @@ class WebViewHostActivity : ComponentActivity() {
             return
         }
         view.setBackgroundColor(parseColor(websiteBackground.orEmpty(), colors.background).toArgb())
+        val vars = DeftRuntimeTheme.vars
+        view.evaluateJavascript(RemoteTheme.js(vars), null)
+        // The next document gets the new variables at its start too.
+        if (vars != injectedVars) registerDocumentStartScript(view, installed, emptyList())
     }
+
+    /** The theme variables in the current document-start script of a website. */
+    private var injectedVars: List<Pair<String, String>>? = null
 
     /** The website's manifest `background_color`, read once at setup. */
     private var websiteBackground: String? = null
@@ -1008,6 +1017,15 @@ class WebViewHostActivity : ComponentActivity() {
         runCatching { documentStartScript?.remove() }
         documentStartScript = null
         val origins = setOf(installed.origin)
+        if (isWebsite(installed)) {
+            // A website on its own origin gets the bridge client, the WebView shims and the theme variables, nothing
+            // else: no /_deft/v1/ components, no debug hook, no Trusted Types policy (the site's CSP is its own).
+            val vars = DeftRuntimeTheme.vars
+            injectedVars = vars
+            documentStartScript = injectDocumentStart(view, js + "\n" + RemoteTheme.js(vars), origins)
+            if (documentStartScript == null) Log.e(TAG, "document-start inject failed for website")
+            return
+        }
         val withHook = true
         // After the hook, so `fl` is created first; empty without approved embeds.
         val embedPolicy = EmbedScriptPolicy.js(embedOrigins)
