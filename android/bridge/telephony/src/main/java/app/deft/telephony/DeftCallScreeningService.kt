@@ -1,5 +1,7 @@
 package app.deft.telephony
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.content.ComponentName
 import android.content.Context
 import android.os.SystemClock
@@ -8,10 +10,8 @@ import android.telecom.CallScreeningService
 import android.telecom.Connection
 import android.telephony.TelephonyManager
 import android.util.Log
-import app.deft.DeftApp
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
-import app.deft.bridge.BridgeService
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
 import kotlinx.coroutines.CoroutineScope
@@ -95,7 +95,7 @@ class DeftCallScreeningService : CallScreeningService() {
         onHolder: (String) -> Unit,
     ): Pair<ScreeningSpec.Decision, String> {
         val allowNow = ScreeningSpec.Decision.ALLOW to ScreeningSpec.REASON_NOT_DELIVERED
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         val holder = repo.specialHolder(GROUP) ?: return allowNow
         if (!repo.grantLevel(holder, CAP).isGranted()) return allowNow
         onHolder(holder)
@@ -107,11 +107,11 @@ class DeftCallScreeningService : CallScreeningService() {
         try {
             val payload = ScreeningSpec.payload(callId, ScreeningSpec.visibleNumber(handle, show), verified)
             // Live only, never queued: a stored event would arrive long after the call.
-            val live = BridgeService.instanceOrNull()?.emitLive(holder, ScreeningSpec.EVENT, payload) == true
+            val live = BridgeHost.instanceOrNull()?.emitLive(holder, ScreeningSpec.EVENT, payload) == true
             if (!live) {
                 val wakes = BackgroundWake.targets(repo, BackgroundTriggers.SCREENING, only = holder).isNotEmpty()
                 if (!wakes) return allowNow
-                if (!BridgeService.backgroundTrigger(this, holder, BackgroundTriggers.SCREENING, payload)) return allowNow
+                if (!BridgeHost.backgroundTrigger(this, holder, BackgroundTriggers.SCREENING, payload)) return allowNow
             }
             return pending.await() to ScreeningSpec.REASON_ANSWERED
         } finally {
@@ -142,7 +142,7 @@ class DeftCallScreeningService : CallScreeningService() {
     }
 
     private suspend fun auditForHolder(decision: ScreeningSpec.Decision, reason: String, startedAt: Long, verified: Boolean) {
-        val holder = runCatching { DeftApp.instance.repository.specialHolder(GROUP) }.getOrNull() ?: return
+        val holder = runCatching { HostRuntime.repository.specialHolder(GROUP) }.getOrNull() ?: return
         audit(holder, decision, reason, startedAt, verified)
     }
 
@@ -150,7 +150,7 @@ class DeftCallScreeningService : CallScreeningService() {
         val outcome = ScreeningSpec.auditOutcome(decision, reason)
         val ms = SystemClock.elapsedRealtime() - startedAt
         runCatching {
-            DeftApp.instance.repository.log(
+            HostRuntime.repository.log(
                 holder, "screening", CAP.id, ScreeningSpec.EVENT, outcome,
                 ScreeningSpec.auditMetadata(reason, ms, verified),
             )

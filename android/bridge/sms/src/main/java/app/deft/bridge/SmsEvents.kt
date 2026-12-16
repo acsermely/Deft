@@ -10,22 +10,18 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * incoming SMS and MMS, compose requests (a "send to" link or a quick reply) and call events.
- * The receivers and telephony services start BridgeService (a foreground service in this build) with one of
- * these actions; [handle] turns it into an event for the SMS or calls holder, a notification and a
- * background run.
+ * Incoming SMS and MMS and compose requests (a "send to" link or a quick reply). The receivers and services start
+ * the bridge service (a foreground service in this build) with one of these actions; [handle] (from the `sms`
+ * provider) turns it into an event for the SMS holder, a notification and a background run.
  */
-object FullBridgeEvents {
+object SmsEvents {
     const val ACTION_INCOMING_SMS = "app.deft.INCOMING_SMS"
     const val ACTION_INCOMING_MMS = "app.deft.INCOMING_MMS"
     const val ACTION_COMPOSE = "app.deft.SMS_COMPOSE"
-    const val ACTION_TELEPHONY_EVENT = "app.deft.TELEPHONY_EVENT"
     const val EXTRA_FROM = "from"
     const val EXTRA_TO = "to"
     const val EXTRA_BODY = "body"
     const val EXTRA_SUBJECT = "subject"
-    const val EXTRA_TELEPHONY_EVENT = "telephonyEvent"
-    const val EXTRA_TELEPHONY_PAYLOAD = "telephonyPayload"
 
     fun incomingSms(context: Context, from: String, body: String) = start(context, ACTION_INCOMING_SMS) {
         putExtra(EXTRA_FROM, from)
@@ -37,18 +33,13 @@ object FullBridgeEvents {
         putExtra(EXTRA_SUBJECT, subject)
     }
 
-    fun telephonyEvent(context: Context, event: String, payloadJson: String) = start(context, ACTION_TELEPHONY_EVENT) {
-        putExtra(EXTRA_TELEPHONY_EVENT, event)
-        putExtra(EXTRA_TELEPHONY_PAYLOAD, payloadJson)
-    }
-
     fun compose(context: Context, to: String, body: String) = start(context, ACTION_COMPOSE) {
         putExtra(EXTRA_TO, to)
         putExtra(EXTRA_BODY, body)
     }
 
     private fun start(context: Context, action: String, extras: Intent.() -> Unit) {
-        val i = Intent(context, BridgeService::class.java).apply {
+        val i = (BridgeHost.serviceIntent(context) ?: return).apply {
             this.action = action
             extras()
         }
@@ -57,19 +48,18 @@ object FullBridgeEvents {
         context.startForegroundService(i)
     }
 
-    /** From BridgeService.onStartCommand; false when [intent] is not one of these actions. */
-    suspend fun handle(service: BridgeService, intent: Intent): Boolean {
+    /** From the bridge service's start; false when [intent] is not one of these actions. */
+    suspend fun handle(service: BridgeHost, intent: Intent): Boolean {
         when (intent.action) {
             ACTION_INCOMING_SMS -> incomingSms(service, intent)
             ACTION_INCOMING_MMS -> incomingMms(service, intent)
             ACTION_COMPOSE -> compose(service, intent)
-            ACTION_TELEPHONY_EVENT -> telephonyEvent(service, intent)
             else -> return false
         }
         return true
     }
 
-    private suspend fun incomingSms(service: BridgeService, intent: Intent) {
+    private suspend fun incomingSms(service: BridgeHost, intent: Intent) {
         val repository = service.repository
         val from = intent.getStringExtra(EXTRA_FROM).orEmpty()
         val body = intent.getStringExtra(EXTRA_BODY).orEmpty()
@@ -93,7 +83,7 @@ object FullBridgeEvents {
         }
     }
 
-    private suspend fun incomingMms(service: BridgeService, intent: Intent) {
+    private suspend fun incomingMms(service: BridgeHost, intent: Intent) {
         val repository = service.repository
         val from = intent.getStringExtra(EXTRA_FROM).orEmpty()
         val subject = intent.getStringExtra(EXTRA_SUBJECT).orEmpty()
@@ -117,37 +107,7 @@ object FullBridgeEvents {
         }
     }
 
-    private suspend fun telephonyEvent(service: BridgeService, intent: Intent) {
-        val repository = service.repository
-        val event = intent.getStringExtra(EXTRA_TELEPHONY_EVENT).orEmpty()
-        val payload = intent.getStringExtra(EXTRA_TELEPHONY_PAYLOAD).orEmpty()
-        val holder = repository.telephonyHolderId()
-        repository.log(
-            webAppId = holder,
-            source = "inbound",
-            capability = Capability.CALLS_CONTROL.id,
-            method = event,
-            outcome = if (holder == null) "webAppId=none" else "ok",
-        )
-        if (holder != null) {
-            service.emit(holder, event, payload.ifBlank { "{}" })
-            if (event == "telephony.incoming") {
-                val from = runCatching {
-                    BridgeJson.parseToJsonElement(payload).jsonObject["handle"]?.jsonPrimitive?.content
-                }.getOrNull().orEmpty()
-                OriginNotifications.post(
-                    service,
-                    holder,
-                    repository.getApp(holder)?.name.orEmpty(),
-                    "Incoming call",
-                    if (from.isBlank()) "Open the phone web app" else "From $from",
-                )
-                service.wakeBackground(BackgroundTriggers.CALLS, payload.ifBlank { "{}" }, only = holder)
-            }
-        }
-    }
-
-    private suspend fun compose(service: BridgeService, intent: Intent) {
+    private suspend fun compose(service: BridgeHost, intent: Intent) {
         val holder = service.repository.smsHolderId() ?: return
         val to = intent.getStringExtra(EXTRA_TO).orEmpty()
         val body = intent.getStringExtra(EXTRA_BODY).orEmpty()

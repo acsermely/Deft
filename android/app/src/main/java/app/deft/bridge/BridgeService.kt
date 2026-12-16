@@ -1,40 +1,25 @@
 package app.deft.bridge
 
 import app.deft.flavor.FlavorFeatures
-import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
 import android.util.Log
 import app.deft.DeftApp
-import app.deft.bridge.modules.AuthModule
-import app.deft.bridge.modules.PushModule
 import app.deft.background.BackgroundPolicy
 import app.deft.background.BackgroundRunner
-import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
 import app.deft.background.SystemTriggers
-import app.deft.bridge.modules.CalendarModule
-import app.deft.bridge.modules.IntentsModule
-import app.deft.bridge.modules.KeystoreModule
-import app.deft.bridge.modules.NotifyModule
-import app.deft.bridge.modules.TilesModule
-import app.deft.bridge.modules.WidgetsModule
-import app.deft.bridge.modules.WifiModule
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
 import app.deft.catalog.GrantLevel
-import app.deft.catalog.Risk
 import app.deft.special.SystemAccess
 import app.deft.catalog.isGranted
 import app.deft.data.AppRepository
 import app.deft.data.InstalledWebApp
 import app.deft.data.canonicalOrigin
 import app.deft.catalog.CapabilityKind
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,11 +28,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.CopyOnWriteArrayList
 
 class BridgeService : BridgeHost() {
@@ -100,7 +80,7 @@ class BridgeService : BridgeHost() {
                 ACTION_BACKGROUND_TRIGGER -> handleBackgroundTrigger(intent)
                 // incoming SMS, MMS, compose requests and call events.
                 null -> Unit
-                else -> FlavorFeatures.handleServiceIntent(this@BridgeService, intent)
+                else -> BridgeModules.handleServiceIntent(this@BridgeService, intent)
             }
         }
         return START_STICKY

@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import app.deft.bridge.BridgeService
 
 class SmsDeliverReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,7 +22,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
             }
             context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
-            app.deft.bridge.FullBridgeEvents.incomingSms(context, from, body)
+            app.deft.bridge.SmsEvents.incomingSms(context, from, body)
         } finally {
             pending.finish()
         }
@@ -45,7 +44,7 @@ class WapPushDeliverReceiver : BroadcastReceiver() {
                     parsed.copy(from = from, subject = subject),
                 )
             } else {
-                app.deft.bridge.FullBridgeEvents.incomingMms(context, from, subject)
+                app.deft.bridge.SmsEvents.incomingMms(context, from, subject)
             }
         } finally {
             pending.finish()

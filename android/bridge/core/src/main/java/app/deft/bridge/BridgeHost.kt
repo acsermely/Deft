@@ -2,6 +2,7 @@ package app.deft.bridge
 
 import android.app.Service
 import android.content.Context
+import android.content.Intent
 import kotlinx.coroutines.CoroutineScope
 
 /** Where a bridge call's events go: one open page (or home-widget frame) of one web app. */
@@ -79,6 +80,9 @@ abstract class BridgeHost : Service() {
          */
         fun backgroundTrigger(context: Context, webAppId: String, name: String, payloadJson: String = "{}"): Boolean =
             launcher?.backgroundTrigger(context, webAppId, name, payloadJson) ?: false
+
+        /** An intent that starts the bridge service; modules add an action that their provider's handleServiceIntent takes. */
+        fun serviceIntent(context: Context): Intent? = launcher?.serviceIntent(context)
     }
 }
 
@@ -86,4 +90,5 @@ abstract class BridgeHost : Service() {
 interface HostLauncher {
     fun startService(context: Context)
     fun backgroundTrigger(context: Context, webAppId: String, name: String, payloadJson: String): Boolean
+    fun serviceIntent(context: Context): Intent
 }

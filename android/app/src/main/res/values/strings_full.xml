@@ -5,8 +5,6 @@
     <string name="fgs_channel">Hosting</string>
     <string name="fgs_title">Deft is hosting web apps</string>
     <string name="fgs_text">A foreground service is required so installed web apps can receive events. This is not disguised.</string>
-    <string name="sms_channel">Incoming SMS</string>
-    <string name="sms_compose_forward">Open SMS web app</string>
     <!-- Shown in Android's keyboard settings and picker. -->
     <string name="ime_label">Deft app keyboard</string>
 </resources>

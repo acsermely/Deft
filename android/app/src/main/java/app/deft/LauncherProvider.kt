@@ -2,7 +2,6 @@ package app.deft
 
 import android.content.Context
 import android.content.Intent
-import app.deft.bridge.ArgSchema
 import app.deft.bridge.BridgeModuleProvider
 import app.deft.bridge.LauncherArgs
 import app.deft.webview.PickedMedia
@@ -24,10 +23,6 @@ class LauncherProvider : BridgeModuleProvider {
     override val group = "launcher"
 
     override val argSchemas = LauncherArgs.schemas
-
-    override val alwaysConfirm = LauncherArgs.alwaysConfirm
-
-    override fun confirmSummary(method: String, args: JsonObject): String? = LauncherArgs.confirmSummary(method, args)
 
     // Picked files are served back on the app's origin, so only media types may be asked for (see PickedMedia).
     override fun validate(method: String, args: JsonObject): String? {
@@ -65,8 +60,6 @@ class LauncherProvider : BridgeModuleProvider {
         FlavorFeatures.clipboardStopIme(request.webAppId)
         return true
     }
-
-    override fun urgentMs(trigger: String): Long? = FlavorFeatures.urgentMs(trigger)
 
     override suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) {
         // The keyboard page's clipboard listener is main-thread only.

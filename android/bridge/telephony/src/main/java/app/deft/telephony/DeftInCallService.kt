@@ -2,7 +2,6 @@ package app.deft.telephony
 
 import android.telecom.Call
 import android.telecom.InCallService
-import app.deft.bridge.BridgeService
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.util.concurrent.CopyOnWriteArrayList
@@ -18,7 +17,7 @@ class DeftInCallService : InCallService() {
             val handle = details.handle?.schemeSpecificPart.orEmpty()
             val e164 = if (TelephonyBridge.isSafeE164(handle)) handle else ""
             val visible = if (handle.any { it == '*' || it == '#' }) "" else handle
-            app.deft.bridge.FullBridgeEvents.telephonyEvent(
+            app.deft.bridge.CallEvents.telephonyEvent(
                 applicationContext,
                 "telephony.incoming",
                 buildJsonObject {
@@ -33,7 +32,7 @@ class DeftInCallService : InCallService() {
     override fun onCallRemoved(call: Call) {
         call.unregisterCallback(callback)
         CallsState.remove(call)
-        app.deft.bridge.FullBridgeEvents.telephonyEvent(applicationContext, "telephony.ended", "{}")
+        app.deft.bridge.CallEvents.telephonyEvent(applicationContext, "telephony.ended", "{}")
     }
 
     private val callback = object : Call.Callback() {
@@ -43,7 +42,7 @@ class DeftInCallService : InCallService() {
     }
 
     private fun emitState(call: Call) {
-        app.deft.bridge.FullBridgeEvents.telephonyEvent(
+        app.deft.bridge.CallEvents.telephonyEvent(
             applicationContext,
             "telephony.state",
             buildJsonObject {

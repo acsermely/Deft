@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sms_channel">Incoming SMS</string>
+    <string name="sms_compose_forward">Open SMS web app</string>
+</resources>

@@ -3,7 +3,6 @@ package app.deft.data
 import app.deft.workspace.DepStore
 import app.deft.workspace.OverlayStore
 import app.deft.webview.LocalOriginPathHandler
-import app.deft.flavor.FlavorFeatures
 import app.deft.webview.CspFlag
 import app.deft.webview.CspPolicy
 import androidx.room.withTransaction

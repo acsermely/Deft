@@ -4,8 +4,7 @@ import android.content.Context
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import app.deft.R
-import app.deft.ui.host.WebViewHostActivity
+import app.deft.bridge.sms.R
 
 object SmsNotifications {
     private const val CHANNEL = "incoming_sms"
@@ -17,7 +16,7 @@ object SmsNotifications {
                 .setName(context.getString(R.string.sms_channel))
                 .build(),
         )
-        val open = WebViewHostActivity.intent(context, webAppId)
+        val open = HostRuntime.ui.appIntent(context, webAppId, null)
         val pending = android.app.PendingIntent.getActivity(
             context,
             webAppId.hashCode(),
@@ -41,7 +40,7 @@ object SmsNotifications {
                 .setName(context.getString(R.string.sms_channel))
                 .build(),
         )
-        val open = WebViewHostActivity.intent(context, webAppId)
+        val open = HostRuntime.ui.appIntent(context, webAppId, null)
         val pending = android.app.PendingIntent.getActivity(
             context,
             webAppId.hashCode() + 1,

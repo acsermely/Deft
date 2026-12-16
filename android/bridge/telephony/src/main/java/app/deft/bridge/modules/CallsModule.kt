@@ -1,7 +1,7 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.os.SystemClock
-import app.deft.DeftApp
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
@@ -28,7 +28,7 @@ class CallsModule : BridgeModule {
     }
 
     private suspend fun respond(request: BridgeRequest): BridgeOutcome {
-        if (DeftApp.instance.repository.specialHolder(DeftCallScreeningService.GROUP) != request.webAppId) {
+        if (HostRuntime.repository.specialHolder(DeftCallScreeningService.GROUP) != request.webAppId) {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "calls.screen is revoked")
         }
         val parsed = ScreeningSpec.parseRespond(request.args)

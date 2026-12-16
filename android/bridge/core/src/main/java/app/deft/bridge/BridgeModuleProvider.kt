@@ -61,6 +61,9 @@ interface BridgeModuleProvider {
     /** A service intent (incoming SMS, call events) addressed to the group; true when handled. */
     suspend fun handleServiceIntent(host: BridgeHost, intent: Intent): Boolean = false
 
+    /** True when this call, with these arguments, lists enough rows that a background run must ask on screen. */
+    fun bulkNeedsConfirm(method: String, args: JsonObject): Boolean = false
+
     /** How long background trigger [trigger] may wait to start when the group treats it as urgent, or null. */
     fun urgentMs(trigger: String): Long? = null
 
@@ -177,6 +180,10 @@ object BridgeModules {
     val argSchemas: Map<String, ArgSchema> by lazy { providers.flatMap { it.argSchemas.entries }.associate { it.key to it.value } }
     val alwaysConfirm: Set<String> by lazy { providers.flatMapTo(mutableSetOf()) { it.alwaysConfirm } }
     val uiMethods: Set<String> by lazy { providers.flatMapTo(mutableSetOf()) { it.uiMethods } }
+
+    suspend fun handleServiceIntent(host: BridgeHost, intent: Intent): Boolean =
+        providers.any { runCatching { it.handleServiceIntent(host, intent) }.getOrDefault(false) }
+    fun bulkNeedsConfirm(method: String, args: JsonObject): Boolean = providers.any { it.bulkNeedsConfirm(method, args) }
 
     fun urgentMs(trigger: String): Long? = providers.firstNotNullOfOrNull { it.urgentMs(trigger) }
     fun validate(method: String, args: JsonObject): String? = providers.firstNotNullOfOrNull { it.validate(method, args) }

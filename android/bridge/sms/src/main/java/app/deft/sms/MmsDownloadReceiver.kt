@@ -10,7 +10,6 @@ import android.provider.Telephony
 import android.telephony.SmsManager
 import android.util.Log
 import androidx.core.content.FileProvider
-import app.deft.bridge.BridgeService
 import java.io.File
 
 class MmsDownloadReceiver : BroadcastReceiver() {
@@ -28,7 +27,7 @@ class MmsDownloadReceiver : BroadcastReceiver() {
         if (parsed != null) {
             insertInbox(context, from, subject, parsed)
         }
-        app.deft.bridge.FullBridgeEvents.incomingMms(context, from, subject)
+        app.deft.bridge.SmsEvents.incomingMms(context, from, subject)
     }
 
     companion object {
@@ -58,7 +57,7 @@ class MmsDownloadReceiver : BroadcastReceiver() {
                 sms.downloadMultimediaMessage(context, notification.contentLocation, uri, null, pi)
             }.onFailure { e ->
                 Log.w("MmsDownload", "download failed", e)
-                app.deft.bridge.FullBridgeEvents.incomingMms(context, notification.from, notification.subject)
+                app.deft.bridge.SmsEvents.incomingMms(context, notification.from, notification.subject)
             }
         }
 

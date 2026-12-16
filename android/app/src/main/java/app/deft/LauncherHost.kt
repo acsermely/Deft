@@ -49,5 +49,7 @@ object LauncherHost {
 
         override fun backgroundTrigger(context: Context, webAppId: String, name: String, payloadJson: String): Boolean =
             BridgeService.backgroundTrigger(context, webAppId, name, payloadJson)
+
+        override fun serviceIntent(context: Context): Intent = Intent(context, BridgeService::class.java)
     }
 }

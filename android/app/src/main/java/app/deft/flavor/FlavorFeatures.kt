@@ -1,59 +1,27 @@
 package app.deft.flavor
 
-import android.app.Application
 import android.app.PendingIntent
-import android.app.admin.DevicePolicyManager
-import android.app.NotificationManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.provider.Settings
-import android.util.Log
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import app.deft.R
-import app.deft.a11y.A11yGuard
-import app.deft.a11y.DeftAccessibilityService
-import app.deft.admin.DeftDeviceAdminReceiver
-import app.deft.bridge.A11ySpec
 import app.deft.bridge.ArgSchema
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
-import app.deft.bridge.BridgeRequest
 import app.deft.bridge.BridgeService
-import app.deft.bridge.BulkRows
-import app.deft.bridge.FullBridgeEvents
-import app.deft.bridge.GeofenceSpec
-import app.deft.bridge.NotificationsSpec
-import app.deft.bridge.modules.A11yModule
-import app.deft.bridge.modules.AdminModule
-import app.deft.bridge.modules.CallsModule
 import app.deft.bridge.modules.ImeModule
-import app.deft.bridge.modules.NfcModule
-import app.deft.bridge.modules.NotificationsModule
-import app.deft.bridge.modules.SmsModule
-import app.deft.bridge.modules.TelephonyModule
 import app.deft.catalog.Capability
-import app.deft.data.AppRepository
 import app.deft.ime.DeftInputMethodService
 import app.deft.ime.ImeClipboard
 import app.deft.ime.ImeSpec
-import app.deft.location.GeofenceUse
-import app.deft.nfc.DeftPaymentApduService
-import app.deft.nfc.NfcPayment
-import app.deft.notifications.DeftNotificationListener
 import app.deft.special.SystemAccess
-import app.deft.telephony.ScreeningSpec
 import app.deft.ui.home.HomeActivity
 import app.deft.workspace.SharedFoldersImpl
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -100,10 +68,7 @@ object FlavorFeatures {
     }
 
     fun registerModules(service: BridgeService, modules: MutableMap<String, BridgeModule>) {
-        modules["telephony"] = TelephonyModule(service)
-        modules["sms"] = SmsModule(service)
         modules["ime"] = ImeModule()
-        modules["calls"] = CallsModule()
     }
 
     /**
@@ -129,8 +94,6 @@ object FlavorFeatures {
         return false
     }
 
-    suspend fun handleServiceIntent(service: BridgeService, intent: Intent): Boolean = FullBridgeEvents.handle(service, intent)
-
     /** The service calls startForeground in onCreate / onStartCommand, so it may be started as a foreground one. */
     fun startService(context: Context, intent: Intent) {
         context.startForegroundService(intent)
@@ -140,36 +103,6 @@ object FlavorFeatures {
     private const val BODY = 4_096
 
     val argSchemas: Map<String, ArgSchema> = mapOf(
-        "sms.listThreads" to ArgSchema(stringMax = mapOf("limit" to 8, "offset" to 12)),
-        "sms.listMessages" to ArgSchema(stringMax = mapOf("threadId" to SHORT, "limit" to 8, "offset" to 12)),
-        "sms.send" to ArgSchema(
-            stringMax = mapOf("to" to 32, "body" to BODY, "subscriptionId" to 12),
-        ),
-        "sms.sendMms" to ArgSchema(
-            stringMax = mapOf("to" to 32, "body" to BODY, "base64" to 400_000, "mime" to 80),
-        ),
-        "sms.markRead" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "sms.delete" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "telephony.call" to ArgSchema(stringMax = mapOf("e164" to 32, "subscriptionId" to 12)),
-        "telephony.listSims" to ArgSchema(),
-        "telephony.blockedList" to ArgSchema(),
-        "telephony.block" to ArgSchema(stringMax = mapOf("e164" to 32)),
-        "telephony.unblock" to ArgSchema(stringMax = mapOf("e164" to 32)),
-        "telephony.ussd" to ArgSchema(stringMax = mapOf("code" to 32, "subscriptionId" to 12)),
-        "telephony.answer" to ArgSchema(),
-        "telephony.reject" to ArgSchema(),
-        "telephony.end" to ArgSchema(),
-        "telephony.hold" to ArgSchema(),
-        "telephony.dtmf" to ArgSchema(stringMax = mapOf("digit" to 1)),
-        "telephony.listCalls" to ArgSchema(stringMax = mapOf("limit" to 8, "offset" to 12)),
-        "telephony.deleteCall" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        // Action and flags checked in ScreeningSpec.parseRespond.
-        "calls.screenRespond" to ArgSchema(
-            stringMax = mapOf(
-                "callId" to ScreeningSpec.CALL_ID_MAX,
-                "action" to 16, "skipLog" to 8, "skipNotification" to 8,
-            ),
-        ),
         // Only from the keyboard page; numbers and key names checked in ImeSpec.
         "ime.commitText" to ArgSchema(stringMax = mapOf("text" to ImeSpec.TEXT_MAX)),
         "ime.deleteBefore" to ArgSchema(stringMax = mapOf("n" to 8)),
@@ -181,63 +114,18 @@ object FlavorFeatures {
         "ime.setHeight" to ArgSchema(stringMax = mapOf("dp" to 8)),
     )
 
-    /** Irreversible: confirmed every time, even right after a tap. */
-    val alwaysConfirm: Set<String> = setOf("telephony.ussd")
-
-    fun confirmSummary(method: String, args: JsonObject): String? {
-        fun s(key: String) = (args[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        return when (method) {
-            "sms.send" -> "Send SMS to ${s("to")}:\n${s("body")}"
-            "sms.sendMms" -> "Send MMS to ${s("to")}\n${s("body")}"
-            "telephony.call" -> "Place a call to ${s("e164")}"
-            "telephony.ussd" -> "Send code ${s("code")} to your carrier"
-            else -> null
-        }
-    }
-
     val methodCaps: List<Pair<Capability, List<String>>> = listOf(
-        Capability.SMS_READ to listOf("sms.listThreads", "sms.listMessages"),
-        Capability.SMS_WRITE to listOf("sms.markRead", "sms.delete"),
-        Capability.SMS_SEND to listOf("sms.send", "sms.sendMms"),
-        Capability.CALLS_PLACE to listOf("telephony.call", "telephony.listSims"),
-        Capability.CALLS_BLOCK to listOf("telephony.blockedList", "telephony.block", "telephony.unblock"),
-        Capability.USSD to listOf("telephony.ussd"),
-        Capability.CALLS_CONTROL to listOf("telephony.answer", "telephony.reject", "telephony.end", "telephony.hold", "telephony.dtmf"),
-        Capability.CALLLOG_READ to listOf("telephony.listCalls"),
-        Capability.CALLLOG_WRITE to listOf("telephony.deleteCall"),
         Capability.USAGE_READ to listOf("usage.stats"),
         Capability.MEDIA_READ to listOf("media.query", "media.thumbnail", "media.read"),
         Capability.IME to listOf(
             "ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing",
             "ime.hide", "ime.switchKeyboard", "ime.setHeight",
         ),
-        Capability.CALLS_SCREEN to listOf("calls.screenRespond"),
     )
 
     val eventCaps: List<Pair<Capability, List<String>>> = listOf(
-        Capability.SMS_READ to listOf("sms.received", "sms.mmsReceived", "sms.composeRequested"),
-        Capability.CALLS_CONTROL to listOf("telephony.incoming", "telephony.state", "telephony.ended"),
         Capability.IME to listOf("ime.start", "ime.finish"),
-        Capability.CALLS_SCREEN to listOf("calls.screening"),
     )
-
-    // ---- background runs ----
-
-    /** List calls that ask the user first above [BulkRows.CONFIRM_ABOVE] rows, with their default limit. */
-    private val BULK_DEFAULTS: Map<String, Int> = mapOf(
-        "sms.listThreads" to 100,
-        "sms.listMessages" to BulkRows.DEFAULT_LIMIT,
-        "telephony.listCalls" to BulkRows.DEFAULT_LIMIT,
-    )
-
-    fun bulkNeedsConfirm(method: String, args: JsonObject): Boolean {
-        val default = BULK_DEFAULTS[method] ?: return false
-        val raw = (args["limit"] as? JsonPrimitive)?.intOrNull
-        return BulkRows.needsConfirm(BulkRows.limit(raw, default))
-    }
-
-    fun urgentMs(trigger: String): Long? =
-        if (trigger == app.deft.background.BackgroundTriggers.SCREENING) ScreeningSpec.DEADLINE_MS else null
 
     // ---- module extensions ----
 

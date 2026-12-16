@@ -1,6 +1,5 @@
 package app.deft.telephony
 
-import app.deft.background.BackgroundPolicy
 import app.deft.background.BackgroundTriggers
 import app.deft.bridge.BridgeArgs
 import app.deft.catalog.BridgeCatalog
@@ -22,6 +21,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreeningSpecTest {
+    init {
+        app.deft.bridge.BridgeModules.install(listOf(app.deft.bridge.telephony.TelephonyProvider()))
+    }
+
     private val id = "0123456789abcdef0123456789abcdef"
 
     private fun args(vararg pairs: Pair<String, Any?>): JsonObject = JsonObject(
@@ -195,9 +198,10 @@ class ScreeningSpecTest {
     @Test
     fun respondWorksFromABackgroundRun() {
         assertEquals(Capability.CALLS_SCREEN, BridgeCatalog.capabilityFor("calls.screenRespond"))
-        assertFalse(
-            BackgroundPolicy.needsForeground("calls.screenRespond", args("callId" to id, "action" to "reject"), Capability.CALLS_SCREEN),
-        )
+        // BackgroundPolicy asks the providers' uiMethods and bulkNeedsConfirm.
+        val provider = app.deft.bridge.telephony.TelephonyProvider()
+        assertFalse("calls.screenRespond" in provider.uiMethods)
+        assertFalse(provider.bulkNeedsConfirm("calls.screenRespond", args("callId" to id, "action" to "reject")))
         assertTrue(ScreeningSpec.validCallId(id))
     }
 }
