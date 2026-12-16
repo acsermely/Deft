@@ -41,6 +41,7 @@ import app.deft.catalog.CapabilityKind
 import app.deft.catalog.Risk
 import app.deft.catalog.isGranted
 import app.deft.permissions.OsPermissionHelper
+import app.deft.registry.WebsiteApps
 import app.deft.registry.ConsentPayload
 import app.deft.registry.decodeConsentPayload
 import app.deft.registry.encode
@@ -498,6 +499,9 @@ class ConsentActivity : ComponentActivity() {
             app
         } else if (bundledId != null) {
             repo.applyBundledConsent(bundledId, shown, selected)
+        } else if (existingAppId != null && repo.websiteRow(existingAppId) != null) {
+            // An installed website: only point-of-use asks come here (camera, microphone, location, `deft` capabilities).
+            repo.applyWebsiteConsent(existingAppId, shown, selected)
         } else {
             finish()
             return
@@ -593,15 +597,17 @@ class ConsentActivity : ComponentActivity() {
          * ([SpecialAsk]). It lists only those, each ticked by default; it writes only their grants, and only when the
          * user taps Allow. Special capabilities are refused here.
          *
-         * Limit: an app that is neither workspace nor bundled (a remote or catalog-installed record with no consent
-         * record of its own here) gets null, so the call returns the hinted error instead of asking.
+         * An installed website is named by [ConsentPayload.existingAppId]. Any other app that is neither workspace nor
+         * bundled gets null, so the call returns the hinted error instead of asking.
          */
         fun pointOfUseIntent(context: Context, app: InstalledWebApp, capabilities: List<Capability>, askToken: String): Intent? {
             if (capabilities.isEmpty() || capabilities.any { it.risk == Risk.SPECIAL }) return null
             val slug = app.workspaceSlug
             val bundled = if (slug == null && app.tier == BundledApps.TIER_BUNDLED) BundledApps.idFromWebAppId(app.id) else null
-            if (slug == null && bundled == null) return null
+            val website = slug == null && app.tier == WebsiteApps.TIER
+            if (slug == null && bundled == null && !website) return null
             val json = ConsentPayload(
+                existingAppId = if (website) app.id else null,
                 name = app.name,
                 startUrl = app.startUrl,
                 origin = app.origin,

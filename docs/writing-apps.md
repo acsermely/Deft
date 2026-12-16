@@ -138,7 +138,7 @@ Any `https` site installs as an app from its address, with no Deft files at all:
 }
 ```
 
-Camera, microphone, location, protected media and MIDI need no entry: a website asks for them with the usual browser APIs, and Deft shows its own consent sheet the first time.
+Camera, microphone, location, protected media and MIDI need no entry: a website asks for them with the usual browser APIs, and Deft shows its own consent sheet the first time. Deft checks the manifest again each time the app opens; a capability you add asks for consent at its first use, and one you remove loses its grant.
 
 ## Getting it onto the phone
 

@@ -136,6 +136,12 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         return entity.toModel()
     }
 
+    /** The point-of-use consent sheet's answer for an installed website: ticked ones granted, the others DENIED. */
+    suspend fun applyWebsiteConsent(webAppId: String, shown: List<Capability>, selected: List<Capability>): InstalledWebApp {
+        writeConsentGrants(webAppId, shown, selected)
+        return getApp(webAppId) ?: error("website $webAppId is gone")
+    }
+
     suspend fun websiteRow(id: String): WebAppEntity? = db.webApps().get(id)?.takeIf { it.tier == WebsiteApps.TIER }
 
     suspend fun markWebsiteChecked(id: String, at: Long) {

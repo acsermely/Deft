@@ -385,6 +385,7 @@ class WebViewHostActivity : ComponentActivity() {
             if (destroyed) return@launch
             setupWebView(installed)
             installed.workspaceSlug?.let { watchEdits(it) }
+            if (isWebsite(installed)) refreshWebsite(installed.id)
         }
     }
 
@@ -759,6 +760,28 @@ class WebViewHostActivity : ComponentActivity() {
     }
 
     private fun isWebsite(installed: InstalledWebApp): Boolean = installed.tier == WebsiteApps.TIER
+
+    /**
+     * Refetches the website's manifest without holding up the page ([WebsiteApps.refresh]). When its `deft`
+     * capabilities changed, the bridge gets the new grants at once: a removed capability stops working now, and a
+     * new one asks at its first use.
+     */
+    private fun refreshWebsite(id: String) {
+        lifecycleScope.launch {
+            val repo = DeftApp.instance.repository
+            val diff = withContext(Dispatchers.IO) {
+                runCatching { WebsiteApps.refresh(applicationContext, repo, id) }.getOrNull()
+            }
+            val fresh = withContext(Dispatchers.IO) { repo.getApp(id) } ?: return@launch
+            if (destroyed) return@launch
+            app = fresh
+            title = fresh.name
+            if (diff != null) {
+                Log.i(TAG, "manifest changed: +${diff.added} -${diff.removed}")
+                refreshGrants(fresh)
+            }
+        }
+    }
 
     /**
      * Theme for the page. Local-origin apps reload `/_deft/v1/theme.css`; a website keeps its own look and only gets

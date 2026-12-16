@@ -49,13 +49,13 @@ An app can register a background script, for example to react to an alarm or a c
 
 ### Things that stay standard web APIs
 
-Location, camera and microphone use the normal browser APIs (`navigator.geolocation`, `getUserMedia`), allowed by the same grant screen. There is no separate bridge method for them. Browser notifications are turned off; apps post notifications through the bridge instead, so they look and behave like Android ones.
+Location, camera and microphone use the normal browser APIs (`navigator.geolocation`, `getUserMedia`), allowed by the same grant screen. There is no separate bridge method for them. The WebView's own permission prompts (camera, microphone, location, protected media, MIDI) never show; for any app, installed websites included, they open the same consent sheet as a bridge capability the first time, right after a tap in the app. The answer is stored with the app's other grants, keyed by the app, and can be taken back on the dashboard. Browser notifications are turned off; apps post notifications through the bridge instead, so they look and behave like Android ones.
 
 ## Installing any website
 
 Any `https` website installs as an app: tap **Add website** in the app list and type its address, or open an install link (`https://deft.fyi/i#src=<address>`, `deft://install?src=…`, `web+deft:install?src=…`) whose site has no `deft-package.json`. Deft fetches the page, follows its `<link rel="manifest">` and reads the standard web app manifest: `name`, `short_name`, `icons`, `start_url`, `scope`, `theme_color`, `background_color` and `display`. A site without a manifest still installs, with the page title, its icon (or `/favicon.ico`) and the whole origin as its scope. The install sheet shows the name, icon and host; installing grants nothing.
 
-An installed website runs from its real address in its own WebView profile (its own cookies, storage, cache and service workers), keyed by its origin and scope. Deft does not copy its files, serve it locally or add a Content Security Policy; the site keeps its own. Its manifest can carry one extra member, `deft`, with the capabilities it wants (each with a reason), background triggers, the file types it handles and a widget (see [Writing apps](writing-apps.md)). A capability this build does not have stops the install.
+An installed website runs from its real address in its own WebView profile (its own cookies, storage, cache and service workers), keyed by its origin and scope. Deft does not copy its files, serve it locally or add a Content Security Policy; the site keeps its own. Its manifest can carry one extra member, `deft`, with the capabilities it wants (each with a reason), background triggers, the file types it handles and a widget (see [Writing apps](writing-apps.md)). A capability this build does not have stops the install. Each time the app opens, Deft fetches the manifest again in the background (at most every 10 minutes), updates the name, icon and colours, and compares the `deft` member with the stored one: a new capability asks for consent the first time the app uses it, and a removed one loses its grant.
 
 ### Web links
 
