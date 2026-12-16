@@ -50,8 +50,6 @@ class DeftApp : Application() {
         super.onCreate()
         instance = this
         lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        // the accessibility guard (it learns when a grant or confirm screen shows).
-        FlavorFeatures.onAppCreate(this)
         // Shows the home-app prompt each time Deft is opened while it isn't the home app.
         app.deft.ui.setup.OpenTracker.install(this)
         database = Room.databaseBuilder(this, AppDatabase::class.java, "deft.db")

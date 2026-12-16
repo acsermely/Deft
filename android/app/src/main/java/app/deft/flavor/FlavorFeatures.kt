@@ -68,11 +68,6 @@ object FlavorFeatures {
 
     // ---- process and boot ----
 
-    fun onAppCreate(app: Application) {
-        // Lets the accessibility service know when a grant or confirm screen shows.
-        A11yGuard.install(app)
-    }
-
     // ---- bridge ----
 
     /**
@@ -107,7 +102,6 @@ object FlavorFeatures {
     fun registerModules(service: BridgeService, modules: MutableMap<String, BridgeModule>) {
         modules["telephony"] = TelephonyModule(service)
         modules["sms"] = SmsModule(service)
-        modules["a11y"] = A11yModule(service)
         modules["ime"] = ImeModule()
         modules["calls"] = CallsModule()
     }
@@ -185,16 +179,6 @@ object FlavorFeatures {
         "ime.hide" to ArgSchema(),
         "ime.switchKeyboard" to ArgSchema(),
         "ime.setHeight" to ArgSchema(stringMax = mapOf("dp" to 8)),
-        // Numbers are short; setText at most A11ySpec.SET_TEXT_MAX; a path has at most 50 points.
-        "a11y.windowTree" to ArgSchema(stringMax = mapOf("maxDepth" to 8, "maxNodes" to 8)),
-        "a11y.perform" to ArgSchema(
-            stringMax = mapOf("nodeId" to A11ySpec.NODE_ID_MAX, "action" to 32, "text" to A11ySpec.SET_TEXT_MAX),
-        ),
-        "a11y.gesture" to ArgSchema(
-            stringMax = mapOf("durationMs" to 8),
-            arrayMax = mapOf("path" to A11ySpec.MAX_POINTS),
-        ),
-        "a11y.global" to ArgSchema(stringMax = mapOf("action" to 32)),
     )
 
     /** Irreversible: confirmed every time, even right after a tap. */
@@ -223,7 +207,6 @@ object FlavorFeatures {
         Capability.CALLLOG_WRITE to listOf("telephony.deleteCall"),
         Capability.USAGE_READ to listOf("usage.stats"),
         Capability.MEDIA_READ to listOf("media.query", "media.thumbnail", "media.read"),
-        Capability.ACCESSIBILITY to listOf("a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global"),
         Capability.IME to listOf(
             "ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing",
             "ime.hide", "ime.switchKeyboard", "ime.setHeight",
@@ -234,7 +217,6 @@ object FlavorFeatures {
     val eventCaps: List<Pair<Capability, List<String>>> = listOf(
         Capability.SMS_READ to listOf("sms.received", "sms.mmsReceived", "sms.composeRequested"),
         Capability.CALLS_CONTROL to listOf("telephony.incoming", "telephony.state", "telephony.ended"),
-        Capability.ACCESSIBILITY to listOf("a11y.event"),
         Capability.IME to listOf("ime.start", "ime.finish"),
         Capability.CALLS_SCREEN to listOf("calls.screening"),
     )
@@ -270,37 +252,24 @@ object FlavorFeatures {
     // ---- special access ----
 
     fun systemAccessGranted(context: Context, access: SystemAccess): Boolean? = when (access) {
-        // The launcher's own service component, not just any service of this package.
-        SystemAccess.ACCESSIBILITY -> A11ySpec.enabledIn(
-            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
-            context.packageName,
-            DeftAccessibilityService::class.java.name,
-        )
         SystemAccess.IME -> DeftInputMethodService.isCurrent(context)
         else -> null
     }
 
-    fun accessibilityComponent(context: Context): String =
-        ComponentName(context, DeftAccessibilityService::class.java).flattenToString()
-
     fun keyboardEnabled(context: Context): Boolean = DeftInputMethodService.isEnabled(context)
-
-    /** A connected listener or accessibility service starts forwarding and shows "in use" now. */
-    fun onSpecialGranted(context: Context, cap: Capability) {
-        if (cap == Capability.ACCESSIBILITY) DeftAccessibilityService.syncUse(context)
-    }
 
     /**
      * True while a web app holds `accessibility` and the launcher's service runs: it could press "Keep" in the
      * shade (SystemUI windows stay usable for it), so the reminder then has no buttons and keeping happens on the
      * dashboard, which accessibility cannot touch.
      */
-    suspend fun a11yWatching(): Boolean =
-        DeftAccessibilityService.instance != null &&
-            app.deft.DeftApp.instance.repository.specialHolder(A11ySpec.GROUP) != null
+    suspend fun a11yWatching(): Boolean {
+        val group = Capability.ACCESSIBILITY.exclusiveGroup ?: return false
+        return app.deft.a11y.A11yHooks.serviceRunning() && app.deft.DeftApp.instance.repository.specialHolder(group) != null
+    }
 
     /** While the agent panel shows, the home screen is a guarded screen for accessibility. */
-    fun agentPanelShown(shown: Boolean) = A11yGuard.agentPanelShown(shown)
+    fun agentPanelShown(shown: Boolean) = app.deft.a11y.A11yHooks.agentPanelShown(shown)
 
     // ---- storage ----
 

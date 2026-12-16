@@ -1,5 +1,7 @@
 package app.deft.a11y
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
@@ -9,9 +11,7 @@ import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import app.deft.DeftApp
 import app.deft.bridge.A11ySpec
-import app.deft.bridge.BridgeService
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
 import app.deft.special.SpecialUse
@@ -114,15 +114,15 @@ class DeftAccessibilityService : AccessibilityService() {
     }
 
     private suspend fun currentHolder(): String? =
-        DeftApp.instance.repository.specialHolder(A11ySpec.GROUP)
+        HostRuntime.repository.specialHolder(A11ySpec.GROUP)
 
     private suspend fun deliver(payload: JsonObject) {
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         val holder = currentHolder()
         syncUse(holder)
         holderChanged(holder)
         if (holder == null || !repo.grantLevel(holder, CAP).isGranted()) return
-        val svc = BridgeService.instanceOrNull() ?: return
+        val svc = BridgeHost.instanceOrNull() ?: return
         if (svc.emitLive(holder, A11ySpec.EVENT, payload.toString())) audit(holder)
     }
 
@@ -138,7 +138,7 @@ class DeftAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         if (!A11ySpec.auditDue(lastAudit, now)) return
         lastAudit = now
-        DeftApp.instance.repository.log(holder, "a11y", CAP.id, A11ySpec.EVENT, "ok")
+        HostRuntime.repository.log(holder, "a11y", CAP.id, A11ySpec.EVENT, "ok")
     }
 
     /** Shows or moves the "in use" notification to match [holder] while connected. */

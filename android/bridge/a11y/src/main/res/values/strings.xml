@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_service_description">Lets one Deft app you choose read the screen and tap, type and scroll for you. You choose the app on its card in the launcher settings. Nothing happens until you do.</string>
+    <string name="a11y_service_summary">Lets one app you choose read the screen and act for you</string>
+</resources>

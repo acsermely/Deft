@@ -577,21 +577,6 @@
 
 
 
-        <!-- Accessibility service (accessibility). Only the system may bind it; it does
-             anything only after the user turns it on under Accessibility, and only for the one web
-             app holding the grant. -->
-        <service
-            android:name=".a11y.DeftAccessibilityService"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service" />
-        </service>
 
 
         <!-- IME. Starts disabled; RoleComponents turns it on only while a web app holds the grant,

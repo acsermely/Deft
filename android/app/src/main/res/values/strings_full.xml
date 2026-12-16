@@ -2,8 +2,6 @@
 <!-- Strings only the full build uses (its extra services and the foreground hosting notification). -->
 <resources>
     <!-- Shown in Android's Accessibility settings. -->
-    <string name="a11y_service_description">Lets one Deft app you choose read the screen and tap, type and scroll for you. You choose the app on its card in the launcher settings. Nothing happens until you do.</string>
-    <string name="a11y_service_summary">Lets one app you choose read the screen and act for you</string>
     <string name="fgs_channel">Hosting</string>
     <string name="fgs_title">Deft is hosting web apps</string>
     <string name="fgs_text">A foreground service is required so installed web apps can receive events. This is not disguised.</string>

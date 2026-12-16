@@ -1,7 +1,7 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
-import app.deft.DeftApp
 import app.deft.a11y.DeftAccessibilityService
 import app.deft.a11y.DeftAccessibilityService.ActResult
 import app.deft.bridge.A11ySpec
@@ -27,7 +27,7 @@ import kotlinx.serialization.json.put
  */
 class A11yModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
-        val holder = DeftApp.instance.repository.specialHolder(A11ySpec.GROUP)
+        val holder = HostRuntime.repository.specialHolder(A11ySpec.GROUP)
         if (holder != request.webAppId) {
             return@withContext BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "accessibility is revoked")
         }

@@ -54,7 +54,6 @@ class LauncherProvider : BridgeModuleProvider {
     }
 
     override fun systemAccessComponent(context: Context, access: SystemAccess): String? = when (access) {
-        SystemAccess.ACCESSIBILITY -> FlavorFeatures.accessibilityComponent(context)
         else -> null
     }
 
@@ -68,8 +67,6 @@ class LauncherProvider : BridgeModuleProvider {
     }
 
     override fun urgentMs(trigger: String): Long? = FlavorFeatures.urgentMs(trigger)
-
-    override fun onSpecialGranted(context: Context, cap: Capability) = FlavorFeatures.onSpecialGranted(context, cap)
 
     override suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) {
         // The keyboard page's clipboard listener is main-thread only.

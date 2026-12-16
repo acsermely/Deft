@@ -1,6 +1,5 @@
 package app.deft.bridge
 
-import app.deft.background.BackgroundPolicy
 import app.deft.bridge.A11ySpec as S
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
@@ -20,6 +19,10 @@ import org.junit.Test
 import java.io.File
 
 class A11ySpecTest {
+    init {
+        BridgeModules.install(listOf(app.deft.bridge.a11y.A11yProvider()))
+    }
+
     private fun obj(json: String): JsonObject = BridgeJson.parseToJsonElement(json).jsonObject
 
     private val own = "app.deft.debug"
@@ -41,8 +44,9 @@ class A11ySpecTest {
         assertTrue(cap.available)
         for (m in listOf("a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global")) {
             assertEquals(m, cap, BridgeCatalog.capabilityFor(m))
-            assertFalse("$m must work in background runs", BackgroundPolicy.needsForeground(m, JsonObject(emptyMap()), cap))
         }
+        // None needs the app on screen: background runs may act (BackgroundPolicy asks providers' uiMethods).
+        assertTrue(app.deft.bridge.a11y.A11yProvider().uiMethods.isEmpty())
     }
 
     // ---- blocked screens ---------------------------------------------------------------------
@@ -63,9 +67,13 @@ class A11ySpecTest {
 
     @Test
     fun readableActivitiesExistAndEveryOtherManifestActivityIsGuarded() {
-        val manifest = File("src/main/AndroidManifest.xml").readText()
-        val names = Regex("""<activity\s[^>]*?android:name="\.([^"]+)"""", RegexOption.DOT_MATCHES_ALL)
-            .findAll(manifest).map { "$ns.${it.groupValues[1]}" }.toList()
+        // The launcher's own manifest and every bridge module's (they merge into one APK).
+        val manifests = listOf(File("../../app/src/main/AndroidManifest.xml")) +
+            (File("..").listFiles().orEmpty().map { File(it, "src/main/AndroidManifest.xml") }.filter { it.isFile })
+        val names = manifests.flatMap { file ->
+            Regex("""<activity\s[^>]*?android:name="(?:\.|$ns\.)([^"]+)"""", RegexOption.DOT_MATCHES_ALL)
+                .findAll(file.readText()).map { "$ns.${it.groupValues[1]}" }
+        }
         assertTrue(names.size > 10)
         for (readable in S.READABLE_LAUNCHER_ACTIVITIES) assertTrue("$readable is in the manifest", readable in names)
         val guarded = names.filter { S.guardedLauncherActivity(it) }

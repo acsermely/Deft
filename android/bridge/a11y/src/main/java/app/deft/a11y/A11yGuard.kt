@@ -32,8 +32,6 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
 
     @Volatile private var gestureUntil = 0L
 
-    @Volatile private var agentPanelOpen = 0
-
     fun install(app: Application) {
         app.registerActivityLifecycleCallbacks(this)
     }
@@ -41,12 +39,8 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
     /** True while a guarded launcher screen is started (visible or about to be). */
     fun guardedVisible(): Boolean = agentPanelGuards() || synchronized(started) { started.isNotEmpty() }
 
-    private fun agentPanelGuards(): Boolean = agentPanelOpen > 0 && synchronized(homeStarted) { homeStarted.isNotEmpty() }
-
-    /** The home screen's agent panel was composed ([shown] true) or left composition. Main thread. */
-    fun agentPanelShown(shown: Boolean) {
-        agentPanelOpen = (agentPanelOpen + if (shown) 1 else -1).coerceAtLeast(0)
-    }
+    private fun agentPanelGuards(): Boolean =
+        A11yHooks.agentPanelOpen > 0 && synchronized(homeStarted) { homeStarted.isNotEmpty() }
 
     /** A holder's gesture of [durationMs] begins now. */
     fun gestureStarted(durationMs: Long) {
