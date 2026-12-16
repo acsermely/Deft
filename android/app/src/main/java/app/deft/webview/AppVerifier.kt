@@ -283,7 +283,7 @@ object AppVerifier {
         var script: ScriptHandler? = null
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             val stub = if (net != null || bridgeConfig != null) VerifyNet.stubJs(bridgeConfig ?: VerifyScript.bridgeConfigJs(emptyList(), null)) else null
-            val hook = WebViewFindings.HOOK_JS + "\n" + NO_TRANSITIONS_JS + (stub?.let { "\n" + it }.orEmpty())
+            val hook = WebViewFindings.HOOK_JS + "\n" + NO_TRANSITIONS_JS + "\n" + RAF_FALLBACK_JS + (stub?.let { "\n" + it }.orEmpty())
             script = WebViewCompat.addDocumentStartJavaScript(view, hook, setOf(origin))
         }
         net?.attach(view, origin)
@@ -558,6 +558,21 @@ object AppVerifier {
             "var f=typeof u=='function'?u:u&&u.update,d=Promise.resolve().then(function(){return f&&f()})," +
             "r=d.then(function(){throw new DOMException('Transition was skipped','AbortError')});r.catch(function(){});" +
             "return{updateCallbackDone:d,ready:r,finished:d.then(function(){}),skipTransition:function(){},types:new Set()}}})();"
+
+    /**
+     * The hidden WebView takes its frames (and so requestAnimationFrame callbacks) from the process's Java
+     * Choreographer (Chromium's RootBeginFrameSourceWebView, shared by every WebView in the process). Some OEM
+     * builds stop those callbacks once the app has no visible activity (Samsung logs "BBA2 setIsFg isFg = false;
+     * delayValue 3999ms"), while timers keep running, so a verify run then sees no rAF callback at all. Each
+     * callback also gets a 50 ms timer fallback; whichever fires first runs it once and cancels the other. With
+     * frames flowing the real frame always wins.
+     */
+    private const val RAF_FALLBACK_JS =
+        "(function(){var raf=window.requestAnimationFrame,caf=window.cancelAnimationFrame;if(!raf)return;var n=0,m=new Map();" +
+            "function drop(id){var e=m.get(id);if(!e)return false;m.delete(id);caf.call(window,e.r);clearTimeout(e.t);return true}" +
+            "window.requestAnimationFrame=function(cb){var id=++n;function run(t){if(drop(id))cb(t)}" +
+            "m.set(id,{r:raf.call(window,run),t:setTimeout(function(){run(performance.now())},50)});return id};" +
+            "window.cancelAnimationFrame=function(id){drop(id)}})();"
 
     /** Sets window.__deftSmoke (JSON {clicked, noEffect[], disabled[]}) when done; bounded to ~2 s. */
     private val SMOKE_JS =
