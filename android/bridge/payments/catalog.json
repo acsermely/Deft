@@ -1,0 +1,15 @@
+{
+  "capabilities": {
+    "nfc.hce.payment": { "kind": "system", "risk": "special", "methods": ["nfc.paymentRegister", "nfc.paymentUnregister", "nfc.paymentRespond"], "events": ["nfc.paymentCommand", "nfc.paymentDeactivated"], "summary": "Answer payment terminals as a contactless card (payment-category AIDs) while the app is open and the phone unlocked; each command answered within 1.5 s, else 6F00; not verifiable without a payment terminal, and real payments need network-issued card credentials no sideloaded app can get (special, one app at a time, asks later; Android also asks to make the launcher the default payment app)", "doc": "connectivity" },
+    "payments.request": { "kind": "system", "risk": "medium", "methods": [], "events": [], "summary": "Web Payment Request to installed payment apps", "doc": "device" }
+  },
+  "methods": {
+    "nfc.paymentRegister": { "args": { "aids": "string[]" }, "returns": "{aids, isDefault}" },
+    "nfc.paymentUnregister": { "args": {}, "returns": "null" },
+    "nfc.paymentRespond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null" }
+  },
+  "events": {
+    "nfc.paymentCommand": { "requestId": "string", "base64": "string" },
+    "nfc.paymentDeactivated": { "reason": "string" }
+  }
+}

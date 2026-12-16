@@ -1,0 +1,18 @@
+{
+  "capabilities": {
+    "speech.tts": { "kind": "system", "risk": "low", "methods": ["speech.speak", "speech.stop", "speech.voices"], "events": ["speech.done", "speech.error"], "summary": "Read text aloud with the phone's voice", "doc": "device" },
+    "speech.recognize": { "kind": "sensor", "risk": "medium", "methods": ["speech.recognize", "speech.cancel"], "events": ["speech.partial"], "summary": "Speech to text after a tap, while the app is open", "doc": "device" }
+  },
+  "methods": {
+    "speech.speak": { "args": { "text": "string", "lang": "string?", "rate": "number?", "pitch": "number?", "id": "string?" }, "returns": "{id}" },
+    "speech.stop": { "args": {}, "returns": "null" },
+    "speech.voices": { "args": {}, "returns": "{name, lang, offline}[]" },
+    "speech.recognize": { "args": { "lang": "string?", "offline": "boolean?" }, "returns": "{text, alternatives: string[]}" },
+    "speech.cancel": { "args": {}, "returns": "null" }
+  },
+  "events": {
+    "speech.done": { "id": "string" },
+    "speech.error": { "id": "string", "code": "string" },
+    "speech.partial": { "text": "string" }
+  }
+}

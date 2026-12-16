@@ -1,0 +1,10 @@
+{
+  "capabilities": {
+    "wallpaper": { "kind": "system", "risk": "special", "methods": [], "events": ["wallpaper.touch", "wallpaper.offsets"], "summary": "Be the phone's live wallpaper: the manifest wallpaper page runs while the home or lock screen shows, gets touches and home-screen offsets, and gets needs_foreground for anything that opens a screen (special, one app at a time, asks later; Android also asks to set the wallpaper)", "doc": "background" }
+  },
+  "methods": {},
+  "events": {
+    "wallpaper.touch": { "x": "number", "y": "number", "action": "string" },
+    "wallpaper.offsets": { "xOffset": "number", "yOffset": "number" }
+  }
+}

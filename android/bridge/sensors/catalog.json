@@ -1,0 +1,14 @@
+{
+  "capabilities": {
+    "sensors": { "kind": "sensor", "risk": "medium", "methods": ["sensors.list", "sensors.subscribe", "sensors.unsubscribe", "sensors.stepsToday"], "events": ["sensors.reading"], "summary": "Motion and environment sensors while the app is open; daily step totals (stepsToday) any time", "doc": "device" }
+  },
+  "methods": {
+    "sensors.list": { "args": {}, "returns": "{type, name, vendor, maxRate, maxRange, resolution}[]" },
+    "sensors.subscribe": { "args": { "type": "string", "rateHz": "number?" }, "returns": "{id}" },
+    "sensors.unsubscribe": { "args": { "id": "string" }, "returns": "null" },
+    "sensors.stepsToday": { "args": {}, "returns": "{today, days: {date, steps}[]}" }
+  },
+  "events": {
+    "sensors.reading": { "id": "string", "type": "string", "values": "number[]", "timestamp": "number" }
+  }
+}

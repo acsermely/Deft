@@ -1,0 +1,9 @@
+{
+  "capabilities": {
+    "role.browser": { "kind": "system", "risk": "special", "methods": [], "events": ["intents.viewReceived"], "summary": "Be the phone's browser: tapped http/https links reach the app as data (special, one app at a time, asks later; Android also asks to make the launcher the default browser)", "doc": "special" }
+  },
+  "methods": {},
+  "events": {
+    "intents.viewReceived": { "type": "string", "url": "string?", "items": "{id, name, mime, size}[]" }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "capabilities": {
+    "torch": { "kind": "system", "risk": "low", "methods": ["torch.set", "torch.state"], "events": [], "summary": "Camera flashlight while the app is open", "doc": "device" }
+  },
+  "methods": {
+    "torch.set": { "args": { "on": "boolean", "level": "number?" }, "returns": "{on, level, maxLevel}" },
+    "torch.state": { "args": {}, "returns": "{available, on, maxLevel}" }
+  },
+  "events": {}
+}

@@ -1,0 +1,20 @@
+{
+  "capabilities": {
+    "sms.read": { "kind": "read", "risk": "high", "methods": ["sms.listThreads", "sms.listMessages"], "events": ["sms.received", "sms.mmsReceived", "sms.composeRequested"], "summary": "Read SMS", "doc": "people" },
+    "sms.write": { "kind": "write", "risk": "high", "methods": ["sms.markRead", "sms.delete"], "events": [], "summary": "Change SMS", "doc": "people" },
+    "sms.send": { "kind": "write", "risk": "high", "methods": ["sms.send", "sms.sendMms"], "events": [], "summary": "Send SMS", "doc": "people" }
+  },
+  "methods": {
+    "sms.listThreads": { "args": { "limit": "number?", "offset": "number?" }, "returns": "{threadId, snippet, count}[]" },
+    "sms.listMessages": { "args": { "threadId": "string?", "limit": "number?", "offset": "number?" }, "returns": "{id, address, body, date, type, read, threadId, isMms}[]" },
+    "sms.markRead": { "args": { "id": "string" }, "returns": "null" },
+    "sms.delete": { "args": { "id": "string" }, "returns": "null" },
+    "sms.send": { "args": { "to": "string", "body": "string", "subscriptionId": "number?" }, "returns": "null" },
+    "sms.sendMms": { "args": { "to": "string", "body": "string?", "base64": "string?", "mime": "string?" }, "returns": "null" }
+  },
+  "events": {
+    "sms.received": { "from": "string", "body": "string", "timestamp": "number" },
+    "sms.mmsReceived": { "from": "string", "subject": "string", "timestamp": "number" },
+    "sms.composeRequested": { "to": "string", "body": "string" }
+  }
+}

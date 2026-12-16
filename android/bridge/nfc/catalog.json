@@ -1,0 +1,24 @@
+{
+  "capabilities": {
+    "nfc.read": { "kind": "sensor", "risk": "medium", "methods": ["nfc.read", "nfc.scanStart", "nfc.scanStop"], "events": ["nfc.tag"], "summary": "Read NFC tags", "doc": "connectivity" },
+    "nfc.write": { "kind": "write", "risk": "medium", "methods": ["nfc.writeNdef", "nfc.makeReadOnly"], "events": [], "summary": "Write and lock NFC tags", "doc": "connectivity" },
+    "nfc.tech": { "kind": "system", "risk": "high", "methods": ["nfc.transceive"], "events": [], "summary": "Raw NFC card commands", "doc": "connectivity" },
+    "nfc.hce": { "kind": "system", "risk": "high", "methods": ["nfc.hceRegister", "nfc.hceUnregister", "nfc.hceRespond"], "events": ["nfc.hceCommand", "nfc.hceDeactivated"], "summary": "Emulate an NFC card (one app)", "doc": "connectivity" }
+  },
+  "methods": {
+    "nfc.read": { "args": {}, "returns": "{idHex, ndefText?}" },
+    "nfc.scanStart": { "args": {}, "returns": "null" },
+    "nfc.scanStop": { "args": {}, "returns": "null" },
+    "nfc.writeNdef": { "args": { "tagId": "string", "records": "{recordType, text?, lang?, url?, mediaType?, type?, payloadBase64?}[]" }, "returns": "{bytes, formatted?}" },
+    "nfc.makeReadOnly": { "args": { "tagId": "string" }, "returns": "null" },
+    "nfc.transceive": { "args": { "tagId": "string", "tech": "string", "base64": "string", "timeout": "number?" }, "returns": "{base64}" },
+    "nfc.hceRegister": { "args": { "aids": "string[]" }, "returns": "{aids}" },
+    "nfc.hceUnregister": { "args": {}, "returns": "null" },
+    "nfc.hceRespond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null" }
+  },
+  "events": {
+    "nfc.tag": { "tagId": "string", "idHex": "string", "techs": "string[]", "ndef": "{writable, maxSize, canMakeReadOnly, records}?" },
+    "nfc.hceCommand": { "requestId": "string", "base64": "string" },
+    "nfc.hceDeactivated": { "reason": "string" }
+  }
+}

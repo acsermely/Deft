@@ -1,0 +1,2 @@
+<!-- doc: intents -->
+- shares (`share.receive`): `intents.shareReceived` gives `{type, text, items: [{id, name, mime, size}]}`. `intents.readShare` `{id}` returns `{mime, base64}` once, then the item is gone. Unread items expire after 24 h. An app holds at most 50 unread items and 50 MB; past that, new files are refused (the user is told to open the app first), so read and drop items promptly. Shared files are not visible to `files.*`.

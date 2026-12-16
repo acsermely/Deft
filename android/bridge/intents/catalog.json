@@ -1,0 +1,13 @@
+{
+  "capabilities": {
+    "intents.open": { "kind": "system", "risk": "low", "methods": ["intents.open", "intents.share"], "events": [], "summary": "Open links and share to other apps", "doc": "intents" },
+    "intents.start": { "kind": "system", "risk": "medium", "methods": ["intents.start", "intents.startForResult"], "events": [], "summary": "Ask another app to do something, through the chooser", "doc": "intents" }
+  },
+  "methods": {
+    "intents.open": { "args": { "url": "string" }, "returns": "null" },
+    "intents.share": { "args": { "title": "string?", "text": "string?", "url": "string?", "files": "{name?, mime?, base64}[]?" }, "returns": "null" },
+    "intents.start": { "args": { "action": "string", "type": "string?", "data": "string?", "extras": "object?" }, "returns": "null" },
+    "intents.startForResult": { "args": { "action": "string", "type": "string?", "data": "string?", "extras": "object?" }, "returns": "{resultCode, data?, items?}" }
+  },
+  "events": {}
+}

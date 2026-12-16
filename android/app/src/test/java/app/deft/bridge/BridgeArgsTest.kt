@@ -52,7 +52,7 @@ class BridgeArgsTest {
     @Test
     fun everyLimitedArgumentIsAnArgumentOfItsMethod() {
         for (method in BridgeArgs.limitedMethods()) {
-            val shape = app.deft.catalog.BridgeShapes.methods[method]
+            val shape = app.deft.bridge.BridgeShapes.methods[method]
             assertNotNull("$method has limits but no shape in bridge-catalog.json", shape)
             val limits = BridgeArgs.limitsFor(method)!!
             for (key in limits.stringMax.keys + limits.arrayMax.keys) {

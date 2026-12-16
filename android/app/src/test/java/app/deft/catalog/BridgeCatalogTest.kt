@@ -1,5 +1,6 @@
 package app.deft.catalog
 
+import app.deft.bridge.BridgeShapes
 import java.io.File
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -55,11 +56,14 @@ class BridgeCatalogTest {
         assertEquals(setOf("intents.viewReceived"), BridgeCatalog.UNGATED_EVENTS)
     }
 
-    /** The shipped catalog is the source catalog, and lists exactly the capabilities in the build. */
+    /** The shipped catalog is the merge of the catalogs of the modules in bridge/modules.txt (and core), and lists exactly the capabilities in the build. */
     @Test
-    fun shippedCatalogMatchesTheSourceCatalog() {
-        val source = Json.parseToJsonElement(File("bridge/bridge-catalog.json").readText())
-            .jsonObject["capabilities"]!!.jsonObject.keys
+    fun shippedCatalogMatchesTheModuleCatalogs() {
+        val modules = listOf("core") + File("bridge/modules.txt").readLines()
+            .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+        val source = modules.flatMap { m ->
+            Json.parseToJsonElement(File("../bridge/$m/catalog.json").readText()).jsonObject["capabilities"]!!.jsonObject.keys
+        }.toSet()
         val shipped = Json.parseToJsonElement(File("$flavorDir/assets/agent/bridge-catalog.json").readText())
             .jsonObject["capabilities"]!!.jsonObject.keys
         assertEquals(source, shipped)

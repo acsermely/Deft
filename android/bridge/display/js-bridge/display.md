@@ -1,0 +1,2 @@
+<!-- doc: device -->
+- display (`display`): `setOrientation` `orientation` is `any`, `natural`, `portrait`, `landscape`, `portrait-primary`, …; `secure` (no screenshots, blank in Recents and screen sharing; cleared when the app closes), `hideOverlays` (Android 12+; other windows cannot draw over the app). `navigator.wakeLock.request('screen')`, `screen.orientation.lock()` and `window.print()` use them automatically.

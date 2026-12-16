@@ -1,20 +1,28 @@
 #!/usr/bin/env bun
 /**
  * Generates the bridge catalog the app reads, the JS bridge docs the on-device agent reads, and the Kotlin shape
- * table, from one source: android/app/bridge/.
+ * tables, from the bridge modules of the build.
  *
  *   bun scripts/build-bridge-docs.ts           rewrite
  *   bun scripts/build-bridge-docs.ts --check   exit 1 if stale or the hand-written prose names an argument
  *                                              or event field the catalog does not have (also run by scripts/check.ts)
  *
- * Source: android/app/bridge/bridge-catalog.json (every capability, with its methods and events) and
- * android/app/bridge/js-bridge/<group>.md (hand-written prose).
+ * The composition: android/app/bridge/modules.txt lists the bridge modules the app contains, one name per line
+ * (android/app/build.gradle.kts reads the same file for its `implementation(project(":bridge:<name>"))` lines);
+ * `core` is always in. Only those modules count: a module that is not listed adds nothing to the catalog or the docs.
  *
- * Generated into android/app/src/main/: assets/agent/bridge-catalog.json, assets/agent/skills/js-bridge.md (the
- * index, <= 4 KB), assets/agent/skills/js-bridge/<group>.md (the prose with the block between
- * `<!-- generated:methods -->` markers filled in: every method with its arguments and result, every event with
- * its payload), and java/app/deft/catalog/BridgeShapes.kt (argument names, required arguments, result fields and
- * event fields, read by BridgeArgs.validate and the apps.verify stub).
+ * Source, per module android/bridge/<name>/:
+ *   catalog.json      its capabilities (each names the doc file its prose goes to in `doc`), their methods and events.
+ *   js-bridge/<name>.md  its hand-written prose: bullets, in sections `<!-- doc: <file> -->` (the doc file they belong to).
+ * and, shared by the app: android/app/bridge/js-bridge/<file>.md, the head of each doc file, with a
+ * `<!-- prose: a b c -->` marker where the modules' bullets go (named modules first, in that order).
+ *
+ * Generated into android/app/src/main/: assets/agent/bridge-catalog.json (the merged catalog), assets/agent/skills/js-bridge.md
+ * (the index, <= 4 KB), assets/agent/skills/js-bridge/<file>.md (the head, the block between `<!-- generated:methods -->`
+ * markers filled in with every method (arguments, result) and event (payload) of the capabilities in that file, then the
+ * bullets). Generated into each module: src/main/java/app/deft/bridge/gen/<Name>Catalog.kt, the module's catalog as
+ * Kotlin (capability -> methods and events, argument names, required arguments, result fields, event fields), which its
+ * provider hands to BridgeModules; BridgeArgs.validate, BridgeCatalog and the apps.verify stub read the merged result.
  *
  * Shapes in the catalog: `methods.<name>.args` maps each argument to a type, `?` marking an optional one;
  * `methods.<name>.returns` is the result as a short TS-like type; `events.<name>` maps each payload field
@@ -24,22 +32,77 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
-const sourceDir = join(root, "android/app/bridge");
-export const sourcePath = join(sourceDir, "bridge-catalog.json");
+const bridgeDir = join(root, "android/bridge");
+export const modulesFile = join(root, "android/app/bridge/modules.txt");
+const docHeadDir = join(root, "android/app/bridge/js-bridge");
 
-export type Capability = { risk: string; methods: string[]; events: string[]; summary: string };
+export type Capability = { kind?: string; risk: string; methods: string[]; events: string[]; summary: string; doc?: string };
 export type MethodShape = { args: Record<string, string>; returns: string };
 export type Catalog = {
   minWebView?: number;
   capabilities: Record<string, Capability>;
   methods: Record<string, MethodShape>;
   events: Record<string, Record<string, string>>;
+  /** capability id -> the doc file its prose goes to (from each capability's `doc`). */
+  docs?: Record<string, string>;
 };
 
-/** The source catalog. */
-export const source = JSON.parse(readFileSync(sourcePath, "utf8")) as Catalog;
+/** The bridge modules of the build: `core` and the names in modules.txt. */
+export function moduleNames(file = modulesFile): string[] {
+  const listed = readFileSync(file, "utf8")
+    .split("\n")
+    .map((l) => l.replace(/#.*/, "").trim())
+    .filter(Boolean);
+  const unknown = listed.filter((m) => !existsSync(join(bridgeDir, m, "catalog.json")));
+  if (unknown.length) throw new Error(`modules.txt names modules with no android/bridge/<name>/catalog.json: ${unknown.join(", ")}`);
+  return ["core", ...new Set(listed.filter((m) => m !== "core"))];
+}
+
+/** Every module directory under android/bridge/, listed or not (their Kotlin catalogs are always generated). */
+export function allModuleDirs(): string[] {
+  return readdirSync(bridgeDir, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && existsSync(join(bridgeDir, d.name, "catalog.json")))
+    .map((d) => d.name)
+    .sort();
+}
+
+export function readFragment(name: string): Catalog {
+  const f = JSON.parse(readFileSync(join(bridgeDir, name, "catalog.json"), "utf8")) as Catalog;
+  return { minWebView: f.minWebView, capabilities: f.capabilities ?? {}, methods: f.methods ?? {}, events: f.events ?? {} };
+}
+
+/** Merges module fragments (in the given order): capabilities, methods and events must not repeat, except an identical event. */
+export function mergeFragments(frags: [string, Catalog][]): Catalog {
+  const out: Catalog = { capabilities: {}, methods: {}, events: {}, docs: {} };
+  for (const [name, f] of frags) {
+    if (f.minWebView !== undefined) out.minWebView = Math.max(out.minWebView ?? 0, f.minWebView);
+    for (const [id, cap] of Object.entries(f.capabilities)) {
+      if (out.capabilities[id]) throw new Error(`capability ${id} is in two modules (${name})`);
+      const { doc, ...rest } = cap;
+      if (!doc) throw new Error(`${name}: capability ${id} has no "doc" (the doc file its prose goes to)`);
+      out.capabilities[id] = rest;
+      out.docs![id] = doc;
+    }
+    for (const [m, shape] of Object.entries(f.methods)) {
+      if (out.methods[m]) throw new Error(`method ${m} is in two modules (${name})`);
+      out.methods[m] = shape;
+    }
+    for (const [e, shape] of Object.entries(f.events)) {
+      if (out.events[e] && JSON.stringify(out.events[e]) !== JSON.stringify(shape)) throw new Error(`event ${e} has two different shapes (${name})`);
+      out.events[e] = shape;
+    }
+  }
+  return out;
+}
+
+/** The merged catalog of a module list. Modules merge in name order (core first), whatever the list order. */
+export function mergedCatalog(names = moduleNames()): Catalog {
+  const sorted = [...names].sort((a, b) => (a === "core" ? -1 : b === "core" ? 1 : a.localeCompare(b)));
+  return mergeFragments(sorted.map((n) => [n, readFragment(n)]));
+}
 
 /** The catalog the build ships (sample apps are checked against it). */
+export const source: Catalog = mergedCatalog();
 export const catalog = source;
 
 /** One-line JSON with spaces, the catalog file's style. */
@@ -70,23 +133,23 @@ ${section(cat.events)}
 `;
 }
 
-/** Groups of the docs; `caps` lists every capability. */
-export const GROUPS: { file: string; what: string; caps: string[] }[] = [
-  { file: "people", what: "contacts, SMS, calls, call log", caps: ["contacts.read", "contacts.write", "sms.read", "sms.write", "sms.send", "calls.place", "calls.block", "calls.control", "telephony.ussd", "calllog.read", "calllog.write"] },
-  { file: "storage", what: "phone files, photos, video, audio", caps: ["files.pick", "files.read", "files.write", "media.read"] },
-  { file: "calendar-alerts", what: "calendar, reminders, notifications, tiles, widgets", caps: ["calendar.read", "calendar.write", "alarms", "notifications.post", "tiles", "widgets"] },
-  { file: "intents", what: "open links, start other apps, receive shares", caps: ["intents.open", "intents.start", "share.receive"] },
-  { file: "device", what: "sensors, camera, mic, screen, torch, volume, speech, keystore, clipboard", caps: ["camera", "microphone", "haptics", "sensors", "system.stats", "display", "torch", "pip", "audio.control", "dnd", "keystore", "speech.tts", "speech.recognize", "clipboard.read", "clipboard.watch", "device.id", "media.drm", "midi", "payments.request"] },
-  { file: "connectivity", what: "NFC, USB, Bluetooth, Wi-Fi, local network, internet", caps: ["nfc.read", "nfc.write", "nfc.tech", "nfc.hce", "nfc.hce.payment", "usb", "bluetooth.serial", "bluetooth.ble.central", "bluetooth.ble.peripheral", "net.local", "wifi.scan", "wifi.control", "net.sockets", "network.open", "network.user"] },
-  { file: "system", what: "installed apps, usage stats, accounts, sign-in, passkeys, push", caps: ["apps.list", "apps.launch", "usage.read", "accounts.own", "accounts.read", "auth.session", "webauthn", "push"] },
-  { file: "special", what: "notification listener, accessibility, default roles, device admin, call screening", caps: ["notifications.listen", "accessibility", "role.browser", "role.assistant", "device.admin", "calls.screen"] },
-  { file: "background", what: "background runs, keep running, media controls, GPS in the background, geofences, wallpaper, keyboard", caps: ["background", "foreground", "media.session", "location", "location.background", "wallpaper", "ime"] },
-  { file: "basics", what: "errors, events, raw bridge, web APIs that are not bridge calls", caps: ["wasm", "storage.large", "web.embed"] },
+/** The doc files; each capability names its file in `doc` (catalog.json of its module). */
+export const GROUPS: { file: string; what: string }[] = [
+  { file: "people", what: "contacts, SMS, calls, call log" },
+  { file: "storage", what: "phone files, photos, video, audio" },
+  { file: "calendar-alerts", what: "calendar, reminders, notifications, tiles, widgets" },
+  { file: "intents", what: "open links, start other apps, receive shares" },
+  { file: "device", what: "sensors, camera, mic, screen, torch, volume, speech, keystore, clipboard" },
+  { file: "connectivity", what: "NFC, USB, Bluetooth, Wi-Fi, local network, internet" },
+  { file: "system", what: "installed apps, usage stats, accounts, sign-in, passkeys, push" },
+  { file: "special", what: "notification listener, accessibility, default roles, device admin, call screening" },
+  { file: "background", what: "background runs, keep running, media controls, GPS in the background, geofences, wallpaper, keyboard" },
+  { file: "basics", what: "errors, events, raw bridge, web APIs that are not bridge calls" },
 ];
 
-/** The groups of the docs. */
+/** The doc files with the capabilities of [cat] that go to each (a file with none is left out of the index). */
 export function groupsFor(cat: Catalog): { file: string; what: string; caps: string[] }[] {
-  return GROUPS.map((g) => ({ file: g.file, what: g.what, caps: g.caps.filter((c) => cat.capabilities[c]) }));
+  return GROUPS.map((g) => ({ ...g, caps: Object.keys(cat.capabilities).filter((c) => cat.docs?.[c] === g.file) }));
 }
 
 /** Split [s] at top-level commas (not inside {}, [] or ()). */
@@ -163,13 +226,13 @@ export function groupBlock(caps: string[], cat: Catalog = catalog): string {
 
 export function indexDoc(cat: Catalog = catalog): string {
   const groups = groupsFor(cat);
-  const rows = groups.filter((g) => g.file !== "basics")
+  const rows = groups.filter((g) => g.file !== "basics" && g.caps.length)
     .map((g) => `- \`js-bridge/${g.file}\` (${g.what}): ${g.caps.map((c) => `\`${c}\``).join(" ")}`)
     .join("\n");
   const noMethod = groups.find((g) => g.file === "basics")!.caps.map((c) => `\`${c}\``).join(" ");
   return `# Deft JS bridge: index
 
-GENERATED by scripts/build-bridge-docs.ts from android/app/bridge/. Do not edit.
+GENERATED by scripts/build-bridge-docs.ts from the bridge modules (android/bridge/) of the build. Do not edit.
 Any question about what the phone can do (features, sensors, data) or any phone call from app code: read this index first, never answer from memory. Find the capability below, then read ONLY that one file: \`skill.read name=js-bridge/<file>\` (exact path, no .md). Errors, events and \`has()\`: \`skill.read name=js-bridge/basics\`.
 
 \`\`\`js
@@ -208,40 +271,41 @@ export function groupDoc(file: string, current: string, caps: string[], cat: Cat
 
 const kq = (s: string) => JSON.stringify(s);
 
-/** app/deft/catalog/BridgeShapes.kt: the shapes as Kotlin, for BridgeArgs.validate and the apps.verify stub. */
-export function shapesKotlin(cat: Catalog = catalog): string {
-  const methods = Object.entries(cat.methods).map(([name, s]) => {
+/** "tiles" -> "Tiles", "roles-browser" -> "RolesBrowser", "a11y" -> "A11y". */
+export function camel(name: string): string {
+  return name.split("-").map((p) => p[0].toUpperCase() + p.slice(1)).join("");
+}
+
+/**
+ * android/bridge/<name>/src/main/java/app/deft/bridge/gen/<Name>Catalog.kt: one module's catalog as Kotlin, for its provider
+ * (BridgeModuleProvider.catalog). Capability -> its methods and events; each method's argument names (in catalog
+ * order), the ones it requires, and the top-level fields of its result when that is one object or a list of objects
+ * (null otherwise); each event's payload fields.
+ */
+export function moduleKotlin(name: string, cat: Catalog): string {
+  const caps = Object.entries(cat.capabilities).map(
+    ([id, c]) => `            ${kq(id)} to ModuleCatalog.Cap(listOf(${c.methods.map(kq).join(", ")}), listOf(${c.events.map(kq).join(", ")})),`,
+  );
+  const methods = Object.entries(cat.methods).map(([m, s]) => {
     const args = Object.keys(s.args).join(" ");
     const required = Object.entries(s.args).filter(([, v]) => !optional(v)).map(([k]) => k).join(" ");
     const r = resultFields(s.returns);
     const result = r ? `${kq(r.fields.join(" "))}, ${r.list}` : "null";
-    return `        ${kq(name)} to m(${kq(args)}, ${kq(required)}, ${result}),`;
+    return `            ${kq(m)} to ModuleCatalog.method(${kq(args)}, ${kq(required)}, ${result}),`;
   });
-  const events = Object.entries(cat.events).map(([name, f]) => `        ${kq(name)} to e(${kq(Object.keys(f).join(" "))}),`);
-  return `// GENERATED by scripts/build-bridge-docs.ts from android/app/bridge/bridge-catalog.json (methods, events). Do not edit.
-package app.deft.catalog
+  const events = Object.entries(cat.events).map(([e, f]) => `            ${kq(e)} to ModuleCatalog.fields(${kq(Object.keys(f).join(" "))}),`);
+  const block = (lines: string[]) => (lines.length ? `\n${lines.join("\n")}\n        ` : "");
+  return `// GENERATED by scripts/build-bridge-docs.ts from android/bridge/${name}/catalog.json. Do not edit.
+package app.deft.bridge.gen
 
-/**
- * The shape of every bridge method and event, from bridge-catalog.json. [methods] gives each method's argument
- * names (in catalog order), the ones it requires, and the top-level fields of its result when that is one object
- * or a list of objects ([Method.resultFields] null otherwise). [events] gives each event's payload fields.
- */
-object BridgeShapes {
-    class Method(val args: List<String>, val required: Set<String>, val resultFields: Set<String>?, val resultList: Boolean)
+import app.deft.bridge.ModuleCatalog
 
-    private fun words(s: String): List<String> = if (s.isEmpty()) emptyList() else s.split(' ')
-
-    private fun m(args: String, required: String, result: String?, list: Boolean = false) =
-        Method(words(args), words(required).toSet(), result?.let { words(it).toSet() }, list)
-
-    private fun e(fields: String): List<String> = words(fields)
-
-    val methods: Map<String, Method> = mapOf(
-${methods.join("\n")}
-    )
-
-    val events: Map<String, List<String>> = mapOf(
-${events.join("\n")}
+/** The catalog of the ${name} bridge module. */
+object ${camel(name).replace(/^(\d)/, "_$1")}Catalog {
+    val catalog = ModuleCatalog(
+        capabilities = mapOf(${block(caps)}),
+        methods = mapOf(${block(methods)}),
+        events = mapOf(${block(events)}),
     )
 }
 `;
@@ -287,45 +351,72 @@ export function proseMismatches(text: string, caps: string[], cat: Catalog = cat
   return out;
 }
 
-/** Every generated file, and the problems found while making them. */
-export function outputs(src: Catalog = source): { files: Record<string, string>; problems: string[] } {
-  const cat = src;
-  const known = new Set(Object.keys(src.capabilities));
-  const seen = new Set<string>();
-  for (const g of GROUPS) for (const c of g.caps) {
-    if (!known.has(c)) throw new Error(`group ${g.file}: unknown capability ${c}`);
-    if (seen.has(c)) throw new Error(`capability ${c} in two groups`);
-    seen.add(c);
+/** The bullets of one module for doc file [doc], from android/bridge/<module>/js-bridge/<module>.md (sections `<!-- doc: x -->`). */
+export function proseOf(module: string, doc: string, dir = bridgeDir): string[] {
+  const file = join(dir, module, "js-bridge", `${module}.md`);
+  if (!existsSync(file)) return [];
+  const bullets: string[] = [];
+  let at = "";
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    const m = line.match(/^<!-- doc: ([\w-]+) -->$/);
+    if (m) at = m[1];
+    else if (at === doc && line.startsWith("- ")) bullets.push(line);
+    else if (at === doc && bullets.length && line.trim()) bullets[bullets.length - 1] += `\n${line}`;
   }
-  const missing = [...known].filter((c) => !seen.has(c));
-  if (missing.length) throw new Error(`capabilities in no group: ${missing.join(", ")}`);
+  return bullets;
+}
+
+/** The head of a doc file with the bullets of the modules in [names] where its `<!-- prose: a b -->` marker is. */
+export function assembleDoc(head: string, doc: string, names: string[]): string {
+  const m = head.match(/^<!-- prose:([^>]*)-->$/m);
+  if (!m) throw new Error(`js-bridge/${doc}.md: no <!-- prose: ... --> marker`);
+  const first = m[1].trim().split(/\s+/).filter(Boolean);
+  const present = new Set(names);
+  const order = [...first.filter((n) => present.has(n)), ...names.filter((n) => !first.includes(n)).sort()];
+  const bullets = order.flatMap((n) => proseOf(n, doc));
+  return head.replace(m[0], bullets.join("\n"));
+}
+
+/** Every generated file, and the problems found while making them. */
+export function outputs(names = moduleNames()): { files: Record<string, string>; problems: string[] } {
+  const cat = mergedCatalog(names);
+  const known = new Set(GROUPS.map((g) => g.file));
+  for (const [id, doc] of Object.entries(cat.docs ?? {})) if (!known.has(doc)) throw new Error(`capability ${id}: "doc" ${doc} is not a doc file`);
   const listed = new Set(Object.values(cat.capabilities).flatMap((c) => c.methods));
   const listedEvents = new Set(Object.values(cat.capabilities).flatMap((c) => c.events));
   const problems: string[] = [];
   for (const m of Object.keys(cat.methods)) if (!listed.has(m)) problems.push(`methods.${m}: no capability lists it`);
   for (const e of Object.keys(cat.events)) if (!listedEvents.has(e)) problems.push(`events.${e}: no capability lists it`);
+  for (const c of Object.values(cat.capabilities)) {
+    for (const m of c.methods) if (!cat.methods[m]) throw new Error(`method ${m} has no shape in its module's catalog.json`);
+    for (const e of c.events) if (!cat.events[e]) throw new Error(`event ${e} has no shape in its module's catalog.json`);
+  }
   const out = join(root, "android/app/src/main");
   const skills = join(out, "assets/agent/skills");
   const files: Record<string, string> = {
     [join(out, "assets/agent/bridge-catalog.json")]: catalogJson(cat),
     [join(skills, "js-bridge.md")]: indexDoc(cat),
-    [join(out, "java/app/deft/catalog/BridgeShapes.kt")]: shapesKotlin(cat),
   };
-  const prose = readdirSync(join(sourceDir, "js-bridge")).filter((f) => f.endsWith(".md"));
-  for (const f of prose) {
-    if (!GROUPS.some((g) => `${g.file}.md` === f)) throw new Error(`js-bridge/${f}: not a group in GROUPS`);
+  // Each module's catalog as Kotlin, whether or not the build lists the module (a later build may).
+  for (const name of allModuleDirs()) {
+    files[join(bridgeDir, name, "src/main/java/app/deft/bridge/gen", `${camel(name)}Catalog.kt`)] = moduleKotlin(name, readFragment(name));
+  }
+  for (const f of readdirSync(docHeadDir).filter((f) => f.endsWith(".md"))) {
+    if (!GROUPS.some((g) => `${g.file}.md` === f)) throw new Error(`js-bridge/${f}: not a doc file in GROUPS`);
   }
   for (const g of groupsFor(cat)) {
-    const sourceFile = join(sourceDir, "js-bridge", `${g.file}.md`);
-    if (!existsSync(sourceFile)) throw new Error(`${sourceFile}: missing`);
-    const text = `<!-- GENERATED from android/app/bridge/js-bridge/${g.file}.md. Do not edit. -->\n${readFileSync(sourceFile, "utf8")}`;
+    const headFile = join(docHeadDir, `${g.file}.md`);
+    if (!existsSync(headFile)) throw new Error(`${headFile}: missing`);
     const path = join(skills, "js-bridge", `${g.file}.md`);
+    const marker = "<!-- GENERATED by scripts/build-bridge-docs.ts. Do not edit. -->\n";
     if (g.file === "basics") {
-      files[path] = text;
+      files[path] = marker + readFileSync(headFile, "utf8");
       continue;
     }
+    if (!g.caps.length) continue;
+    const text = marker + assembleDoc(readFileSync(headFile, "utf8"), g.file, names);
     const next = groupDoc(g.file, text, g.caps, cat);
-    if (next === null) throw new Error(`${sourceFile}: missing generated markers`);
+    if (next === null) throw new Error(`${headFile}: missing generated markers`);
     files[path] = next;
     for (const p of proseMismatches(next, g.caps, cat)) problems.push(`js-bridge/${g.file}.md: ${p}`);
   }

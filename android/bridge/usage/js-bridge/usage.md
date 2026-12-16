@@ -1,0 +1,2 @@
+<!-- doc: system -->
+- usage (`usage.read`, SPECIAL, one app at a time; foreground only): `stats` `{sinceMs, untilMs}` (epoch milliseconds, `sinceMs` before `untilMs`, at most 366 days) → `[{package, foregroundMs, lastUsed}]`, most used first, apps with no foreground time left out. The user turns on Usage access in system settings; until then the call returns `os_permission_missing` with message `Usage access`.

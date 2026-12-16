@@ -35,13 +35,10 @@ import app.deft.bridge.modules.NfcModule
 import app.deft.bridge.modules.NotifyModule
 import app.deft.bridge.modules.UsbModule
 import app.deft.bridge.modules.ClipboardModule
-import app.deft.bridge.modules.DisplayModule
 import app.deft.bridge.modules.DndModule
 import app.deft.bridge.modules.TilesModule
-import app.deft.bridge.modules.PipModule
 import app.deft.bridge.modules.SensorsModule
 import app.deft.bridge.modules.SpeechModule
-import app.deft.bridge.modules.TorchModule
 import app.deft.bridge.modules.WidgetsModule
 import app.deft.bridge.modules.WifiModule
 import app.deft.catalog.BridgeCatalog
@@ -72,19 +69,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.CopyOnWriteArrayList
 
-interface BridgeEventSink {
-    val webAppId: String
-
-    /** A home-widget frame. It never counts as the app being open, never consumes queued events (see [WidgetEvents]). */
-    val isWidget: Boolean get() = false
-
-    /** Whether the sink listens for [event] now. Only a widget sink is asked; a page's queue-or-deliver logic is its own. */
-    fun listensFor(event: String): Boolean = true
-
-    fun dispatchEvent(event: String, payloadJson: String)
-}
-
-class BridgeService : Service() {
+class BridgeService : BridgeHost() {
     inner class LocalBinder : Binder() {
         fun service(): BridgeService = this@BridgeService
     }
@@ -98,8 +83,12 @@ class BridgeService : Service() {
     private val sinks = CopyOnWriteArrayList<BridgeEventSink>()
     private val modules = mutableMapOf<String, BridgeModule>()
 
-    lateinit var repository: AppRepository
+    override lateinit var repository: AppRepository
         private set
+
+    override val hostScope: CoroutineScope get() = scope
+
+    override fun module(prefix: String): BridgeModule? = modules[prefix]
 
     /** Host-scheduled background runs; [BackgroundRunner.trigger] is the entry point. */
     val background: BackgroundRunner by lazy { BackgroundRunner(this) }
@@ -114,6 +103,7 @@ class BridgeService : Service() {
         // the hosting notification (BridgeService is a foreground service there).
         FlavorFeatures.onServiceStarted(this)
         instance = this
+        BridgeHost.setCurrent(this)
         scope.launch {
             ensureModules()
             maybeObserveContacts()
@@ -164,6 +154,7 @@ class BridgeService : Service() {
         (modules["net"] as? NetModule)?.shutdown()
         runCatching { unregisterReceiver(usbDetached) }
         instance = null
+        BridgeHost.setCurrent(null)
         scope.cancel()
         super.onDestroy()
     }
@@ -191,10 +182,7 @@ class BridgeService : Service() {
             modules["bluetooth"] = BluetoothModule(this)
             modules["usb"] = UsbModule(this)
             modules["clipboard"] = ClipboardModule(this)
-            modules["display"] = DisplayModule()
             modules["tiles"] = TilesModule(this)
-            modules["torch"] = TorchModule(this)
-            modules["pip"] = PipModule()
             modules["sensors"] = SensorsModule(this)
             modules["system"] = app.deft.bridge.modules.SystemStatsModule(this)
             modules["speech"] = SpeechModule(this)
@@ -216,6 +204,15 @@ class BridgeService : Service() {
             modules["accounts"] = AccountsModule(this)
             // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
             FlavorFeatures.registerModules(this, modules)
+            // The bridge modules the build contains (android/bridge/*), each under its method prefix.
+            for ((prefix, module) in BridgeModules.providers.flatMap { it.modules(this) }) {
+                val existing = modules[prefix]
+                modules[prefix] = when {
+                    existing == null -> module
+                    existing is CompositeModule -> CompositeModule(existing.parts + module)
+                    else -> CompositeModule(listOf(existing, module))
+                }
+            }
         }
     }
 
@@ -235,10 +232,10 @@ class BridgeService : Service() {
      * True when the app has a page bridge connected right now (its WebView is open). A home-widget frame does not
      * count: events, pushes, background runs and tile clicks must reach the app itself, not a frame that drops them.
      */
-    fun isLive(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId && !it.isWidget }
+    override fun isLive(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId && !it.isWidget }
 
     /** True when the app has any bridge, page or widget frame: its sockets and discovery may run. */
-    fun hasSink(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId }
+    override fun hasSink(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId }
 
     fun registerSink(sink: BridgeEventSink) {
         if (!sinks.contains(sink)) sinks.add(sink)
@@ -262,7 +259,7 @@ class BridgeService : Service() {
      * `background` ([only]: just that app). Extra to the UI event, never
      * instead of it.
      */
-    fun wakeBackground(name: String, payloadJson: String, only: String? = null) {
+    override fun wakeBackground(name: String, payloadJson: String, only: String?) {
         scope.launch {
             for (id in BackgroundWake.targets(repository, name, only)) background.trigger(id, name, payloadJson)
         }
@@ -465,7 +462,7 @@ class BridgeService : Service() {
     }
 
 
-    suspend fun emit(webAppId: String, event: String, payloadJson: String) {
+    override suspend fun emit(webAppId: String, event: String, payloadJson: String) {
         val pages = sinks.filter { it.webAppId == webAppId && !it.isWidget }
         val widgets = widgetTargets(webAppId, event)
         if (pages.isEmpty() && widgets.isEmpty()) {
@@ -482,7 +479,7 @@ class BridgeService : Service() {
      * Like [emit], but only to an open page of [webAppId]; never queued (for content
      * the launcher must not store, such as another app's screen). False when no page is open.
      */
-    suspend fun emitLive(webAppId: String, event: String, payloadJson: String): Boolean {
+    override suspend fun emitLive(webAppId: String, event: String, payloadJson: String): Boolean {
         val live = sinks.filter { it.webAppId == webAppId && !it.isWidget } + widgetTargets(webAppId, event)
         if (live.isEmpty()) return false
         withContext(Dispatchers.Main) {
@@ -596,8 +593,6 @@ class BridgeService : Service() {
         }
     }
 }
-
-fun jsonArg(obj: JsonObject, key: String): String? = obj[key]?.jsonPrimitive?.contentOrNull
 
 /** A call refused for a grant reason (no grant, or Android's permission missing). Ids and codes only, never arguments. */
 private fun logGrantRefusal(appId: String, capability: String, code: String) {

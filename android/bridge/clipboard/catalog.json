@@ -1,0 +1,14 @@
+{
+  "capabilities": {
+    "clipboard.watch": { "kind": "read", "risk": "special", "methods": ["clipboard.watchStart", "clipboard.watchStop"], "events": ["clipboard.changed"], "summary": "Watch the clipboard while open (special, asks later)", "doc": "device" },
+    "clipboard.read": { "kind": "read", "risk": "medium", "methods": ["clipboard.readText"], "events": [], "summary": "Paste from the clipboard after a tap", "doc": "device" }
+  },
+  "methods": {
+    "clipboard.watchStart": { "args": {}, "returns": "null" },
+    "clipboard.watchStop": { "args": {}, "returns": "null" },
+    "clipboard.readText": { "args": {}, "returns": "{text}" }
+  },
+  "events": {
+    "clipboard.changed": { "text": "string|null" }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "capabilities": {
+    "pip": { "kind": "system", "risk": "low", "methods": ["pip.enter", "pip.setAuto"], "events": ["pip.changed"], "summary": "Picture-in-picture window", "doc": "device" }
+  },
+  "methods": {
+    "pip.enter": { "args": { "aspect": "string?" }, "returns": "null" },
+    "pip.setAuto": { "args": { "on": "boolean", "aspect": "string?" }, "returns": "null" }
+  },
+  "events": {
+    "pip.changed": { "inPip": "boolean" }
+  }
+}

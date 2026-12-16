@@ -1,7 +1,7 @@
 package app.deft.bridge
 
 import app.deft.flavor.FlavorFeatures
-import app.deft.catalog.BridgeShapes
+import app.deft.bridge.BridgeShapes
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -11,17 +11,13 @@ import kotlinx.serialization.json.contentOrNull
  * Size limits of one method's arguments. Which arguments exist and which are required is the method's shape in
  * bridge-catalog.json ([BridgeShapes]); BridgeArgsTest keeps every limited key a real argument.
  */
-data class ArgSchema(
-    val stringMax: Map<String, Int> = emptyMap(),
-    val arrayMax: Map<String, Int> = emptyMap(),
-)
 
 object BridgeArgs {
     private const val DEFAULT_STRING = 8_192
     private const val SHORT = 256
     private const val BODY = 4_096
 
-    private val schemas: Map<String, ArgSchema> = mapOf(
+    private val localSchemas: Map<String, ArgSchema> = mapOf(
         "background.done" to ArgSchema(),
         "contacts.list" to ArgSchema(stringMax = mapOf("query" to SHORT)),
         "contacts.search" to ArgSchema(stringMax = mapOf("query" to SHORT)),
@@ -106,15 +102,6 @@ object BridgeArgs {
         "widgets.update" to ArgSchema(stringMax = mapOf("id" to 32, "title" to 40, "text" to 120, "value" to 16, "url" to DEFAULT_STRING)),
         "widgets.remove" to ArgSchema(stringMax = mapOf("id" to 32)),
         "widgets.list" to ArgSchema(),
-        "display.keepScreenOn" to ArgSchema(stringMax = mapOf("on" to 8)),
-        "display.setOrientation" to ArgSchema(stringMax = mapOf("orientation" to 32)),
-        "display.print" to ArgSchema(stringMax = mapOf("title" to SHORT)),
-        "display.secure" to ArgSchema(stringMax = mapOf("on" to 8)),
-        "display.hideOverlays" to ArgSchema(stringMax = mapOf("on" to 8)),
-        "torch.set" to ArgSchema(stringMax = mapOf("on" to 8, "level" to 4)),
-        "torch.state" to ArgSchema(),
-        "pip.enter" to ArgSchema(stringMax = mapOf("aspect" to 8)),
-        "pip.setAuto" to ArgSchema(stringMax = mapOf("on" to 8, "aspect" to 8)),
         "sensors.list" to ArgSchema(),
         "sensors.subscribe" to ArgSchema(stringMax = mapOf("type" to 32, "rateHz" to 8)),
         "sensors.unsubscribe" to ArgSchema(stringMax = mapOf("id" to SHORT)),
@@ -222,6 +209,9 @@ object BridgeArgs {
         // sms.*, telephony.*, media.query/thumbnail/read, usage, geofences, admin, calls, ime, notifications, a11y.
     ) + FlavorFeatures.argSchemas
 
+    /** The launcher's own limits plus those of every bridge module in the build (BridgeModuleProvider.argSchemas). */
+    private val schemas: Map<String, ArgSchema> by lazy { localSchemas + BridgeModules.argSchemas }
+
     /** The limits of [method] ([schemas]), for BridgeArgsTest. */
     internal fun limitsFor(method: String): ArgSchema? = schemas[method]
 
@@ -271,12 +261,14 @@ object BridgeArgs {
     }
 
     /** Irreversible methods: confirmed every time, even right after a tap. */
-    val ALWAYS_CONFIRM: Set<String> =
-        setOf("nfc.makeReadOnly", "keystore.delete", "wifi.suggest") + FlavorFeatures.alwaysConfirm
+    val ALWAYS_CONFIRM: Set<String> by lazy {
+        setOf("nfc.makeReadOnly", "keystore.delete", "wifi.suggest") + FlavorFeatures.alwaysConfirm + BridgeModules.alwaysConfirm
+    }
 
     fun confirmSummary(method: String, args: JsonObject): String {
         fun s(key: String) = (args[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
         FlavorFeatures.confirmSummary(method, args)?.let { return it }
+        BridgeModules.confirmSummary(method, args)?.let { return it }
         return when (method) {
             "nfc.makeReadOnly" -> "Lock this NFC tag read-only. This cannot be undone."
             "keystore.delete" -> "Delete the key ${s("alias")}. Anything locked with it can no longer be opened. This cannot be undone."

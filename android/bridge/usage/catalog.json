@@ -1,0 +1,9 @@
+{
+  "capabilities": {
+    "usage.read": { "kind": "read", "risk": "special", "methods": ["usage.stats"], "events": [], "summary": "See app usage times (special, one app at a time, asks later)", "doc": "system" }
+  },
+  "methods": {
+    "usage.stats": { "args": { "sinceMs": "number", "untilMs": "number" }, "returns": "{package, foregroundMs, lastUsed}[]" }
+  },
+  "events": {}
+}

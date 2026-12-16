@@ -7,7 +7,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.modules.NetFetchClient
-import app.deft.catalog.BridgeShapes
+import app.deft.bridge.BridgeShapes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

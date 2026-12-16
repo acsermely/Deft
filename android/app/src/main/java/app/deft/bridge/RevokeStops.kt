@@ -7,7 +7,6 @@ import app.deft.bridge.modules.AudioRoute
 import app.deft.bridge.modules.ClipboardModule
 import app.deft.bridge.modules.SensorsModule
 import app.deft.bridge.modules.SpeechModule
-import app.deft.bridge.modules.TorchState
 import app.deft.catalog.Capability
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -17,7 +16,7 @@ import kotlinx.coroutines.withContext
  * is gone, not only when the app leaves the screen. Called from every revoke path and on uninstall.
  */
 object RevokeStops {
-    enum class Live { CLIPBOARD_WATCH, SENSORS, SPEECH, TORCH, AUDIO_ROUTE }
+    enum class Live { CLIPBOARD_WATCH, SENSORS, SPEECH, AUDIO_ROUTE }
 
     /** The listeners to stop for an app that now holds only [granted]. */
     fun toStop(granted: Set<Capability>): Set<Live> = buildSet {
@@ -25,14 +24,12 @@ object RevokeStops {
         if (Capability.SENSORS !in granted) add(Live.SENSORS)
         // Listening needs both the speech grant and the microphone grant.
         if (Capability.SPEECH_RECOGNIZE !in granted || Capability.MICROPHONE !in granted) add(Live.SPEECH)
-        if (Capability.TORCH !in granted) add(Live.TORCH)
         if (Capability.AUDIO_CONTROL !in granted) add(Live.AUDIO_ROUTE)
     }
 
     /** Stops [live] for the app. Never fails the caller. */
     suspend fun stop(context: Context, webAppId: String, live: Set<Live>) {
         if (live.isEmpty()) return
-        if (Live.TORCH in live) runCatching { TorchState.offFor(webAppId, context) }
         if (Live.AUDIO_ROUTE in live) runCatching { AudioRoute.resetFor(webAppId, context) }
         if (Live.SENSORS in live) {
             runCatching { SensorsModule.stopFor(webAppId) }
@@ -53,6 +50,9 @@ object RevokeStops {
 
     suspend fun recheck(webAppId: String) {
         val repo = DeftApp.instance.repository
-        stop(DeftApp.instance, webAppId, toStop(repo.grantedCapabilities(webAppId).toSet()))
+        val granted = repo.grantedCapabilities(webAppId).toSet()
+        stop(DeftApp.instance, webAppId, toStop(granted))
+        // Each bridge module stops what it runs for the app (BridgeModuleProvider.grantsChanged).
+        BridgeModules.grantsChanged(DeftApp.instance, webAppId, granted)
     }
 }

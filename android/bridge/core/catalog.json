@@ -1,0 +1,15 @@
+{
+  "minWebView": 124,
+  "capabilities": {
+    "camera": { "kind": "sensor", "risk": "high", "methods": [], "events": [], "summary": "getUserMedia camera", "doc": "device" },
+    "microphone": { "kind": "sensor", "risk": "high", "methods": [], "events": [], "summary": "getUserMedia microphone", "doc": "device" },
+    "haptics": { "kind": "sensor", "risk": "low", "methods": [], "events": [], "summary": "navigator.vibrate", "doc": "device" },
+    "media.drm": { "kind": "sensor", "risk": "medium", "methods": [], "events": [], "summary": "DRM-protected media", "doc": "device" },
+    "midi": { "kind": "sensor", "risk": "medium", "methods": [], "events": [], "summary": "Web MIDI with sysex", "doc": "device" },
+    "wasm": { "kind": "system", "risk": "medium", "methods": [], "events": [], "summary": "WebAssembly (.wasm) files shipped in the app or hash-pinned dependencies", "doc": "basics" },
+    "storage.large": { "kind": "system", "risk": "low", "methods": [], "events": [], "summary": "Larger app package (up to the free space on the phone) and binaries up to 200 MiB; asset packs not included", "doc": "basics" },
+    "web.embed": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "Third-party scripts and frames (payment forms, maps, video) from manifest embeds origins the user approved", "doc": "basics" }
+  },
+  "methods": {},
+  "events": {}
+}

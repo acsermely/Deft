@@ -1,0 +1,11 @@
+{
+  "capabilities": {
+    "system.stats": { "kind": "system", "risk": "low", "methods": ["system.stats"], "events": [], "summary": "Memory, thermal, battery, storage and CPU frequency figures of this phone", "doc": "device" },
+    "device.id": { "kind": "read", "risk": "medium", "methods": ["device.id"], "events": [], "summary": "A device id for the app that other apps cannot see; the same app gets the same id", "doc": "device" }
+  },
+  "methods": {
+    "system.stats": { "args": {}, "returns": "{memory: {total, available, low}, thermal: {status, headroom}, battery: {level, charging, tempC, currentMa}, storage: {total, free}, cpuFreq?: number[]}" },
+    "device.id": { "args": {}, "returns": "string" }
+  },
+  "events": {}
+}

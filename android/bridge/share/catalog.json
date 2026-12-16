@@ -1,0 +1,12 @@
+{
+  "capabilities": {
+    "share.receive": { "kind": "system", "risk": "low", "methods": ["intents.readShare"], "events": ["intents.shareReceived", "intents.viewReceived"], "summary": "Receive shares and \"Open with\" files", "doc": "intents" }
+  },
+  "methods": {
+    "intents.readShare": { "args": { "id": "string" }, "returns": "{mime, base64}" }
+  },
+  "events": {
+    "intents.shareReceived": { "type": "string", "text": "string", "items": "{id, name, mime, size}[]" },
+    "intents.viewReceived": { "type": "string", "url": "string?", "items": "{id, name, mime, size}[]" }
+  }
+}

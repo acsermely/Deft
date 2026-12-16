@@ -1,0 +1,2 @@
+<!-- doc: storage -->
+- media (`media.read`): `query` (`kind` `images`, `video` or `audio`; `since` epoch ms, keeps items added at or after it; `limit` 1 to 500, default 100; `offset` default 0), newest first; `thumbnail` `size` 64 to 512, default 256, a square JPEG; `read` up to 7 MB (bigger gives `invalid_args`; use `files.*` for big files). Foreground only. Photos and videos the user picked with Android 14's "selected photos" are the only ones returned in that case. No access gives `os_permission_missing`.

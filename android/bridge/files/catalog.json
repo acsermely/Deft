@@ -1,0 +1,24 @@
+{
+  "capabilities": {
+    "files.pick": { "kind": "system", "risk": "medium", "methods": ["files.pickTree", "files.pickMedia"], "events": [], "summary": "Pick files or folders", "doc": "storage" },
+    "files.read": { "kind": "read", "risk": "high", "methods": ["files.listVolumes", "files.listDir", "files.stat", "files.read"], "events": [], "summary": "Read files", "doc": "storage" },
+    "files.write": { "kind": "write", "risk": "high", "methods": ["files.write", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"], "events": [], "summary": "Write files", "doc": "storage" }
+  },
+  "methods": {
+    "files.pickTree": { "args": {}, "returns": "{uri}" },
+    "files.pickMedia": { "args": { "mime": "string?" }, "returns": "{uri, mime, url}" },
+    "files.listVolumes": { "args": {}, "returns": "{path, name, uri?}[]" },
+    "files.listDir": { "args": { "path": "string" }, "returns": "{name, path, isDir, size}[]" },
+    "files.stat": { "args": { "path": "string" }, "returns": "{path, exists, isDir, size}" },
+    "files.read": { "args": { "path": "string" }, "returns": "{base64, mime}" },
+    "files.write": { "args": { "path": "string", "base64": "string?", "content": "string?" }, "returns": "null" },
+    "files.copy": { "args": { "from": "string", "to": "string" }, "returns": "null" },
+    "files.move": { "args": { "from": "string", "to": "string" }, "returns": "null" },
+    "files.rename": { "args": { "path": "string", "name": "string" }, "returns": "null" },
+    "files.delete": { "args": { "path": "string" }, "returns": "null" },
+    "files.share": { "args": { "path": "string" }, "returns": "null" },
+    "files.openWith": { "args": { "path": "string" }, "returns": "null" },
+    "files.saveAs": { "args": { "name": "string", "base64": "string", "mime": "string?" }, "returns": "{name}" }
+  },
+  "events": {}
+}

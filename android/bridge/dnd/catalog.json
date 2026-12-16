@@ -1,0 +1,11 @@
+{
+  "capabilities": {
+    "dnd": { "kind": "system", "risk": "high", "methods": ["dnd.state", "dnd.set", "dnd.requestAccess"], "events": [], "summary": "Do Not Disturb on or off and whether it is on, while the app is open", "doc": "device" }
+  },
+  "methods": {
+    "dnd.state": { "args": {}, "returns": "{filter, accessGranted}" },
+    "dnd.set": { "args": { "filter": "string" }, "returns": "{filter}" },
+    "dnd.requestAccess": { "args": {}, "returns": "{accessGranted}" }
+  },
+  "events": {}
+}

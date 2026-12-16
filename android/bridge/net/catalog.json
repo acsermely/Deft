@@ -1,0 +1,25 @@
+{
+  "capabilities": {
+    "net.local": { "kind": "system", "risk": "high", "methods": ["net.discover", "net.discoverStop", "net.resolve", "net.tcpConnect", "net.tcpSend", "net.udpSend", "net.udpListen", "net.close"], "events": ["net.found", "net.lost", "net.data", "net.closed"], "summary": "Find devices and services on the Wi-Fi or home network (mDNS) and open TCP or UDP sockets to them, while the app is open", "doc": "connectivity" },
+    "net.sockets": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "TCP and UDP sockets to servers on the internet; also needs network.open", "doc": "connectivity" },
+    "network.open": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "fetch, WebSocket, EventSource, images and media from any HTTPS origin", "doc": "connectivity" },
+    "network.user": { "kind": "system", "risk": "medium", "methods": ["net.fetch"], "events": [], "summary": "Servers the user adds on the dashboard, read with net.fetch (no CORS limits). net.fetch to manifest network origins needs no capability; declare this only for user-added servers", "doc": "connectivity" }
+  },
+  "methods": {
+    "net.discover": { "args": { "type": "string" }, "returns": "null" },
+    "net.discoverStop": { "args": {}, "returns": "null" },
+    "net.resolve": { "args": { "name": "string", "type": "string" }, "returns": "{host, port, txt}" },
+    "net.tcpConnect": { "args": { "host": "string", "port": "number", "timeoutMs": "number?" }, "returns": "{socketId}" },
+    "net.tcpSend": { "args": { "socketId": "string", "base64": "string" }, "returns": "null" },
+    "net.udpSend": { "args": { "host": "string", "port": "number", "base64": "string" }, "returns": "null" },
+    "net.udpListen": { "args": { "port": "number" }, "returns": "{socketId}" },
+    "net.close": { "args": { "socketId": "string" }, "returns": "null" },
+    "net.fetch": { "args": { "url": "string", "method": "string?", "headers": "object?", "as": "string?" }, "returns": "{status, url, headers, body}" }
+  },
+  "events": {
+    "net.found": { "name": "string", "type": "string" },
+    "net.lost": { "name": "string", "type": "string" },
+    "net.data": { "socketId": "string", "base64": "string", "host": "string?", "port": "number?" },
+    "net.closed": { "socketId": "string" }
+  }
+}

@@ -28,20 +28,6 @@ import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import java.util.UUID
 
-data class InstalledWebApp(
-    val id: String,
-    val name: String,
-    val startUrl: String,
-    val origin: String,
-    val manifestUrl: String,
-    val requiredCapabilities: List<Capability>,
-    val filesAllAccess: Boolean,
-    val filesTreeUri: String?,
-    val confirmBiometric: Boolean,
-    val workspaceSlug: String?,
-    val tier: String = "local",
-    val originId: String? = null,
-)
 
 /** Outcome of granting a special-access capability from the dashboard sheet. */
 sealed interface SpecialGrantResult {
@@ -52,16 +38,16 @@ sealed interface SpecialGrantResult {
     data object Refused : SpecialGrantResult
 }
 
-class AppRepository(private val db: AppDatabase) {
+class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepository {
     fun observeApps(): Flow<List<WebAppEntity>> = db.webApps().observeAll()
     fun observeGrants(): Flow<List<GrantEntity>> = db.grants().observeAll()
     fun observeLog(): Flow<List<UsageLogEntity>> = db.usageLog().observeRecent()
     fun observeRecents(): Flow<List<RecentLaunchEntity>> =
         db.recentLaunches().observe(RecentLaunchEntity.KEEP)
 
-    suspend fun allApps(): List<InstalledWebApp> = db.webApps().all().map { it.toModel() }
+    override suspend fun allApps(): List<InstalledWebApp> = db.webApps().all().map { it.toModel() }
 
-    suspend fun getApp(id: String): InstalledWebApp? = db.webApps().get(id)?.toModel()
+    override suspend fun getApp(id: String): InstalledWebApp? = db.webApps().get(id)?.toModel()
 
     suspend fun byOrigin(origin: String): InstalledWebApp? {
         db.webApps().byOrigin(origin)?.toModel()?.let { return it }
@@ -414,7 +400,7 @@ class AppRepository(private val db: AppDatabase) {
      * Manifest `passkeys.rpIds`, but only when the manifest also declares `webauthn`. Read from the served
      * manifest on every call, like [handlesFor]; the website's own opt-in list is what binds an rpId to the app.
      */
-    fun passkeyRpIdsFor(app: InstalledWebApp): List<String> = passkeyRpIdsFor(app.id, app.workspaceSlug)
+    override fun passkeyRpIdsFor(app: InstalledWebApp): List<String> = passkeyRpIdsFor(app.id, app.workspaceSlug)
 
     fun passkeyRpIdsFor(webAppId: String, workspaceSlug: String?): List<String> {
         val parsed = servedManifest(webAppId, workspaceSlug) ?: return emptyList()
@@ -603,7 +589,7 @@ class AppRepository(private val db: AppDatabase) {
     /**
      * `connect-src` origins: declared in the manifest **and** allowed on the consent screen, then servers the user added when `network.user` is declared and granted.
      */
-    suspend fun networkFor(app: InstalledWebApp): List<String> {
+    override suspend fun networkFor(app: InstalledWebApp): List<String> {
         val consented = resolveNetwork(app.id, app.workspaceSlug).served
         val userGranted = declaredAndGranted(app.id, Capability.NETWORK_USER)
         val user = if (userGranted) db.networkConsent().userFor(app.id) else emptyList()
@@ -640,7 +626,7 @@ class AppRepository(private val db: AppDatabase) {
      * Sockets to servers outside the local network need `net.sockets` **and**
      * `network.open`, each declared and granted, the same rule as [cspPolicyFor].
      */
-    suspend fun internetSocketsAllowed(webAppId: String): Boolean =
+    override suspend fun internetSocketsAllowed(webAppId: String): Boolean =
         declaredAndGranted(webAppId, Capability.NET_SOCKETS) && declaredAndGranted(webAppId, Capability.NETWORK_OPEN)
 
     /** Reads the current row, so a stale [InstalledWebApp] cannot keep a capability alive. */
@@ -653,7 +639,7 @@ class AppRepository(private val db: AppDatabase) {
     val networkLog: NetworkLogStore by lazy { NetworkLogStore(db.networkLog()) }
 
     /** The dashboard's "Block network" switch; on means no remote request and no `net.*` call. */
-    suspend fun networkBlocked(webAppId: String): Boolean =
+    override suspend fun networkBlocked(webAppId: String): Boolean =
         db.networkConsent().bySource(webAppId, NetworkLog.SOURCE_BLOCK).isNotEmpty()
 
     suspend fun setNetworkBlocked(webAppId: String, blocked: Boolean) {
@@ -738,7 +724,7 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     /** Granted **and** still declared: a row for a capability the manifest dropped counts for nothing. */
-    suspend fun grantedCapabilities(webAppId: String): List<Capability> {
+    override suspend fun grantedCapabilities(webAppId: String): List<Capability> {
         val declared = getApp(webAppId)?.requiredCapabilities ?: return emptyList()
         return db.grants().forApp(webAppId).mapNotNull { row ->
             if (row.level == GrantLevel.DENIED.name) null else Capability.fromId(row.capability)?.takeIf { it in declared }
@@ -746,7 +732,7 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     /** Review: the capabilities the app's current manifest declares (fresh row; empty when not installed). */
-    suspend fun declaredCapabilities(webAppId: String): List<Capability> =
+    override suspend fun declaredCapabilities(webAppId: String): List<Capability> =
         getApp(webAppId)?.requiredCapabilities ?: emptyList()
 
     private suspend fun writeGrants(webAppId: String, grants: Map<Capability, GrantLevel>) {
@@ -782,7 +768,7 @@ class AppRepository(private val db: AppDatabase) {
         db.webApps().upsert(app.copy(lastOpenedAt = System.currentTimeMillis()))
     }
 
-    suspend fun bySlug(slug: String): InstalledWebApp? = db.webApps().bySlug(slug)?.toModel()
+    override suspend fun bySlug(slug: String): InstalledWebApp? = db.webApps().bySlug(slug)?.toModel()
 
     suspend fun replaceGroupHolder(group: String, newHolderId: String) {
         val displaced = linkedSetOf<String>()
@@ -811,18 +797,18 @@ class AppRepository(private val db: AppDatabase) {
     }
 
     /** The one app granted NFC card emulation. */
-    suspend fun hceHolderId(): String? = holderOfGroup("nfc.hce")
+    override suspend fun hceHolderId(): String? = holderOfGroup("nfc.hce")
 
         suspend fun replaceSmsHolder(newHolderId: String) = replaceGroupHolder("sms", newHolderId)
 
-    suspend fun smsHolderId(): String? = holderOfGroup("sms")
+    override suspend fun smsHolderId(): String? = holderOfGroup("sms")
 
     /** The one app granted payment card emulation. */
-    suspend fun paymentHolderId(): String? = Capability.NFC_HCE_PAYMENT.exclusiveGroup?.let { holderOfGroup(it) }
+    override suspend fun paymentHolderId(): String? = Capability.NFC_HCE_PAYMENT.exclusiveGroup?.let { holderOfGroup(it) }
 
     suspend fun replaceTelephonyHolder(newHolderId: String) = replaceGroupHolder("calls", newHolderId)
 
-    suspend fun telephonyHolderId(): String? = holderOfGroup("calls")
+    override suspend fun telephonyHolderId(): String? = holderOfGroup("calls")
 
     private suspend fun holderOfGroup(group: String): String? {
         for (cap in Capability.entries.filter { it.exclusiveGroup == group }) {
@@ -833,7 +819,7 @@ class AppRepository(private val db: AppDatabase) {
 
     suspend fun grantsForApp(webAppId: String) = db.grants().forApp(webAppId)
 
-    suspend fun grantLevel(webAppId: String, capability: Capability): GrantLevel {
+    override suspend fun grantLevel(webAppId: String, capability: Capability): GrantLevel {
         val row = db.grants().get(webAppId, capability.id) ?: return GrantLevel.DENIED
         return runCatching { GrantLevel.valueOf(row.level) }.getOrDefault(GrantLevel.DENIED)
     }
@@ -846,7 +832,7 @@ class AppRepository(private val db: AppDatabase) {
      * True when the user said no for good (see [isUserDenial]): the dashboard's off switch, the review's removal, or
      * "Don't ask again" at the point of use. "Not now" and an unticked consent box are not, so the app may ask later.
      */
-    suspend fun deniedByUser(webAppId: String, capability: Capability): Boolean {
+    override suspend fun deniedByUser(webAppId: String, capability: Capability): Boolean {
         val row = db.grants().get(webAppId, capability.id)
         return isUserDenial(row?.level, row?.deniedByUser == true)
     }
@@ -892,7 +878,7 @@ class AppRepository(private val db: AppDatabase) {
     /**
      * [byUser] is false only for the 90-day auto-revoke: that removal is not the user's denial, so the app may ask again.
      */
-    suspend fun setGrant(webAppId: String, capability: Capability, level: GrantLevel, byUser: Boolean = true) {
+    override suspend fun setGrant(webAppId: String, capability: Capability, level: GrantLevel, byUser: Boolean) {
         // Special access is granted only through [grantSpecial], from the launcher's own sheet after the screen lock.
         if (capability.risk == Risk.SPECIAL && level.isGranted()) return
         if (level.isGranted()) {
@@ -937,7 +923,7 @@ class AppRepository(private val db: AppDatabase) {
     /**
      * The one app holding a special exclusive group, or null. Unlike a shared group, a special group is never taken over: [grantSpecial] refuses while someone holds it.
      */
-    suspend fun specialHolder(group: String): String? = holderOfGroup(group)
+    override suspend fun specialHolder(group: String): String? = holderOfGroup(group)
 
     /**
      * The only way a special capability becomes granted. Called by
@@ -967,20 +953,20 @@ class AppRepository(private val db: AppDatabase) {
         db.grants().allGranted().filter { Capability.fromId(it.capability)?.risk == Risk.SPECIAL }
 
     /** Last successful bridge or web use of [capability] by the app, or null. */
-    suspend fun lastUsed(webAppId: String, capability: String): Long? = db.usageLog().lastOk(webAppId, capability)
+    override suspend fun lastUsed(webAppId: String, capability: String): Long? = db.usageLog().lastOk(webAppId, capability)
 
     /** "Keep" on the review reminder. */
-    suspend fun keepGrant(webAppId: String, capability: Capability) {
+    override suspend fun keepGrant(webAppId: String, capability: Capability) {
         db.grants().touch(webAppId, capability.id, System.currentTimeMillis())
     }
 
-    suspend fun log(
+    override suspend fun log(
         webAppId: String?,
         source: String,
         capability: String,
         method: String?,
         outcome: String,
-        metadata: String? = null,
+        metadata: String?,
     ) {
         db.usageLog().insert(
             UsageLogEntity(
@@ -995,7 +981,7 @@ class AppRepository(private val db: AppDatabase) {
         )
     }
 
-    suspend fun enqueueEvent(webAppId: String, event: String, payloadJson: String) {
+    override suspend fun enqueueEvent(webAppId: String, event: String, payloadJson: String) {
         db.pendingEvents().insert(
             PendingEventEntity(
                 webAppId = webAppId,
@@ -1144,15 +1130,15 @@ class AppRepository(private val db: AppDatabase) {
         db.webApps().upsert(app.copy(filesTreeUri = uri))
     }
 
-    suspend fun insertAlarm(row: AlarmEntity) = db.alarms().upsert(row)
+    override suspend fun insertAlarm(row: AlarmEntity) = db.alarms().upsert(row)
 
-    suspend fun getAlarm(id: String): AlarmEntity? = db.alarms().get(id)
+    override suspend fun getAlarm(id: String): AlarmEntity? = db.alarms().get(id)
 
-    suspend fun deleteAlarm(id: String) = db.alarms().delete(id)
+    override suspend fun deleteAlarm(id: String) = db.alarms().delete(id)
 
-    suspend fun alarmsForApp(webAppId: String): List<AlarmEntity> = db.alarms().forApp(webAppId)
+    override suspend fun alarmsForApp(webAppId: String): List<AlarmEntity> = db.alarms().forApp(webAppId)
 
-    suspend fun pendingAlarms(): List<AlarmEntity> = db.alarms().all()
+    override suspend fun pendingAlarms(): List<AlarmEntity> = db.alarms().all()
 
     private fun WebAppEntity.toModel(): InstalledWebApp {
         val caps = declaredCapabilities()
@@ -1184,23 +1170,3 @@ fun WebAppEntity.declaredCapabilities(): List<Capability> {
 
 private val capsJson = Json { ignoreUnknownKeys = true }
 
-fun originOf(url: String): String {
-    val uri = Uri.parse(url)
-    val scheme = uri.scheme ?: return ""
-    val authority = uri.authority ?: return ""
-    return "$scheme://$authority"
-}
-
-/** Scheme + host + non-default port, lowercased. Use for lock comparisons. */
-fun canonicalOrigin(url: String): String {
-    val uri = Uri.parse(url)
-    val scheme = uri.scheme?.lowercase() ?: return originOf(url).lowercase()
-    val host = uri.host?.lowercase() ?: return originOf(url).lowercase()
-    val port = uri.port
-    val drop = port <= 0 || (scheme == "https" && port == 443) || (scheme == "http" && port == 80)
-    return if (drop) "$scheme://$host" else "$scheme://$host:$port"
-}
-
-fun originMatches(promptOrigin: String, installedOrigin: String): Boolean {
-    return canonicalOrigin(promptOrigin) == canonicalOrigin(installedOrigin)
-}

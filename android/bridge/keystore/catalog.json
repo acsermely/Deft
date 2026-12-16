@@ -1,0 +1,14 @@
+{
+  "capabilities": {
+    "keystore": { "kind": "system", "risk": "medium", "methods": ["keystore.generate", "keystore.sign", "keystore.encrypt", "keystore.decrypt", "keystore.list", "keystore.delete"], "events": [], "summary": "Keys that stay on this phone, optionally locked by fingerprint or face, while the app is open", "doc": "device" }
+  },
+  "methods": {
+    "keystore.generate": { "args": { "alias": "string", "alg": "string", "requireBiometric": "boolean?", "validitySeconds": "number?" }, "returns": "{alias, publicKeySpki?}" },
+    "keystore.sign": { "args": { "alias": "string", "base64": "string" }, "returns": "{signature}" },
+    "keystore.encrypt": { "args": { "alias": "string", "base64": "string" }, "returns": "{iv, ciphertext}" },
+    "keystore.decrypt": { "args": { "alias": "string", "iv": "string", "ciphertext": "string" }, "returns": "{base64}" },
+    "keystore.list": { "args": {}, "returns": "string[]" },
+    "keystore.delete": { "args": { "alias": "string" }, "returns": "null" }
+  },
+  "events": {}
+}

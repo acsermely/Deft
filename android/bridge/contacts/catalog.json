@@ -1,0 +1,17 @@
+{
+  "capabilities": {
+    "contacts.read": { "kind": "read", "risk": "high", "methods": ["contacts.list", "contacts.search", "contacts.get"], "events": ["contacts.changed"], "summary": "Read the address book", "doc": "people" },
+    "contacts.write": { "kind": "write", "risk": "high", "methods": ["contacts.create", "contacts.update", "contacts.delete"], "events": [], "summary": "Change the address book", "doc": "people" }
+  },
+  "methods": {
+    "contacts.list": { "args": { "query": "string?", "limit": "number?" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}[]" },
+    "contacts.search": { "args": { "query": "string", "limit": "number?" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}[]" },
+    "contacts.get": { "args": { "id": "string" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}" },
+    "contacts.create": { "args": { "name": "string", "phone": "string?", "email": "string?", "org": "string?" }, "returns": "{rawContactUri}" },
+    "contacts.update": { "args": { "id": "string", "name": "string?", "phone": "string?", "email": "string?", "org": "string?" }, "returns": "null" },
+    "contacts.delete": { "args": { "id": "string" }, "returns": "null" }
+  },
+  "events": {
+    "contacts.changed": {}
+  }
+}

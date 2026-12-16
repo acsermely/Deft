@@ -1,0 +1,13 @@
+{
+  "capabilities": {
+    "wifi.scan": { "kind": "system", "risk": "high", "methods": ["wifi.scan", "wifi.info"], "events": [], "summary": "Wi-Fi networks in range and the current Wi-Fi network; also needs Your location", "doc": "connectivity" },
+    "wifi.control": { "kind": "system", "risk": "high", "methods": ["wifi.openPanel", "wifi.suggest"], "events": [], "summary": "Open the Wi-Fi settings and suggest networks to join; each suggestion asks the user first", "doc": "connectivity" }
+  },
+  "methods": {
+    "wifi.scan": { "args": {}, "returns": "{fresh, networks: {ssid, bssid, level, frequency, band, security}[]}" },
+    "wifi.info": { "args": {}, "returns": "{ssid, bssid, rssi, linkSpeed}" },
+    "wifi.openPanel": { "args": {}, "returns": "null" },
+    "wifi.suggest": { "args": { "ssid": "string", "passphrase": "string?" }, "returns": "{status}" }
+  },
+  "events": {}
+}

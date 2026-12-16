@@ -1,0 +1,22 @@
+{
+  "capabilities": {
+    "background": { "kind": "system", "risk": "medium", "methods": ["background.done"], "events": ["background.trigger"], "summary": "Run the manifest background module for up to 30 seconds when a declared trigger fires, even when the app is closed", "doc": "background" },
+    "foreground": { "kind": "system", "risk": "high", "methods": ["fgs.start", "fgs.update", "fgs.stop"], "events": ["fgs.stopped"], "summary": "Keep the app's page running with a notification after the user leaves it (location, mediaPlayback, microphone, connectedDevice or dataSync; started while the app is open)", "doc": "background" },
+    "media.session": { "kind": "system", "risk": "medium", "methods": ["media.setMetadata", "media.setState", "media.setActions", "media.release"], "events": ["media.action"], "summary": "Lock-screen, headset and Bluetooth media controls for audio the app keeps playing with foreground (type mediaPlayback)", "doc": "background" }
+  },
+  "methods": {
+    "background.done": { "args": {}, "returns": "null" },
+    "fgs.start": { "args": { "type": "string", "title": "string", "text": "string?" }, "returns": "null" },
+    "fgs.update": { "args": { "title": "string?", "text": "string?" }, "returns": "null" },
+    "fgs.stop": { "args": {}, "returns": "null" },
+    "media.setMetadata": { "args": { "title": "string", "artist": "string?", "album": "string?", "artworkUrl": "string?", "durationMs": "number?" }, "returns": "{artwork}" },
+    "media.setState": { "args": { "state": "string", "positionMs": "number?", "rate": "number?" }, "returns": "null" },
+    "media.setActions": { "args": { "actions": "string[]" }, "returns": "null" },
+    "media.release": { "args": {}, "returns": "null" }
+  },
+  "events": {
+    "background.trigger": { "trigger": "string", "payload": "object" },
+    "fgs.stopped": { "reason": "string" },
+    "media.action": { "action": "string", "seekTime": "number?" }
+  }
+}

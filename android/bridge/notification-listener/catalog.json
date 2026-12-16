@@ -1,0 +1,15 @@
+{
+  "capabilities": {
+    "notifications.listen": { "kind": "read", "risk": "special", "methods": ["notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open"], "events": ["notifications.posted", "notifications.removed"], "summary": "Read, dismiss, reply to and open other apps' notifications (special, one app at a time, asks later; needs Notification access)", "doc": "special" }
+  },
+  "methods": {
+    "notifications.active": { "args": {}, "returns": "{key, package, appLabel, title, text, subText?, time, category?, ongoing, redacted, actions}[]" },
+    "notifications.dismiss": { "args": { "key": "string" }, "returns": "null" },
+    "notifications.reply": { "args": { "key": "string", "actionIndex": "number", "text": "string" }, "returns": "null" },
+    "notifications.open": { "args": { "key": "string" }, "returns": "null" }
+  },
+  "events": {
+    "notifications.posted": { "key": "string", "package": "string", "appLabel": "string", "title": "string|null", "text": "string|null", "subText": "string?", "time": "number", "category": "string?", "ongoing": "boolean", "redacted": "boolean", "actions": "{index, title, reply}[]" },
+    "notifications.removed": { "key": "string", "reason": "string?" }
+  }
+}

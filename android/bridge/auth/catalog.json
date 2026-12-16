@@ -1,0 +1,10 @@
+{
+  "capabilities": {
+    "auth.session": { "kind": "system", "risk": "medium", "methods": ["auth.prepare", "auth.start"], "events": [], "summary": "Sign in with a website in the browser (Custom Tab) and get the redirect back, while the app is open", "doc": "system" }
+  },
+  "methods": {
+    "auth.prepare": { "args": {}, "returns": "{nonce, redirectUri}" },
+    "auth.start": { "args": { "url": "string", "nonce": "string" }, "returns": "{url}" }
+  },
+  "events": {}
+}

@@ -23,16 +23,6 @@ data class WebAppEntity(
     val originId: String? = null,
 )
 
-@Entity(tableName = "alarms")
-data class AlarmEntity(
-    @PrimaryKey val id: String,
-    val webAppId: String,
-    val triggerAt: Long,
-    val title: String,
-    val body: String,
-    val url: String?,
-)
-
 /**
  * Network origins the user allowed (see [NetworkConsent]): on the consent screen
  * ([NetworkConsent.SOURCE_MANIFEST]) or typed on the dashboard ([NetworkConsent.SOURCE_USER]),
