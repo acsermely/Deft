@@ -119,6 +119,27 @@ bun tools/deft-lint/cli.js samples/clock
 
 It prints `file:line:column severity rule message` and exits with an error if anything must be fixed. Every rule is explained in [lint.md](../skill/deft-design/references/lint.md).
 
+## A website as an app
+
+Any `https` site installs as an app from its address, with no Deft files at all: Deft reads its standard web app manifest (`name`, `icons`, `start_url`, `scope`, `theme_color`, `background_color`, `display`) and runs it from its own origin. To use the bridge, add a `deft` member to that manifest:
+
+```json
+{
+  "name": "Notes",
+  "start_url": "/",
+  "scope": "/",
+  "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }],
+  "deft": {
+    "capabilities": [{ "id": "contacts.read", "reason": "Pick who to share a note with" }],
+    "triggers": [{ "type": "push" }, { "type": "periodic", "every": "1h" }],
+    "handles": { "mimeTypes": ["image/*"] },
+    "widget": { "page": "./widget.html", "sizes": ["1x1"] }
+  }
+}
+```
+
+Camera, microphone, location, protected media and MIDI need no entry: a website asks for them with the usual browser APIs, and Deft shows its own consent sheet the first time.
+
 ## Getting it onto the phone
 
 - **Ask the agent.** It writes the app on the phone and checks it as it goes.

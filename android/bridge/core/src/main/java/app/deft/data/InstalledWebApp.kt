@@ -17,6 +17,8 @@ data class InstalledWebApp(
     val workspaceSlug: String?,
     val tier: String = "local",
     val originId: String? = null,
+    /** An installed website's W3C manifest scope; null for local-origin apps. */
+    val scope: String? = null,
 )
 
 fun originOf(url: String): String {

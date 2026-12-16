@@ -27,10 +27,14 @@ object DeftWebViewConfig {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    fun apply(view: WebView, geolocation: Boolean, profileName: String? = null) {
+    /**
+     * [remote] is an installed website on its own origin: it uses the HTTP cache and its service workers like in a
+     * browser (offline PWAs need both). Local-origin apps are served fresh from disk and get no service worker.
+     */
+    fun apply(view: WebView, geolocation: Boolean, profileName: String? = null, remote: Boolean = false) {
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
-        view.settings.cacheMode = WebSettings.LOAD_NO_CACHE
+        view.settings.cacheMode = if (remote) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_NO_CACHE
         view.settings.allowFileAccess = false
         view.settings.allowContentAccess = false
         view.settings.setSupportMultipleWindows(false)
@@ -44,7 +48,7 @@ object DeftWebViewConfig {
         }
         view.setDownloadListener { _, _, _, _, _ -> }
         blockServiceWorkers(android.webkit.ServiceWorkerController.getInstance())
-        applyProfile(view, profileName)
+        applyProfile(view, profileName, allowServiceWorkers = remote)
     }
 
     // DEVICE-UNCHECKED (Web Payment Request): built, but the developer has not checked it on
@@ -124,14 +128,20 @@ object DeftWebViewConfig {
         }
     }
 
-    private fun applyProfile(view: WebView, profileName: String?) {
+    // DEVICE-UNCHECKED (website-sw): install a PWA with a service worker (e.g. squoosh.app), open it once, go offline,
+    // reopen it and check it still loads. Without multi-profile support the default profile blocks service workers.
+    private fun applyProfile(view: WebView, profileName: String?, allowServiceWorkers: Boolean = false) {
         val name = profileName?.takeIf { it.isNotBlank() } ?: return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
         // A reinstalled app uses its profile again: it must not be deleted at the next start.
         setPendingDelete(name, false)
         runCatching {
             val profile = ProfileStore.getInstance().getOrCreateProfile(name)
-            blockServiceWorkers(profile.serviceWorkerController)
+            if (allowServiceWorkers) {
+                runCatching { profile.serviceWorkerController.setServiceWorkerClient(null) }
+            } else {
+                blockServiceWorkers(profile.serviceWorkerController)
+            }
             WebViewCompat.setProfile(view, name)
         }.onFailure { Log.w(TAG, "profile $name not applied", it) }
     }

@@ -26,6 +26,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import app.deft.registry.DeftManifestParser
+import app.deft.registry.ManifestDiff
+import app.deft.registry.WebManifest
+import app.deft.registry.WebsiteApps
 import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import java.util.UUID
@@ -95,6 +98,84 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         syncHandlers()
         return entity.toModel()
     }
+
+    /**
+     * Stores an installed website keyed by origin and scope: a second install of the same scope updates that row.
+     * Grants nothing; the declared capabilities ([ManifestDiff.declared]) ask at their first use. Each website gets
+     * its own origin id, so its own WebView profile.
+     */
+    suspend fun installWebsite(app: WebManifest.App, iconUrl: String?): InstalledWebApp {
+        val prior = db.webApps().all().firstOrNull {
+            it.tier == WebsiteApps.TIER && canonicalOrigin(it.origin) == app.origin && it.scope == app.scope
+        }
+        val id = prior?.id ?: UUID.randomUUID().toString()
+        val (caps, _) = ManifestDiff.declared(app.deft)
+        val entity = WebAppEntity(
+            id = id,
+            name = app.name,
+            startUrl = app.startUrl,
+            origin = app.origin,
+            manifestUrl = app.manifestUrl.orEmpty(),
+            requiredCapabilitiesJson = JsonArray(caps.map { JsonPrimitive(it.id) }).toString(),
+            filesTreeUri = prior?.filesTreeUri,
+            pinned = prior?.pinned ?: false,
+            lastOpenedAt = prior?.lastOpenedAt,
+            tier = WebsiteApps.TIER,
+            originId = prior?.originId ?: ("site" + id.replace("-", "").take(16)),
+            scope = app.scope,
+            themeColor = app.themeColor,
+            backgroundColor = app.backgroundColor,
+            display = app.display,
+            deftJson = app.deft?.raw?.toString(),
+            iconUrl = iconUrl,
+            manifestCheckedAt = System.currentTimeMillis(),
+        )
+        db.webApps().upsert(entity)
+        revokeCapsNotRequired(id, caps)
+        syncHandlers()
+        return entity.toModel()
+    }
+
+    suspend fun websiteRow(id: String): WebAppEntity? = db.webApps().get(id)?.takeIf { it.tier == WebsiteApps.TIER }
+
+    suspend fun markWebsiteChecked(id: String, at: Long) {
+        val row = websiteRow(id) ?: return
+        db.webApps().upsert(row.copy(manifestCheckedAt = at))
+    }
+
+    /**
+     * A refetched manifest: name, start URL, scope, colours and icon follow it; the declared capabilities become
+     * [ManifestDiff.declared] of the new `deft` member. A removed capability loses its grant row (and what it ran);
+     * a new one has none, so its first use asks.
+     */
+    suspend fun updateWebsite(id: String, app: WebManifest.App, iconUrl: String?, at: Long) {
+        val row = websiteRow(id) ?: return
+        val (caps, _) = ManifestDiff.declared(app.deft)
+        db.webApps().upsert(
+            row.copy(
+                name = app.name,
+                startUrl = app.startUrl,
+                manifestUrl = app.manifestUrl.orEmpty(),
+                requiredCapabilitiesJson = JsonArray(caps.map { JsonPrimitive(it.id) }).toString(),
+                scope = app.scope,
+                themeColor = app.themeColor,
+                backgroundColor = app.backgroundColor,
+                display = app.display,
+                deftJson = app.deft?.raw?.toString(),
+                iconUrl = iconUrl,
+                manifestCheckedAt = at,
+            ),
+        )
+        revokeCapsNotRequired(id, caps)
+        syncPeriodic(id)
+        syncHandlers()
+    }
+
+    /** Installed websites with their scopes, for link routing. */
+    suspend fun scopedApps(): List<app.deft.webview.LinkRouter.ScopedApp> =
+        db.webApps().all().mapNotNull { row ->
+            row.scope?.takeIf { row.tier == WebsiteApps.TIER }?.let { app.deft.webview.LinkRouter.ScopedApp(row.id, it) }
+        }
 
     private suspend fun urlAppByOrigin(origin: String): WebAppEntity? {
         val want = canonicalOrigin(origin)
@@ -307,6 +388,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     /** The manifest `reason` for [cap], or its catalog description when there is none. */
     fun reasonFor(webAppId: String, workspaceSlug: String?, cap: Capability): String {
+        websiteReasons[webAppId]?.let { reasons -> return reasons[cap.id]?.takeIf { it.isNotBlank() } ?: cap.description }
         val dir = when {
             workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
             else -> {
@@ -1071,6 +1153,8 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching { app.deft.widgets.WidgetStore.get(ctx).remove(id) }
         runCatching { app.deft.share.ShareInbox.forFilesDir(ctx.filesDir).sweep(System.currentTimeMillis(), id) }
         runCatching { app.deft.ui.handlers.HandlerDefaults(ctx).removeApp(id) }
+        runCatching { WebsiteApps.iconFile(ctx, id).delete() }
+        websiteReasons.remove(id)
         db.webApps().delete(id)
         syncRoles()
         syncHandlers()
@@ -1143,7 +1227,16 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     override suspend fun pendingAlarms(): List<AlarmEntity> = db.alarms().all()
 
+    /**
+     * The `deft` member reasons of installed websites, by app id, filled whenever a row is read. [reasonFor] is not
+     * suspending and websites have no manifest file on disk.
+     */
+    private val websiteReasons = java.util.concurrent.ConcurrentHashMap<String, Map<String, String>>()
+
     private fun WebAppEntity.toModel(): InstalledWebApp {
+        if (tier == WebsiteApps.TIER) {
+            websiteReasons[id] = WebManifest.parseDeftText(deftJson)?.capabilities.orEmpty().associate { it.id to it.reason }
+        }
         val caps = declaredCapabilities()
         return InstalledWebApp(
             id = id,
@@ -1158,6 +1251,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
             workspaceSlug = workspaceSlug,
             tier = tier,
             originId = originId,
+            scope = scope,
         )
     }
 }

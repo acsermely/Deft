@@ -84,6 +84,11 @@ import app.deft.workspace.OverlayStore
 import app.deft.workspace.BundledApps
 import app.deft.workspace.DepStore
 import app.deft.ui.consent.ConsentActivity
+import app.deft.registry.WebsiteApps
+import app.deft.config.parseColor
+import app.deft.webview.LinkRouting
+import app.deft.webview.LinkRouter
+import androidx.compose.ui.graphics.toArgb
 import app.deft.workspace.AppDeps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -362,7 +367,7 @@ class WebViewHostActivity : ComponentActivity() {
         lifecycleScope.launch {
             DeftApp.instance.configStore.config.collect { cfg ->
                 applyDeftChrome(cfg)
-                webView?.applyDeftTheme(cfg.colors)
+                webView?.let { applyTheme(it) }
             }
         }
         lifecycleScope.launch {
@@ -375,7 +380,8 @@ class WebViewHostActivity : ComponentActivity() {
                 DeftApp.instance.repository.getApp(id)
             } ?: run { finish(); return@launch }
             if (destroyed) return@launch
-            if (!ensureDependencies(installed)) return@launch
+            // Installed websites have no local libraries, packs, network or embed lists to confirm.
+            if (!isWebsite(installed) && !ensureDependencies(installed)) return@launch
             if (destroyed) return@launch
             setupWebView(installed)
             installed.workspaceSlug?.let { watchEdits(it) }
@@ -510,18 +516,24 @@ class WebViewHostActivity : ComponentActivity() {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         // Native taps only; page code cannot synthesize these (confirm-each).
         // Genuine taps are tracked in dispatchTouchEvent, so fullscreen content counts too.
+        val website = isWebsite(installed)
+        if (website) {
+            websiteBackground = withContext(Dispatchers.IO) { DeftApp.instance.repository.websiteRow(installed.id)?.backgroundColor }
+        }
         DeftWebViewConfig.apply(
             view,
             geolocation = true,
             profileName = DeftWebViewConfig.profileName(installed.originId, installed.origin),
+            remote = website,
         )
         view.settings.mediaPlaybackRequiresUserGesture = false
-        val servingDir = installed.workspaceSlug?.let { slug ->
+        val servingDir = if (website) null else installed.workspaceSlug?.let { slug ->
             DeftApp.instance.myApps.projectDir(slug)
         } ?: BundledApps.idFromWebAppId(installed.id)?.let { id ->
             BundledApps.dir(this, id)
         }
-        val policy = withContext(Dispatchers.IO) {
+        // A website keeps its own CSP; the launcher's policy is only for the local origins it serves.
+        val policy = if (website) CspPolicy() else withContext(Dispatchers.IO) {
             DeftApp.instance.repository.cspPolicyFor(installed)
         }
         localAssets = servingDir?.let { dir ->
@@ -555,6 +567,8 @@ class WebViewHostActivity : ComponentActivity() {
 
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                // A website loads from the network like in a browser; there is no network list to log against.
+                if (website) return null
                 localAssets?.shouldInterceptRequest(request.url)?.let { response ->
                     if (debugSlug != null) {
                         WebViewFindings.fromIntercept(
@@ -580,6 +594,7 @@ class WebViewHostActivity : ComponentActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
+                if (website) return websiteNavigation(installed, url, request.isForMainFrame)
                 // Frames of approved embeds (payment form, 3-D Secure) are governed by the CSP.
                 val embedsActive = servedPolicy?.embedOrigins?.isNotEmpty() == true
                 if (DeftNavigation.allowSubframe(url, request.isForMainFrame, embedsActive)) return false
@@ -643,12 +658,12 @@ class WebViewHostActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                view.applyDeftTheme(DeftApp.instance.configStore.config.value.colors)
+                applyTheme(view)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
                 attachBridge()
-                view.applyDeftTheme(DeftApp.instance.configStore.config.value.colors)
+                applyTheme(view)
                 // Local and bundled apps are served entirely through LocalOriginPathHandler.
             }
         }
@@ -676,7 +691,7 @@ class WebViewHostActivity : ComponentActivity() {
                     Log.i("DeftConsole", "${installed.id} ${consoleMessage.messageLevel()} ${consoleMessage.message().orEmpty().take(500)}")
                 }
                 // Requests the CSP stopped never reach shouldInterceptRequest; their console line is the record.
-                if (consoleMessage?.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                if (!website && consoleMessage?.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
                     NetworkLogWriter.record(
                         NetworkLog.fromCspConsole(installed.id, consoleMessage.message().orEmpty(), System.currentTimeMillis()),
                     )
@@ -740,7 +755,47 @@ class WebViewHostActivity : ComponentActivity() {
         pendingUrl = null
         view.loadUrl(start)
         attachBridge()
-        view.applyDeftTheme(DeftApp.instance.configStore.config.value.colors)
+        applyTheme(view)
+    }
+
+    private fun isWebsite(installed: InstalledWebApp): Boolean = installed.tier == WebsiteApps.TIER
+
+    /**
+     * Theme for the page. Local-origin apps reload `/_deft/v1/theme.css`; a website keeps its own look and only gets
+     * the window background (its manifest `background_color`, else the launcher's).
+     */
+    private fun applyTheme(view: WebView) {
+        val installed = app
+        val colors = DeftApp.instance.configStore.config.value.colors
+        if (installed == null || !isWebsite(installed)) {
+            view.applyDeftTheme(colors)
+            return
+        }
+        view.setBackgroundColor(parseColor(websiteBackground.orEmpty(), colors.background).toArgb())
+    }
+
+    /** The website's manifest `background_color`, read once at setup. */
+    private var websiteBackground: String? = null
+
+    /**
+     * A website's top-level navigation: inside its scope (or anywhere on its own origin, for sign-in and settings
+     * pages the scope leaves out) it stays; another http(s) address is routed like an outside link
+     * ([LinkRouting]: native app, installed site, browser); tel:, mailto:, sms: and geo: open the chooser; anything
+     * else is dropped. Subframes load freely; they are the site's own business.
+     */
+    private fun websiteNavigation(installed: InstalledWebApp, url: String, mainFrame: Boolean): Boolean {
+        if (!mainFrame) return false
+        val scheme = url.substringBefore(':').lowercase()
+        if (scheme == "http" || scheme == "https") {
+            if (LinkRouter.staysInApp(url, installed.origin, installed.scope)) return false
+            lifecycleScope.launch { LinkRouting.open(this@WebViewHostActivity, url, installed.id) }
+            return true
+        }
+        when (val decision = DeftNavigation.decide(url, installed.origin)) {
+            is DeftNavigation.Decision.Chooser -> DeftNavigation.openChooser(this, decision.url)
+            else -> Unit
+        }
+        return true
     }
 
     /**
@@ -1140,6 +1195,7 @@ class WebViewHostActivity : ComponentActivity() {
 
         fun validExtraUrl(installed: InstalledWebApp, url: String?): String? {
             if (url.isNullOrBlank()) return null
+            if (installed.tier == WebsiteApps.TIER) return url.takeIf { LinkRouter.staysInApp(it, installed.origin, installed.scope) }
             return if (canonicalOrigin(url) == canonicalOrigin(installed.origin)) url else null
         }
 

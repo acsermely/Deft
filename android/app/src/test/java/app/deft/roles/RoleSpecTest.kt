@@ -68,10 +68,11 @@ class RoleSpecTest {
 
     @Test
     fun componentsFollowHeldGroups() {
-        assertTrue(RoleSpec.enabledComponents(emptySet()).isEmpty())
+        assertEquals(setOf(RoleComponent.BROWSER_VIEW), RoleSpec.enabledComponents(emptySet()))
         assertEquals(setOf(RoleComponent.BROWSER_VIEW), RoleSpec.enabledComponents(setOf("role-browser")))
         assertEquals(
             setOf(
+                RoleComponent.BROWSER_VIEW,
                 RoleComponent.ASSIST_SERVICE,
                 RoleComponent.ASSIST_SESSION,
                 RoleComponent.ASSIST_RECOGNIZER,
@@ -79,7 +80,7 @@ class RoleSpecTest {
             ),
             RoleSpec.enabledComponents(setOf("role-assistant")),
         )
-        assertEquals(setOf(RoleComponent.WALLPAPER_SERVICE), RoleSpec.enabledComponents(setOf("role-wallpaper")))
+        assertEquals(setOf(RoleComponent.WALLPAPER_SERVICE, RoleComponent.BROWSER_VIEW), RoleSpec.enabledComponents(setOf("role-wallpaper")))
     }
 
     @Test

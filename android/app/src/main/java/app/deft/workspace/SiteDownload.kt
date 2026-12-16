@@ -16,6 +16,9 @@ import java.net.URI
  */
 object SiteDownload {
     private const val MAX_REDIRECTS = 3
+
+    /** HTTP 404: the site has no such file (for the install sheet: no `deft-package.json`, so it is a plain website). */
+    class MissingFile(message: String) : IllegalArgumentException(message)
     private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
 
     /**
@@ -175,7 +178,7 @@ object SiteDownload {
                     uri = next
                     continue
                 }
-                if (code == 404) throw IllegalArgumentException("${uri.path} is missing on ${uri.host}")
+                if (code == 404) throw MissingFile("${uri.path} is missing on ${uri.host}")
                 if (code != 200) throw IllegalArgumentException("${uri.host} returned HTTP $code for ${uri.path}")
                 if (conn.contentLengthLong > maxBytes) throw IllegalArgumentException("${uri.path} is larger than listed")
                 return conn.inputStream.use(use)
@@ -210,7 +213,7 @@ object SiteDownload {
      * resolved addresses are checked too. The connection resolves again, so a fast DNS rebind
      * could slip past; this only keeps an install link from pointing at local services casually.
      */
-    private fun requirePublicAddress(host: String, allowLocalHttp: Boolean) {
+    internal fun requirePublicAddress(host: String, allowLocalHttp: Boolean) {
         if (allowLocalHttp && host.lowercase() in setOf("localhost", "127.0.0.1", "10.0.2.2")) return
         val addresses = try {
             InetAddress.getAllByName(host)

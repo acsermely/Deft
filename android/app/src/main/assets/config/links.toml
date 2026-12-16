@@ -1,0 +1,5 @@
+# Where a web link goes when no native app and no installed Deft app takes it.
+# Package name of the browser; empty = Chrome when installed, else the first other browser.
+fallback_browser = ""
+# "tab" opens a Custom Tab, "browser" the full browser.
+open_in = "tab"

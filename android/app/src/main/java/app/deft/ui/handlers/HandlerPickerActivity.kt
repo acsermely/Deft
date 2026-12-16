@@ -65,6 +65,16 @@ class HandlerPickerActivity : ComponentActivity() {
         OverlayGuard.protect(this)
         setTitle("Open with")
         val alias = HandlerAlias.forClassName(intent.component?.className) ?: run { finish(); return }
+        // `web+deft:install?src=<url>` installs a site; it is not delivered to an app. The alias is only enabled
+        // while some installed app declares web+deft, so this is a second way in, not the main one.
+        val link = intent.dataString
+        if (alias.scheme == "web+deft" && link != null && link.substringAfter(':').removePrefix("//").startsWith("install", ignoreCase = true)) {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(link)).setClass(this, app.deft.ui.install.InstallActivity::class.java),
+            )
+            finish()
+            return
+        }
         val request = parse(alias, intent) ?: run {
             Toast.makeText(this, "This can't be opened here.", Toast.LENGTH_SHORT).show()
             finish()

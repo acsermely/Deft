@@ -77,6 +77,44 @@ object InstallLink {
         return uri
     }
 
+    /**
+     * The address an install link carries, as given (not cut to its folder): the `src` of a `deft.fyi/i`,
+     * `deft://install` or `web+deft:install` link, or the link itself when it is a plain https address.
+     * Checked with [requireSafeUrl].
+     */
+    fun source(link: String, allowLocalHttp: Boolean = false): String {
+        require(link.length <= MAX_URL) { "install link is too long" }
+        val trimmed = link.trim()
+        if (trimmed.startsWith("web+deft:", ignoreCase = true)) {
+            val rest = trimmed.substringAfter(':').removePrefix("//")
+            require(rest.startsWith("install", ignoreCase = true)) { "not a Deft install link" }
+            return requireSafeUrl(param(rest.substringAfter('?', ""), "src"), allowLocalHttp).toString()
+        }
+        val uri = try {
+            URI(trimmed)
+        } catch (e: URISyntaxException) {
+            throw IllegalArgumentException("not a valid install link")
+        }
+        val scheme = uri.scheme?.lowercase()
+        val host = uri.host?.lowercase()
+        val src = when {
+            scheme == "https" && host == "deft.fyi" && (uri.path == "/i" || uri.path == "/i/") -> param(uri.rawFragment, "src")
+            scheme == "deft" && host == "install" -> param(uri.rawQuery, "src")
+            scheme == "https" || scheme == "http" -> trimmed
+            else -> throw IllegalArgumentException("not a Deft install link")
+        }
+        return requireSafeUrl(src, allowLocalHttp).toString()
+    }
+
+    /** What a person types in the "Add website" field: `example.com/app` becomes `https://example.com/app`. */
+    fun websiteInput(input: String): String {
+        val t = input.trim()
+        require(t.isNotEmpty()) { "type a web address" }
+        val withScheme = if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(t)) t else "https://$t"
+        val uri = requireSafeUrl(withScheme)
+        return if (uri.rawPath.isNullOrEmpty()) "$withScheme/" else withScheme
+    }
+
     private fun param(raw: String?, name: String): String {
         val value = raw?.split('&')
             ?.firstOrNull { it.substringBefore('=') == name }

@@ -1,6 +1,7 @@
 package app.deft.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -52,7 +53,31 @@ fun AppIcon(item: Launchable, size: Dp, modifier: Modifier = Modifier) {
                 letterBadge(item.label, size, modifier)
             }
         }
-        is Launchable.Web -> letterBadge(item.label, size, modifier)
+        is Launchable.Web -> {
+            val icon = webIcon(item.app)
+            if (icon != null) {
+                Image(
+                    bitmap = icon,
+                    contentDescription = item.label,
+                    modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                letterBadge(item.label, size, modifier)
+            }
+        }
+    }
+}
+
+/** An installed website's icon, saved at install ([app.deft.registry.WebsiteApps.iconFile]); null when it has none. */
+@Composable
+private fun webIcon(row: app.deft.data.WebAppEntity): androidx.compose.ui.graphics.ImageBitmap? {
+    if (row.tier != app.deft.registry.WebsiteApps.TIER) return null
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(row.id, row.iconUrl) {
+        val file = app.deft.registry.WebsiteApps.iconFile(context, row.id)
+        if (!file.isFile) null
+        else runCatching { android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull()
     }
 }
 

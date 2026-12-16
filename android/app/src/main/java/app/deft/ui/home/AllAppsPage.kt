@@ -31,6 +31,7 @@ fun AllAppsPage(
     onOpen: (Launchable) -> Unit,
     onDashboard: () -> Unit,
     onSettings: () -> Unit,
+    onAddWebsite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -51,6 +52,7 @@ fun AllAppsPage(
                 modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onAddWebsite) { Text("Add website") }
                 TextButton(onClick = onDashboard) { Text("Dashboard") }
                 IconButton(onClick = onSettings) {
                     Icon(

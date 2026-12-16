@@ -347,10 +347,11 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- Browser role. Meets ROLE_BROWSER (VIEW, BROWSABLE, any http/https link). -->
+        <!-- Browser role. Meets ROLE_BROWSER (VIEW, BROWSABLE, any http/https link). Always enabled: the launcher
+             is the default browser and routes links (webview/LinkRouter). -->
         <activity-alias
             android:name=".ui.roles.BrowserView"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:label="@string/app_name"
             android:targetActivity=".ui.roles.RoleEntryActivity">

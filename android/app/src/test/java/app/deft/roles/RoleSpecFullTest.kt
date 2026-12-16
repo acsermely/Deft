@@ -36,7 +36,7 @@ class RoleSpecFullTest {
     @Test
     fun paymentServiceIsEnabledOnlyForTheHolder() {
         assertEquals("app.deft.nfc.DeftPaymentApduService", RoleComponent.PAYMENT_HCE_SERVICE.className)
-        assertEquals(setOf(RoleComponent.PAYMENT_HCE_SERVICE), RoleSpec.enabledComponents(setOf("hce-payment")))
-        assertTrue(RoleSpec.enabledComponents(setOf("nfc.hce")).isEmpty())
+        assertEquals(setOf(RoleComponent.PAYMENT_HCE_SERVICE, RoleComponent.BROWSER_VIEW), RoleSpec.enabledComponents(setOf("hce-payment")))
+        assertEquals(setOf(RoleComponent.BROWSER_VIEW), RoleSpec.enabledComponents(setOf("nfc.hce")))
     }
 }

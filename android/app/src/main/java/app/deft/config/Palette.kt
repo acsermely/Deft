@@ -92,20 +92,51 @@ object Palette {
             r.effective == "light" -> "light"
             else -> "dark"
         }
-        fun neutral(pick: (Neutrals) -> Long): String = if (appearance == "auto") {
+        val body = (varLines(r, auto = appearance == "auto") + listOf(
+            "--deft-border: 1px;",
+            "--deft-density: 1;",
+            "--deft-radius-box: var(--deft-radius-lg);",
+            "--deft-radius-field: var(--deft-radius-md);",
+            "--deft-radius-selector: 999px;",
+        )).joinToString("\n") { "    $it" }
+        return """
+            @layer deft.theme {
+              :root, [data-theme] {
+                color-scheme: $scheme;
+            $body
+              }
+              [data-theme="light"] { color-scheme: light; }
+              [data-theme="dark"] { color-scheme: dark; }
+            }
+        """.trimIndent() + "\n"
+    }
+
+    /**
+     * The `--deft-*` colour variables alone, for a website on its own origin: name to value, resolved for the current
+     * appearance (no light-dark(), since the site's color-scheme is its own), and nothing that refers to
+     * `/_deft/v1/` tokens the site does not load.
+     */
+    fun vars(r: Resolved): List<Pair<String, String>> =
+        varLines(r, auto = false).map { line ->
+            line.substringBefore(':').trim() to line.substringAfter(':').trim().removeSuffix(";").trim()
+        }
+
+    private fun varLines(r: Resolved, auto: Boolean): List<String> {
+        val appearance = r.settings.appearance
+        fun neutral(pick: (Neutrals) -> Long): String = if (auto) {
             "light-dark(${hex(pick(DeftTokens.appearanceLight))}, ${hex(pick(DeftTokens.appearanceDark))})"
         } else {
             hex(pick(DeftTokens.appearance(r.effective)))
         }
         fun status(pick: (Neutrals) -> Oklch): String {
             fun shifted(n: Neutrals) = shiftedError(pick(n), r.accent.h).css()
-            return if (appearance == "auto") {
+            return if (auto) {
                 "light-dark(${shifted(DeftTokens.appearanceLight)}, ${shifted(DeftTokens.appearanceDark)})"
             } else {
                 shifted(DeftTokens.appearance(r.effective))
             }
         }
-        val lines = listOf(
+        return listOf(
             "--deft-appearance: $appearance;",
             "--deft-accent: ${r.accent.css()};",
             "--deft-on-accent: ${r.onAccent.css()};",
@@ -127,23 +158,6 @@ object Palette {
             "--deft-info: ${neutral { it.info }};",
             "--deft-tier: ${r.tier.cssName};",
         ) + materialLines(r)
-        val body = (lines + listOf(
-            "--deft-border: 1px;",
-            "--deft-density: 1;",
-            "--deft-radius-box: var(--deft-radius-lg);",
-            "--deft-radius-field: var(--deft-radius-md);",
-            "--deft-radius-selector: 999px;",
-        )).joinToString("\n") { "    $it" }
-        return """
-            @layer deft.theme {
-              :root, [data-theme] {
-                color-scheme: $scheme;
-            $body
-              }
-              [data-theme="light"] { color-scheme: light; }
-              [data-theme="dark"] { color-scheme: dark; }
-            }
-        """.trimIndent() + "\n"
     }
 
     /**
@@ -176,6 +190,7 @@ object Palette {
 
     fun publish(r: Resolved) {
         DeftRuntimeTheme.sheet = css(r)
+        DeftRuntimeTheme.vars = vars(r)
     }
 
     /** The Material You accent from the wallpaper (Android 12+), as hex; null when unavailable. */

@@ -161,7 +161,8 @@ class ConfigStore(private val context: Context) {
         val agent = parseAgent(readMap("agent.toml"))
         val limits = parseLimits(readMap("limits.toml"))
         DeftPaths.active = limits
-        return DeftConfig(Palette.colors(resolved), shell, home, agent, settings, limits, resolved.opaqueMaterial)
+        val links = parseLinks(readMap("links.toml"))
+        return DeftConfig(Palette.colors(resolved), shell, home, agent, settings, limits, resolved.opaqueMaterial, links)
     }
 
     private fun readMap(relative: String): Map<String, String> {

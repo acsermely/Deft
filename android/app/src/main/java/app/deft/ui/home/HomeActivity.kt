@@ -563,6 +563,9 @@ class HomeActivity : ComponentActivity() {
                                     onSettings = {
                                         startActivity(Intent(Settings.ACTION_SETTINGS))
                                     },
+                                    onAddWebsite = {
+                                        startActivity(Intent(this@HomeActivity, app.deft.ui.install.InstallActivity::class.java))
+                                    },
                                 )
                             }
                         }

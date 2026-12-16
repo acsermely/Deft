@@ -7,13 +7,17 @@ import kotlinx.serialization.json.buildJsonObject
 
 /**
  * The launcher components that stand in for an Android role on behalf of one web app.
- * Each is declared disabled in AndroidManifest.xml and enabled only while some app holds [cap]
- * (an exclusive special grant), so Deft is not offered as a browser and so on for nothing.
+ * Each (except [RoleComponent.alwaysOn] ones) is declared disabled in AndroidManifest.xml and enabled only while
+ * some app holds [cap] (an exclusive special grant), so Deft is not offered as an assistant and so on for nothing.
  * Keep [className] in sync with the manifest.
  */
-enum class RoleComponent(val className: String, val cap: Capability) {
-    /** activity-alias of [app.deft.ui.roles.RoleEntryActivity]: VIEW http/https, BROWSABLE. */
-    BROWSER_VIEW("app.deft.ui.roles.BrowserView", Capability.ROLE_BROWSER),
+enum class RoleComponent(val className: String, val cap: Capability, val alwaysOn: Boolean = false) {
+    /**
+     * activity-alias of [app.deft.ui.roles.RoleEntryActivity]: VIEW http/https, BROWSABLE. Always enabled: the
+     * launcher is the default browser itself and routes each link ([app.deft.webview.LinkRouter]); a web app
+     * holding [Capability.ROLE_BROWSER] only takes the links no native app or installed site does.
+     */
+    BROWSER_VIEW("app.deft.ui.roles.BrowserView", Capability.ROLE_BROWSER, alwaysOn = true),
 
     /** The assistant's voice interaction service; what Android binds once the launcher holds ROLE_ASSISTANT. */
     ASSIST_SERVICE("app.deft.assist.DeftVoiceInteractionService", Capability.ROLE_ASSISTANT),
@@ -63,9 +67,9 @@ object RoleSpec {
     /** Longest web address passed on to the browser holder. */
     const val MAX_URL = 8 * 1024
 
-    /** The components to enable, given which special groups have a holder. */
+    /** The components to enable, given which special groups have a holder; [RoleComponent.alwaysOn] ones always. */
     fun enabledComponents(heldGroups: Set<String>): Set<RoleComponent> =
-        RoleComponent.available.filter { it.cap.exclusiveGroup in heldGroups }.toSet()
+        RoleComponent.available.filter { it.alwaysOn || it.cap.exclusiveGroup in heldGroups }.toSet()
 
     /**
      * A link for the browser holder: `http` or `https` (any case), something after `//`, at most

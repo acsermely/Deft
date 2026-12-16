@@ -36,6 +36,15 @@ import androidx.lifecycle.viewModelScope
 import app.deft.BuildConfig
 import app.deft.DeftApp
 import app.deft.registry.InstallGate
+import app.deft.registry.WebsiteApps
+import app.deft.catalog.Capability
+import app.deft.ui.host.WebViewHostActivity
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import app.deft.ui.OverlayGuard
 import app.deft.ui.theme.AppDeftTheme
 import app.deft.ui.workspace.WorkspaceLaunchActivity
@@ -56,9 +65,11 @@ import java.security.MessageDigest
 import java.util.Base64
 
 /**
- * The sheet for `https://deft.fyi/i#src=<site url>` and `deft://install?src=<site url>`. It shows
- * what the site declares (after only the listing, manifest and icon are fetched); the app's files
- * download after the user taps Install.
+ * The sheet for `https://deft.fyi/i#src=<url>`, `deft://install?src=<url>`, `web+deft:install?src=<url>`, a plain
+ * https address, or no address at all (the launcher's "Add website": a field to type one). A site with a
+ * `deft-package.json` is a Deft package: the sheet shows what it declares and its files download after Install.
+ * Any other site installs as a website ([WebsiteApps]): its W3C manifest (or page title and icon) is read and it runs
+ * from its own origin.
  */
 class InstallActivity : ComponentActivity() {
     internal class Cap(val title: String, val reason: String)
@@ -76,8 +87,21 @@ class InstallActivity : ComponentActivity() {
         val totalBytes: Long,
     )
 
+    internal class SiteOffer(
+        val offer: WebsiteApps.Offer,
+        val icon: ImageBitmap?,
+        val host: String,
+        val caps: List<Cap>,
+    )
+
     internal sealed interface State {
+        /** No address came with the intent: ask for one. */
+        data object AskUrl : State
         data object Loading : State
+
+        /** A plain website (no `deft-package.json`). */
+        data class WebsiteReady(val site: SiteOffer) : State
+        data class WebsiteDone(val appId: String) : State
         data class Error(val text: String) : State
 
         /** This build cannot install the app (it declares a capability the catalog lacks); [text] says which. */
@@ -113,8 +137,18 @@ class InstallActivity : ComponentActivity() {
                                 startActivity(WorkspaceLaunchActivity.intent(this@InstallActivity, s.slug))
                                 finish()
                             }
+                            if (s is State.WebsiteDone && model.claimLaunch()) {
+                                startActivity(WebViewHostActivity.intent(this@InstallActivity, s.appId))
+                                finish()
+                            }
                         }
                         when (s) {
+                            State.AskUrl -> AskUrlContent()
+                            is State.WebsiteReady -> WebsiteOfferContent(s.site)
+                            is State.WebsiteDone -> {
+                                Text("Installing…", style = MaterialTheme.typography.titleMedium)
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                            }
                             State.Loading -> {
                                 Text("Install an app", style = MaterialTheme.typography.titleMedium)
                                 Text("Checking the app…", style = MaterialTheme.typography.bodyMedium)
@@ -155,7 +189,65 @@ class InstallActivity : ComponentActivity() {
                 }
             }
         }
-        model.start(applicationContext, intent?.dataString.orEmpty())
+        val link = intent?.dataString.orEmpty()
+        if (link.isBlank()) model.askUrl() else model.start(applicationContext, link)
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun AskUrlContent() {
+        var text by remember { mutableStateOf("") }
+        var error by remember { mutableStateOf<String?>(null) }
+        Text("Add a website", style = MaterialTheme.typography.titleMedium)
+        Text("Any https site installs as an app. It runs from its own address, with its own storage.", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it; error = null },
+            singleLine = true,
+            label = { Text("Web address") },
+            placeholder = { Text("example.com") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { error = submitUrl(text) }),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { finish() }) { Text("Cancel") }
+            Button(onClick = { error = submitUrl(text) }) { Text("Continue") }
+        }
+    }
+
+    /** Null when the install started, else what is wrong with the address. */
+    private fun submitUrl(text: String): String? {
+        val url = runCatching { InstallLink.websiteInput(text) }.getOrElse { return it.message ?: "not a web address" }
+        model.restart(applicationContext, url)
+        return null
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun WebsiteOfferContent(o: SiteOffer) {
+        val app = o.offer.app
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            o.icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(48.dp)) }
+            Column {
+                Text(app.name, style = MaterialTheme.typography.titleMedium)
+                Text("From ${o.host}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text(if (app.manifestUrl != null) "Web app" else "Website (no web app manifest)", style = MaterialTheme.typography.bodyMedium)
+        if (o.caps.isNotEmpty()) {
+            Text("Wants to use", style = MaterialTheme.typography.labelLarge)
+            o.caps.forEach {
+                Column {
+                    Text(it.title, style = MaterialTheme.typography.bodyMedium)
+                    if (it.reason.isNotBlank()) Text(it.reason, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        Text("Installing grants nothing. Deft asks before the site gets any permission.", style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = { finish() }) { Text("Cancel") }
+            Button(onClick = { model.installWebsite(applicationContext) }) { Text("Install") }
+        }
     }
 
     @androidx.compose.runtime.Composable
@@ -227,6 +319,18 @@ class InstallActivity : ComponentActivity() {
             return true
         }
 
+        fun askUrl() {
+            if (!started) state = State.AskUrl
+        }
+
+        /** The address typed in [State.AskUrl]. */
+        fun restart(context: Context, link: String) {
+            if (state != State.AskUrl) return
+            started = false
+            state = State.Loading
+            start(context, link)
+        }
+
         fun start(context: Context, link: String) {
             if (started) return
             started = true
@@ -234,11 +338,62 @@ class InstallActivity : ComponentActivity() {
             val app = context.applicationContext
             viewModelScope.launch {
                 state = try {
-                    State.Ready(withContext(Dispatchers.IO) { load(app, link) })
+                    withContext(Dispatchers.IO) { loadAny(app, link) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: InstallGate.InstallRefusedException) {
                     State.Refused(e.message.orEmpty())
+                } catch (e: Exception) {
+                    State.Error(describeInstallError(e))
+                }
+            }
+        }
+
+        private var website: WebsiteApps.Offer? = null
+
+        /**
+         * A Deft package when the site has a `deft-package.json`, else a website. A plain https address the user typed
+         * or tapped goes straight to the website path.
+         */
+        private fun loadAny(context: Context, link: String): State {
+            val src = InstallLink.source(link, allowLocalHttp = BuildConfig.DEBUG)
+            val plain = link.trim().let { it.startsWith("https://", true) || it.startsWith("http://", true) } &&
+                !link.contains("deft.fyi/i", ignoreCase = true)
+            if (!plain) {
+                try {
+                    return State.Ready(load(context, "deft://install?src=" + java.net.URLEncoder.encode(src, "UTF-8")))
+                } catch (e: Exception) {
+                    if (e is InstallGate.InstallRefusedException || !notAPackage(e)) throw e
+                }
+            }
+            return State.WebsiteReady(loadWebsite(src))
+        }
+
+        /** The site has no Deft package listing (missing, or an HTML page in its place). */
+        private fun notAPackage(e: Exception): Boolean =
+            e is SiteDownload.MissingFile || e.message.orEmpty().contains(DeftPackage.PACKAGE_FILE)
+
+        private fun loadWebsite(address: String): SiteOffer {
+            val offer = WebsiteApps.inspect(address)
+            if (offer.unknownCaps.isNotEmpty()) throw InstallGate.InstallRefusedException(offer.app.name, offer.unknownCaps)
+            website = offer
+            val caps = offer.app.deft?.capabilities.orEmpty().mapNotNull { d ->
+                Capability.fromId(d.id)?.let { Cap(it.title, d.reason) }
+            }
+            val icon = offer.icon?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+            return SiteOffer(offer, icon, offer.app.origin.substringAfter("://"), caps)
+        }
+
+        fun installWebsite(context: Context) {
+            val offer = website ?: return
+            if (state !is State.WebsiteReady) return
+            val app = context.applicationContext
+            state = State.Loading
+            viewModelScope.launch {
+                state = try {
+                    State.WebsiteDone(WebsiteApps.install(app, DeftApp.instance.repository, offer))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     State.Error(describeInstallError(e))
                 }

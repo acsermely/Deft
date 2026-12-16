@@ -54,6 +54,21 @@ data class AgentConfig(
     )
 }
 
+/**
+ * links.toml: where a web link goes when no native app and no installed Deft app takes it.
+ * [fallbackBrowser] is a package name; empty means Chrome when installed, else the first other browser.
+ * [customTab] opens it as a Custom Tab (`open_in = "tab"`) instead of the full browser (`open_in = "browser"`).
+ */
+data class LinksConfig(
+    val fallbackBrowser: String = "",
+    val customTab: Boolean = true,
+)
+
+fun parseLinks(map: Map<String, String>): LinksConfig = LinksConfig(
+    fallbackBrowser = Toml.str(map, "fallback_browser", "").trim(),
+    customTab = Toml.str(map, "open_in", "tab").trim().lowercase() != "browser",
+)
+
 data class DeftConfig(
     val colors: ColorTokens,
     val shell: ShellConfig,
@@ -63,6 +78,7 @@ data class DeftConfig(
     val limits: DeftPaths.Limits = DeftPaths.defaultLimits(),
     /** True on low tier or with Reduce transparency: glass surfaces use the opaque fill (8.4). */
     val opaqueMaterial: Boolean = false,
+    val links: LinksConfig = LinksConfig(),
 )
 
 fun parseColor(hex: String, fallback: Color): Color {

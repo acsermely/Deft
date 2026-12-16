@@ -74,6 +74,9 @@ fun DashboardConfigTab(config: DeftConfig) {
     var maxFiles by remember { mutableStateOf(config.limits.maxFiles.toString()) }
     var maxPackage by remember { mutableStateOf(config.limits.maxPackageBytes.toString()) }
 
+    var fallbackBrowser by remember { mutableStateOf(config.links.fallbackBrowser) }
+    var openInTab by remember { mutableStateOf(config.links.customTab) }
+
     var maxTokens by remember { mutableStateOf(config.agent.maxTokens.toString()) }
     var contextWindow by remember { mutableStateOf(config.agent.contextWindow.toString()) }
 
@@ -104,6 +107,8 @@ fun DashboardConfigTab(config: DeftConfig) {
         maxFiles = config.limits.maxFiles.toString()
         maxPackage = config.limits.maxPackageBytes.toString()
         maxTokens = config.agent.maxTokens.toString()
+        fallbackBrowser = config.links.fallbackBrowser
+        openInTab = config.links.customTab
         contextWindow = config.agent.contextWindow.toString()
     }
 
@@ -213,6 +218,30 @@ fun DashboardConfigTab(config: DeftConfig) {
                 )
             }
         }) { Text("Save home") }
+
+        Text("Links", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Web links no native app and no installed site takes open here. Empty: Chrome when installed, else another browser.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Field("fallback_browser (package name)", fallbackBrowser) { fallbackBrowser = it }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("Open as a Custom Tab (off: the full browser)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Switch(checked = openInTab, onCheckedChange = { openInTab = it })
+        }
+        Button(onClick = {
+            runWrite {
+                store.write(
+                    "links.toml",
+                    Toml.encode(
+                        listOf(
+                            "fallback_browser" to fallbackBrowser.trim(),
+                            "open_in" to (if (openInTab) "tab" else "browser"),
+                        ),
+                    ),
+                )
+            }
+        }) { Text("Save links") }
 
         Text("App limits", style = MaterialTheme.typography.titleLarge)
         Text(

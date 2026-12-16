@@ -21,6 +21,16 @@ data class WebAppEntity(
     val catalogHash: String? = null,
     val tier: String = "local",
     val originId: String? = null,
+    /** Installed websites ([app.deft.registry.WebsiteApps.TIER]): the W3C manifest scope, else null. */
+    val scope: String? = null,
+    val themeColor: String? = null,
+    val backgroundColor: String? = null,
+    val display: String? = null,
+    /** The manifest's `deft` member as last fetched, diffed on every launch; null when it has none. */
+    val deftJson: String? = null,
+    val iconUrl: String? = null,
+    /** When the manifest was last fetched (ms), so a launch refetches it at most every few minutes. */
+    val manifestCheckedAt: Long? = null,
 )
 
 /**
