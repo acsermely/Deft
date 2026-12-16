@@ -1,6 +1,7 @@
 package app.deft.bridge.modules
 
-import app.deft.flavor.FlavorFeatures
+import app.deft.bridge.BridgeHost
+import app.deft.nfc.HceArgs
 import android.content.Context
 import android.content.Intent
 import android.nfc.NdefMessage
@@ -22,7 +23,6 @@ import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgeRequest
-import app.deft.bridge.BridgeService
 import app.deft.bridge.HostSurfaces
 import app.deft.bridge.jsonArg
 import app.deft.ui.nfc.NfcReadActivity
@@ -52,6 +52,9 @@ import java.util.concurrent.ConcurrentHashMap
 class NfcModule(
     private val context: Context,
 ) : BridgeModule {
+    // nfc.payment* is the `payments` group's (NfcPayment), under the same prefix.
+    override fun handles(method: String) = !method.startsWith("nfc.payment")
+
     private data class Session(val webAppId: String, val tag: Tag, var tech: TagTechnology? = null)
 
     private val sessions = ConcurrentHashMap<String, Session>()
@@ -67,9 +70,7 @@ class NfcModule(
         "nfc.hceRegister" -> hceRegister(request)
         "nfc.hceUnregister" -> hceUnregister()
         "nfc.hceRespond" -> hceRespond(request)
-        // nfc.payment* (tap to pay, capability nfc.hce.payment).
-        else -> FlavorFeatures.nfcMethod(this, context, request)
-            ?: BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
+        else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
     }
 
     private suspend fun readOnce(): BridgeOutcome {
@@ -118,7 +119,7 @@ class NfcModule(
             put("techs", buildJsonArray { tag.techList.forEach { add(JsonPrimitive(it.substringAfterLast('.'))) } })
             readNdef(tag)?.let { put("ndef", it) }
         }.toString()
-        BridgeService.instanceOrNull()?.emit(webAppId, "nfc.tag", payload)
+        BridgeHost.instanceOrNull()?.emit(webAppId, "nfc.tag", payload)
     }
 
     private fun dropSessions(webAppId: String) {
@@ -293,7 +294,7 @@ class NfcModule(
     private fun hceComponent() = android.content.ComponentName(context, app.deft.nfc.DeftHostApduService::class.java)
 
     private fun hceRegister(request: BridgeRequest): BridgeOutcome {
-        return registerAids(request) { aids ->
+        return HceArgs.registerAids(request) { aids ->
             cardEmulation()?.registerAidsForService(
                 hceComponent(),
                 android.nfc.cardemulation.CardEmulation.CATEGORY_OTHER,
@@ -303,35 +304,12 @@ class NfcModule(
     }
 
     /** `{aids: [hex]}` checked, then [register]ed (null: no card emulation); returns the normalized AIDs. */
-    internal fun registerAids(request: BridgeRequest, register: (List<String>) -> Boolean?): BridgeOutcome {
-        val raw = (request.args["aids"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "aids must be an array of hex strings")
-        val aids = app.deft.nfc.HceRouting.validAids(raw)
-            .getOrElse { return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "invalid AIDs") }
-        val ok = runCatching { register(aids) }.getOrDefault(false)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This phone has no NFC card emulation")
-        return if (ok) BridgeOutcome.Ok(buildJsonObject { put("aids", buildJsonArray { aids.forEach { add(JsonPrimitive(it)) } }) })
-        else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Android refused the AIDs")
-    }
-
     private fun hceUnregister(): BridgeOutcome {
         cardEmulation()?.removeAidsForService(hceComponent(), android.nfc.cardemulation.CardEmulation.CATEGORY_OTHER)
         return BridgeOutcome.Ok()
     }
 
     private fun hceRespond(request: BridgeRequest): BridgeOutcome =
-        respondApdu(request) { id, bytes -> app.deft.nfc.DeftHostApduService.respond(request.webAppId, id, bytes) }
-
-    /** `{requestId, base64}` checked, then handed to [respond] (false: unknown, expired or not this app's). */
-    internal fun respondApdu(request: BridgeRequest, respond: (String, ByteArray) -> Boolean): BridgeOutcome {
-        val requestId = jsonArg(request.args, "requestId") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "requestId required")
-        val bytes = jsonArg(request.args, "base64")?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 response required")
-        if (bytes.size < app.deft.nfc.HceRouting.MIN_RESPONSE_BYTES) {
-            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "a response ends with a 2-byte status word")
-        }
-        return if (respond(requestId, bytes)) BridgeOutcome.Ok()
-        else BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "unknown or expired requestId")
-    }
+        HceArgs.respondApdu(request) { id, bytes -> app.deft.nfc.DeftHostApduService.respond(request.webAppId, id, bytes) }
 
 }

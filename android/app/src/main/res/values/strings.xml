@@ -11,7 +11,6 @@
     <string name="gms_honesty">If Google Play Services is installed on this device, its telemetry is outside what Deft can see or control.</string>
     <string name="bt_radio_using">Using scan / advertise</string>
     <string name="bt_radio_held">Held by %1$s</string>
-    <string name="hce_description">Deft web app card</string>
     <!-- Shown in Android's live wallpaper picker. -->
     <string name="wallpaper_label">Deft app wallpaper</string>
     <string name="wallpaper_description">Shows the wallpaper page of the one Deft app you chose on its card in the launcher settings. Black until you choose one.</string>

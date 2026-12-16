@@ -3,8 +3,6 @@ package app.deft.nfc
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
 import app.deft.catalog.Risk
-import app.deft.roles.RoleComponent
-import app.deft.roles.RoleSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -13,6 +11,10 @@ import java.io.File
 
 /** The payment card service's static rules; it lives in src/main. */
 class HcePaymentTest {
+    init {
+        app.deft.bridge.BridgeModules.install(listOf(app.deft.bridge.payments.PaymentsProvider()))
+    }
+
     @Test
     fun paymentPlaceholderIsValidAndDistinct() {
         assertEquals(HceRouting.PAYMENT_PLACEHOLDER_AID, HceRouting.normalizeAid(HceRouting.PAYMENT_PLACEHOLDER_AID))
@@ -36,13 +38,10 @@ class HcePaymentTest {
     @Test
     fun paymentServiceIsDisabledUntilAHolderExists() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
-        val service = manifest.substringAfter("android:name=\".nfc.DeftPaymentApduService\"").substringBefore("</service>")
+        val service = manifest.substringAfter("android:name=\"app.deft.nfc.DeftPaymentApduService\"").substringBefore("</service>")
         assertTrue("android:enabled=\"false\"" in service)
         assertTrue("android.permission.BIND_NFC_SERVICE" in service)
         assertTrue("@xml/apduservice_payment" in service)
-        assertEquals("app.deft.nfc.DeftPaymentApduService", RoleComponent.PAYMENT_HCE_SERVICE.className)
-        assertEquals(setOf(RoleComponent.PAYMENT_HCE_SERVICE), RoleSpec.enabledComponents(setOf("hce-payment")))
-        assertTrue(RoleSpec.enabledComponents(setOf("nfc.hce")).isEmpty())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package app.deft.nfc
 
+import app.deft.bridge.HostRuntime
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
@@ -7,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
 import android.nfc.cardemulation.CardEmulation
-import app.deft.DeftApp
 import app.deft.catalog.Capability
 
 // DEVICE-UNCHECKED (payment-category HCE): built and unit-tested, but the developer
@@ -31,7 +31,7 @@ class DeftPaymentApduService : RoutedApduService() {
         val GROUP: String = Capability.NFC_HCE_PAYMENT.exclusiveGroup!!
 
         private val ROUTER = ApduRouter("nfc.paymentCommand", "nfc.paymentDeactivated") {
-            DeftApp.instance.repository.specialHolder(GROUP)
+            HostRuntime.repository.specialHolder(GROUP)
         }
 
         /** `nfc.paymentRespond`: only the app that received the command may answer it. */

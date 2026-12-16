@@ -173,12 +173,9 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching {
             app.deft.background.AppForegroundService.recheckGrants(DeftApp.instance, this, webAppId)
         }
-        // Review: clipboard watch, sensors, listening and the torch end with their grant.
+        // Review: what bridge modules run for the app ends with its grant (clipboard watch, sensors, listening,
+        // the torch, location watches, geofences); with no `nfc.hce` or payment holder their AIDs go.
         runCatching { app.deft.bridge.RevokeStops.recheck(webAppId) }
-        // With no `nfc.hce` holder, its AIDs go.
-        if (hceHolderId() == null) runCatching { app.deft.nfc.DeftHostApduService.clearAids(DeftApp.instance) }
-        // payment AIDs, geofences and the keyboard's state end with their holder too.
-        runCatching { FlavorFeatures.afterGrantsChanged(DeftApp.instance, this, webAppId) }
     }
 
     /** Catalog Update: missing grant or previous DENIED still needs a consent sheet. */
@@ -807,10 +804,8 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
             purgeDisallowedEvents(id)
             recheckForeground(id)
         }
-        // Review: the old holder's AIDs must not reach the new holder.
-        if (displaced.isNotEmpty() && group == Capability.NFC_HCE.exclusiveGroup) {
-            runCatching { app.deft.nfc.DeftHostApduService.clearAids(DeftApp.instance) }
-        }
+        // Review: what the old holder set up (the `nfc.hce` AIDs) must not reach the new holder.
+        if (displaced.isNotEmpty()) app.deft.bridge.BridgeModules.holderDisplaced(DeftApp.instance, group)
         if (displaced.isNotEmpty()) syncRoles()
     }
 
@@ -1071,8 +1066,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching { app.deft.workspace.AssetPacks.root(ctx, id).deleteRecursively() }
         // Review: live listeners end with the app; with no `nfc.hce` holder left its AIDs go too.
         runCatching { app.deft.bridge.RevokeStops.recheck(id) }
-        if (hceHolderId() == null) runCatching { app.deft.nfc.DeftHostApduService.clearAids(ctx) }
-        runCatching { FlavorFeatures.afterGrantsChanged(ctx, this, id) }
         app.deft.bridge.BridgeModules.onUninstall(ctx, id)
         db.networkConsent().deleteForApp(id)
         runCatching { app.deft.bridge.OriginNotifications.removeAll(ctx, id) }

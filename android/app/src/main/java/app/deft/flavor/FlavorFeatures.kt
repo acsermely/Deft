@@ -171,9 +171,6 @@ object FlavorFeatures {
         "telephony.dtmf" to ArgSchema(stringMax = mapOf("digit" to 1)),
         "telephony.listCalls" to ArgSchema(stringMax = mapOf("limit" to 8, "offset" to 12)),
         "telephony.deleteCall" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "nfc.paymentRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
-        "nfc.paymentUnregister" to ArgSchema(),
-        "nfc.paymentRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
         // No arguments.
         "admin.lockNow" to ArgSchema(),
         "admin.status" to ArgSchema(),
@@ -246,7 +243,6 @@ object FlavorFeatures {
             "ime.hide", "ime.switchKeyboard", "ime.setHeight",
         ),
         Capability.CALLS_SCREEN to listOf("calls.screenRespond"),
-        Capability.NFC_HCE_PAYMENT to listOf("nfc.paymentRegister", "nfc.paymentUnregister", "nfc.paymentRespond"),
     )
 
     val eventCaps: List<Pair<Capability, List<String>>> = listOf(
@@ -254,7 +250,6 @@ object FlavorFeatures {
         Capability.CALLS_CONTROL to listOf("telephony.incoming", "telephony.state", "telephony.ended"),
         Capability.NOTIFICATIONS_LISTEN to listOf("notifications.posted", "notifications.removed"),
         Capability.ACCESSIBILITY to listOf("a11y.event"),
-        Capability.NFC_HCE_PAYMENT to listOf("nfc.paymentCommand", "nfc.paymentDeactivated"),
         Capability.IME to listOf("ime.start", "ime.finish"),
         Capability.CALLS_SCREEN to listOf("calls.screening"),
     )
@@ -291,25 +286,14 @@ object FlavorFeatures {
 
     fun clipboardStopIme(webAppId: String) = ImeClipboard.stop(webAppId)
 
-    fun nfcMethod(module: NfcModule, context: Context, request: BridgeRequest): BridgeOutcome? =
-        NfcPayment.method(module, context, request)
 
     // ---- grants, roles, uninstall ----
 
-    suspend fun afterGrantsChanged(context: Context, repository: AppRepository, webAppId: String) {
-        // With no payment holder its AIDs go now, not only in the later RoleComponents sync.
-        if (repository.paymentHolderId() == null) runCatching { DeftPaymentApduService.clearAids(context) }
-    }
-
     /**
-     * With no payment holder, the last holder's AIDs go, so a later holder never gets commands for AIDs it did
-     * not register (Android keeps dynamic AIDs across restarts). `device.admin` has no component to switch: the
+     * `device.admin` has no component to switch: the
      * receiver must stay enabled for Android's activation screen, so with no holder the device admin goes off.
      */
     suspend fun onRoleSync(context: Context, repository: AppRepository, held: Set<String>) {
-        if (Capability.NFC_HCE_PAYMENT.exclusiveGroup !in held) {
-            runCatching { DeftPaymentApduService.clearAids(context) }
-        }
         val adminGroup = Capability.DEVICE_ADMIN.exclusiveGroup ?: return
         if (repository.specialHolder(adminGroup) == null && DeftDeviceAdminReceiver.isActive(context)) {
             runCatching {
@@ -321,7 +305,7 @@ object FlavorFeatures {
 
     // ---- special access ----
 
-    fun systemAccessGranted(context: Context, access: SystemAccess): Boolean = when (access) {
+    fun systemAccessGranted(context: Context, access: SystemAccess): Boolean? = when (access) {
         // The launcher's own service component, not just any service of this package.
         SystemAccess.ACCESSIBILITY -> A11ySpec.enabledIn(
             Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
@@ -333,8 +317,7 @@ object FlavorFeatures {
             ?.isNotificationListenerAccessGranted(DeftNotificationListener.component(context)) == true
         SystemAccess.DEVICE_ADMIN -> DeftDeviceAdminReceiver.isActive(context)
         SystemAccess.IME -> DeftInputMethodService.isCurrent(context)
-        SystemAccess.PAYMENT_DEFAULT -> DeftPaymentApduService.isDefault(context)
-        else -> false
+        else -> null
     }
 
     fun systemAccessRequestIntent(context: Context, access: SystemAccess): Intent? = when (access) {
@@ -344,7 +327,6 @@ object FlavorFeatures {
                 DevicePolicyManager.EXTRA_ADD_EXPLANATION,
                 "Deft only uses this to lock the screen for the one app you chose. It cannot erase the phone or change your screen lock.",
             )
-        SystemAccess.PAYMENT_DEFAULT -> DeftPaymentApduService.requestDefaultIntent(context)
         else -> null
     }
 

@@ -38,6 +38,7 @@ object RoleComponents {
         // with no payment holder its AIDs go (before the service is disabled, while Android still
         // knows it), and with no `device.admin` holder the launcher's device admin goes off.
         FlavorFeatures.onRoleSync(context, repository, held)
+        app.deft.bridge.BridgeModules.onRoleSync(context, held)
         val pm = context.packageManager
         for (component in RoleComponent.available) {
             val name = ComponentName(context.packageName, component.className)

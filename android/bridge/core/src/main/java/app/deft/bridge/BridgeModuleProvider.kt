@@ -89,6 +89,15 @@ interface BridgeModuleProvider {
     /** A special grant for [cap] was just given: start what only runs once it is on (a connected listener). */
     fun onSpecialGranted(context: Context, cap: Capability) {}
 
+    /**
+     * The launcher synced its role components; [held] are the exclusive groups that have a holder now. Runs before
+     * components are switched off, while Android still knows them.
+     */
+    suspend fun onRoleSync(context: Context, held: Set<String>) {}
+
+    /** A new holder took exclusive group [group] from another app: what the old holder set up must not reach it. */
+    fun holderDisplaced(context: Context, group: String) {}
+
     // ---- lifecycle ----
 
     /** The app's screen (or the agent's Preview of it) came to the front. */
@@ -154,6 +163,10 @@ object BridgeModules {
         providers.firstNotNullOfOrNull { it.systemAccessRequestIntent(context, access) }
     fun systemAccessComponent(context: Context, access: SystemAccess): String =
         providers.firstNotNullOfOrNull { it.systemAccessComponent(context, access) }.orEmpty()
+    fun holderDisplaced(context: Context, group: String) =
+        providers.forEach { runCatching { it.holderDisplaced(context, group) } }
+    suspend fun onRoleSync(context: Context, held: Set<String>) =
+        providers.forEach { runCatching { it.onRoleSync(context, held) } }
     fun onSpecialGranted(context: Context, cap: Capability) = providers.forEach { runCatching { it.onSpecialGranted(context, cap) } }
     fun onUninstall(context: Context, webAppId: String) = providers.forEach { runCatching { it.onUninstall(context, webAppId) } }
     fun onOriginGone(context: Context, originId: String) = providers.forEach { runCatching { it.onOriginGone(context, originId) } }

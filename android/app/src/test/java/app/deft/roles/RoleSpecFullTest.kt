@@ -53,4 +53,11 @@ class RoleSpecFullTest {
         assertEquals(Capability.IME, RoleComponent.IME_SERVICE.cap)
         assertEquals("app.deft.ime.DeftInputMethodService", RoleComponent.IME_SERVICE.className)
     }
+
+    @Test
+    fun paymentServiceIsEnabledOnlyForTheHolder() {
+        assertEquals("app.deft.nfc.DeftPaymentApduService", RoleComponent.PAYMENT_HCE_SERVICE.className)
+        assertEquals(setOf(RoleComponent.PAYMENT_HCE_SERVICE), RoleSpec.enabledComponents(setOf("hce-payment")))
+        assertTrue(RoleSpec.enabledComponents(setOf("nfc.hce")).isEmpty())
+    }
 }

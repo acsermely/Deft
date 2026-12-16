@@ -52,15 +52,4 @@ class HceRoutingTest {
         assertTrue("android:name=\"${HceRouting.PLACEHOLDER_AID}\"" in xml)
         assertFalse("payment" in xml.substringAfter("<aid-group"))
     }
-
-    @Test
-    fun paymentCardEmulationIsDeclared() {
-        val manifest = File("src/main/AndroidManifest.xml").readText()
-        assertTrue("DeftPaymentApduService" in manifest)
-        assertTrue(File("src/main/res/xml/apduservice_payment.xml").exists())
-        val payment = Capability.NFC_HCE_PAYMENT
-        assertEquals(payment, Capability.fromId("nfc.hce.payment"))
-        assertEquals(payment, BridgeCatalog.capabilityFor("nfc.paymentRegister"))
-        assertEquals(Capability.NFC_HCE, BridgeCatalog.capabilityFor("nfc.hceRegister"))
-    }
 }

@@ -1,9 +1,9 @@
 package app.deft.nfc
 
+import app.deft.bridge.BridgeHost
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
 import android.util.Base64
-import app.deft.bridge.BridgeService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +31,7 @@ class ApduRouter(
 
     suspend fun route(apdu: ByteArray): ByteArray? {
         val holder = holderId() ?: return null
-        val service = BridgeService.instanceOrNull() ?: return null
+        val service = BridgeHost.instanceOrNull() ?: return null
         if (!service.isLive(holder)) return null
         val (requestId, deferred) = pending.open(holder)
         try {
@@ -49,7 +49,7 @@ class ApduRouter(
     suspend fun deactivated(linkLoss: Boolean) {
         val holder = holderId() ?: return
         val payload = buildJsonObject { put("reason", JsonPrimitive(HceRouting.deactivationReason(linkLoss))) }.toString()
-        BridgeService.instanceOrNull()?.emitLive(holder, deactivatedEvent, payload)
+        BridgeHost.instanceOrNull()?.emitLive(holder, deactivatedEvent, payload)
     }
 
     /** The holder's answer to a command; only the app that received it may answer. */

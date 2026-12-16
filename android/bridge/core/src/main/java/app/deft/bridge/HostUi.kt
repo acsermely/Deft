@@ -14,6 +14,9 @@ interface HostUi {
     /** The app's own screen (its WebView host), at [url] when given. */
     fun appIntent(context: Context, webAppId: String, url: String? = null): Intent
 
+    /** The launcher's window chrome (system bar colours from the user's theme) on a module's own sheet activity. */
+    fun applyChrome(activity: android.app.Activity)
+
     /** [chooser] without the launcher's own role entries (browser, assistant), so a link never loops back to it. */
     fun excludeSelf(context: Context, chooser: Intent): Intent
 

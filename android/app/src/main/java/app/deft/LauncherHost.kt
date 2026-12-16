@@ -1,5 +1,6 @@
 package app.deft
 
+import app.deft.ui.theme.applyDeftChrome
 import android.content.Context
 import android.content.Intent
 import app.deft.bridge.BridgeService
@@ -18,6 +19,9 @@ object LauncherHost {
     val ui = object : HostUi {
         override fun appIntent(context: Context, webAppId: String, url: String?): Intent =
             app.deft.ui.host.WebViewHostActivity.intent(context, webAppId, url)
+
+        override fun applyChrome(activity: android.app.Activity) =
+            activity.applyDeftChrome(DeftApp.instance.configStore.config.value)
 
         override fun excludeSelf(context: Context, chooser: Intent): Intent =
             app.deft.roles.RoleComponents.excludeSelf(context, chooser)

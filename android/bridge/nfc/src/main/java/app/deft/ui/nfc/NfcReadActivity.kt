@@ -1,14 +1,13 @@
 package app.deft.ui.nfc
 
+import app.deft.bridge.HostRuntime
 import android.app.Activity
 import android.nfc.NfcAdapter
 import android.nfc.Tag
 import android.nfc.tech.Ndef
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import app.deft.DeftApp
 import app.deft.bridge.BridgeAccessoryPicks
-import app.deft.ui.theme.applyDeftChrome
 import app.deft.bridge.NfcReadResult
 import app.deft.util.toHex
 
@@ -19,7 +18,7 @@ class NfcReadActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        applyDeftChrome(DeftApp.instance.configStore.config.value)
+        HostRuntime.ui.applyChrome(this)
         requestId = intent.getStringExtra(EXTRA_REQUEST_ID).orEmpty()
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         if (nfcAdapter == null || !nfcAdapter!!.isEnabled) {

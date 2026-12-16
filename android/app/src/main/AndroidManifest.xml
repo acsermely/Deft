@@ -14,14 +14,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.NFC" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <uses-feature android:name="android.hardware.nfc" android:required="false" />
-    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <!-- The live wallpaper (role wallpaper) is optional. -->
     <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
@@ -205,12 +202,6 @@
 
 
 
-        <activity
-            android:name=".ui.nfc.NfcReadActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
-            android:taskAffinity="" />
 
 
 
@@ -418,17 +409,6 @@
 
 
 
-        <service
-            android:name=".nfc.DeftHostApduService"
-            android:exported="true"
-            android:permission="android.permission.BIND_NFC_SERVICE">
-            <intent-filter>
-                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.nfc.cardemulation.host_apdu_service"
-                android:resource="@xml/apduservice" />
-        </service>
 
         <!-- BridgeService runs in the foreground in this build, so SMS and call events reach it. -->
         <service
@@ -534,20 +514,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Payment-category card emulation. Declared disabled; RoleComponents turns it on
-             only while a web app holds nfc.hce.payment (disabling it makes Android pick another payment app). -->
-        <service
-            android:name=".nfc.DeftPaymentApduService"
-            android:enabled="false"
-            android:exported="true"
-            android:permission="android.permission.BIND_NFC_SERVICE">
-            <intent-filter>
-                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.nfc.cardemulation.host_apdu_service"
-                android:resource="@xml/apduservice_payment" />
-        </service>
         <service
             android:name=".telephony.DeftInCallService"
             android:exported="true"

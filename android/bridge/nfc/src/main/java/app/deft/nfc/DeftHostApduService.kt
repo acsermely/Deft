@@ -1,10 +1,10 @@
 package app.deft.nfc
 
+import app.deft.bridge.HostRuntime
 import android.content.ComponentName
 import android.content.Context
 import android.nfc.NfcAdapter
 import android.nfc.cardemulation.CardEmulation
-import app.deft.DeftApp
 
 // DEVICE-UNCHECKED (NFC host card emulation): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: the phone emulates a test tag to a second NFC phone or reader.
@@ -19,7 +19,7 @@ class DeftHostApduService : RoutedApduService() {
 
     companion object {
         private val ROUTER = ApduRouter("nfc.hceCommand", "nfc.hceDeactivated") {
-            DeftApp.instance.repository.hceHolderId()
+            HostRuntime.repository.hceHolderId()
         }
 
         /** `nfc.hceRespond`: only the app that received the command may answer it. */
