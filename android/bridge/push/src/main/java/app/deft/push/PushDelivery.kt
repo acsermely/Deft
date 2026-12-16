@@ -1,12 +1,12 @@
 package app.deft.push
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.content.Context
 import android.util.Log
-import app.deft.DeftApp
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
 import app.deft.bridge.BridgeErrors
-import app.deft.bridge.BridgeService
 import app.deft.bridge.NotifySpec
 import app.deft.bridge.OriginNotifications
 import app.deft.bridge.PushSpec
@@ -24,7 +24,7 @@ object PushDelivery {
     private const val TAG = "PushDelivery"
 
     suspend fun deliver(context: Context, webAppId: String, bytes: ByteArray) {
-        val repository = DeftApp.instance.repository
+        val repository = HostRuntime.repository
         val app = repository.getApp(webAppId)
         if (app == null) {
             PushRegistry.unregister(context, webAppId)
@@ -39,7 +39,7 @@ object PushDelivery {
             audit(webAppId, OUTCOME_TOO_LARGE, bytes.size)
             return
         }
-        val service = BridgeService.instanceOrNull()
+        val service = BridgeHost.instanceOrNull()
         val live = service?.isLive(webAppId) == true
         val wants = BackgroundTriggers.wants(BackgroundWake.candidate(repository, app), BackgroundTriggers.PUSH)
         val notification = PushSpec.notification(bytes)
@@ -51,7 +51,7 @@ object PushDelivery {
         var outcome = route.name.lowercase()
         when (route) {
             PushSpec.Route.TRIGGER -> {
-                val started = BridgeService.backgroundTrigger(context, webAppId, BackgroundTriggers.PUSH, payload)
+                val started = BridgeHost.backgroundTrigger(context, webAppId, BackgroundTriggers.PUSH, payload)
                 // Android may refuse to wake a closed launcher; show the notification the message asks for.
                 if (!started && notification != null) {
                     post(context, webAppId, app.name, notification)
@@ -66,10 +66,10 @@ object PushDelivery {
 
     /** `push.endpointChanged` / `push.unregistered` for an app that still holds `push`. */
     suspend fun notifyApp(webAppId: String, event: String, payloadJson: String) {
-        val repository = DeftApp.instance.repository
+        val repository = HostRuntime.repository
         repository.getApp(webAppId) ?: return
         if (!repository.grantLevel(webAppId, Capability.PUSH).isGranted()) return
-        val service = BridgeService.instanceOrNull()
+        val service = BridgeHost.instanceOrNull()
         if (service != null) service.emit(webAppId, event, payloadJson)
         else repository.enqueueEvent(webAppId, event, payloadJson)
     }
@@ -97,7 +97,7 @@ object PushDelivery {
     }
 
     private suspend fun audit(webAppId: String, outcome: String, size: Int) {
-        DeftApp.instance.repository.log(
+        HostRuntime.repository.log(
             webAppId, "inbound", Capability.PUSH.id, PushSpec.EVENT_MESSAGE, outcome, "{\"bytes\":$size}",
         )
     }

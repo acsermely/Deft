@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.RemoteInput
-import app.deft.DeftApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -30,9 +29,9 @@ class NotifyActionReceiver : BroadcastReceiver() {
         val done = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                val service = BridgeService.instanceOrNull()
+                val service = BridgeHost.instanceOrNull()
                 if (service != null) service.emit(webAppId, EVENT, payload)
-                else DeftApp.instance.repository.enqueueEvent(webAppId, EVENT, payload)
+                else HostRuntime.repository.enqueueEvent(webAppId, EVENT, payload)
                 // The app's background module may handle the action while it is closed.
                 // A notification action may start the service on Android 12+.
                 runCatching {

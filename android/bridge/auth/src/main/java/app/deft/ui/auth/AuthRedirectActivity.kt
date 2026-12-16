@@ -7,7 +7,7 @@ import android.os.Bundle
 import app.deft.bridge.AuthNonces
 import app.deft.bridge.AuthSpec
 import app.deft.bridge.BridgePicks
-import app.deft.ui.host.WebViewHostActivity
+import app.deft.bridge.HostRuntime
 
 // DEVICE-UNCHECKED (auth session (Custom Tab + redirect)): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: an OAuth login against a test IdP completes.
@@ -29,7 +29,7 @@ class AuthRedirectActivity : Activity() {
             if (nonce != null && webAppId != null) {
                 BridgePicks.completeAuth(nonce, url)
                 // The Custom Tab would otherwise stay on top of the app.
-                startActivity(WebViewHostActivity.intent(this, webAppId).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                startActivity(HostRuntime.ui.appIntent(this, webAppId).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
         }
         finish()

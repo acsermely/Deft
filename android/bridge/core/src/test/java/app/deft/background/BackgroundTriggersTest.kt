@@ -35,7 +35,7 @@ class BackgroundTriggersTest {
     fun triggerNamesMatchExactly() {
         val a = app("a", true, true, "notify.action", "periodic:30")
         assertTrue(BackgroundTriggers.wants(a, BackgroundTriggers.NOTIFY_ACTION))
-        assertTrue(BackgroundTriggers.wants(a, RunnerQueue.PERIODIC))
+        assertTrue(BackgroundTriggers.wants(a, BackgroundTriggers.PERIODIC))
         assertFalse(BackgroundTriggers.wants(a, "notify"))
         assertFalse(BackgroundTriggers.wants(a, "periodic:30"))
         assertFalse(BackgroundTriggers.wants(a, BackgroundTriggers.BOOT))

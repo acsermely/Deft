@@ -17,5 +17,8 @@ android {
 
 dependencies {
     implementation(project(":bridge:core"))
+    // UnifiedPush (push without Google). 3.x pulls Tink 1.17 (clashes with
+    // security-crypto's tink-android) and 3.1+ Kotlin 2.2+ stdlib; 2.5.0 depends on kotlin-stdlib only.
+    implementation("org.unifiedpush.android:connector:2.5.0")
     testImplementation("junit:junit:4.13.2")
 }

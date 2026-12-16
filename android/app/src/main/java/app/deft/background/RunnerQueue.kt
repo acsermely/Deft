@@ -145,6 +145,6 @@ class RunnerQueue(
         const val HOUR_MS = 3_600_000L
 
         /** Trigger name for every `periodic:N` declaration. */
-        const val PERIODIC = "periodic"
+        const val PERIODIC = BackgroundTriggers.PERIODIC
     }
 }

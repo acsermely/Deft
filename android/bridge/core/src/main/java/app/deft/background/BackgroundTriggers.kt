@@ -1,6 +1,6 @@
 package app.deft.background
 
-import app.deft.flavor.FlavorFeatures
+import app.deft.bridge.BridgeModules
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
@@ -46,13 +46,27 @@ object BackgroundTriggers {
     /**
      * How long an urgent trigger may wait to start, or null for an ordinary one. An
      * urgent trigger goes ahead of the waiting ones, joins a run already going (see
-     * `BackgroundRunner`) and is dropped, not run, once its time is up. Only the full build's
-     * `screening` is urgent.
+     * `BackgroundRunner`) and is dropped, not run, once its time is up. A bridge module names its urgent triggers
+     * ([app.deft.bridge.BridgeModuleProvider.urgentMs]); only `screening` is urgent today.
      */
-    fun urgentMs(name: String): Long? = FlavorFeatures.urgentMs(name)
+    fun urgentMs(name: String): Long? = BridgeModules.urgentMs(name)
 
     /** Shortest `periodic:N` interval; WorkManager does not run periodic work more often. */
     const val MIN_PERIODIC_MINUTES = 15
+
+    /** The periodic trigger's name; a manifest declares it as `periodic:N` (minutes). */
+    const val PERIODIC = "periodic"
+
+    /** Whether [triggers] (manifest entries) cover the trigger [name]; `periodic` matches `periodic:N`. */
+    fun declares(triggers: List<String>, name: String): Boolean = when (name) {
+        PERIODIC -> triggers.any { it.startsWith("$PERIODIC:") }
+        else -> ':' !in name && name in triggers
+    }
+
+    /** The minutes of the `periodic:N` entry, or null (for the scheduler). */
+    fun periodicMinutes(triggers: List<String>): Int? =
+        triggers.firstOrNull { it.startsWith("$PERIODIC:") }
+            ?.substringAfter(':')?.toIntOrNull()
 
     /** Quiet time before a connectivity change is reported. */
     const val NETWORK_QUIET_MS = 30_000L
@@ -70,7 +84,7 @@ object BackgroundTriggers {
     )
 
     fun wants(candidate: Candidate, name: String): Boolean =
-        candidate.declaresCapability && candidate.granted && BackgroundPolicy.declares(candidate.triggers, name)
+        candidate.declaresCapability && candidate.granted && declares(candidate.triggers, name)
 
     /** The apps among [candidates] that [name] wakes, in order. */
     fun targets(candidates: List<Candidate>, name: String): List<String> =
@@ -79,7 +93,7 @@ object BackgroundTriggers {
     /** The interval of the app's periodic work, or null when it should have none. */
     fun periodicMinutes(candidate: Candidate): Int? {
         if (!candidate.declaresCapability || !candidate.granted) return null
-        return BackgroundPolicy.periodicMinutes(candidate.triggers)?.takeIf { it >= MIN_PERIODIC_MINUTES }
+        return periodicMinutes(candidate.triggers)?.takeIf { it >= MIN_PERIODIC_MINUTES }
     }
 
     /** `network` payload. */

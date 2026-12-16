@@ -11,6 +11,9 @@ import app.deft.data.InstalledWebApp
  * launcher.
  */
 interface HostUi {
+    /** The app's own screen (its WebView host), at [url] when given. */
+    fun appIntent(context: Context, webAppId: String, url: String? = null): Intent
+
     /** The dashboard, on [tab] when it has one by that name. */
     fun dashboardIntent(context: Context, tab: String? = null): Intent
 

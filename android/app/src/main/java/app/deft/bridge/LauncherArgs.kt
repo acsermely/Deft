@@ -13,16 +13,6 @@ object LauncherArgs {
 
     val schemas: Map<String, ArgSchema> = FlavorFeatures.argSchemas + mapOf(
         "background.done" to ArgSchema(),
-        "contacts.list" to ArgSchema(stringMax = mapOf("query" to SHORT)),
-        "contacts.search" to ArgSchema(stringMax = mapOf("query" to SHORT)),
-        "contacts.get" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "contacts.create" to ArgSchema(
-            stringMax = mapOf("name" to SHORT, "phone" to 32, "email" to SHORT, "org" to SHORT),
-        ),
-        "contacts.update" to ArgSchema(
-            stringMax = mapOf("id" to SHORT, "name" to SHORT, "phone" to 32, "email" to SHORT, "org" to SHORT),
-        ),
-        "contacts.delete" to ArgSchema(stringMax = mapOf("id" to SHORT)),
         "files.pickTree" to ArgSchema(),
         "files.pickMedia" to ArgSchema(stringMax = mapOf("mime" to SHORT)),
         "files.listVolumes" to ArgSchema(),
@@ -45,33 +35,11 @@ object LauncherArgs {
         "files.delete" to ArgSchema(stringMax = mapOf("path" to DEFAULT_STRING)),
         "files.share" to ArgSchema(stringMax = mapOf("path" to DEFAULT_STRING)),
         "files.openWith" to ArgSchema(stringMax = mapOf("path" to DEFAULT_STRING)),
-        "calendar.listCalendars" to ArgSchema(),
-        "calendar.listEvents" to ArgSchema(stringMax = mapOf("calendarId" to SHORT)),
-        "calendar.create" to ArgSchema(
-            stringMax = mapOf("calendarId" to SHORT, "title" to SHORT, "description" to BODY),
-        ),
-        "calendar.update" to ArgSchema(
-            stringMax = mapOf("eventId" to SHORT, "title" to SHORT, "description" to BODY),
-        ),
-        "calendar.delete" to ArgSchema(stringMax = mapOf("eventId" to SHORT)),
         "alarms.schedule" to ArgSchema(
             stringMax = mapOf("title" to SHORT, "body" to BODY, "url" to DEFAULT_STRING),
         ),
         "alarms.cancel" to ArgSchema(stringMax = mapOf("id" to SHORT)),
         "alarms.list" to ArgSchema(),
-        "notify.post" to ArgSchema(
-            stringMax = mapOf("title" to SHORT, "body" to BODY, "url" to DEFAULT_STRING, "id" to 64, "channel" to 32, "group" to 64, "image" to 1_400_000),
-            arrayMax = mapOf("actions" to 3),
-        ),
-        "notify.update" to ArgSchema(
-            stringMax = mapOf("title" to SHORT, "body" to BODY, "url" to DEFAULT_STRING, "id" to 64, "channel" to 32, "group" to 64, "image" to 1_400_000),
-            arrayMax = mapOf("actions" to 3),
-        ),
-        "notify.cancel" to ArgSchema(stringMax = mapOf("id" to 64)),
-        "notify.list" to ArgSchema(),
-        "notify.createChannel" to ArgSchema(stringMax = mapOf("id" to 32, "name" to 40, "importance" to 16, "description" to 200)),
-        "notify.deleteChannel" to ArgSchema(stringMax = mapOf("id" to 32)),
-        "notify.listChannels" to ArgSchema(),
         "intents.open" to ArgSchema(stringMax = mapOf("url" to DEFAULT_STRING)),
         "intents.start" to ArgSchema(
             stringMax = mapOf("action" to SHORT, "type" to SHORT, "data" to DEFAULT_STRING),
@@ -138,9 +106,6 @@ object LauncherArgs {
         "wifi.info" to ArgSchema(),
         "wifi.openPanel" to ArgSchema(),
         "wifi.suggest" to ArgSchema(stringMax = mapOf("ssid" to 128, "passphrase" to 64)),
-        // A sign-in URL is at most 8 KiB; the nonce is 32 hex characters.
-        "auth.prepare" to ArgSchema(),
-        "auth.start" to ArgSchema(stringMax = mapOf("url" to 8_192, "nonce" to 32)),
         // WebAuthn options JSON, at most 16 KiB (PasskeyPolicy.MAX_REQUEST_BYTES also counts bytes).
         "passkeys.status" to ArgSchema(),
         "passkeys.create" to ArgSchema(stringMax = mapOf("requestJson" to PasskeyPolicy.MAX_REQUEST_BYTES)),
@@ -149,9 +114,6 @@ object LauncherArgs {
         "fgs.start" to ArgSchema(stringMax = mapOf("type" to 20, "title" to 80, "text" to 200)),
         "fgs.update" to ArgSchema(stringMax = mapOf("title" to 80, "text" to 200)),
         "fgs.stop" to ArgSchema(),
-        "push.register" to ArgSchema(),
-        "push.unregister" to ArgSchema(),
-        "push.status" to ArgSchema(),
         // Numbers are checked in LocationSpec; ids are short names.
         "location.watchBackground" to ArgSchema(stringMax = mapOf("intervalMs" to 24, "minDistanceM" to 24)),
         "location.watchStop" to ArgSchema(stringMax = mapOf("watchId" to 32)),

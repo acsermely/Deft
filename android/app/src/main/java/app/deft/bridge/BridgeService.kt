@@ -166,11 +166,8 @@ class BridgeService : BridgeHost() {
     private fun ensureModules() {
         synchronized(modules) {
             if (modules.isNotEmpty()) return
-            modules["contacts"] = ContactsModule(this)
-            modules["calendar"] = CalendarModule(this)
             modules["files"] = FilesModule(this)
             modules["intents"] = IntentsModule(this)
-            modules["notify"] = NotifyModule(this)
             modules["alarms"] = AlarmsModule(this)
             modules["nfc"] = NfcModule(this)
             modules["bluetooth"] = BluetoothModule(this)
@@ -181,11 +178,9 @@ class BridgeService : BridgeHost() {
             modules["widgets"] = WidgetsModule(this)
             modules["net"] = NetModule(this)
             modules["wifi"] = WifiModule(this)
-            modules["auth"] = AuthModule(this)
             modules["passkeys"] = app.deft.bridge.modules.PasskeysModule(this)
             modules["background"] = BackgroundModule(this)
             modules["fgs"] = ForegroundModule(this)
-            modules["push"] = PushModule(this)
             modules["location"] = LocationModule(this)
             modules["accounts"] = AccountsModule(this)
             // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.

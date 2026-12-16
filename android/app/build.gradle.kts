@@ -160,9 +160,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.5")
     // MediaSessionCompat and MediaStyle notifications. 1.8.0 would pull kotlin-stdlib 2.1.
     implementation("androidx.media:media:1.7.1")
-    // UnifiedPush (push without Google). 3.x pulls Tink 1.17 (clashes with
-    // security-crypto's tink-android) and 3.1+ Kotlin 2.2+ stdlib; 2.5.0 depends on kotlin-stdlib only.
-    implementation("org.unifiedpush.android:connector:2.5.0")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

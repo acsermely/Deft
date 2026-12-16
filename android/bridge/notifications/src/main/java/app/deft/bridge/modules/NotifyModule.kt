@@ -1,11 +1,11 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
-import app.deft.DeftApp
 import app.deft.bridge.OsPermissions
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
@@ -25,7 +25,7 @@ class NotifyModule(
     private val context: Context,
 ) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
-        val appName = DeftApp.instance.repository.getApp(request.webAppId)?.name ?: "Web app"
+        val appName = HostRuntime.repository.getApp(request.webAppId)?.name ?: "Web app"
         return when (request.method) {
             "notify.post", "notify.update" -> post(request, appName)
             "notify.cancel" -> {
@@ -67,7 +67,8 @@ class NotifyModule(
         if (request.method == "notify.update" && jsonArg(request.args, "id") == null) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "notify.update needs the id of a posted notification")
         }
-        if (spec.url != null && originOf(spec.url) != request.origin) {
+        val url = spec.url
+        if (url != null && originOf(url) != request.origin) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "url must be same origin")
         }
         // POST_NOTIFICATIONS is a runtime permission from Android 13 (minSdk is 30).

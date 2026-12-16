@@ -1,2 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The sign-in redirect from the Custom Tab. Scheme is <applicationId>.auth (debug: .debug.auth).
+             It has no screen and finishes at once; it runs in its own task so the app's task is untouched. -->
+        <activity
+            android:name="app.deft.ui.auth.AuthRedirectActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="${applicationId}.auth"
+                    android:pathPrefix="/cb/" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

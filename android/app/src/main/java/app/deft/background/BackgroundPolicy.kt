@@ -47,13 +47,8 @@ object BackgroundPolicy {
     }
 
     /** Whether [triggers] (manifest entries) cover the trigger [name]; `periodic` matches `periodic:N`. */
-    fun declares(triggers: List<String>, name: String): Boolean = when (name) {
-        RunnerQueue.PERIODIC -> triggers.any { it.startsWith("${RunnerQueue.PERIODIC}:") }
-        else -> ':' !in name && name in triggers
-    }
+    fun declares(triggers: List<String>, name: String): Boolean = BackgroundTriggers.declares(triggers, name)
 
     /** The minutes of the `periodic:N` entry, or null (for the scheduler). */
-    fun periodicMinutes(triggers: List<String>): Int? =
-        triggers.firstOrNull { it.startsWith("${RunnerQueue.PERIODIC}:") }
-            ?.substringAfter(':')?.toIntOrNull()
+    fun periodicMinutes(triggers: List<String>): Int? = BackgroundTriggers.periodicMinutes(triggers)
 }

@@ -38,6 +38,8 @@ class BootReceiver : BroadcastReceiver() {
                 }
                 // Android forgets proximity alerts on reboot; register the geofences again.
                 stepSuspend("flavor") { FlavorFeatures.onBoot(appContext, repo) }
+                // Each bridge module re-arms what Android dropped on reboot.
+                stepSuspend("modules") { app.deft.bridge.BridgeModules.onBoot(appContext) }
                 // `boot` trigger. BOOT_COMPLETED is exempt from Android 12+ background
                 // start limits, so the service may be started from here.
                 step("boot trigger") {

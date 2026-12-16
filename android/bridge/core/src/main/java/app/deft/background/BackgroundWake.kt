@@ -1,34 +1,34 @@
 package app.deft.background
 
 import android.content.Context
-import app.deft.DeftApp
-import app.deft.bridge.BridgeService
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRepository
+import app.deft.bridge.HostRuntime
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
-import app.deft.data.AppRepository
 import app.deft.data.InstalledWebApp
 
 // DEVICE-UNCHECKED (background triggers): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: boot, periodic and charging triggers fire.
 // Remove this note once checked.
 /**
- * Finds the apps a trigger wakes and hands it to [BackgroundRunner.trigger]. Apps
+ * Finds the apps a trigger wakes and hands it to the launcher's background runner. Apps
  * that do not declare the trigger or lack the `background` grant are skipped here, so a system
  * event does not write an audit row for every installed app; the runner checks again anyway.
  */
 object BackgroundWake {
-    suspend fun candidate(repository: AppRepository, app: InstalledWebApp): BackgroundTriggers.Candidate {
+    suspend fun candidate(repository: HostRepository, app: InstalledWebApp): BackgroundTriggers.Candidate {
         val declares = Capability.BACKGROUND in app.requiredCapabilities
         return BackgroundTriggers.Candidate(
             webAppId = app.id,
             declaresCapability = declares,
             granted = declares && repository.grantLevel(app.id, Capability.BACKGROUND).isGranted(),
-            triggers = if (declares) repository.backgroundFor(app)?.triggers.orEmpty() else emptyList(),
+            triggers = if (declares) repository.backgroundTriggers(app) else emptyList(),
         )
     }
 
     /** The apps [name] wakes; with [only], just that app (an alarm's owner). */
-    suspend fun targets(repository: AppRepository, name: String, only: String? = null): List<String> {
+    suspend fun targets(repository: HostRepository, name: String, only: String? = null): List<String> {
         val apps = if (only != null) listOfNotNull(repository.getApp(only)) else repository.allApps()
         val candidates = apps
             .filter { Capability.BACKGROUND in it.requiredCapabilities }
@@ -37,13 +37,13 @@ object BackgroundWake {
     }
 
     /**
-     * For receivers outside [BridgeService]: wakes the service if needed (see
-     * [BridgeService.backgroundTrigger]) and triggers each app [name] wakes.
+     * For receivers outside the bridge service: wakes the service if needed (see
+     * [BridgeHost.backgroundTrigger]) and triggers each app [name] wakes.
      */
     suspend fun wake(context: Context, name: String, payloadJson: String, only: String? = null) {
-        val repository = DeftApp.instance.repository
+        val repository = HostRuntime.repository
         for (id in targets(repository, name, only)) {
-            BridgeService.backgroundTrigger(context, id, name, payloadJson)
+            BridgeHost.backgroundTrigger(context, id, name, payloadJson)
         }
     }
 }

@@ -155,10 +155,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         if (cap == Capability.BACKGROUND) BridgeService.instanceOrNull()?.cancelBackground(webAppId)
         // Picked media is served back on the app's origin; it goes with the grant to pick it.
         if (cap == Capability.FILES_PICK) app.deft.webview.PickedMedia.clear(webAppId)
-        // Revoking `push` unregisters the app's push endpoint.
-        if (cap == Capability.PUSH) {
-            runCatching { app.deft.push.PushRegistry.unregister(DeftApp.instance, webAppId) }
-        }
         if (cap.risk == Risk.SPECIAL) {
             runCatching { app.deft.special.SpecialUse.stop(DeftApp.instance, webAppId, cap) }
             runCatching { app.deft.special.SpecialReviewRunner.forget(DeftApp.instance, webAppId, cap) }
@@ -368,6 +364,8 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     }
 
     /** The manifest `background` the host serves, or null (URL apps have none). */
+    override fun backgroundTriggers(app: InstalledWebApp): List<String> = backgroundFor(app)?.triggers.orEmpty()
+
     fun backgroundFor(app: InstalledWebApp): app.deft.registry.DeftBackground? =
         servedManifest(app.id, app.workspaceSlug)?.background
 
@@ -1030,8 +1028,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         // Before the profile is deleted; a running background page still uses it.
         BridgeService.instanceOrNull()?.cancelBackground(id)
         app.deft.background.PeriodicTriggers.cancel(ctx, id)
-        // The distributor stops accepting messages for the app.
-        runCatching { app.deft.push.PushRegistry.unregister(ctx, id) }
         runCatching { app.deft.special.SpecialUse.stopAll(ctx, id) }
         runCatching { app.deft.background.AppForegroundService.stop(ctx, id, null) }
         runCatching { app.deft.webview.PickedMedia.clear(id) }
@@ -1062,6 +1058,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         if (hceHolderId() == null) runCatching { app.deft.nfc.DeftHostApduService.clearAids(ctx) }
         runCatching { FlavorFeatures.afterGrantsChanged(ctx, this, id) }
         runCatching { FlavorFeatures.onUninstall(ctx, id) }
+        app.deft.bridge.BridgeModules.onUninstall(ctx, id)
         db.networkConsent().deleteForApp(id)
         runCatching { app.deft.bridge.OriginNotifications.removeAll(ctx, id) }
         runCatching { app.deft.tiles.TileSlots.release(ctx, id) }

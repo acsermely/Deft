@@ -68,6 +68,8 @@ class LauncherProvider : BridgeModuleProvider {
         return true
     }
 
+    override fun urgentMs(trigger: String): Long? = FlavorFeatures.urgentMs(trigger)
+
     override fun onSpecialGranted(context: Context, cap: Capability) = FlavorFeatures.onSpecialGranted(context, cap)
 
     override suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) {

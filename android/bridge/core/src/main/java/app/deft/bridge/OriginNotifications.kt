@@ -10,8 +10,6 @@ import androidx.core.app.NotificationChannelGroupCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
-import app.deft.R
-import app.deft.ui.host.WebViewHostActivity
 
 /**
  * Notifications posted for web apps. Each app gets its own channel group in system
@@ -27,7 +25,7 @@ object OriginNotifications {
         if (nm.getNotificationChannelCompat(channelId) == null) {
             createChannel(context, webAppId, appName, NotifySpec.Channel(NotifySpec.DEFAULT_CHANNEL, "Notifications", NotifySpec.Importance.DEFAULT, null))
         }
-        val open = WebViewHostActivity.intent(context, webAppId, url)
+        val open = HostRuntime.ui.appIntent(context, webAppId, url)
         val pending = PendingIntent.getActivity(
             context,
             (webAppId + title).hashCode(),
@@ -110,7 +108,7 @@ object OriginNotifications {
     /** Opens the app and, once its page subscribes, delivers `notify.action {id, action}`. */
     private fun openIntent(context: Context, webAppId: String, id: String, action: String, url: String?): PendingIntent {
         val event = NotifyActionReceiver.payload(id, action, null)
-        val open = WebViewHostActivity.intent(context, webAppId, url).putExtra(EXTRA_NOTIFY_EVENT, event)
+        val open = HostRuntime.ui.appIntent(context, webAppId, url).putExtra(EXTRA_NOTIFY_EVENT, event)
         return PendingIntent.getActivity(
             context,
             requestCode(webAppId, id, "open:$action"),

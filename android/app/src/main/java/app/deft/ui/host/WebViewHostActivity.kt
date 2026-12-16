@@ -1,5 +1,6 @@
 package app.deft.ui.host
 
+import app.deft.bridge.BridgeModules
 import app.deft.agent.ToolRunner
 import app.deft.bridge.GrantedPrefixes
 import android.annotation.SuppressLint
@@ -55,7 +56,6 @@ import android.view.View
 import app.deft.webview.WebPlatform
 import app.deft.bridge.HostSurfaces
 import app.deft.background.AppForegroundService
-import app.deft.bridge.modules.AuthModule
 import app.deft.bridge.HostSurface
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.OsPermissions
@@ -842,7 +842,7 @@ class WebViewHostActivity : ComponentActivity() {
         applyNetwork()
         val installed = app ?: return
         // Back from a sign-in page without a redirect means the user closed it.
-        AuthModule.hostResumed(installed.id)
+        BridgeModules.onScreen(installed.id)
         HostSurfaces.register(installed.id, hostSurface)
         enableNfcReader()
         refreshGrants(installed)

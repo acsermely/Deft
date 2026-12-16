@@ -54,8 +54,6 @@ class DeftApp : Application() {
         FlavorFeatures.onAppCreate(this)
         // Shows the home-app prompt each time Deft is opened while it isn't the home app.
         app.deft.ui.setup.OpenTracker.install(this)
-        // Step totals keep counting after a reboot or a process death (a no-op until an app asked once).
-        app.deft.bridge.StepStore.get(this).start()
         database = Room.databaseBuilder(this, AppDatabase::class.java, "deft.db")
             .fallbackToDestructiveMigration()
             .build()
@@ -114,6 +112,7 @@ class DeftApp : Application() {
         }.start()
         // geofences are proximity alerts, which an update or a force stop drops.
         FlavorFeatures.onAppStarted(this, repository)
+        app.deft.bridge.BridgeModules.onAppStarted(this)
         // "Open with" aliases follow the installed apps' `handles` (bundled apps after an update, overlay edits).
         app.deft.ui.handlers.HandlerAliases.syncSoon(this)
         // Role components follow the special role grants.

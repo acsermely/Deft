@@ -1,6 +1,6 @@
 package app.deft.webview
 
-import app.deft.bridge.AuthNonces
+import app.deft.util.toHex
 import java.security.SecureRandom
 
 /**
@@ -46,7 +46,7 @@ object PickedMedia {
     /** The app-relative URL for a new pick of [uri]. */
     @Synchronized
     fun register(webAppId: String, uri: String, mime: String): String {
-        val token = AuthNonces.randomHex(random, TOKEN_BYTES)
+        val token = ByteArray(TOKEN_BYTES).also { random.nextBytes(it) }.toHex()
         val map = byApp.getOrPut(webAppId) { LinkedHashMap() }
         map[token] = Entry(uri, mime)
         while (map.size > MAX_PER_APP) map.remove(map.keys.first())

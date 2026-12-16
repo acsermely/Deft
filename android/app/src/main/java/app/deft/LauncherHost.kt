@@ -16,6 +16,9 @@ import app.deft.ui.special.SpecialGrantActivity
 /** What the launcher gives the bridge modules (see HostRuntime, BridgeHost.install): its screens and its service. */
 object LauncherHost {
     val ui = object : HostUi {
+        override fun appIntent(context: Context, webAppId: String, url: String?): Intent =
+            app.deft.ui.host.WebViewHostActivity.intent(context, webAppId, url)
+
         override fun dashboardIntent(context: Context, tab: String?): Intent = DashboardActivity.intent(context, tab)
 
         override fun specialSheetIntent(

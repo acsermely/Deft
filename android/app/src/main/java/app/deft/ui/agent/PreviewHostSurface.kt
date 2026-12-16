@@ -6,13 +6,13 @@ import android.print.PrintManager
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
+import app.deft.bridge.BridgeModules
 import app.deft.background.AppForegroundService
 import app.deft.bridge.HostSurface
 import app.deft.bridge.HostSurfaces
 import app.deft.bridge.PipRatio
 import app.deft.bridge.RuntimePermissions
 import app.deft.bridge.SystemPermissionAsk
-import app.deft.bridge.modules.AuthModule
 import app.deft.ui.host.NfcReader
 
 /**
@@ -44,7 +44,7 @@ internal class PreviewHostSurface(
         resumed = true
         if (HostSurfaces.registerIfFree(webAppId, this)) {
             held = true
-            AuthModule.hostResumed(webAppId)
+            BridgeModules.onScreen(webAppId)
         }
         nfcScan?.let { NfcReader.enable(activity, it) }
     }

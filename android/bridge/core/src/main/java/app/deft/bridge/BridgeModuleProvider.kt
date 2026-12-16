@@ -58,6 +58,9 @@ interface BridgeModuleProvider {
     /** A service intent (incoming SMS, call events) addressed to the group; true when handled. */
     suspend fun handleServiceIntent(host: BridgeHost, intent: Intent): Boolean = false
 
+    /** How long background trigger [trigger] may wait to start when the group treats it as urgent, or null. */
+    fun urgentMs(trigger: String): Long? = null
+
     /** Methods that show another app's screen (refused in a background run). */
     val uiMethods: Set<String> get() = emptySet()
 
@@ -85,6 +88,9 @@ interface BridgeModuleProvider {
 
     // ---- lifecycle ----
 
+    /** The app's screen (or the agent's Preview of it) came to the front. */
+    fun onScreen(webAppId: String) {}
+
     /** The app left the screen: stop what only runs while it is in front. */
     fun leftScreen(webAppId: String, context: Context) {}
 
@@ -96,6 +102,9 @@ interface BridgeModuleProvider {
 
     /** The app was uninstalled. */
     fun onUninstall(context: Context, webAppId: String) {}
+
+    /** The last installed row of origin id [originId] was uninstalled: per-origin state (keys) goes. */
+    fun onOriginGone(context: Context, originId: String) {}
 }
 
 /**
@@ -126,6 +135,7 @@ object BridgeModules {
     fun onAppCreate(app: Application) = providers.forEach { runCatching { it.onAppCreate(app) } }
     fun onAppStarted(context: Context) = providers.forEach { runCatching { it.onAppStarted(context) } }
     suspend fun onBoot(context: Context) = providers.forEach { runCatching { it.onBoot(context) } }
+    fun onScreen(webAppId: String) = providers.forEach { runCatching { it.onScreen(webAppId) } }
     fun leftScreen(webAppId: String, context: Context) = providers.forEach { runCatching { it.leftScreen(webAppId, context) } }
     suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) =
         providers.forEach { runCatching { it.grantsChanged(context, webAppId, granted) } }
@@ -142,6 +152,7 @@ object BridgeModules {
         providers.firstNotNullOfOrNull { it.systemAccessComponent(context, access) }.orEmpty()
     fun onSpecialGranted(context: Context, cap: Capability) = providers.forEach { runCatching { it.onSpecialGranted(context, cap) } }
     fun onUninstall(context: Context, webAppId: String) = providers.forEach { runCatching { it.onUninstall(context, webAppId) } }
+    fun onOriginGone(context: Context, originId: String) = providers.forEach { runCatching { it.onOriginGone(context, originId) } }
 
     /** The ids of the capabilities the modules of the build define. */
     val capabilityIds: Set<String> by lazy { providers.flatMapTo(mutableSetOf()) { it.catalog.capabilities.keys } }
@@ -150,6 +161,7 @@ object BridgeModules {
     val alwaysConfirm: Set<String> by lazy { providers.flatMapTo(mutableSetOf()) { it.alwaysConfirm } }
     val uiMethods: Set<String> by lazy { providers.flatMapTo(mutableSetOf()) { it.uiMethods } }
 
+    fun urgentMs(trigger: String): Long? = providers.firstNotNullOfOrNull { it.urgentMs(trigger) }
     fun validate(method: String, args: JsonObject): String? = providers.firstNotNullOfOrNull { it.validate(method, args) }
     fun confirmSummary(method: String, args: JsonObject): String? = providers.firstNotNullOfOrNull { it.confirmSummary(method, args) }
     fun methodRefusal(method: String, background: Boolean, runCapability: Capability): String? =

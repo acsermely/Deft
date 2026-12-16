@@ -21,6 +21,9 @@ interface HostRepository {
     suspend fun setGrant(webAppId: String, capability: Capability, level: GrantLevel, byUser: Boolean = true)
     suspend fun keepGrant(webAppId: String, capability: Capability)
 
+    /** The background triggers the app's manifest declares (`push`, `boot`, `periodic:60`, ...). */
+    fun backgroundTriggers(app: InstalledWebApp): List<String>
+
     /** The one app holding exclusive special group [group], or null. */
     suspend fun specialHolder(group: String): String?
     suspend fun smsHolderId(): String?
