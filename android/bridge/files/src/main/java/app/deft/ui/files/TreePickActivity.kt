@@ -1,5 +1,6 @@
 package app.deft.ui.files
 
+import app.deft.bridge.HostRuntime
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -7,7 +8,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
-import app.deft.DeftApp
 import app.deft.bridge.BridgePicks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,7 +24,7 @@ class TreePickActivity : ComponentActivity() {
             )
             lifecycleScope.launch {
                 withContext(Dispatchers.IO) {
-                    DeftApp.instance.repository.setFilesTreeUri(webAppId, uri.toString())
+                    HostRuntime.repository.setFilesTreeUri(webAppId, uri.toString())
                 }
                 BridgePicks.completeTree(requestId, uri.toString())
                 finish()

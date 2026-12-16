@@ -20,22 +20,10 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO + handler).launch {
             try {
                 val repo = DeftApp.instance.repository
-                val now = System.currentTimeMillis()
                 val appContext = context.applicationContext
                 // Alarms do not survive a reboot; re-arm the daily special-access review.
                 // The process start that delivered this broadcast has already run today's check.
                 step("special review") { app.deft.special.SpecialReviewRunner.ensureScheduled(appContext) }
-                // One failing alarm does not cost the others or the steps below.
-                val rows = step("alarms") { repo.pendingAlarms() }.orEmpty()
-                for (row in rows) {
-                    stepSuspend("alarm") {
-                        if (row.triggerAt > now) {
-                            AlarmScheduler.schedule(appContext, row)
-                        } else {
-                            AlarmDelivery.deliver(appContext, row.webAppId, row.id)
-                        }
-                    }
-                }
                 // Android forgets proximity alerts on reboot; register the geofences again.
                 stepSuspend("flavor") { FlavorFeatures.onBoot(appContext, repo) }
                 // Each bridge module re-arms what Android dropped on reboot.

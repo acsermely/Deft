@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
 import app.deft.alarms.AlarmScheduler
 import app.deft.bridge.BridgeErrors
@@ -9,7 +10,6 @@ import app.deft.bridge.BridgeRequest
 import app.deft.bridge.jsonArg
 import app.deft.data.AlarmEntity
 import app.deft.data.originOf
-import app.deft.DeftApp
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -19,7 +19,7 @@ import java.util.UUID
 class AlarmsModule(
     private val context: Context,
 ) : BridgeModule {
-    private val repo get() = DeftApp.instance.repository
+    private val repo get() = HostRuntime.repository
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         return when (request.method) {

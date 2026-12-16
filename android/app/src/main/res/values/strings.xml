@@ -20,7 +20,6 @@
     <!-- Shown in Android's live wallpaper picker. -->
     <string name="wallpaper_label">Deft app wallpaper</string>
     <string name="wallpaper_description">Shows the wallpaper page of the one Deft app you chose on its card in the launcher settings. Black until you choose one.</string>
-    <string name="accounts_label">Deft apps</string>
     <!-- Point-of-use consent: asks again later. -->
     <string name="consent_not_now">Not now</string>
     <!-- Point-of-use consent: a final no, until the user changes it on the dashboard. -->

@@ -1,5 +1,6 @@
 package app.deft.account
 
+import app.deft.bridge.HostRuntime
 import android.accounts.Account
 import android.app.Service
 import android.content.AbstractThreadedSyncAdapter
@@ -17,7 +18,6 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.Process
 import android.util.Log
-import app.deft.DeftApp
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
 import app.deft.bridge.AccountsSpec
@@ -49,7 +49,7 @@ class DeftSyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, t
         val origin = stored.origin ?: return
         val name = stored.name ?: return
         runBlocking {
-            val repo = DeftApp.instance.repository
+            val repo = HostRuntime.repository
             val app = repo.allApps().firstOrNull { DeftAccounts.owner(it) == origin }
             if (app == null) {
                 DeftAccounts.forgetOwner(ctx, origin)

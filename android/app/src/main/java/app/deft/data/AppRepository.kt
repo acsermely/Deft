@@ -176,10 +176,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching {
             app.deft.location.BackgroundLocation.recheckGrants(DeftApp.instance, this, webAppId)
         }
-        // Without `accounts.own` the app's accounts (and their syncs) are removed.
-        runCatching {
-            app.deft.account.DeftAccounts.recheckGrants(DeftApp.instance, this, webAppId)
-        }
         // Review: clipboard watch, sensors, listening and the torch end with their grant.
         runCatching { app.deft.bridge.RevokeStops.recheck(webAppId) }
         // With no `nfc.hce` holder, its AIDs go.
@@ -1044,7 +1040,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         val ctx = DeftApp.instance
         val row = db.webApps().get(id)
         for (alarm in db.alarms().forApp(id)) {
-            app.deft.alarms.AlarmScheduler.cancel(ctx, alarm.id)
+            app.deft.alarms.AlarmArming.cancel?.invoke(ctx, alarm.id)
         }
         if (row != null) {
             releaseFilesTree(row.filesTreeUri)
@@ -1060,8 +1056,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching { app.deft.webview.PickedMedia.clear(id) }
         // Background location watches go.
         runCatching { app.deft.location.BackgroundLocation.forgetApp(ctx, id) }
-        // The app's accounts in system Settings go, with their syncs.
-        runCatching { app.deft.account.DeftAccounts.forgetOwner(ctx, row?.originId ?: id) }
         // Review: the app's Keystore keys go with it, unless another installed row shares its origin id.
         val owner = row?.originId ?: id
         if (db.webApps().all().none { it.id != id && (it.originId ?: it.id) == owner }) {
@@ -1148,7 +1142,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         db.webApps().upsert(app.copy(filesAllAccess = all))
     }
 
-    suspend fun setFilesTreeUri(id: String, uri: String?) {
+    override suspend fun setFilesTreeUri(id: String, uri: String?) {
         val app = db.webApps().get(id) ?: return
         db.webApps().upsert(app.copy(filesTreeUri = uri))
     }

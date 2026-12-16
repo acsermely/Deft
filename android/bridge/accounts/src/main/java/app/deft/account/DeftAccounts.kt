@@ -8,7 +8,7 @@ import android.os.Bundle
 import app.deft.bridge.AccountsSpec
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
-import app.deft.data.AppRepository
+import app.deft.bridge.HostRepository
 import app.deft.data.InstalledWebApp
 
 // DEVICE-UNCHECKED (accounts and sync): built and unit-tested, but the developer
@@ -138,7 +138,7 @@ object DeftAccounts {
     }
 
     /** Called whenever a grant of the app goes: without `accounts.own` its accounts go too. */
-    suspend fun recheckGrants(context: Context, repository: AppRepository, webAppId: String) {
+    suspend fun recheckGrants(context: Context, repository: HostRepository, webAppId: String) {
         val app = repository.getApp(webAppId) ?: return
         if (!repository.grantLevel(webAppId, Capability.ACCOUNTS_OWN).isGranted()) forgetOwner(context, owner(app))
     }

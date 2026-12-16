@@ -1,11 +1,9 @@
 package app.deft.bridge
 
-import app.deft.background.BackgroundPolicy
 import app.deft.background.BackgroundTriggers
 import app.deft.catalog.BridgeCatalog
 import app.deft.catalog.Capability
 import app.deft.catalog.Risk
-import app.deft.registry.DeftManifestParser
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -16,6 +14,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountsSpecTest {
+    init {
+        BridgeModules.install(listOf(app.deft.bridge.accounts.AccountsProvider()))
+    }
+
     private fun obj(json: String): JsonObject = BridgeJson.parseToJsonElement(json).jsonObject
 
     private fun <T> ok(p: AccountsSpec.Parsed<T>): T {
@@ -101,8 +103,7 @@ class AccountsSpecTest {
         val p = obj(AccountsSpec.syncPayload("work \"x\""))
         assertEquals("work \"x\"", p["account"]!!.jsonPrimitive.content)
         assertEquals("sync", BackgroundTriggers.SYNC)
-        assertTrue(DeftManifestParser.validBackgroundTrigger("sync"))
-        assertTrue(BackgroundPolicy.declares(listOf("sync"), BackgroundTriggers.SYNC))
+        assertTrue(BackgroundTriggers.declares(listOf("sync"), BackgroundTriggers.SYNC))
     }
 
     @Test

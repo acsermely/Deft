@@ -61,6 +61,9 @@ interface HostRepository {
 
     fun passkeyRpIdsFor(app: InstalledWebApp): List<String>
 
+    /** The folder the user picked for the app (`files.pickTree`); null forgets it. */
+    suspend fun setFilesTreeUri(id: String, uri: String?)
+
     /** One row of the app's network log: [url] reached (or refused) by [kind] (`net.fetch`). */
     fun logNetwork(webAppId: String, url: String, kind: String, allowed: Boolean)
 

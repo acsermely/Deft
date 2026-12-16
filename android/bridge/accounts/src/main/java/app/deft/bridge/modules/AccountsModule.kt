@@ -1,7 +1,7 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
-import app.deft.DeftApp
 import app.deft.account.DeftAccounts
 import app.deft.bridge.AccountsSpec
 import app.deft.bridge.BridgeErrors
@@ -32,7 +32,7 @@ import kotlinx.serialization.json.put
 class AccountsModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
         if (request.method == "accounts.listAll") return@withContext listAll(request)
-        val app = DeftApp.instance.repository.getApp(request.webAppId)
+        val app = HostRuntime.repository.getApp(request.webAppId)
             ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Unknown app")
         when (request.method) {
             "accounts.add" -> add(request, app)

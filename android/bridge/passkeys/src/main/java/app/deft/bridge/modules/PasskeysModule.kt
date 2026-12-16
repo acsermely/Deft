@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -21,7 +22,6 @@ import androidx.credentials.exceptions.GetCredentialProviderConfigurationExcepti
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
-import app.deft.DeftApp
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
@@ -79,7 +79,7 @@ class PasskeysModule(private val context: Context) : BridgeModule {
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
         if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW)
 
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         val app = repo.getApp(request.webAppId)
             ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, PasskeyPolicy.NOT_ALLOWED)
         val manifestRpIds = withContext(Dispatchers.IO) { repo.passkeyRpIdsFor(app) }

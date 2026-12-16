@@ -10,7 +10,6 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import app.deft.DeftApp
-import app.deft.alarms.AlarmScheduler
 import app.deft.catalog.Capability
 import app.deft.catalog.GrantLevel
 import app.deft.catalog.Risk
@@ -973,8 +972,11 @@ class AgentTools(
                     body = req(args, "body"),
                     url = null,
                 )
+                // The `alarms` group arms it; a build without the group has no alarms.
+                val arm = app.deft.alarms.AlarmArming.schedule
+                    ?: throw IllegalStateException("This build has no alarms")
                 repo.insertAlarm(row)
-                AlarmScheduler.schedule(context, row)
+                arm(context, row)
                 row.id
             }
             "notify.post" -> {

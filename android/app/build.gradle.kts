@@ -154,8 +154,6 @@ dependencies {
     implementation("androidx.javascriptengine:javascriptengine:1.1.1")
     // Custom Tab for sign-in pages.
     implementation("androidx.browser:browser:1.8.0")
-    // Credential Manager for passkeys (Android 14+ framework path). Not credentials-play-services-auth (GMS).
-    implementation("androidx.credentials:credentials:1.5.0")
     // `periodic:N` background triggers. 2.11+ pulls Room 2.7 and Kotlin 2.1 stdlib.
     implementation("androidx.work:work-runtime-ktx:2.10.5")
 
@@ -168,7 +166,6 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     // biometric pulls fragment 1.2.5; activity-result APIs need 1.3+ (lint InvalidFragmentVersionForActivityResult).
     implementation("androidx.fragment:fragment-ktx:1.8.5")
-    implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.security:security-crypto:1.0.0")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

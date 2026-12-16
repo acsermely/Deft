@@ -1,10 +1,10 @@
 package app.deft.alarms
 
+import app.deft.bridge.BridgeHost
+import app.deft.bridge.HostRuntime
 import android.content.Context
-import app.deft.DeftApp
 import app.deft.background.BackgroundTriggers
 import app.deft.background.BackgroundWake
-import app.deft.bridge.BridgeService
 import app.deft.bridge.OriginNotifications
 import app.deft.catalog.Capability
 import app.deft.data.AlarmEntity
@@ -14,7 +14,7 @@ import kotlinx.serialization.json.buildJsonObject
 /**
  * What a fired alarm becomes, whoever runs it: the `alarms.fired` event and the notification
  * the alarm carries. Receivers call [deliver] in-process (no service start, which Android refuses
- * from the background); a running [BridgeService] only changes how the event is emitted.
+ * from the background); a running [BridgeHost] only changes how the event is emitted.
  * No app JS runs here: the notification is the alarm's own title and body, and the event
  * waits in the pending queue until the app is open.
  */
@@ -40,11 +40,11 @@ object AlarmDelivery {
     /** Fires [alarmId] of [webAppId]: event, notification, background wake, audit row, then the alarm is spent. */
     suspend fun deliver(context: Context, webAppId: String, alarmId: String) {
         if (webAppId.isBlank() || alarmId.isBlank()) return
-        val repository = DeftApp.instance.repository
+        val repository = HostRuntime.repository
         val alarm = repository.getAlarm(alarmId) ?: return
         if (alarm.webAppId != webAppId) return
         val fired = plan(alarm)
-        val service = BridgeService.instanceOrNull()
+        val service = BridgeHost.instanceOrNull()
         if (service != null) service.emit(webAppId, EVENT, fired.payloadJson)
         else repository.enqueueEvent(webAppId, EVENT, fired.payloadJson)
         OriginNotifications.post(context, webAppId, repository.getApp(webAppId)?.name.orEmpty(), fired.title, fired.body, fired.url)

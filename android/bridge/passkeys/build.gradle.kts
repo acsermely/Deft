@@ -17,5 +17,7 @@ android {
 
 dependencies {
     implementation(project(":bridge:core"))
+    // Credential Manager for passkeys (Android 14+ framework path). Not credentials-play-services-auth (GMS).
+    implementation("androidx.credentials:credentials:1.5.0")
     testImplementation("junit:junit:4.13.2")
 }

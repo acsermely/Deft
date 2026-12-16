@@ -8,8 +8,6 @@ import android.os.Binder
 import android.os.IBinder
 import android.util.Log
 import app.deft.DeftApp
-import app.deft.bridge.modules.AccountsModule
-import app.deft.bridge.modules.AlarmsModule
 import app.deft.bridge.modules.LocationModule
 import app.deft.bridge.modules.AuthModule
 import app.deft.bridge.modules.PushModule
@@ -20,7 +18,6 @@ import app.deft.background.BackgroundWake
 import app.deft.background.SystemTriggers
 import app.deft.bridge.modules.BluetoothModule
 import app.deft.bridge.modules.CalendarModule
-import app.deft.bridge.modules.FilesModule
 import app.deft.bridge.modules.IntentsModule
 import app.deft.bridge.modules.KeystoreModule
 import app.deft.bridge.modules.NfcModule
@@ -140,13 +137,9 @@ class BridgeService : BridgeHost() {
     private fun ensureModules() {
         synchronized(modules) {
             if (modules.isNotEmpty()) return
-            modules["files"] = FilesModule(this)
-            modules["alarms"] = AlarmsModule(this)
             modules["nfc"] = NfcModule(this)
             modules["bluetooth"] = BluetoothModule(this)
-            modules["passkeys"] = app.deft.bridge.modules.PasskeysModule(this)
             modules["location"] = LocationModule(this)
-            modules["accounts"] = AccountsModule(this)
             // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
             FlavorFeatures.registerModules(this, modules)
             // The bridge modules the build contains (android/bridge/*), each under its method prefix.

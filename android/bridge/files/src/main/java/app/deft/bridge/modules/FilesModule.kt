@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,7 +10,6 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
-import app.deft.DeftApp
 import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
@@ -31,7 +31,7 @@ class FilesModule(
     private val context: Context,
 ) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
-        val app = DeftApp.instance.repository.getApp(request.webAppId)
+        val app = HostRuntime.repository.getApp(request.webAppId)
             ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "unknown app")
         return when (request.method) {
             "files.pickTree" -> pickTree(app.id, app.filesTreeUri)
