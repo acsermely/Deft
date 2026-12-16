@@ -38,10 +38,9 @@ fun parseUuid(raw: String): UUID? = runCatching {
     }
 }.getOrNull()
 
-fun b64(bytes: ByteArray?): String =
-    if (bytes == null || bytes.isEmpty()) "" else Base64.encodeToString(bytes, Base64.NO_WRAP)
+/** Bytes for a result or event ([app.deft.bridge.BridgeBytes]); null is empty. */
+fun bytesJson(bytes: ByteArray?): kotlinx.serialization.json.JsonObject = app.deft.bridge.BridgeBytes.json(bytes ?: ByteArray(0))
 
-fun fromB64(s: String?): ByteArray? {
-    if (s.isNullOrBlank()) return ByteArray(0)
-    return runCatching { Base64.decode(s, Base64.DEFAULT) }.getOrNull()
-}
+/** An optional bytes argument: missing or null is empty, anything that is not bytes is null. */
+fun fromBytes(value: kotlinx.serialization.json.JsonElement?): ByteArray? =
+    if (value == null || value is kotlinx.serialization.json.JsonNull) ByteArray(0) else app.deft.bridge.BridgeBytes.read(value)

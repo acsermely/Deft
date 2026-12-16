@@ -28,9 +28,9 @@ class NfcProvider : BridgeModuleProvider {
         "nfc.writeNdef" to ArgSchema(stringMax = mapOf("tagId" to 256), arrayMax = mapOf("records" to 16)),
         "nfc.hceRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
         "nfc.hceUnregister" to ArgSchema(),
-        "nfc.hceRespond" to ArgSchema(stringMax = mapOf("requestId" to 256, "base64" to 6_000)),
+        "nfc.hceRespond" to ArgSchema(stringMax = mapOf("requestId" to 256, "data" to 6_000)),
         "nfc.makeReadOnly" to ArgSchema(stringMax = mapOf("tagId" to 256)),
-        "nfc.transceive" to ArgSchema(stringMax = mapOf("tagId" to 256, "tech" to 32, "base64" to 6_000)),
+        "nfc.transceive" to ArgSchema(stringMax = mapOf("tagId" to 256, "tech" to 32, "data" to 6_000)),
     )
 
     // --- hand-written ---

@@ -30,7 +30,7 @@ import java.io.ByteArrayOutputStream
 // Remove this note once checked.
 /**
  * `apps.*` (SPECIAL `apps.list`): the launchable apps on this phone (`apps.list`), an
- * app's icon as base64 PNG (`apps.icon`), and opening another app (`apps.launch`, which refuses
+ * app's icon as PNG bytes (`apps.icon`), and opening another app (`apps.launch`, which refuses
  * the launcher itself). All of them need the app on screen.
  */
 class AppsModule(private val context: Context) : BridgeModule {
@@ -77,7 +77,7 @@ class AppsModule(private val context: Context) : BridgeModule {
         val info = launcher.getActivityList(pkg, Process.myUserHandle()).firstOrNull()
             ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No app with that package on this phone")
         val drawable = info.getIcon(context.resources.displayMetrics.densityDpi)
-        BridgeOutcome.Ok(JsonPrimitive(drawable.toPngBase64()))
+        BridgeOutcome.Ok(app.deft.bridge.BridgeBytes.wrap(drawable.toPngBase64()))
     }
 
     private suspend fun launch(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.Main) {

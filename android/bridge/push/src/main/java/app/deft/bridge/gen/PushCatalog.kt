@@ -15,7 +15,7 @@ object PushCatalog {
             "push.status" to ModuleCatalog.method("", "", "registered endpoint distributor", false),
         ),
         events = mapOf(
-            "push.message" to ModuleCatalog.fields("base64"),
+            "push.message" to ModuleCatalog.fields("data"),
             "push.endpointChanged" to ModuleCatalog.fields("endpoint"),
             "push.unregistered" to ModuleCatalog.fields(""),
         ),

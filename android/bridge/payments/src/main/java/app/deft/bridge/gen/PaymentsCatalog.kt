@@ -13,10 +13,10 @@ object PaymentsCatalog {
         methods = mapOf(
             "android.nfc.payment.register" to ModuleCatalog.method("aids", "aids", "aids isDefault", false),
             "android.nfc.payment.unregister" to ModuleCatalog.method("", "", null),
-            "android.nfc.payment.respond" to ModuleCatalog.method("requestId base64", "requestId base64", null),
+            "android.nfc.payment.respond" to ModuleCatalog.method("requestId data", "requestId data", null),
         ),
         events = mapOf(
-            "android.nfc.payment.command" to ModuleCatalog.fields("requestId base64"),
+            "android.nfc.payment.command" to ModuleCatalog.fields("requestId data"),
             "android.nfc.payment.deactivated" to ModuleCatalog.fields("reason"),
         ),
     )

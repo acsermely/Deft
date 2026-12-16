@@ -17,7 +17,7 @@ object SmsCatalog {
             "android.sms.markRead" to ModuleCatalog.method("id", "id", null),
             "android.sms.delete" to ModuleCatalog.method("id", "id", null),
             "android.sms.send" to ModuleCatalog.method("to body subscriptionId", "to body", null),
-            "android.sms.sendMms" to ModuleCatalog.method("to body base64 mime", "to", null),
+            "android.sms.sendMms" to ModuleCatalog.method("to body data mime", "to", null),
         ),
         events = mapOf(
             "android.sms.received" to ModuleCatalog.fields("from body timestamp"),

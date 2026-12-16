@@ -18,14 +18,14 @@ object NfcCatalog {
             "nfc.scanStop" to ModuleCatalog.method("", "", null),
             "nfc.writeNdef" to ModuleCatalog.method("tagId records", "tagId records", "bytes formatted", false),
             "nfc.makeReadOnly" to ModuleCatalog.method("tagId", "tagId", null),
-            "nfc.transceive" to ModuleCatalog.method("tagId tech base64 timeout", "tagId tech base64", "base64", false),
+            "nfc.transceive" to ModuleCatalog.method("tagId tech data timeout", "tagId tech data", "data", false),
             "nfc.hceRegister" to ModuleCatalog.method("aids", "aids", "aids", false),
             "nfc.hceUnregister" to ModuleCatalog.method("", "", null),
-            "nfc.hceRespond" to ModuleCatalog.method("requestId base64", "requestId base64", null),
+            "nfc.hceRespond" to ModuleCatalog.method("requestId data", "requestId data", null),
         ),
         events = mapOf(
             "nfc.tag" to ModuleCatalog.fields("tagId idHex techs ndef"),
-            "nfc.hceCommand" to ModuleCatalog.fields("requestId base64"),
+            "nfc.hceCommand" to ModuleCatalog.fields("requestId data"),
             "nfc.hceDeactivated" to ModuleCatalog.fields("reason"),
         ),
     )

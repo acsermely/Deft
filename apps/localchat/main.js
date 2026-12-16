@@ -199,7 +199,7 @@ function sendToDevice(deviceId, frame) {
       return;
     }
     call('ble.serverNotify', {
-      deviceId, service: SERVICE_UUID, characteristic: CHAR_NOTIFY, base64: b64(frame),
+      deviceId, service: SERVICE_UUID, characteristic: CHAR_NOTIFY, data: frame,
     }).catch(e => showStatus('ble notify: ' + e.message));
     return;
   }
@@ -211,7 +211,7 @@ function sendToDevice(deviceId, frame) {
     }
     call('ble.write', {
       deviceId, service: SERVICE_UUID, characteristic: CHAR_WRITE,
-      base64: b64(frame), writeType: 'noResponse',
+      data: frame, writeType: 'noResponse',
     }).catch(e => showStatus('ble write: ' + e.message));
     return;
   }
@@ -256,7 +256,7 @@ function broadcast(frame, exceptDeviceId) {
   if (subs.length) {
     const minLimit = Math.min(...subs.map(d => (serverMtu[d] || DEFAULT_MTU) - 3));
     if (frame.length <= minLimit) {
-      call('ble.serverNotify', { service: SERVICE_UUID, characteristic: CHAR_NOTIFY, base64: b64(frame) })
+      call('ble.serverNotify', { service: SERVICE_UUID, characteristic: CHAR_NOTIFY, data: frame })
         .then(r => { if (r && r.sent === 0) showStatus('no subscribed peers'); })
         .catch(e => showStatus('ble notify: ' + e.message));
     } else {
@@ -773,11 +773,11 @@ on('ble.serverMtu', ev => {
 on('ble.serverWriteRequest', ev => {
   if (ev.prepared) {
     const st = inWrites[ev.deviceId] || (inWrites[ev.deviceId] = { parts: {} });
-    st.parts[ev.offset || 0] = unB64(ev.base64 || '');
+    st.parts[ev.offset || 0] = ev.data || new Uint8Array(0);
     if (ev.responseNeeded) call('ble.serverRespond', { requestId: ev.requestId, status: 0 }).catch(e => showStatus('ble respond: ' + e.message));
     return;
   }
-  const frame = unB64(ev.base64 || '');
+  const frame = ev.data || new Uint8Array(0);
   if (frame.length) handleFrame(frame, ev.deviceId);
   if (ev.responseNeeded) call('ble.serverRespond', { requestId: ev.requestId, status: 0 }).catch(e => showStatus('ble respond: ' + e.message));
 });
@@ -796,8 +796,8 @@ on('ble.serverExecuteWrite', ev => {
 });
 on('ble.characteristic', ev => {
   // Android reports UUIDs in lowercase; ours are uppercase constants.
-  if (String(ev.characteristic).toLowerCase() !== CHAR_NOTIFY.toLowerCase() || !ev.base64) return;
-  const frame = unB64(ev.base64);
+  if (String(ev.characteristic).toLowerCase() !== CHAR_NOTIFY.toLowerCase() || !ev.data) return;
+  const frame = ev.data;
   if (frame.length) handleFrame(frame, ev.deviceId);
 });
 // ---- wiring ----

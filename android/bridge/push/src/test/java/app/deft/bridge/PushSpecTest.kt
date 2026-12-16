@@ -45,9 +45,9 @@ class PushSpecTest {
     fun payloadIsBase64OfTheRawBytes() {
         val raw = byteArrayOf(0, 1, -1, 127, -128)
         val json = BridgeJson.parseToJsonElement(PushSpec.payload(raw)).jsonObject
-        assertEquals(setOf("base64"), json.keys)
-        assertArrayEquals(raw, Base64.getDecoder().decode(json["base64"]!!.jsonPrimitive.content))
-        assertEquals("""{"base64":""}""", PushSpec.payload(ByteArray(0)))
+        assertEquals(setOf("data"), json.keys)
+        assertArrayEquals(raw, BridgeBytes.read(json["data"]))
+        assertEquals("""{"data":{"${'$'}bytes":""}}""", PushSpec.payload(ByteArray(0)))
     }
 
     @Test

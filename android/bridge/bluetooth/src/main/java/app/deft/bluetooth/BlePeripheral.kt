@@ -133,7 +133,7 @@ class BlePeripheral(
                     put("service", JsonPrimitive(characteristic.service?.uuid?.toString().orEmpty()))
                     put("characteristic", JsonPrimitive(characteristic.uuid.toString()))
                     put("offset", JsonPrimitive(offset))
-                    put("base64", JsonPrimitive(b64(value)))
+                    put("data", bytesJson(value))
                     put("prepared", JsonPrimitive(preparedWrite))
                     put("responseNeeded", JsonPrimitive(responseNeeded))
                 }.toString(),
@@ -336,7 +336,7 @@ class BlePeripheral(
             val props = propsOf(o.strArray("properties"))
             val perms = permsOf(o.strArray("permissions"))
             val ch = BluetoothGattCharacteristic(cu, props, perms)
-            o.str("valueBase64")?.let { ch.value = fromB64(it) }
+            o["value"]?.let { ch.value = fromBytes(it) }
             for (du in o.strArray("descriptors")) {
                 parseUuid(du)?.let { ch.addDescriptor(BluetoothGattDescriptor(it, perms)) }
             }
@@ -484,11 +484,11 @@ class BlePeripheral(
         }
         val sd = args["serviceData"] as? JsonObject
         sd?.keys?.forEach { key ->
-            val bytes = fromB64(sd.str(key)) ?: return@forEach
+            val bytes = fromBytes(sd[key]) ?: return@forEach
             parseUuid(key)?.let { b.addServiceData(ParcelUuid(it), bytes) }
         }
         val manId = args.int("manufacturerId")
-        val man = fromB64(args.str("manufacturerDataBase64"))
+        val man = args["manufacturerData"]?.let { fromBytes(it) }
         if (manId != null && man != null) b.addManufacturerData(manId, man)
         return b.build()
     }

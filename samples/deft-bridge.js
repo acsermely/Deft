@@ -19,6 +19,49 @@
     return err;
   }
 
+  // Binary: an ArrayBuffer or typed array in the arguments travels as {"$bytes": base64}, and every such object in
+  // a result or event comes back as a Uint8Array. Base64 is only the wire form; app code never sees it.
+  var BYTES = '$bytes';
+
+  function isBuffer(v) { return Object.prototype.toString.call(v) === '[object ArrayBuffer]'; }
+
+  function bytesToWire(u) {
+    var s = '';
+    for (var i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    var out = {};
+    out[BYTES] = global.btoa(s);
+    return out;
+  }
+
+  function encodeArgs(v) {
+    if (isBuffer(v)) return bytesToWire(new Uint8Array(v));
+    if (ArrayBuffer.isView(v)) return bytesToWire(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    if (Array.isArray(v)) return v.map(encodeArgs);
+    if (v && typeof v === 'object') {
+      var proto = Object.getPrototypeOf(v);
+      if (proto !== Object.prototype && proto !== null) return v;
+      var o = {};
+      Object.keys(v).forEach(function (k) { o[k] = encodeArgs(v[k]); });
+      return o;
+    }
+    return v;
+  }
+
+  function decodeValue(v) {
+    if (Array.isArray(v)) return v.map(decodeValue);
+    if (v && typeof v === 'object') {
+      var keys = Object.keys(v);
+      if (keys.length === 1 && keys[0] === BYTES && typeof v[BYTES] === 'string') {
+        var s = global.atob(v[BYTES]);
+        var u = new Uint8Array(s.length);
+        for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+        return u;
+      }
+      keys.forEach(function (k) { v[k] = decodeValue(v[k]); });
+    }
+    return v;
+  }
+
   var port = global.jsBridge;
   if (!port || typeof port.postMessage !== 'function') return;
 
@@ -92,7 +135,7 @@
       var p = pending.get(msg.id);
       if (!p) return;
       pending.delete(msg.id);
-      if (msg.ok) p.resolve(msg.value);
+      if (msg.ok) p.resolve(decodeValue(msg.value));
       else {
         var errBody = msg.error || {};
         p.reject(fail(errBody.code, errBody.message, errBody.name));
@@ -106,6 +149,7 @@
       if (typeof payload === 'string') {
         try { payload = JSON.parse(payload); } catch (e) {}
       }
+      payload = decodeValue(payload);
       ids.forEach(function (id) {
         var fn = handlers.get(id);
         if (fn) fn(payload);
@@ -148,7 +192,7 @@
         return new Promise(function (resolve, reject) {
           var id = 'r-' + Math.random().toString(36).slice(2) + Date.now();
           pending.set(id, { resolve: resolve, reject: reject });
-          send({ type: 'invoke', v: 1, id: id, method: method, args: args || {} });
+          send({ type: 'invoke', v: 1, id: id, method: method, args: encodeArgs(args || {}) });
         });
       });
     },

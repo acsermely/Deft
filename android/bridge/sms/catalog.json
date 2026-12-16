@@ -10,7 +10,7 @@
     "android.sms.markRead": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true } },
     "android.sms.delete": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true } },
     "android.sms.send": { "args": { "to": "string", "body": "string", "subscriptionId": "number?" }, "returns": "null", "platforms": { "android": true } },
-    "android.sms.sendMms": { "args": { "to": "string", "body": "string?", "base64": "string?", "mime": "string?" }, "returns": "null", "platforms": { "android": true } }
+    "android.sms.sendMms": { "args": { "to": "string", "body": "string?", "data": "bytes?", "mime": "string?" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
     "android.sms.received": { "payload": { "from": "string", "body": "string", "timestamp": "number" }, "platforms": { "android": true } },

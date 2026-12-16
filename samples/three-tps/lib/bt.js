@@ -1,5 +1,5 @@
 // BLE duel link — host advertises a GATT service, guest scans/connects.
-// Fully-qualified bridge methods and base64 payloads.
+// Fully-qualified bridge methods; payloads are UTF-8 JSON as bytes (Uint8Array).
 const SVC  = '0000f1ee-0000-1000-8000-00805f9b34fb';
 const CH   = '0000f1e1-0000-1000-8000-00805f9b34fb';
 
@@ -10,15 +10,8 @@ let msgHandler = null;
 let onStatus = null;
 let scanOff = null;
 
-function b64(str){
-  const bytes = new TextEncoder().encode(str);
-  let bin = ''; bytes.forEach(b => bin += String.fromCharCode(b));
-  return btoa(bin);
-}
-function fromB64(s){
-  const bin = atob(s || '');
-  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
-}
+function toBytes(str){ return new TextEncoder().encode(str); }
+function fromBytes(bytes){ return new TextDecoder().decode(bytes); }
 
 function init(b, handlers){
   bridge = b; // may be null when running outside the launcher
@@ -38,14 +31,14 @@ function init(b, handlers){
   });
   // host: incoming writes from guest
   bridge.subscribe('ble.serverWriteRequest', async p => {
-    if (p && p.base64) deliver(fromB64(p.base64));
+    if (p && p.data) deliver(fromBytes(p.data));
     if (p && p.responseNeeded && p.requestId){
       try { await bridge.invoke('ble.serverRespond', { requestId: p.requestId, status: 0 }); } catch(e){}
     }
   });
   // guest: incoming notify from host
   bridge.subscribe('ble.characteristic', p => {
-    if (p && p.base64) deliver(fromB64(p.base64));
+    if (p && p.data) deliver(fromBytes(p.data));
   });
 }
 
@@ -114,15 +107,15 @@ async function connectGuest(deviceId){
 
 // send a JSON message over the link (either role)
 async function send(obj){
-  const encoded = b64(JSON.stringify(obj));
+  const encoded = toBytes(JSON.stringify(obj));
   try {
     if (role === 'host' && guestDeviceId){
       await bridge.invoke('ble.serverNotify', {
-        deviceId: guestDeviceId, service: SVC, characteristic: CH, base64: encoded,
+        deviceId: guestDeviceId, service: SVC, characteristic: CH, data: encoded,
       });
     } else if (role === 'guest' && guestDeviceId){
       await bridge.invoke('ble.write', {
-        deviceId: guestDeviceId, service: SVC, characteristic: CH, base64: encoded, writeType: 'noResponse',
+        deviceId: guestDeviceId, service: SVC, characteristic: CH, data: encoded, writeType: 'noResponse',
       });
     }
   } catch(e){ emitStatus('send failed'); }

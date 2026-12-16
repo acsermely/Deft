@@ -31,7 +31,7 @@ class SmsProvider : BridgeModuleProvider {
             stringMax = mapOf("to" to 32, "body" to BODY, "subscriptionId" to 12),
         ),
         "android.sms.sendMms" to ArgSchema(
-            stringMax = mapOf("to" to 32, "body" to BODY, "base64" to 400_000, "mime" to 80),
+            stringMax = mapOf("to" to 32, "body" to BODY, "data" to 400_000, "mime" to 80),
         ),
         "android.sms.markRead" to ArgSchema(stringMax = mapOf("id" to SHORT)),
         "android.sms.delete" to ArgSchema(stringMax = mapOf("id" to SHORT)),

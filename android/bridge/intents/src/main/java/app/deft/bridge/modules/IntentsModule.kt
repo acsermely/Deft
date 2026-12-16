@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -92,10 +93,8 @@ class IntentsModule(
         val mimes = mutableSetOf<String>()
         for ((index, el) in files.withIndex()) {
             val obj = el as? JsonObject ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "files must be objects")
-            val b64 = (obj["base64"] as? JsonPrimitive)?.contentOrNull
-                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file $index has no base64")
-            val bytes = runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
-                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file $index is not valid base64")
+            val bytes = BridgeBytes.read(obj["data"])
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file $index has no data (bytes)")
             if (bytes.size > MAX_SHARE_FILE) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file $index is too large")
             val name = ((obj["name"] as? JsonPrimitive)?.contentOrNull ?: "file-$index")
                 .replace(Regex("[^A-Za-z0-9._-]"), "_").take(80).ifBlank { "file-$index" }

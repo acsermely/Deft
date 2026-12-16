@@ -44,6 +44,8 @@ OS permission dialogs still appear. GATT clients may overlap. Scan, advertise, G
 
 Agent tools `files.*`, `alarms.schedule`, and `notifications.post` act on **launcher config / my-app source**. In app JS, phone files are `call('files.listDir', …)`.
 
+**Binary.** Bytes go in and come out as `Uint8Array` (an `ArrayBuffer` or any typed array is accepted as an argument). Fields of type `bytes` in the shapes are these; there is no base64 on the bridge. `new TextEncoder().encode(text)` and `new TextDecoder().decode(bytes)` turn text into bytes and back; `new Blob([bytes], {type})` makes a file of them.
+
 **Error shape.** A failed `call()` rejects with a JS `Error`. `err.name` is the kind of failure, one of a fixed set that is the same on every platform; `err.code` is the detail; `err.message` is the host's text (show it, never parse it):
 
 ```js

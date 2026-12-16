@@ -4,8 +4,8 @@
   },
   "methods": {
     "media.query": { "args": { "kind": "string", "since": "number?", "limit": "number?", "offset": "number?" }, "returns": "{id, name, mime, size, width?, height?, durationMs?, dateTaken?, album?}[]", "platforms": { "android": true } },
-    "media.thumbnail": { "args": { "id": "string", "kind": "string", "size": "number?" }, "returns": "{base64}", "platforms": { "android": true } },
-    "media.read": { "args": { "id": "string", "kind": "string" }, "returns": "{base64, mime}", "platforms": { "android": true } }
+    "media.thumbnail": { "args": { "id": "string", "kind": "string", "size": "number?" }, "returns": "{data}", "platforms": { "android": true } },
+    "media.read": { "args": { "id": "string", "kind": "string" }, "returns": "{data, mime}", "platforms": { "android": true } }
   },
   "events": {}
 }

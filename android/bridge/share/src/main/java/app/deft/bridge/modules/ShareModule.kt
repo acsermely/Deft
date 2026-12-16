@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import android.content.Context
 import android.util.Base64
 import app.deft.bridge.BridgeErrors
@@ -24,7 +25,7 @@ class ShareModule(private val context: Context) : BridgeModule {
         return BridgeOutcome.Ok(
             buildJsonObject {
                 put("mime", JsonPrimitive(mime))
-                put("base64", JsonPrimitive(Base64.encodeToString(bytes, Base64.NO_WRAP)))
+                put("data", BridgeBytes.json(bytes))
             },
         )
     }

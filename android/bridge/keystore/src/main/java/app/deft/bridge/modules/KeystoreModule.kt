@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import app.deft.bridge.HostRuntime
 import android.content.Context
 import android.content.Intent
@@ -106,13 +107,13 @@ class KeystoreModule(private val context: Context) : BridgeModule {
         if (biometric && BiometricManager.from(context).canAuthenticate(STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
             return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Add a fingerprint or face to this phone first")
         }
-        val publicKey: String? = if (alg == "EC_P256") {
+        val publicKey: ByteArray? = if (alg == "EC_P256") {
             val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, ANDROID_KEYSTORE)
             val spec = KeyGenParameterSpec.Builder(name, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
                 .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
                 .setDigests(KeyProperties.DIGEST_SHA256)
             generator.initialize(lockable(spec, biometric, validity).build())
-            Base64.encodeToString(generator.generateKeyPair().public.encoded, Base64.NO_WRAP)
+            generator.generateKeyPair().public.encoded
         } else {
             val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
             val spec = KeyGenParameterSpec.Builder(name, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -126,7 +127,7 @@ class KeystoreModule(private val context: Context) : BridgeModule {
         return BridgeOutcome.Ok(
             buildJsonObject {
                 put("alias", JsonPrimitive(alias))
-                if (publicKey != null) put("publicKeySpki", JsonPrimitive(publicKey))
+                if (publicKey != null) put("publicKeySpki", encode(publicKey))
             },
         )
     }
@@ -134,7 +135,7 @@ class KeystoreModule(private val context: Context) : BridgeModule {
     private suspend fun sign(args: JsonObject, owner: String, app: InstalledWebApp): BridgeOutcome {
         val alias = KeystoreAliases.localAlias(jsonArg(args, "alias")) ?: return badAlias()
         val name = KeystoreAliases.keystoreAlias(owner, alias)
-        val data = bytesArg(args, "base64") ?: return invalid("base64 is not valid")
+        val data = bytesArg(args, "data") ?: return invalid("data must be bytes")
         val key = (keyStore().getEntry(name, null) as? KeyStore.PrivateKeyEntry)?.privateKey
             ?: return noKey(alias)
         val signed = useKey(
@@ -147,13 +148,13 @@ class KeystoreModule(private val context: Context) : BridgeModule {
                 signature.sign()
             },
         ) ?: return notPassed()
-        return BridgeOutcome.Ok(buildJsonObject { put("signature", JsonPrimitive(encode(signed))) })
+        return BridgeOutcome.Ok(buildJsonObject { put("signature", encode(signed)) })
     }
 
     private suspend fun encrypt(args: JsonObject, owner: String, app: InstalledWebApp): BridgeOutcome {
         val alias = KeystoreAliases.localAlias(jsonArg(args, "alias")) ?: return badAlias()
         val name = KeystoreAliases.keystoreAlias(owner, alias)
-        val data = bytesArg(args, "base64") ?: return invalid("base64 is not valid")
+        val data = bytesArg(args, "data") ?: return invalid("data must be bytes")
         val key = keyStore().getKey(name, null) as? SecretKey ?: return noKey(alias)
         // The cipher picks a fresh IV; it comes back next to the ciphertext.
         val sealed = useKey(
@@ -167,8 +168,8 @@ class KeystoreModule(private val context: Context) : BridgeModule {
         ) ?: return notPassed()
         return BridgeOutcome.Ok(
             buildJsonObject {
-                put("iv", JsonPrimitive(encode(sealed.first)))
-                put("ciphertext", JsonPrimitive(encode(sealed.second)))
+                put("iv", encode(sealed.first))
+                put("ciphertext", encode(sealed.second))
             },
         )
     }
@@ -176,8 +177,8 @@ class KeystoreModule(private val context: Context) : BridgeModule {
     private suspend fun decrypt(args: JsonObject, owner: String, app: InstalledWebApp): BridgeOutcome {
         val alias = KeystoreAliases.localAlias(jsonArg(args, "alias")) ?: return badAlias()
         val name = KeystoreAliases.keystoreAlias(owner, alias)
-        val iv = bytesArg(args, "iv") ?: return invalid("iv is not valid")
-        val ciphertext = bytesArg(args, "ciphertext") ?: return invalid("ciphertext is not valid")
+        val iv = bytesArg(args, "iv") ?: return invalid("iv must be bytes")
+        val ciphertext = bytesArg(args, "ciphertext") ?: return invalid("ciphertext must be bytes")
         val key = keyStore().getKey(name, null) as? SecretKey ?: return noKey(alias)
         val plain = useKey(
             app,
@@ -189,7 +190,7 @@ class KeystoreModule(private val context: Context) : BridgeModule {
             },
             run = { crypto -> checkNotNull(crypto.cipher).doFinal(ciphertext) },
         ) ?: return notPassed()
-        return BridgeOutcome.Ok(buildJsonObject { put("base64", JsonPrimitive(encode(plain))) })
+        return BridgeOutcome.Ok(buildJsonObject { put("data", encode(plain)) })
     }
 
     private fun list(owner: String): BridgeOutcome {
@@ -280,12 +281,9 @@ class KeystoreModule(private val context: Context) : BridgeModule {
         return spec
     }
 
-    private fun bytesArg(args: JsonObject, key: String): ByteArray? {
-        val text = jsonArg(args, key) ?: return null
-        return runCatching { Base64.decode(text, Base64.DEFAULT) }.getOrNull()
-    }
+    private fun bytesArg(args: JsonObject, key: String): ByteArray? = BridgeBytes.read(args[key])
 
-    private fun encode(bytes: ByteArray): String = Base64.encodeToString(bytes, Base64.NO_WRAP)
+    private fun encode(bytes: ByteArray): JsonObject = BridgeBytes.json(bytes)
 
     private fun badAlias() = invalid("alias must be 1 to ${KeystoreAliases.MAX_LENGTH} letters, digits, _ or -")
 

@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -209,18 +210,16 @@ class SmsModule(
     private fun sendMms(request: BridgeRequest): BridgeOutcome {
         val to = jsonArg(request.args, "to") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "to required")
         val body = jsonArg(request.args, "body")
-        val base64 = jsonArg(request.args, "base64")
+        val data = request.args["data"]
         val mime = jsonArg(request.args, "mime")
         if (to.any { it == '*' || it == '#' }) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "refusing MMI")
         }
-        if (body.isNullOrBlank() && base64.isNullOrBlank()) {
-            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "body or base64 required")
+        if (body.isNullOrBlank() && data == null) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "body or data required")
         }
-        val attachment = if (!base64.isNullOrBlank()) {
-            runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrElse {
-                return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "invalid base64")
-            }
+        val attachment = if (data != null) {
+            BridgeBytes.read(data) ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data must be bytes")
         } else {
             null
         }

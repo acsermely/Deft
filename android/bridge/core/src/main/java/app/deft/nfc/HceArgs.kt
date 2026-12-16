@@ -24,11 +24,11 @@ object HceArgs {
         else BridgeOutcome.Err(BridgeErrors.FAILED, "Android refused the AIDs")
     }
 
-    /** `{requestId, base64}` checked, then handed to [respond] (false: unknown, expired or not this app's). */
+    /** `{requestId, data}` checked, then handed to [respond] (false: unknown, expired or not this app's). */
     fun respondApdu(request: BridgeRequest, respond: (String, ByteArray) -> Boolean): BridgeOutcome {
         val requestId = jsonArg(request.args, "requestId") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "requestId required")
-        val bytes = jsonArg(request.args, "base64")?.let { runCatching { Base64.decode(it, Base64.DEFAULT) }.getOrNull() }
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 response required")
+        val bytes = app.deft.bridge.BridgeBytes.read(request.args["data"])
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data (the response bytes) required")
         if (bytes.size < app.deft.nfc.HceRouting.MIN_RESPONSE_BYTES) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "a response ends with a 2-byte status word")
         }

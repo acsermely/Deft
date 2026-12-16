@@ -8,7 +8,7 @@
     "push.status": { "args": {}, "returns": "{registered, endpoint?, distributor?}", "platforms": { "android": true } }
   },
   "events": {
-    "push.message": { "payload": { "base64": "string" }, "platforms": { "android": true } },
+    "push.message": { "payload": { "data": "bytes" }, "platforms": { "android": true } },
     "push.endpointChanged": { "payload": { "endpoint": "string" }, "platforms": { "android": true } },
     "push.unregistered": { "payload": {}, "platforms": { "android": true } }
   }

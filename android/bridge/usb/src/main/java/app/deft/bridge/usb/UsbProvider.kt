@@ -24,9 +24,9 @@ class UsbProvider : BridgeModuleProvider {
         "usb.claimInterface" to ArgSchema(stringMax = mapOf("deviceName" to 256)),
         "usb.releaseInterface" to ArgSchema(stringMax = mapOf("deviceName" to 256)),
         "usb.controlTransfer" to ArgSchema(
-            stringMax = mapOf("deviceName" to 256, "base64" to 90_000),
+            stringMax = mapOf("deviceName" to 256, "data" to 90_000),
         ),
-        "usb.bulkTransfer" to ArgSchema(stringMax = mapOf("deviceName" to 256, "base64" to 90_000)),
-        "usb.interruptTransfer" to ArgSchema(stringMax = mapOf("deviceName" to 256, "base64" to 90_000)),
+        "usb.bulkTransfer" to ArgSchema(stringMax = mapOf("deviceName" to 256, "data" to 90_000)),
+        "usb.interruptTransfer" to ArgSchema(stringMax = mapOf("deviceName" to 256, "data" to 90_000)),
     )
 }

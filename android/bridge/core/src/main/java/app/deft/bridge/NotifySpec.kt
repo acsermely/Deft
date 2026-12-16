@@ -92,7 +92,7 @@ object NotifySpec {
         }
         val group = args.str("group")
         if (group != null && !ID.matches(group)) return fail("group must be 1-64 chars [A-Za-z0-9_.-]")
-        val image = args.str("image")
+        val image = args["image"]?.let { BridgeBytes.base64(it) ?: return fail("image must be bytes") }
         if (image != null && image.length > MAX_IMAGE_BYTES * 4 / 3 + 4) return fail("image larger than $MAX_IMAGE_BYTES bytes")
         return Result.success(
             Post(

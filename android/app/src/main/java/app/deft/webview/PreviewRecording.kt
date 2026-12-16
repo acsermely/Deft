@@ -15,7 +15,7 @@ import java.util.Locale
  * `values` array the range or the few distinct values) and console errors/warnings. [trace] is everything, in order
  * and with timestamps: each call with its arguments and result, each event with its payload, and console lines of
  * every level. The agent gets the summary and greps the trace from a scratch file, so a bug that only shows in a
- * payload or a `console.log` line needs no second run. Binary `base64` fields are also shown as hex. The text is
+ * payload or a `console.log` line needs no second run. Binary (`{"$bytes": …}`) fields are also shown as hex. The text is
  * device and app data (untrusted).
  */
 class PreviewRecording(private val clock: () -> Long = { System.nanoTime() / 1_000_000 }) : BridgeTap {
@@ -180,12 +180,12 @@ class PreviewRecording(private val clock: () -> Long = { System.nanoTime() / 1_0
         /** The whole trace; a run past it keeps its start and counts the rest. */
         const val MAX_TRACE = 4 * 1024 * 1024
 
-        /** Decoded bytes shown as hex per `base64` field. */
+        /** Decoded bytes shown as hex per bytes field. */
         private const val MAX_HEX_BYTES = 4096
-        private val BASE64_FIELD = Regex("\"base64\"\\s*:\\s*\"([A-Za-z0-9+/=_-]{4,})\"")
+        private val BASE64_FIELD = Regex("\"\\\$bytes\"\\s*:\\s*\"([A-Za-z0-9+/=_-]{4,})\"")
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** The first `base64` field of [json] decoded and shown as hex (cut at [MAX_HEX_BYTES]); null when none. */
+        /** The first bytes field (`{"$bytes": base64}`) of [json] decoded and shown as hex (cut at [MAX_HEX_BYTES]); null when none. */
         internal fun hexOfBase64(json: String): String? {
             val b64 = BASE64_FIELD.find(json)?.groupValues?.get(1) ?: return null
             val bytes = runCatching { java.util.Base64.getDecoder().decode(b64) }

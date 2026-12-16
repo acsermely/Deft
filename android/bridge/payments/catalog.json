@@ -6,10 +6,10 @@
   "methods": {
     "android.nfc.payment.register": { "args": { "aids": "string[]" }, "returns": "{aids, isDefault}", "platforms": { "android": true } },
     "android.nfc.payment.unregister": { "args": {}, "returns": "null", "platforms": { "android": true } },
-    "android.nfc.payment.respond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null", "platforms": { "android": true } }
+    "android.nfc.payment.respond": { "args": { "requestId": "string", "data": "bytes" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
-    "android.nfc.payment.command": { "payload": { "requestId": "string", "base64": "string" }, "platforms": { "android": true } },
+    "android.nfc.payment.command": { "payload": { "requestId": "string", "data": "bytes" }, "platforms": { "android": true } },
     "android.nfc.payment.deactivated": { "payload": { "reason": "string" }, "platforms": { "android": true } }
   }
 }

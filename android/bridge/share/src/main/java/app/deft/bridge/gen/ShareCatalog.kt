@@ -10,7 +10,7 @@ object ShareCatalog {
             "share.receive" to ModuleCatalog.Cap(listOf("share.read"), listOf("share.received", "share.viewReceived")),
         ),
         methods = mapOf(
-            "share.read" to ModuleCatalog.method("id", "id", "mime base64", false),
+            "share.read" to ModuleCatalog.method("id", "id", "mime data", false),
         ),
         events = mapOf(
             "share.received" to ModuleCatalog.fields("type text items"),

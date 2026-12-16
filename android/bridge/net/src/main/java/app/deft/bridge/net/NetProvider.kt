@@ -25,9 +25,9 @@ class NetProvider : BridgeModuleProvider {
         "net.resolve" to ArgSchema(stringMax = mapOf("name" to 256, "type" to 64)),
         "net.tcpConnect" to ArgSchema(stringMax = mapOf("host" to 253, "port" to 8, "timeoutMs" to 8)),
         // Base64 of at most 64 KiB (65,536 bytes is 87,384 characters).
-        "net.tcpSend" to ArgSchema(stringMax = mapOf("socketId" to 32, "base64" to 88_000)),
+        "net.tcpSend" to ArgSchema(stringMax = mapOf("socketId" to 32, "data" to 88_000)),
         "net.udpSend" to ArgSchema(
-            stringMax = mapOf("host" to 253, "port" to 8, "base64" to 88_000),
+            stringMax = mapOf("host" to 253, "port" to 8, "data" to 88_000),
         ),
         "net.udpListen" to ArgSchema(stringMax = mapOf("port" to 8)),
         "net.close" to ArgSchema(stringMax = mapOf("socketId" to 32)),

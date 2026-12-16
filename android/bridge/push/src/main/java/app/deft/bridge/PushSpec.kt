@@ -43,9 +43,9 @@ object PushSpec {
 
     fun tooLarge(bytes: ByteArray): Boolean = bytes.size > MAX_BYTES
 
-    /** `push.message` and `push` trigger payload: `{base64}`. */
+    /** `push.message` and `push` trigger payload: `{data}` (bytes, see BridgeBytes). */
     fun payload(bytes: ByteArray): String =
-        buildJsonObject { put("base64", JsonPrimitive(Base64.getEncoder().encodeToString(bytes))) }.toString()
+        buildJsonObject { put("data", BridgeBytes.json(bytes)) }.toString()
 
     data class Notification(val title: String, val body: String)
 

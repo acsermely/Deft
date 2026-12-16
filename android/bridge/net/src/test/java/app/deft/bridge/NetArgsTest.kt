@@ -13,14 +13,14 @@ class NetArgsTest {
     }
 
     @Test
-    fun argSchemaRejectsMissingSocketAndOversizeBase64() {
-        assertNotNull(BridgeArgs.validate("net.tcpSend", buildJsonObject { put("base64", JsonPrimitive("AA==")) }))
+    fun argSchemaRejectsMissingSocketAndOversizeData() {
+        assertNotNull(BridgeArgs.validate("net.tcpSend", buildJsonObject { put("data", BridgeBytes.wrap("AA==")) }))
         assertNotNull(
             BridgeArgs.validate(
                 "net.tcpSend",
                 buildJsonObject {
                     put("socketId", JsonPrimitive("s1"))
-                    put("base64", JsonPrimitive("A".repeat(88_001)))
+                    put("data", BridgeBytes.wrap("A".repeat(88_001)))
                 },
             ),
         )
@@ -29,7 +29,7 @@ class NetArgsTest {
                 "net.tcpSend",
                 buildJsonObject {
                     put("socketId", JsonPrimitive("s1"))
-                    put("base64", JsonPrimitive("AA=="))
+                    put("data", BridgeBytes.wrap("AA=="))
                 },
             ),
         )

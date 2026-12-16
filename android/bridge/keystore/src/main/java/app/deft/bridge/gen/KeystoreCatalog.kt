@@ -11,9 +11,9 @@ object KeystoreCatalog {
         ),
         methods = mapOf(
             "keystore.generate" to ModuleCatalog.method("alias alg requireBiometric validitySeconds", "alias alg", "alias publicKeySpki", false),
-            "keystore.sign" to ModuleCatalog.method("alias base64", "alias base64", "signature", false),
-            "keystore.encrypt" to ModuleCatalog.method("alias base64", "alias base64", "iv ciphertext", false),
-            "keystore.decrypt" to ModuleCatalog.method("alias iv ciphertext", "alias iv ciphertext", "base64", false),
+            "keystore.sign" to ModuleCatalog.method("alias data", "alias data", "signature", false),
+            "keystore.encrypt" to ModuleCatalog.method("alias data", "alias data", "iv ciphertext", false),
+            "keystore.decrypt" to ModuleCatalog.method("alias iv ciphertext", "alias iv ciphertext", "data", false),
             "keystore.list" to ModuleCatalog.method("", "", null),
             "keystore.delete" to ModuleCatalog.method("alias", "alias", null),
         ),

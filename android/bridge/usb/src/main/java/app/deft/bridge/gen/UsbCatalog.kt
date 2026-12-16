@@ -16,9 +16,9 @@ object UsbCatalog {
             "usb.close" to ModuleCatalog.method("deviceName", "", null),
             "usb.claimInterface" to ModuleCatalog.method("deviceName interface force", "deviceName interface", null),
             "usb.releaseInterface" to ModuleCatalog.method("deviceName interface force", "deviceName interface", null),
-            "usb.controlTransfer" to ModuleCatalog.method("deviceName requestType request value index base64 length timeout", "deviceName requestType request", "transferred base64", false),
-            "usb.bulkTransfer" to ModuleCatalog.method("deviceName endpoint base64 length timeout", "deviceName endpoint", "transferred base64", false),
-            "usb.interruptTransfer" to ModuleCatalog.method("deviceName endpoint base64 length timeout", "deviceName endpoint", "transferred base64", false),
+            "usb.controlTransfer" to ModuleCatalog.method("deviceName requestType request value index data length timeout", "deviceName requestType request", "transferred data", false),
+            "usb.bulkTransfer" to ModuleCatalog.method("deviceName endpoint data length timeout", "deviceName endpoint", "transferred data", false),
+            "usb.interruptTransfer" to ModuleCatalog.method("deviceName endpoint data length timeout", "deviceName endpoint", "transferred data", false),
         ),
         events = mapOf(
             "usb.disconnected" to ModuleCatalog.fields("deviceName"),

@@ -60,7 +60,7 @@ object NetFetchClient {
         val method = NetFetchSpec.method((args["method"] as? JsonPrimitive)?.contentOrNull)
             ?: return Parsed.Bad("method must be GET or HEAD")
         val mode = NetFetchSpec.asMode((args["as"] as? JsonPrimitive)?.contentOrNull)
-            ?: return Parsed.Bad("as must be text, json or base64")
+            ?: return Parsed.Bad("as must be text, json or bytes")
         val raw = LinkedHashMap<String, String>()
         when (val h = args["headers"]) {
             null -> Unit
@@ -222,7 +222,7 @@ object NetFetchClient {
 
     private fun body(response: NetFetchSpec.Response, mode: String, target: NetFetchSpec.Target): BridgeOutcome {
         val value = when (mode) {
-            "base64" -> JsonPrimitive(NetSpec.encode(response.body))
+            "bytes" -> app.deft.bridge.BridgeBytes.json(response.body)
             "json" -> if (response.body.isEmpty()) {
                 kotlinx.serialization.json.JsonNull
             } else {

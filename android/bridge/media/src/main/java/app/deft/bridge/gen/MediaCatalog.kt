@@ -11,8 +11,8 @@ object MediaCatalog {
         ),
         methods = mapOf(
             "media.query" to ModuleCatalog.method("kind since limit offset", "kind", "id name mime size width height durationMs dateTaken album", true),
-            "media.thumbnail" to ModuleCatalog.method("id kind size", "id kind", "base64", false),
-            "media.read" to ModuleCatalog.method("id kind", "id kind", "base64 mime", false),
+            "media.thumbnail" to ModuleCatalog.method("id kind size", "id kind", "data", false),
+            "media.read" to ModuleCatalog.method("id kind", "id kind", "data mime", false),
         ),
         events = mapOf(),
     )

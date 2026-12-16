@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import app.deft.bridge.HostRuntime
 import android.content.Context
 import android.content.Intent
@@ -83,20 +84,19 @@ class FilesModule(
         return if (uri == null) {
             BridgeOutcome.Err(BridgeErrors.CANCELLED, "Folder picker cancelled")
         } else {
-            BridgeOutcome.Ok(buildJsonObject { put("uri", JsonPrimitive(uri)) })
+            BridgeOutcome.Ok(buildJsonObject { put("handle", JsonPrimitive(treeHandle(uri))) })
         }
     }
 
     /**
-     * `files.saveAs {name, mime?, base64}` and `<a download>`. The user picks the
+     * `files.saveAs {name, mime?, data}` and `<a download>`. The user picks the
      * destination in the system dialog; nothing else on the device is touched.
      */
     private suspend fun saveAs(request: BridgeRequest): BridgeOutcome {
         val name = jsonArg(request.args, "name")?.replace(Regex("[\\r\\n/\\\\]"), "_")?.take(120)
             ?.ifBlank { null } ?: "download"
-        val b64 = jsonArg(request.args, "base64") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 required")
-        val bytes = runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 is not valid")
+        val bytes = BridgeBytes.read(request.args["data"])
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data (bytes) required")
         if (bytes.size > MAX_SAVE_BYTES) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than $MAX_SAVE_BYTES bytes")
         val id = UUID.randomUUID().toString()
         val staging = File(File(context.cacheDir, "saveas").apply { mkdirs() }, id)
@@ -147,14 +147,22 @@ class FilesModule(
             val mime = result.mime ?: "application/octet-stream"
             BridgeOutcome.Ok(
                 buildJsonObject {
-                    put("uri", JsonPrimitive(result.uri))
                     put("mime", JsonPrimitive(mime))
-                    // Same-origin URL the page can load in an <img>; the uri itself is a content:// one.
+                    // Same-origin URL the page can load in an <img>: the opaque handle of the pick. The content://
+                    // uri behind it stays on the host.
                     put("url", JsonPrimitive(app.deft.webview.PickedMedia.register(request.webAppId, result.uri!!, mime)))
                 },
             )
         }
     }
+
+    /**
+     * The opaque handle of a picked folder: a hash of its SAF tree uri, so the page can tell folders apart (pickTree,
+     * listVolumes) without seeing an Android uri. Paths under it are what the page passes back.
+     */
+    private fun treeHandle(uri: String): String =
+        "tree-" + java.security.MessageDigest.getInstance("SHA-256").digest(uri.toByteArray()).take(8)
+            .joinToString("") { "%02x".format(it) }
 
     /** Without a picked SAF tree, path-based file methods reach Downloads only. */
     @Suppress("UNUSED_PARAMETER")
@@ -201,7 +209,7 @@ class FilesModule(
                         buildJsonObject {
                             put("path", JsonPrimitive(""))
                             put("name", JsonPrimitive(root.name ?: "Folder"))
-                            put("uri", JsonPrimitive(access.treeUri))
+                            put("handle", JsonPrimitive(treeHandle(access.treeUri)))
                         },
                     )
                 },
@@ -312,10 +320,9 @@ class FilesModule(
             if (doc.length() > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
             val bytes = context.contentResolver.openInputStream(doc.uri)?.use { it.readBytes() }
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
-            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
             return BridgeOutcome.Ok(
                 buildJsonObject {
-                    put("base64", JsonPrimitive(b64))
+                    put("data", BridgeBytes.json(bytes))
                     put("mime", JsonPrimitive(mimeOf(doc.name ?: "file")))
                 },
             )
@@ -326,10 +333,9 @@ class FilesModule(
         if (!file.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
         if (file.length() > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
         val bytes = file.readBytes()
-        val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
         return BridgeOutcome.Ok(
             buildJsonObject {
-                put("base64", JsonPrimitive(b64))
+                put("data", BridgeBytes.json(bytes))
                 put("mime", JsonPrimitive(mimeOf(file.name)))
             },
         )
@@ -337,14 +343,14 @@ class FilesModule(
 
     private fun write(access: FileAccess, app: app.deft.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
-        // `content` is UTF-8 text, `base64` any bytes; one of them.
+        // `content` is UTF-8 text, `data` any bytes; one of them.
         val content = jsonArg(request.args, "content")
-        val b64 = jsonArg(request.args, "base64")
+        val data = request.args["data"]
         val bytes = when {
             content != null -> content.toByteArray(Charsets.UTF_8)
-            b64 != null -> runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull()
-                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 is not valid")
-            else -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "content or base64 required")
+            data != null -> BridgeBytes.read(data)
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data must be bytes")
+            else -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "content or data required")
         }
         if (bytes.size > MAX_READ) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")

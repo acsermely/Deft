@@ -131,16 +131,37 @@ class VerifyNet(
          * scripted steps can emit events and the output can show which methods the page asked for. Like the real
          * bridge (BridgeArgs.validate), a call with an argument its shape does not list, or without a required one,
          * rejects with `invalid_args`: [SHAPES_JS] carries each method's `[args, required]` from [BridgeShapes].
+         * Like the real client, `{"${'$'}bytes": base64}` in a mock or an emitted payload reaches the page as a
+         * Uint8Array, and a rejection carries a typed `name` next to its `code` (BridgeErrors.nameFor).
          */
         fun stubJs(configJs: String): String = """
             (function(cfg, shapes){
               if (window.deftBridge) return;
               var seq = 0, waiting = {}, hooked = false, subs = Object.create(null), mocks = cfg.mocks || {};
+              var NAMES = {not_granted: 'NotAllowedError', denied: 'NotAllowedError', os_permission_missing: 'NotAllowedError',
+                role_missing: 'NotAllowedError', origin_mismatch: 'NotAllowedError', needs_foreground: 'NotAllowedError',
+                unsupported: 'NotSupportedError', unavailable: 'UnavailableError', in_use: 'UnavailableError',
+                network_error: 'UnavailableError', bridge_not_ready: 'UnavailableError', invalid_args: 'InvalidArgumentError',
+                cancelled: 'AbortError'};
+              function named(err, code) { err.code = code; err.name = NAMES[code] || 'OperationError'; return err; }
+              function bytes(v) {
+                if (Array.isArray(v)) return v.map(bytes);
+                if (v && typeof v === 'object') {
+                  var k = Object.keys(v);
+                  if (k.length === 1 && k[0] === '${'$'}bytes' && typeof v[k[0]] === 'string') {
+                    var s = atob(v[k[0]]), u = new Uint8Array(s.length);
+                    for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+                    return u;
+                  }
+                  k.forEach(function (x) { v[x] = bytes(v[x]); });
+                }
+                return v;
+              }
               var V = {calls: [], more: 0,
                 count: function (e) { return subs[e] ? subs[e].length : 0; },
                 emit: function (e, data) {
                   (subs[e] || []).slice().forEach(function (fn) {
-                    try { fn(JSON.parse(JSON.stringify(data))); }
+                    try { fn(bytes(JSON.parse(JSON.stringify(data)))); }
                     catch (x) { if (self.reportError) self.reportError(x); else setTimeout(function () { throw x; }); }
                   });
                 }};
@@ -155,7 +176,7 @@ class VerifyNet(
                 var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
                 var w = waiting[m.id]; if (!w) return; delete waiting[m.id];
                 if (m.ok) { w.resolve(m.value); }
-                else { var err = new Error(m.message || 'failed'); err.code = m.code; w.reject(err); }
+                else { w.reject(named(new Error(m.message || 'failed'), m.code)); }
               }
               function argProblem(m, args) {
                 if (!Object.prototype.hasOwnProperty.call(shapes, m)) return null;
@@ -179,16 +200,18 @@ class VerifyNet(
                 });
               }
               window.deftBridge = {
-                ready: Promise.resolve(), allowed: new Set(cfg.allowed || []),
+                ready: Promise.resolve(), allowed: new Set(cfg.allowed || []), platform: 'android',
+                supports: function (id) { return Object.prototype.hasOwnProperty.call(shapes, String(id)); },
+                capabilities: function () { return Promise.resolve([]); },
                 invoke: function (m, args) {
                   self.__deftCalls = (self.__deftCalls || 0) + 1;
                   log(m, args);
                   var bad = argProblem(m, args);
-                  if (bad) { var ia = new Error(bad); ia.code = 'invalid_args'; return Promise.reject(ia); }
+                  if (bad) return Promise.reject(named(new Error(bad), 'invalid_args'));
                   if (Object.prototype.hasOwnProperty.call(mocks, m)) {
                     var r = mocks[m];
-                    if (r.error) { var err = new Error(r.error.message); err.code = r.error.code; return Promise.reject(err); }
-                    return Promise.resolve(JSON.parse(JSON.stringify(r.value === undefined ? null : r.value)));
+                    if (r.error) return Promise.reject(named(new Error(r.error.message), r.error.code));
+                    return Promise.resolve(bytes(JSON.parse(JSON.stringify(r.value === undefined ? null : r.value))));
                   }
                   return m === 'net.fetch' ? call(m, args) : Promise.resolve({});
                 },

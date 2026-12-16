@@ -4,9 +4,9 @@
   },
   "methods": {
     "keystore.generate": { "args": { "alias": "string", "alg": "string", "requireBiometric": "boolean?", "validitySeconds": "number?" }, "returns": "{alias, publicKeySpki?}", "platforms": { "android": true } },
-    "keystore.sign": { "args": { "alias": "string", "base64": "string" }, "returns": "{signature}", "platforms": { "android": true } },
-    "keystore.encrypt": { "args": { "alias": "string", "base64": "string" }, "returns": "{iv, ciphertext}", "platforms": { "android": true } },
-    "keystore.decrypt": { "args": { "alias": "string", "iv": "string", "ciphertext": "string" }, "returns": "{base64}", "platforms": { "android": true } },
+    "keystore.sign": { "args": { "alias": "string", "data": "bytes" }, "returns": "{signature}", "platforms": { "android": true } },
+    "keystore.encrypt": { "args": { "alias": "string", "data": "bytes" }, "returns": "{iv, ciphertext}", "platforms": { "android": true } },
+    "keystore.decrypt": { "args": { "alias": "string", "iv": "bytes", "ciphertext": "bytes" }, "returns": "{data}", "platforms": { "android": true } },
     "keystore.list": { "args": {}, "returns": "string[]", "platforms": { "android": true } },
     "keystore.delete": { "args": { "alias": "string" }, "returns": "null", "platforms": { "android": true } }
   },

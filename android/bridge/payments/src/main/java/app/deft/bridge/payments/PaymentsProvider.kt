@@ -25,7 +25,7 @@ class PaymentsProvider : BridgeModuleProvider {
     override val argSchemas = mapOf(
         "android.nfc.payment.register" to ArgSchema(arrayMax = mapOf("aids" to 16)),
         "android.nfc.payment.unregister" to ArgSchema(),
-        "android.nfc.payment.respond" to ArgSchema(stringMax = mapOf("requestId" to 256, "base64" to 6_000)),
+        "android.nfc.payment.respond" to ArgSchema(stringMax = mapOf("requestId" to 256, "data" to 6_000)),
     )
 
     override fun systemAccessGranted(context: Context, access: SystemAccess): Boolean? =

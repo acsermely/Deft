@@ -71,7 +71,7 @@ object NetFetchSpec {
 
     fun asMode(raw: String?): String? = when (raw) {
         null -> "text"
-        "text", "json", "base64" -> raw
+        "text", "json", "bytes" -> raw
         else -> null
     }
 

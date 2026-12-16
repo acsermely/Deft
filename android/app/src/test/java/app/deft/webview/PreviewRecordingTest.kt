@@ -51,19 +51,19 @@ class PreviewRecordingTest {
         var now = 1000L
         val r = PreviewRecording { now }
         now = 1250L
-        r.call("ble.write", """{"deviceId":"A","base64":"AQID"}""")
+        r.call("ble.write", """{"deviceId":"A","data":{"${'$'}bytes":"AQID"}}""")
         r.result("ble.write", false, "invalid_args", null, "deviceId required")
         r.subscribe("ble.characteristic")
         now = 2000L
-        r.event("ble.characteristic", """{"deviceId":"A","base64":"/wA="}""")
+        r.event("ble.characteristic", """{"deviceId":"A","data":{"${'$'}bytes":"/wA="}}""")
         r.console("LOG", "[ble] in=1\nsecond line")
         assertEquals(
             """
-            +0.250s CALL ble.write {"deviceId":"A","base64":"AQID"}
+            +0.250s CALL ble.write {"deviceId":"A","data":{"${'$'}bytes":"AQID"}}
                 hex 010203
             +0.250s ERR ble.write invalid_args deviceId required
             +0.250s SUB ble.characteristic
-            +1.000s EVENT ble.characteristic {"deviceId":"A","base64":"/wA="}
+            +1.000s EVENT ble.characteristic {"deviceId":"A","data":{"${'$'}bytes":"/wA="}}
                 hex ff00
             +1.000s CONSOLE LOG [ble] in=1
                 second line
@@ -77,7 +77,7 @@ class PreviewRecordingTest {
     @Test
     fun hexOfBase64() {
         assertNull(PreviewRecording.hexOfBase64("""{"x":"AQID"}"""))
-        assertEquals("010203", PreviewRecording.hexOfBase64("""{"base64": "AQID"}"""))
+        assertEquals("010203", PreviewRecording.hexOfBase64("""{"data": {"${'$'}bytes": "AQID"}}"""))
     }
 
     @Test

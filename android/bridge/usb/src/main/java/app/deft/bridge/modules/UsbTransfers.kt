@@ -28,21 +28,24 @@ object UsbTransfers {
         data class In(val length: Int) : Plan
     }
 
-    /** Decides OUT (`base64` given) or IN (`length` given) and enforces the size limit. */
+    /** Decides OUT (`data` bytes given) or IN (`length` given) and enforces the size limit. */
     fun plan(args: JsonObject, decode: (String) -> ByteArray?): Result<Plan> {
-        val b64 = (args["base64"] as? JsonPrimitive)?.contentOrNull
+        val raw = args["data"]
+        val b64 = raw?.let {
+            app.deft.bridge.BridgeBytes.base64(it) ?: return Result.failure(IllegalArgumentException("data must be bytes"))
+        }
         val length = (args["length"] as? JsonPrimitive)?.intOrNull
         return when {
-            b64 != null && length != null -> Result.failure(IllegalArgumentException("give base64 (OUT) or length (IN), not both"))
+            b64 != null && length != null -> Result.failure(IllegalArgumentException("give data (OUT) or length (IN), not both"))
             b64 != null -> {
-                val bytes = decode(b64) ?: return Result.failure(IllegalArgumentException("base64 is not valid"))
+                val bytes = decode(b64) ?: return Result.failure(IllegalArgumentException("data must be bytes"))
                 if (bytes.size > MAX_TRANSFER) Result.failure(IllegalArgumentException("transfer larger than $MAX_TRANSFER bytes"))
                 else Result.success(Plan.Out(bytes))
             }
             length != null ->
                 if (length !in 0..MAX_TRANSFER) Result.failure(IllegalArgumentException("length must be 0..$MAX_TRANSFER"))
                 else Result.success(Plan.In(length))
-            else -> Result.failure(IllegalArgumentException("base64 (OUT) or length (IN) required"))
+            else -> Result.failure(IllegalArgumentException("data (OUT) or length (IN) required"))
         }
     }
 

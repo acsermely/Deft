@@ -42,6 +42,8 @@ function page() {
       addEventListener: (_name, fn) => listeners.push(fn),
     },
     PaymentRequest: class PaymentRequest {},
+    btoa: globalThis.btoa,
+    atob: globalThis.atob,
     PublicKeyCredential,
   };
   const prevDoc = globalThis.document;
@@ -346,6 +348,25 @@ describe("askable capabilities reach the host", () => {
 });
 
 describe("protocol client", () => {
+  test("bytes go out as $bytes and come back as Uint8Array, in results and events", async () => {
+    const p = page();
+    p.deliver({ type: "ready", allowed: ["files.write", "files.read"], caps: ["files.write", "files.read"] });
+    const write = p.win.deftBridge.invoke("files.write", { path: "a.bin", data: new Uint8Array([1, 2, 3]).subarray(1) });
+    await tick();
+    const sent = p.sent.find((m) => m.type === "invoke");
+    expect(sent.args).toEqual({ path: "a.bin", data: { $bytes: "AgM=" } });
+    p.deliver({ type: "result", id: sent.id, ok: true, value: { data: { $bytes: "AQID" }, mime: "x/y", list: [{ $bytes: "" }] } });
+    const value = await write;
+    expect(value.data).toBeInstanceOf(Uint8Array);
+    expect([...value.data]).toEqual([1, 2, 3]);
+    expect(value.list[0]).toBeInstanceOf(Uint8Array);
+    expect(value.mime).toBe("x/y");
+    let got;
+    p.win.deftBridge.subscribe("net.data", (e) => { got = e; });
+    p.deliver({ type: "event", name: "net.data", payload: { socketId: "s", data: { $bytes: "/w==" } } });
+    expect([...got.data]).toEqual([255]);
+  });
+
   test("the client itself has no platform method names", () => {
     expect(CLIENT).not.toMatch(/android\.|navigator\.|PaymentRequest|__deftOnBack/);
   });

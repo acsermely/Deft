@@ -80,12 +80,14 @@
 
   function call(method, args) { return global.deftBridge.invoke(method, args || {}); }
 
-  function blobToBase64(blob) {
+  // A Blob's bytes; the client sends them as binary.
+  function blobBytes(blob) {
+    if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer();
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
-      reader.onload = function () { resolve(String(reader.result).replace(/^data:[^,]*,/, '')); };
+      reader.onload = function () { resolve(reader.result); };
       reader.onerror = function () { reject(reader.error); };
-      reader.readAsDataURL(blob);
+      reader.readAsArrayBuffer(blob);
     });
   }
 
@@ -235,8 +237,8 @@
           return gated('android.intents.share', function () {
             var files = Array.prototype.slice.call(data.files || []);
             return Promise.all(files.map(function (f) {
-              return blobToBase64(f).then(function (b64) {
-                return { name: f.name || 'file', mime: f.type || 'application/octet-stream', base64: b64 };
+              return blobBytes(f).then(function (bytes) {
+                return { name: f.name || 'file', mime: f.type || 'application/octet-stream', data: bytes };
               });
             })).then(function (list) {
               return call('android.intents.share', { title: data.title, text: data.text, url: data.url, files: list });
@@ -588,8 +590,8 @@
       var name = a.getAttribute('download') || (a.pathname || '').split('/').pop() || 'download';
       gated('files.saveAs', function () {
         return blobPromise.then(function (blob) {
-          return blobToBase64(blob).then(function (b64) {
-            return call('files.saveAs', { name: name, mime: blob.type || 'application/octet-stream', base64: b64 });
+          return blobBytes(blob).then(function (bytes) {
+            return call('files.saveAs', { name: name, mime: blob.type || 'application/octet-stream', data: bytes });
           });
         });
       }).catch(function (e) { if (!e || e.code !== 'cancelled') console.warn('download:', e && e.message); });

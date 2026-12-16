@@ -3,7 +3,7 @@
     "share.receive": { "kind": "system", "risk": "low", "methods": ["share.read"], "events": ["share.received", "share.viewReceived"], "summary": "Receive shares and \"Open with\" files", "doc": "intents" }
   },
   "methods": {
-    "share.read": { "args": { "id": "string" }, "returns": "{mime, base64}", "platforms": { "android": true } }
+    "share.read": { "args": { "id": "string" }, "returns": "{mime, data}", "platforms": { "android": true } }
   },
   "events": {
     "share.received": { "payload": { "type": "string", "text": "string", "items": "{id, name, mime, size}[]" }, "platforms": { "android": true } },

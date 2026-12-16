@@ -45,6 +45,13 @@ object BridgeArgs {
         // A group's own rule for its methods (see BridgeModuleProvider.validate).
         BridgeModules.validate(method, args)?.let { return it }
         for ((key, value) in args) {
+            // Bytes ({"$bytes": base64}): the limit counts the base64 characters, as for a string.
+            val b64 = BridgeBytes.base64(value)
+            if (b64 != null) {
+                val max = spec.stringMax[key] ?: DEFAULT_STRING
+                if (b64.length > max) return "$key exceeds ${max / 4 * 3} bytes"
+                continue
+            }
             val max = spec.stringMax[key] ?: if (value is JsonPrimitive) DEFAULT_STRING else null
             if (max != null && value is JsonPrimitive) {
                 val text = value.contentOrNull ?: return "$key must be a string"

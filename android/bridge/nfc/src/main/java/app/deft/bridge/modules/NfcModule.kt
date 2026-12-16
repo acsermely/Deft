@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import app.deft.bridge.BridgeHost
 import app.deft.nfc.HceArgs
 import android.content.Context
@@ -184,8 +185,8 @@ class NfcModule(
                 buildJsonObject {
                     put("tnf", JsonPrimitive(r.tnf.toInt()))
                     put("type", JsonPrimitive(String(r.type, Charsets.US_ASCII)))
-                    if (r.id.isNotEmpty()) put("id", JsonPrimitive(Base64.encodeToString(r.id, Base64.NO_WRAP)))
-                    put("payloadBase64", JsonPrimitive(Base64.encodeToString(r.payload, Base64.NO_WRAP)))
+                    if (r.id.isNotEmpty()) put("id", BridgeBytes.json(r.id))
+                    put("payload", BridgeBytes.json(r.payload))
                     when {
                         r.tnf == NdefRecord.TNF_WELL_KNOWN && r.type.contentEquals(NdefRecord.RTD_TEXT) ->
                             NdefPayloads.decodeText(r.payload)?.let { (lang, text) ->
@@ -207,7 +208,7 @@ class NfcModule(
         }
     }
 
-    /** `records: [{recordType: text|url|mime|external|empty, text?, lang?, url?, mediaType?, type?, payloadBase64?}]` */
+    /** `records: [{recordType: text|url|mime|external|empty, text?, lang?, url?, mediaType?, type?, payload?}]`, `payload` as bytes */
     private fun buildMessage(args: JsonObject): NdefMessage {
         val list = (args["records"] as? JsonArray)?.takeIf { it.isNotEmpty() }
             ?: throw IllegalArgumentException("records must be a non-empty array")
@@ -215,7 +216,7 @@ class NfcModule(
         val records = list.map { el ->
             val o = el as? JsonObject ?: throw IllegalArgumentException("each record must be an object")
             fun str(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull
-            fun payload() = str("payloadBase64")?.let { Base64.decode(it, Base64.DEFAULT) } ?: ByteArray(0)
+            fun payload() = o["payload"]?.let { BridgeBytes.read(it) ?: throw IllegalArgumentException("payload must be bytes") } ?: ByteArray(0)
             when (str("recordType")) {
                 "text" -> NdefRecord(
                     NdefRecord.TNF_WELL_KNOWN, NdefRecord.RTD_TEXT, ByteArray(0),
@@ -262,10 +263,10 @@ class NfcModule(
         return if (tech.makeReadOnly()) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.FAILED, "lock failed")
     }
 
-    /** Raw commands: `{tagId, tech: IsoDep|NfcA|NfcB|NfcF|NfcV|MifareUltralight|MifareClassic, base64, timeout?}`. */
+    /** Raw commands: `{tagId, tech: IsoDep|NfcA|NfcB|NfcF|NfcV|MifareUltralight|MifareClassic, data, timeout?}`. */
     private fun transceive(s: Session, args: JsonObject): BridgeOutcome {
-        val data = jsonArg(args, "base64")?.let { Base64.decode(it, Base64.DEFAULT) }
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 command required")
+        val data = BridgeBytes.read(args["data"])
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data (the command bytes) required")
         if (data.size > 4096) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "command larger than 4096 bytes")
         val timeout = jsonArg(args, "timeout")?.toIntOrNull()?.coerceIn(100, 5000)
         val response = when (jsonArg(args, "tech")) {
@@ -278,7 +279,7 @@ class NfcModule(
             "MifareClassic" -> connect(s, { MifareClassic.get(it) }, MifareClassic::class.java).also { t -> timeout?.let { t.timeout = it } }.transceive(data)
             else -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "tech must be IsoDep, NfcA, NfcB, NfcF, NfcV, MifareUltralight or MifareClassic")
         }
-        return BridgeOutcome.Ok(buildJsonObject { put("base64", JsonPrimitive(Base64.encodeToString(response, Base64.NO_WRAP))) })
+        return BridgeOutcome.Ok(buildJsonObject { put("data", BridgeBytes.json(response)) })
     }
 
     // ---- card emulation for the app holding nfc.hce (exclusive grant) ----

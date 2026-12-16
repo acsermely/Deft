@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
@@ -269,8 +270,8 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
     private suspend fun tcpSend(request: BridgeRequest): BridgeOutcome {
         val handle = ownHandle(request) ?: return unknownSocket()
         val socket = handle.tcp ?: return unknownSocket()
-        val bytes = NetSpec.decodeSend(jsonArg(request.args, "base64"))
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 must be at most 64 KiB")
+        val bytes = NetSpec.decodeSend(BridgeBytes.base64(request.args["data"]))
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data must be 1 byte to 64 KiB")
         return withContext(Dispatchers.IO) {
             runCatching {
                 synchronized(handle) {
@@ -309,8 +310,8 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "host is not valid")
         val port = NetSpec.port(jsonArg(request.args, "port"))
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "port must be 1 to 65535")
-        val bytes = NetSpec.decodeSend(jsonArg(request.args, "base64"))
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 must be at most 64 KiB")
+        val bytes = NetSpec.decodeSend(BridgeBytes.base64(request.args["data"]))
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data must be 1 byte to 64 KiB")
         val addresses = lookup(host)
             ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Could not find $host")
         checkAddresses(webAppId, addresses)?.let {
@@ -492,7 +493,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
 
     private fun dataPayload(id: String, bytes: ByteArray, host: String?, port: Int?): String = buildJsonObject {
         put("socketId", JsonPrimitive(id))
-        put("base64", JsonPrimitive(NetSpec.encode(bytes)))
+        put("data", BridgeBytes.json(bytes))
         if (host != null) put("host", JsonPrimitive(host))
         if (port != null) put("port", JsonPrimitive(port))
     }.toString()

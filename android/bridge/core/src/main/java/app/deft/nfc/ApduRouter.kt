@@ -37,7 +37,7 @@ class ApduRouter(
         try {
             val payload = buildJsonObject {
                 put("requestId", JsonPrimitive(requestId))
-                put("base64", JsonPrimitive(Base64.encodeToString(apdu, Base64.NO_WRAP)))
+                put("data", app.deft.bridge.BridgeBytes.json(apdu))
             }.toString()
             if (!service.emitLive(holder, commandEvent, payload)) return null
             return withTimeoutOrNull(HceRouting.RESPONSE_TIMEOUT_MS) { deferred.await() }

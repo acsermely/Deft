@@ -17,8 +17,8 @@ object NetCatalog {
             "net.discoverStop" to ModuleCatalog.method("", "", null),
             "net.resolve" to ModuleCatalog.method("name type", "name type", "host port txt", false),
             "net.tcpConnect" to ModuleCatalog.method("host port timeoutMs", "host port", "socketId", false),
-            "net.tcpSend" to ModuleCatalog.method("socketId base64", "socketId base64", null),
-            "net.udpSend" to ModuleCatalog.method("host port base64", "host port base64", null),
+            "net.tcpSend" to ModuleCatalog.method("socketId data", "socketId data", null),
+            "net.udpSend" to ModuleCatalog.method("host port data", "host port data", null),
             "net.udpListen" to ModuleCatalog.method("port", "port", "socketId", false),
             "net.close" to ModuleCatalog.method("socketId", "socketId", null),
             "net.fetch" to ModuleCatalog.method("url method headers as", "url", "status url headers body", false),
@@ -26,7 +26,7 @@ object NetCatalog {
         events = mapOf(
             "net.found" to ModuleCatalog.fields("name type"),
             "net.lost" to ModuleCatalog.fields("name type"),
-            "net.data" to ModuleCatalog.fields("socketId base64 host port"),
+            "net.data" to ModuleCatalog.fields("socketId data host port"),
             "net.closed" to ModuleCatalog.fields("socketId"),
         ),
     )

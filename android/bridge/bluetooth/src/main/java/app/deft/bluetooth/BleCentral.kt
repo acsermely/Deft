@@ -195,7 +195,7 @@ class BleCentral(
                 put("deviceId", JsonPrimitive(bleMac(gatt.device.address)))
                 put("service", JsonPrimitive(ch.service?.uuid?.toString().orEmpty()))
                 put("characteristic", JsonPrimitive(ch.uuid.toString()))
-                put("base64", JsonPrimitive(b64(value)))
+                put("data", bytesJson(value))
             }.toString(),
         )
     }
@@ -472,7 +472,7 @@ class BleCentral(
         obj.strArray("services").firstOrNull()?.let { parseUuid(it)?.let { u -> b.setServiceUuid(ParcelUuid(u)) } }
         obj.str("namePrefix")?.let { /* ScanFilter has no prefix; ignore, JS can filter */ }
         val manId = obj.int("manufacturerId")
-        val manData = fromB64(obj.str("manufacturerDataBase64"))
+        val manData = fromBytes(obj["manufacturerData"])
         if (manId != null && manData != null) b.setManufacturerData(manId, manData)
         return runCatching { b.build() }.getOrNull()
     }
@@ -523,18 +523,18 @@ class BleCentral(
             }
             putJsonObject("serviceData") {
                 rec.serviceData?.forEach { (uuid, bytes) ->
-                    put(uuid.uuid.toString(), JsonPrimitive(b64(bytes)))
+                    put(uuid.uuid.toString(), bytesJson(bytes))
                 }
             }
             putJsonObject("manufacturerData") {
                 val sp = rec.manufacturerSpecificData
                 if (sp != null) {
                     for (i in 0 until sp.size()) {
-                        put(sp.keyAt(i).toString(), JsonPrimitive(b64(sp.valueAt(i))))
+                        put(sp.keyAt(i).toString(), bytesJson(sp.valueAt(i)))
                     }
                 }
             }
-            rec.bytes?.let { put("advertisementBase64", JsonPrimitive(b64(it))) }
+            rec.bytes?.let { put("advertisement", bytesJson(it)) }
         }
     }
 

@@ -29,8 +29,8 @@ class BridgeArgsTest {
     @Test
     fun unknownArgumentsAreRefusedNamingTheAcceptedOnes() {
         assertEquals(
-            "ble.write has no argument \"response\"; it takes deviceId, service, characteristic, base64, writeType",
-            BridgeArgs.validate("ble.write", obj("""{"deviceId":"A","service":"s","characteristic":"c","base64":"AA==","response":true}""")),
+            "ble.write has no argument \"response\"; it takes deviceId, service, characteristic, data, writeType",
+            BridgeArgs.validate("ble.write", obj("""{"deviceId":"A","service":"s","characteristic":"c","data":{"${'$'}bytes":"AA=="},"response":true}""")),
         )
         assertEquals(
             "contacts.list has no argument \"q\"; it takes query, limit",

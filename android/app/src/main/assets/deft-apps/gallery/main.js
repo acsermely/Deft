@@ -9,7 +9,7 @@ function status(text) {
   console.log('GAL ' + text);
 }
 
-// files.pickMedia returns a content:// uri (for the host) and a same-origin url the page can load.
+// files.pickMedia returns a same-origin url the page can load (the content:// uri stays on the host).
 async function pickPhoto() {
   status('picking');
   const { url, mime } = await call('files.pickMedia', { mime: 'image/*' });
@@ -32,11 +32,11 @@ $('load').addEventListener('click', () => {
 // read it once by id.
 async function showOpened(event) {
   for (const item of event.items || []) {
-    const { mime, base64 } = await call('share.read', { id: item.id });
+    const { mime, data } = await call('share.read', { id: item.id });
     const cell = document.createElement('figure');
     const img = document.createElement('img');
     img.alt = item.name;
-    img.src = `data:${mime};base64,${base64}`;
+    img.src = URL.createObjectURL(new Blob([data], { type: mime }));
     const caption = document.createElement('figcaption');
     caption.className = 'deft-caption deft-truncate';
     caption.textContent = 'Opened: ' + item.name;

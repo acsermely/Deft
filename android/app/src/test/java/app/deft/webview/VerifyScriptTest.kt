@@ -234,7 +234,7 @@ class VerifyScriptTest {
     fun emittedEventsMustBeBridgeEventsInTheirDocumentedShape() {
         rejects("""[{"emit":"ble.serverSubscription","data":{"deviceId":"A","state":"subscribed"}}]""",
             "emit ble.serverSubscription has no field \"state\"; its payload is {deviceId, service, characteristic, subscribed, mode}")
-        rejects("""[{"emit":"android.bluetooth.serial.data","data":[{"base64":"AA=="},{"sender":"+1"}]}]""", "has no field \"sender\"")
+        rejects("""[{"emit":"android.bluetooth.serial.data","data":[{"data":{"${'$'}bytes":"AA=="}},{"sender":"+1"}]}]""", "has no field \"sender\"")
         rejects("""[{"emit":"android.bluetooth.serial.dta","data":{}}]""", "not a bridge event")
         rejects("""[{"emit":"sensors.reading","data":[5]}]""", "object or an array of objects")
         val s = steps("""[{"emit":"ble.serverSubscription","data":{"deviceId":"A","service":"s","characteristic":"c","subscribed":true,"mode":"notify"}}]""")
@@ -248,7 +248,7 @@ class VerifyScriptTest {
             """{"sensors.list":[{"type":"x","kind":"y"}]}""" to "bridge.sensors.list has no result field \"kind\"",
             """{"sensors.subscribe":[{"id":"s1"}]}""" to "bridge.sensors.subscribe returns {id}",
             """{"sensors.list":{"type":"x"}}""" to "returns a list of",
-            """{"ble.read":{"value":"AA=="}}""" to "it returns {base64}",
+            """{"ble.read":{"value":"AA=="}}""" to "it returns {data}",
         )) {
             try {
                 VerifyScript.parseBridge(j(raw))
@@ -260,7 +260,7 @@ class VerifyScriptTest {
         // Errors, null results, unshaped results and host-answered methods pass.
         assertNotNull(
             VerifyScript.parseBridge(
-                j("""{"ble.read":{"base64":"AA=="},"ble.write":null,"device.id":"abc","haptics.play":{},"nfc.read":{"error":"busy"}}"""),
+                j("""{"ble.read":{"data":{"${'$'}bytes":"AA=="}},"ble.write":null,"device.id":"abc","haptics.play":{},"nfc.read":{"error":"busy"}}"""),
             ),
         )
     }

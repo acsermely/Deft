@@ -228,7 +228,7 @@ class UsbModule(
                 buildJsonObject {
                     put("transferred", JsonPrimitive(n))
                     if (inBuf != null) {
-                        put("base64", JsonPrimitive(android.util.Base64.encodeToString(inBuf, 0, n, android.util.Base64.NO_WRAP)))
+                        put("data", app.deft.bridge.BridgeBytes.json(inBuf.copyOf(n)))
                     }
                 },
             )

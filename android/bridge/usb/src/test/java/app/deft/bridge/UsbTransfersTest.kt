@@ -21,8 +21,8 @@ class UsbTransfersTest {
     }
 
     @Test
-    fun outCarriesBase64AndInAsksForLength() {
-        val out = UsbTransfers.plan(buildJsonObject { put("base64", JsonPrimitive("AQID")) }, decode).getOrThrow()
+    fun outCarriesBytesAndInAsksForLength() {
+        val out = UsbTransfers.plan(buildJsonObject { put("data", BridgeBytes.wrap("AQID")) }, decode).getOrThrow()
         assertTrue(out is UsbTransfers.Plan.Out && out.bytes.contentEquals(byteArrayOf(1, 2, 3)))
         val inn = UsbTransfers.plan(buildJsonObject { put("length", JsonPrimitive(64)) }, decode).getOrThrow()
         assertEquals(UsbTransfers.Plan.In(64), inn)
@@ -31,9 +31,9 @@ class UsbTransfersTest {
     @Test
     fun badTransfersAreRejected() {
         assertTrue(UsbTransfers.plan(buildJsonObject { }, decode).isFailure)
-        assertTrue(UsbTransfers.plan(buildJsonObject { put("base64", JsonPrimitive("AQ==")); put("length", JsonPrimitive(1)) }, decode).isFailure)
+        assertTrue(UsbTransfers.plan(buildJsonObject { put("data", BridgeBytes.wrap("AQ==")); put("length", JsonPrimitive(1)) }, decode).isFailure)
         assertTrue(UsbTransfers.plan(buildJsonObject { put("length", JsonPrimitive(UsbTransfers.MAX_TRANSFER + 1)) }, decode).isFailure)
-        assertTrue(UsbTransfers.plan(buildJsonObject { put("base64", JsonPrimitive("!!not base64!!")) }, decode).isFailure)
+        assertTrue(UsbTransfers.plan(buildJsonObject { put("data", JsonPrimitive("AQID")) }, decode).isFailure)
     }
 
     @Test

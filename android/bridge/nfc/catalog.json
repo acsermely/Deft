@@ -9,16 +9,16 @@
     "nfc.read": { "args": {}, "returns": "{idHex, ndefText?}", "platforms": { "android": true } },
     "nfc.scanStart": { "args": {}, "returns": "null", "platforms": { "android": true } },
     "nfc.scanStop": { "args": {}, "returns": "null", "platforms": { "android": true } },
-    "nfc.writeNdef": { "args": { "tagId": "string", "records": "{recordType, text?, lang?, url?, mediaType?, type?, payloadBase64?}[]" }, "returns": "{bytes, formatted?}", "platforms": { "android": true } },
+    "nfc.writeNdef": { "args": { "tagId": "string", "records": "{recordType, text?, lang?, url?, mediaType?, type?, payload?}[]" }, "returns": "{bytes, formatted?}", "platforms": { "android": true } },
     "nfc.makeReadOnly": { "args": { "tagId": "string" }, "returns": "null", "platforms": { "android": true } },
-    "nfc.transceive": { "args": { "tagId": "string", "tech": "string", "base64": "string", "timeout": "number?" }, "returns": "{base64}", "platforms": { "android": true } },
+    "nfc.transceive": { "args": { "tagId": "string", "tech": "string", "data": "bytes", "timeout": "number?" }, "returns": "{data}", "platforms": { "android": true } },
     "nfc.hceRegister": { "args": { "aids": "string[]" }, "returns": "{aids}", "platforms": { "android": true } },
     "nfc.hceUnregister": { "args": {}, "returns": "null", "platforms": { "android": true } },
-    "nfc.hceRespond": { "args": { "requestId": "string", "base64": "string" }, "returns": "null", "platforms": { "android": true } }
+    "nfc.hceRespond": { "args": { "requestId": "string", "data": "bytes" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
     "nfc.tag": { "payload": { "tagId": "string", "idHex": "string", "techs": "string[]", "ndef": "{writable, maxSize, canMakeReadOnly, records}?" }, "platforms": { "android": true } },
-    "nfc.hceCommand": { "payload": { "requestId": "string", "base64": "string" }, "platforms": { "android": true } },
+    "nfc.hceCommand": { "payload": { "requestId": "string", "data": "bytes" }, "platforms": { "android": true } },
     "nfc.hceDeactivated": { "payload": { "reason": "string" }, "platforms": { "android": true } }
   }
 }

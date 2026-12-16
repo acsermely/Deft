@@ -24,7 +24,7 @@ class FilesProvider : BridgeModuleProvider {
         "files.stat" to ArgSchema(stringMax = mapOf("path" to 8_192)),
         "files.read" to ArgSchema(stringMax = mapOf("path" to 8_192)),
         "files.write" to ArgSchema(
-            stringMax = mapOf("path" to 8_192, "content" to 512 * 1024, "base64" to 400_000),
+            stringMax = mapOf("path" to 8_192, "content" to 512 * 1024, "data" to 400_000),
         ),
         "files.copy" to ArgSchema(
             stringMax = mapOf("from" to 8_192, "to" to 8_192),
@@ -39,7 +39,7 @@ class FilesProvider : BridgeModuleProvider {
         "files.share" to ArgSchema(stringMax = mapOf("path" to 8_192)),
         "files.openWith" to ArgSchema(stringMax = mapOf("path" to 8_192)),
         "files.saveAs" to ArgSchema(
-            stringMax = mapOf("name" to 256, "mime" to 256, "base64" to 7_000_000),
+            stringMax = mapOf("name" to 256, "mime" to 256, "data" to 7_000_000),
         ),
     )
 }

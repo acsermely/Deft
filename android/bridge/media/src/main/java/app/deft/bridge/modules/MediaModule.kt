@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import android.Manifest
 import android.content.ContentResolver
 import android.content.ContentUris
@@ -93,7 +94,7 @@ class MediaModule(private val context: Context) : BridgeModule {
         }
         val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
         bitmap.recycle()
-        return BridgeOutcome.Ok(buildJsonObject { put("base64", JsonPrimitive(Base64.encodeToString(bytes, Base64.NO_WRAP))) })
+        return BridgeOutcome.Ok(buildJsonObject { put("data", BridgeBytes.json(bytes)) })
     }
 
     private suspend fun read(request: BridgeRequest, args: JsonObject): BridgeOutcome {
@@ -112,7 +113,7 @@ class MediaModule(private val context: Context) : BridgeModule {
             ?: return invalid("too large; use files.* for big files")
         return BridgeOutcome.Ok(
             buildJsonObject {
-                put("base64", JsonPrimitive(Base64.encodeToString(bytes, Base64.NO_WRAP)))
+                put("data", BridgeBytes.json(bytes))
                 put("mime", JsonPrimitive(mime ?: "application/octet-stream"))
             },
         )

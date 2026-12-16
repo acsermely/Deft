@@ -1,5 +1,6 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.BridgeBytes
 import app.deft.bridge.BridgeHost
 import app.deft.bridge.HostRuntime
 import android.Manifest
@@ -25,7 +26,7 @@ import app.deft.bluetooth.BluetoothEventRouter
 import app.deft.bluetooth.BluetoothRadioLock
 import app.deft.bluetooth.bleMac
 import app.deft.bluetooth.bool
-import app.deft.bluetooth.fromB64
+import app.deft.bluetooth.fromBytes
 import app.deft.bluetooth.int
 import app.deft.bluetooth.str
 import app.deft.bridge.OsPermissions
@@ -192,7 +193,7 @@ class BluetoothModule(
             "ble.serverRespond" -> withRadioOwner(request) {
                 val id = jsonArg(request.args, "requestId") ?: return@withRadioOwner missing("requestId")
                 val status = request.args.int("status") ?: 0
-                val value = fromB64(jsonArg(request.args, "base64"))
+                val value = fromBytes(request.args["data"])
                 if (!peripheral.respond(id, status, value)) return@withRadioOwner fail("unknown requestId")
                 BridgeOutcome.Ok()
             }
@@ -404,14 +405,14 @@ class BluetoothModule(
         val service = jsonArg(request.args, "service") ?: return missing("service")
         val ch = jsonArg(request.args, "characteristic") ?: return missing("characteristic")
         val bytes = central.read(id, service, ch) ?: return fail("read failed")
-        return BridgeOutcome.Ok(buildJsonObject { put("base64", JsonPrimitive(android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))) })
+        return BridgeOutcome.Ok(buildJsonObject { put("data", BridgeBytes.json(bytes)) })
     }
 
     private suspend fun write(request: BridgeRequest): BridgeOutcome {
         val id = jsonArg(request.args, "deviceId") ?: return missing("deviceId")
         val service = jsonArg(request.args, "service") ?: return missing("service")
         val ch = jsonArg(request.args, "characteristic") ?: return missing("characteristic")
-        val bytes = fromB64(jsonArg(request.args, "base64")) ?: return missing("base64")
+        val bytes = BridgeBytes.read(request.args["data"]) ?: return missing("data")
         val type = when (jsonArg(request.args, "writeType")) {
             "noResponse" -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
             "signed" -> BluetoothGattCharacteristic.WRITE_TYPE_SIGNED
@@ -426,7 +427,7 @@ class BluetoothModule(
         val ch = jsonArg(request.args, "characteristic") ?: return missing("characteristic")
         val d = jsonArg(request.args, "descriptor") ?: return missing("descriptor")
         val bytes = central.readDescriptor(id, service, ch, d) ?: return fail("readDescriptor failed")
-        return BridgeOutcome.Ok(buildJsonObject { put("base64", JsonPrimitive(android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))) })
+        return BridgeOutcome.Ok(buildJsonObject { put("data", BridgeBytes.json(bytes)) })
     }
 
     private suspend fun writeDesc(request: BridgeRequest): BridgeOutcome {
@@ -434,7 +435,7 @@ class BluetoothModule(
         val service = jsonArg(request.args, "service") ?: return missing("service")
         val ch = jsonArg(request.args, "characteristic") ?: return missing("characteristic")
         val d = jsonArg(request.args, "descriptor") ?: return missing("descriptor")
-        val bytes = fromB64(jsonArg(request.args, "base64")) ?: return missing("base64")
+        val bytes = BridgeBytes.read(request.args["data"]) ?: return missing("data")
         return if (central.writeDescriptor(id, service, ch, d, bytes)) BridgeOutcome.Ok() else fail("writeDescriptor failed")
     }
 
@@ -452,7 +453,7 @@ class BluetoothModule(
     private fun serverNotify(request: BridgeRequest): BridgeOutcome {
         val service = jsonArg(request.args, "service") ?: return missing("service")
         val ch = jsonArg(request.args, "characteristic") ?: return missing("characteristic")
-        val bytes = fromB64(jsonArg(request.args, "base64")) ?: return missing("base64")
+        val bytes = BridgeBytes.read(request.args["data"]) ?: return missing("data")
         val indicate = jsonArg(request.args, "confirm") == "indicate"
         val targets = jsonArg(request.args, "deviceId")?.let { listOf(it) } ?: peripheral.subscribersOf(service, ch)
         if (targets.isEmpty()) return BridgeOutcome.Ok(buildJsonObject { put("sent", JsonPrimitive(0)) })
@@ -516,7 +517,7 @@ class BluetoothModule(
                     val n = input.read(buf)
                     if (n <= 0) break
                     val payload = buildJsonObject {
-                        put("base64", JsonPrimitive(Base64.encodeToString(buf.copyOf(n), Base64.NO_WRAP)))
+                        put("data", BridgeBytes.json(buf.copyOf(n)))
                     }.toString()
                     BridgeHost.instanceOrNull()?.emit(webAppId, "android.bluetooth.serial.data", payload)
                 }
@@ -534,11 +535,11 @@ class BluetoothModule(
         val socket = sockets[request.webAppId]
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not connected")
         val text = jsonArg(request.args, "text")
-        val base64 = jsonArg(request.args, "base64")
+        val data = request.args["data"]
         val bytes = when {
             text != null -> text.toByteArray(Charsets.UTF_8)
-            base64 != null -> Base64.decode(base64, Base64.DEFAULT)
-            else -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "text or base64 required")
+            data != null -> BridgeBytes.read(data) ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data must be bytes")
+            else -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "text or data required")
         }
         return withContext(Dispatchers.IO) {
             runCatching {
