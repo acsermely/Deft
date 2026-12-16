@@ -627,7 +627,7 @@ class BluetoothModule(
         releaseApp(webAppId)
     }
 
-    fun releaseApp(webAppId: String) {
+    override fun releaseApp(webAppId: String) {
         val released = radioLock.releaseApp(webAppId)
         if (released.heldRadio) {
             central.stopScan()

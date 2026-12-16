@@ -75,12 +75,12 @@ object NetworkLog {
     const val KIND_FONT = "font"
     const val KIND_FRAME = "frame"
     const val KIND_WEBSOCKET = "websocket"
-    const val KIND_TCP = "tcp"
-    const val KIND_UDP = "udp"
-    const val KIND_NET_FETCH = "net.fetch"
+    const val KIND_TCP = NetworkKinds.KIND_TCP
+    const val KIND_UDP = NetworkKinds.KIND_UDP
+    const val KIND_NET_FETCH = NetworkKinds.KIND_NET_FETCH
 
     /** The plain message `net.*` returns while the switch is on. */
-    const val BLOCKED_MESSAGE = "Network is blocked for this app. Turn off \"Block network\" on the dashboard to allow it."
+    const val BLOCKED_MESSAGE = NetworkKinds.BLOCKED_MESSAGE
 
     private val NETWORK_SCHEMES = setOf("http", "https", "ws", "wss")
 

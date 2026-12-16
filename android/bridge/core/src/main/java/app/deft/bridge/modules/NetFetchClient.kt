@@ -17,6 +17,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.charset.Charset
@@ -252,3 +253,8 @@ object NetFetchClient {
     }
 
 }
+
+/** Review: the addresses of every network interface of the phone right now. */
+fun ownAddresses(): List<InetAddress> = runCatching {
+    NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().flatMap { it.inetAddresses.toList() }
+}.getOrDefault(emptyList())

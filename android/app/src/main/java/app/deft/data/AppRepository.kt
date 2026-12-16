@@ -1,5 +1,8 @@
 package app.deft.data
 
+import app.deft.workspace.DepStore
+import app.deft.workspace.OverlayStore
+import app.deft.webview.LocalOriginPathHandler
 import app.deft.flavor.FlavorFeatures
 import app.deft.webview.CspFlag
 import app.deft.webview.CspPolicy
@@ -364,6 +367,30 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     }
 
     /** The manifest `background` the host serves, or null (URL apps have none). */
+    override fun logNetwork(webAppId: String, url: String, kind: String, allowed: Boolean) =
+        NetworkLogWriter.record(NetworkLog.entry(webAppId, url, kind, allowed, System.currentTimeMillis()))
+
+    override fun logSocket(webAppId: String, host: String, port: Int, kind: String, allowed: Boolean) =
+        NetworkLogWriter.record(NetworkLog.socketEntry(webAppId, host, port, kind, allowed, System.currentTimeMillis()))
+
+    private fun localDir(app: InstalledWebApp): java.io.File? =
+        app.workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) }
+            ?: BundledApps.idFromWebAppId(app.id)?.let { BundledApps.dir(DeftApp.instance, it) }
+
+    override fun servesLocally(app: InstalledWebApp) = localDir(app) != null
+
+    override fun localResource(app: InstalledWebApp, url: String): android.webkit.WebResourceResponse? {
+        val ctx = DeftApp.instance
+        val dir = localDir(app) ?: return null
+        val loader = LocalOriginPathHandler.loader(
+            dir,
+            LocalOriginPathHandler.hostOfOrigin(app.origin),
+            overlay = OverlayStore.dir(ctx, app.id),
+            depStore = DepStore.root(ctx),
+        )
+        return loader.shouldInterceptRequest(android.net.Uri.parse(url))
+    }
+
     override fun backgroundTriggers(app: InstalledWebApp): List<String> = backgroundFor(app)?.triggers.orEmpty()
 
     fun backgroundFor(app: InstalledWebApp): app.deft.registry.DeftBackground? =

@@ -4,18 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import app.deft.DeftApp
 import app.deft.background.AppForegroundService
 import app.deft.bridge.BridgeErrors
+import app.deft.bridge.HostRuntime
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgeRequest
 import app.deft.bridge.MediaSessionSpec
 import app.deft.bridge.jsonArg
-import app.deft.workspace.BundledApps
-import app.deft.webview.LocalOriginPathHandler
-import app.deft.workspace.DepStore
-import app.deft.workspace.OverlayStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,6 +33,7 @@ import java.net.URL
  * foreground service of type `mediaPlayback` runs, on screen or not.
  */
 class MediaSessionModule(private val context: Context) : BridgeModule {
+    override fun handles(method: String) = method in METHODS
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {
         "media.setMetadata" -> setMetadata(request)
         "media.setState" -> setState(request)
@@ -143,17 +140,10 @@ class MediaSessionModule(private val context: Context) : BridgeModule {
 
     /** The app's own file, through the same files the host serves, or its https origin when it has none here. */
     private suspend fun fetchSameOrigin(request: BridgeRequest, url: String): ByteArray? {
-        val app = DeftApp.instance.repository.getApp(request.webAppId) ?: return null
-        val dir = app.workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) }
-            ?: BundledApps.idFromWebAppId(app.id)?.let { BundledApps.dir(context, it) }
-        if (dir != null) {
-            val loader = LocalOriginPathHandler.loader(
-                dir,
-                LocalOriginPathHandler.hostOfOrigin(app.origin),
-                overlay = OverlayStore.dir(context, app.id),
-                depStore = DepStore.root(context),
-            )
-            val response = loader.shouldInterceptRequest(Uri.parse(url)) ?: return null
+        val repo = HostRuntime.repository
+        val app = repo.getApp(request.webAppId) ?: return null
+        if (repo.servesLocally(app)) {
+            val response = repo.localResource(app, url) ?: return null
             if (response.statusCode != 200 || response.mimeType?.startsWith("image/") != true) return null
             return response.data?.use { readCapped(it) }
         }

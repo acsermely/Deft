@@ -35,13 +35,12 @@ import java.io.InputStream
 // DEVICE-UNCHECKED (media library queries): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: a gallery sample lists all photos with thumbnails.
 // Remove this note once checked.
-/** `media.*`: photos, videos and audio on the phone, only while the app is on screen. The session methods go to [MediaSessionModule]. */
+/** `media.*`: photos, videos and audio on the phone, only while the app is on screen. The session methods (`media.setMetadata`...) are the `background` group's MediaSessionModule. */
 class MediaModule(private val context: Context) : BridgeModule {
+    override fun handles(method: String) = method in METHODS
     /** The media session shares the `media` prefix and works off screen too. */
-    private val session = MediaSessionModule(context)
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
-        if (request.method in MediaSessionModule.METHODS) return session.invoke(request)
         HostSurfaces.forRequest(request)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
         return withContext(Dispatchers.IO) {
@@ -197,6 +196,7 @@ class MediaModule(private val context: Context) : BridgeModule {
     }
 
     private companion object {
+        val METHODS = setOf("media.query", "media.thumbnail", "media.read")
         const val KIND_MESSAGE = "kind must be images, video or audio; limit 1 to 500; since and offset whole numbers"
     }
 }

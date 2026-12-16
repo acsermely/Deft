@@ -1,7 +1,12 @@
 package app.deft.bridge.contacts
 
 import app.deft.bridge.ArgSchema
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import app.deft.bridge.BridgeHost
+import app.deft.catalog.Capability
+import app.deft.catalog.isGranted
 import app.deft.bridge.BridgeModuleProvider
 import app.deft.bridge.gen.ContactsCatalog
 import app.deft.bridge.modules.ContactsModule
@@ -28,4 +33,26 @@ class ContactsProvider : BridgeModuleProvider {
         ),
         "contacts.delete" to ArgSchema(stringMax = mapOf("id" to 256)),
     )
+
+    // --- hand-written ---
+    // The service the observer runs in (its scope ends with it); a new service instance observes again.
+    @Volatile
+    private var observing: BridgeHost? = null
+
+    /** `contacts.changed` to every app that holds `contacts.read`, while the bridge service runs. */
+    override fun onServiceStart(host: BridgeHost) {
+        if (observing === host) return
+        observing = host
+        ContactsModule.observe(host, host.hostScope) {
+            for (app in host.repository.allApps()) {
+                if (host.repository.grantLevel(app.id, Capability.CONTACTS_READ).isGranted()) {
+                    host.emit(app.id, "contacts.changed", "{}")
+                }
+            }
+        }
+        // observe() no-ops without READ_CONTACTS; a later start retries.
+        if (ContextCompat.checkSelfPermission(host, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            observing = null
+        }
+    }
 }

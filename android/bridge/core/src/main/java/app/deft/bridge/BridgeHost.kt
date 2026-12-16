@@ -43,6 +43,9 @@ abstract class BridgeHost : Service() {
     /** Hands trigger [name] to the background runner of every app that declares it and holds `background`. */
     abstract fun wakeBackground(name: String, payloadJson: String, only: String? = null)
 
+    /** A background run says it has finished (`background.done`), so its page closes early. */
+    abstract fun backgroundDone(webAppId: String)
+
     /** The module registered for method prefix [prefix] (the first one), or null. */
     abstract fun module(prefix: String): BridgeModule?
 

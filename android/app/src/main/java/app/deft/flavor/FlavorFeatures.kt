@@ -33,7 +33,6 @@ import app.deft.bridge.modules.A11yModule
 import app.deft.bridge.modules.AdminModule
 import app.deft.bridge.modules.CallsModule
 import app.deft.bridge.modules.ImeModule
-import app.deft.bridge.modules.MediaModule
 import app.deft.bridge.modules.NfcModule
 import app.deft.bridge.modules.NotificationsModule
 import app.deft.bridge.modules.SmsModule
@@ -121,8 +120,6 @@ object FlavorFeatures {
     fun registerModules(service: BridgeService, modules: MutableMap<String, BridgeModule>) {
         modules["telephony"] = TelephonyModule(service)
         modules["sms"] = SmsModule(service)
-        // media.query/thumbnail/read; the session methods go on to MediaSessionModule.
-        modules["media"] = MediaModule(service)
         modules["notifications"] = NotificationsModule(service)
         modules["a11y"] = A11yModule(service)
         modules["admin"] = AdminModule(service)
@@ -187,11 +184,6 @@ object FlavorFeatures {
         "telephony.dtmf" to ArgSchema(stringMax = mapOf("digit" to 1)),
         "telephony.listCalls" to ArgSchema(stringMax = mapOf("limit" to 8, "offset" to 12)),
         "telephony.deleteCall" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        "media.query" to ArgSchema(
-            stringMax = mapOf("kind" to 8, "since" to 20, "limit" to 8, "offset" to 12),
-        ),
-        "media.thumbnail" to ArgSchema(stringMax = mapOf("id" to 20, "kind" to 8, "size" to 4)),
-        "media.read" to ArgSchema(stringMax = mapOf("id" to 20, "kind" to 8)),
         "nfc.paymentRegister" to ArgSchema(arrayMax = mapOf("aids" to 16)),
         "nfc.paymentUnregister" to ArgSchema(),
         "nfc.paymentRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),

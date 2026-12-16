@@ -1,11 +1,11 @@
 package app.deft.bridge.modules
 
+import app.deft.bridge.HostRuntime
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
-import app.deft.DeftApp
 import app.deft.background.AppForegroundService
 import app.deft.background.FgsType
 import app.deft.bridge.OsPermissions
@@ -56,7 +56,7 @@ class ForegroundModule(private val context: Context) : BridgeModule {
         }
         // The service keeps the open app's page running; the Preview's page ends with the panel.
         if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW)
-        val repo = DeftApp.instance.repository
+        val repo = HostRuntime.repository
         val granted = repo.grantedCapabilities(request.webAppId).toSet()
         if (!type.allowedWith(granted)) {
             return BridgeOutcome.Err(

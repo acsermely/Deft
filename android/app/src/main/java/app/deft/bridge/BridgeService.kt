@@ -12,8 +12,6 @@ import app.deft.bridge.modules.AccountsModule
 import app.deft.bridge.modules.AlarmsModule
 import app.deft.bridge.modules.LocationModule
 import app.deft.bridge.modules.AuthModule
-import app.deft.bridge.modules.BackgroundModule
-import app.deft.bridge.modules.ForegroundModule
 import app.deft.bridge.modules.PushModule
 import app.deft.background.BackgroundPolicy
 import app.deft.background.BackgroundRunner
@@ -22,15 +20,11 @@ import app.deft.background.BackgroundWake
 import app.deft.background.SystemTriggers
 import app.deft.bridge.modules.BluetoothModule
 import app.deft.bridge.modules.CalendarModule
-import app.deft.bridge.modules.ContactsModule
 import app.deft.bridge.modules.FilesModule
 import app.deft.bridge.modules.IntentsModule
 import app.deft.bridge.modules.KeystoreModule
-import app.deft.bridge.modules.MediaSessionModule
-import app.deft.bridge.modules.NetModule
 import app.deft.bridge.modules.NfcModule
 import app.deft.bridge.modules.NotifyModule
-import app.deft.bridge.modules.UsbModule
 import app.deft.bridge.modules.TilesModule
 import app.deft.bridge.modules.WidgetsModule
 import app.deft.bridge.modules.WifiModule
@@ -88,7 +82,6 @@ class BridgeService : BridgeHost() {
 
     /** `network` and `charging` triggers, watched while the service runs. */
     private val systemTriggers by lazy { SystemTriggers(this) { name, payload -> wakeBackground(name, payload) } }
-    private var observingContacts = false
 
     override fun onCreate() {
         super.onCreate()
@@ -99,32 +92,16 @@ class BridgeService : BridgeHost() {
         BridgeHost.setCurrent(this)
         scope.launch {
             ensureModules()
-            maybeObserveContacts()
+            BridgeModules.onServiceStart(this@BridgeService)
         }
-        // An unplugged USB device closes its connections and tells the app.
-        androidx.core.content.ContextCompat.registerReceiver(
-            this,
-            usbDetached,
-            android.content.IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED),
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
         systemTriggers.start()
-    }
-
-    private val usbDetached = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context, intent: Intent) {
-            @Suppress("DEPRECATION")
-            val device = intent.getParcelableExtra<android.hardware.usb.UsbDevice>(android.hardware.usb.UsbManager.EXTRA_DEVICE)
-                ?: return
-            (modules["usb"] as? UsbModule)?.onDetached(device.deviceName)
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         FlavorFeatures.onServiceStarted(this)
         scope.launch {
             ensureModules()
-            maybeObserveContacts()
+            BridgeModules.onServiceStart(this@BridgeService)
             when (intent?.action) {
                 ACTION_BACKGROUND_TRIGGER -> handleBackgroundTrigger(intent)
                 // incoming SMS, MMS, compose requests and call events.
@@ -140,11 +117,6 @@ class BridgeService : BridgeHost() {
     override fun onDestroy() {
         systemTriggers.stop()
         background.shutdown()
-        (modules["bluetooth"] as? BluetoothModule)?.shutdown()
-        (modules["usb"] as? UsbModule)?.closeAll()
-        (modules["nfc"] as? NfcModule)?.closeAll()
-        (modules["net"] as? NetModule)?.shutdown()
-        runCatching { unregisterReceiver(usbDetached) }
         // Every module closes what it holds open (sockets, listeners, recognizers).
         modules.values.forEach { runCatching { it.onDestroy() } }
         instance = null
@@ -153,15 +125,17 @@ class BridgeService : BridgeHost() {
         super.onDestroy()
     }
 
-    fun releaseBluetooth(webAppId: String) {
-        val bt = modules["bluetooth"] as? BluetoothModule ?: return
-        bt.releaseIfOwner(webAppId)
+    /**
+     * Closes what the modules under [prefixes] hold open for [webAppId] ([BridgeModule.releaseApp]): its Bluetooth
+     * radio and connections (`bluetooth`), its sockets and discovery (`net`).
+     */
+    fun releaseApp(webAppId: String, vararg prefixes: String) {
+        for (prefix in prefixes) modules[prefix]?.let { runCatching { it.releaseApp(webAppId) } }
     }
 
-    fun bluetoothRadioOwner(): Pair<String, String>? {
-        val bt = modules["bluetooth"] as? BluetoothModule ?: return null
-        return bt.radioOwner()
-    }
+    fun releaseBluetooth(webAppId: String) = releaseApp(webAppId, "bluetooth")
+
+    override fun backgroundDone(webAppId: String) = background.done(webAppId)
 
     private fun ensureModules() {
         synchronized(modules) {
@@ -170,11 +144,7 @@ class BridgeService : BridgeHost() {
             modules["alarms"] = AlarmsModule(this)
             modules["nfc"] = NfcModule(this)
             modules["bluetooth"] = BluetoothModule(this)
-            modules["media"] = MediaSessionModule(this)
-            modules["net"] = NetModule(this)
             modules["passkeys"] = app.deft.bridge.modules.PasskeysModule(this)
-            modules["background"] = BackgroundModule(this)
-            modules["fgs"] = ForegroundModule(this)
             modules["location"] = LocationModule(this)
             modules["accounts"] = AccountsModule(this)
             // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
@@ -188,18 +158,6 @@ class BridgeService : BridgeHost() {
                     else -> CompositeModule(listOf(existing, module))
                 }
             }
-        }
-    }
-
-    private fun maybeObserveContacts() {
-        if (observingContacts) return
-        observingContacts = true
-        ContactsModule.observe(this, scope) { emitContactsChanged() }
-        // observe() no-ops without READ_CONTACTS; allow a later start to retry
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            observingContacts = false
         }
     }
 
@@ -241,9 +199,7 @@ class BridgeService : BridgeHost() {
     }
 
     /** Closes the app's sockets and stops its discovery (also on revoke and uninstall). */
-    fun releaseNetwork(webAppId: String) {
-        (modules["net"] as? NetModule)?.releaseApp(webAppId)
-    }
+    fun releaseNetwork(webAppId: String) = releaseApp(webAppId, "net")
 
     /** A home-widget frame calls with `background = true` and [RunContext.WIDGET]: the app's grants, `needs_foreground` rules, no run grant. */
     private fun isWidgetContext(context: RunContext) = context == RunContext.WIDGET
@@ -277,7 +233,7 @@ class BridgeService : BridgeHost() {
             repository.log(app.id, "bridge", method.substringBefore('.'), method, BridgeErrors.ORIGIN_MISMATCH)
             return BridgeOutcome.Err(BridgeErrors.ORIGIN_MISMATCH, "Bridge is locked to ${app.origin}")
         }
-        if (method == NetFetchSpec.METHOD) return invokeFetch(app, args, background, runCapability, context)
+        if (method == NET_FETCH) return invokeFetch(app, args, background, runCapability, context)
         val prefix = method.substringBefore('.')
         val capability = BridgeCatalog.capabilityFor(method)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Unknown method $method").also {
@@ -400,8 +356,6 @@ class BridgeService : BridgeHost() {
         return result
     }
 
-    private val netFetch by lazy { app.deft.bridge.modules.NetFetchModule(this) }
-
     /**
      * `net.fetch` has no grant of its own: the origin policy (manifest and user servers, or
      * `network.open`) is the gate, checked inside [NetFetchModule]. A background run still needs
@@ -414,7 +368,7 @@ class BridgeService : BridgeHost() {
         runCapability: Capability,
         context: RunContext,
     ): BridgeOutcome {
-        val method = NetFetchSpec.METHOD
+        val method = NET_FETCH
         val source = sourceOf(background, runCapability, context)
         val declared = repository.declaredCapabilities(app.id)
         val open = Capability.NETWORK_OPEN in declared && repository.grantLevel(app.id, Capability.NETWORK_OPEN).isGranted()
@@ -427,6 +381,10 @@ class BridgeService : BridgeHost() {
             repository.log(app.id, source, capId, method, BridgeErrors.INVALID_ARGS)
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it)
         }
+        // The `net` group's fetch module; without the group in the build there is no net.fetch.
+        ensureModules()
+        val netFetch = modules["net"]?.takeIf { it.handles(method) }
+            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, method)
         val result = netFetch.invoke(BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background && context == RunContext.RUN }, context.takeIf { background } ?: RunContext.RUN))
         val outcome = when (result) {
             is BridgeOutcome.Ok -> "ok"
@@ -482,15 +440,6 @@ class BridgeService : BridgeHost() {
         }
     }
 
-    private suspend fun emitContactsChanged() {
-        val apps = repository.allApps()
-        for (app in apps) {
-            if (repository.grantLevel(app.id, Capability.CONTACTS_READ).isGranted()) {
-                emit(app.id, "contacts.changed", "{}")
-            }
-        }
-    }
-
     private fun handleBackgroundTrigger(intent: Intent) {
         val webAppId = intent.getStringExtra(EXTRA_BACKGROUND_WEB_APP_ID).orEmpty()
         val name = intent.getStringExtra(EXTRA_BACKGROUND_TRIGGER).orEmpty()
@@ -499,6 +448,9 @@ class BridgeService : BridgeHost() {
     }
 
     companion object {
+        /** `net.fetch` has no capability of its own (see [invokeFetch]); the `net` group serves it. */
+        private const val NET_FETCH = "net.fetch"
+
         @Volatile
         private var instance: BridgeService? = null
 

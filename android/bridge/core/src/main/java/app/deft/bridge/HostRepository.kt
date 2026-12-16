@@ -60,4 +60,19 @@ interface HostRepository {
     suspend fun networkFor(app: InstalledWebApp): List<String>
 
     fun passkeyRpIdsFor(app: InstalledWebApp): List<String>
+
+    /** One row of the app's network log: [url] reached (or refused) by [kind] (`net.fetch`). */
+    fun logNetwork(webAppId: String, url: String, kind: String, allowed: Boolean)
+
+    /** One row of the app's network log for a socket target (`tcp`, `udp`). */
+    fun logSocket(webAppId: String, host: String, port: Int, kind: String, allowed: Boolean)
+
+    /** The launcher serves [app] from local files (an agent-made or bundled app), not from its https origin. */
+    fun servesLocally(app: InstalledWebApp): Boolean
+
+    /**
+     * The app's own file at [url] when the launcher serves the app from local files (an agent-made or bundled app), or
+     * null for a remote app. Used to read same-origin images (media artwork).
+     */
+    fun localResource(app: InstalledWebApp, url: String): android.webkit.WebResourceResponse?
 }

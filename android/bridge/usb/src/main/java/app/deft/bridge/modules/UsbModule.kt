@@ -28,6 +28,31 @@ class UsbModule(
 ) : BridgeModule {
     private val openConnections = ConcurrentHashMap<String, android.hardware.usb.UsbDeviceConnection>()
 
+    // An unplugged USB device closes its connections and tells the app. Registered while the module (the bridge
+    // service) lives.
+    private val detached = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: android.content.Intent) {
+            @Suppress("DEPRECATION")
+            val device = intent.getParcelableExtra<android.hardware.usb.UsbDevice>(android.hardware.usb.UsbManager.EXTRA_DEVICE)
+                ?: return
+            onDetached(device.deviceName)
+        }
+    }
+
+    init {
+        androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            detached,
+            android.content.IntentFilter(android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onDestroy() {
+        runCatching { context.unregisterReceiver(detached) }
+        closeAll()
+    }
+
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         return when (request.method) {
             "usb.list" -> list()

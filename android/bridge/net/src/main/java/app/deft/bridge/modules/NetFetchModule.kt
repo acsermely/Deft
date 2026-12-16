@@ -5,20 +5,21 @@ import app.deft.bridge.BridgeErrors
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgeRequest
-import app.deft.bridge.BridgeService
+import app.deft.bridge.BridgeHost
 import app.deft.bridge.CallRate
 import app.deft.bridge.NetFetchSpec
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
-import app.deft.data.NetworkLog
-import app.deft.data.NetworkLogWriter
+import app.deft.data.NetworkKinds
 
 /**
  * `net.fetch`: a native GET/HEAD with no CORS rules, for feeds and public endpoints the web
  * page cannot read. Policy lives in [NetFetchSpec]; the checked client is [NetFetchClient],
  * which the agent's web tools share.
  */
-class NetFetchModule(private val service: BridgeService) : BridgeModule {
+class NetFetchModule(private val service: BridgeHost) : BridgeModule {
+    override fun handles(method: String) = method == NetFetchSpec.METHOD
+
     private val rate = CallRate(NetFetchSpec.RATE_PER_MINUTE, 60_000L)
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
@@ -34,7 +35,7 @@ class NetFetchModule(private val service: BridgeService) : BridgeModule {
         // The dashboard's "Block network" switch, and the per-app network log.
         if (repo.networkBlocked(app.id)) {
             log(app.id, args.target.origin, allowed = false)
-            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, NetworkLog.BLOCKED_MESSAGE)
+            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, NetworkKinds.BLOCKED_MESSAGE)
         }
         val listed = repo.networkFor(app)
         val open = holds(request.webAppId, Capability.NETWORK_OPEN)
@@ -45,7 +46,7 @@ class NetFetchModule(private val service: BridgeService) : BridgeModule {
     }
 
     private fun log(webAppId: String, origin: String, allowed: Boolean) {
-        NetworkLogWriter.record(NetworkLog.entry(webAppId, origin, NetworkLog.KIND_NET_FETCH, allowed, System.currentTimeMillis()))
+        service.repository.logNetwork(webAppId, origin, NetworkKinds.KIND_NET_FETCH, allowed)
     }
 
     private suspend fun holds(webAppId: String, cap: Capability): Boolean {

@@ -12,11 +12,9 @@ object LauncherArgs {
     private const val DEFAULT_STRING = 8_192
 
     val schemas: Map<String, ArgSchema> = FlavorFeatures.argSchemas + mapOf(
-        "background.done" to ArgSchema(),
         "files.pickTree" to ArgSchema(),
         "files.pickMedia" to ArgSchema(stringMax = mapOf("mime" to SHORT)),
         "files.listVolumes" to ArgSchema(),
-        "net.fetch" to ArgSchema(stringMax = mapOf("url" to NetFetchSpec.MAX_URL)),
         "files.listDir" to ArgSchema(stringMax = mapOf("path" to DEFAULT_STRING)),
         "files.stat" to ArgSchema(stringMax = mapOf("path" to DEFAULT_STRING)),
         "files.read" to ArgSchema(stringMax = mapOf("path" to DEFAULT_STRING)),
@@ -52,25 +50,10 @@ object LauncherArgs {
         "nfc.hceRespond" to ArgSchema(stringMax = mapOf("requestId" to SHORT, "base64" to 6_000)),
         "nfc.makeReadOnly" to ArgSchema(stringMax = mapOf("tagId" to SHORT)),
         "nfc.transceive" to ArgSchema(stringMax = mapOf("tagId" to SHORT, "tech" to 32, "base64" to 6_000)),
-        // Base64 of at most 64 KiB (65,536 bytes is 87,384 characters).
-        "net.discover" to ArgSchema(stringMax = mapOf("type" to 64)),
-        "net.discoverStop" to ArgSchema(),
-        "net.resolve" to ArgSchema(stringMax = mapOf("name" to SHORT, "type" to 64)),
-        "net.tcpConnect" to ArgSchema(stringMax = mapOf("host" to 253, "port" to 8, "timeoutMs" to 8)),
-        "net.tcpSend" to ArgSchema(stringMax = mapOf("socketId" to 32, "base64" to 88_000)),
-        "net.udpSend" to ArgSchema(
-            stringMax = mapOf("host" to 253, "port" to 8, "base64" to 88_000),
-        ),
-        "net.udpListen" to ArgSchema(stringMax = mapOf("port" to 8)),
-        "net.close" to ArgSchema(stringMax = mapOf("socketId" to 32)),
         // WebAuthn options JSON, at most 16 KiB (PasskeyPolicy.MAX_REQUEST_BYTES also counts bytes).
         "passkeys.status" to ArgSchema(),
         "passkeys.create" to ArgSchema(stringMax = mapOf("requestJson" to PasskeyPolicy.MAX_REQUEST_BYTES)),
         "passkeys.get" to ArgSchema(stringMax = mapOf("requestJson" to PasskeyPolicy.MAX_REQUEST_BYTES)),
-        // Type is one of five short names; title and text show in the notification.
-        "fgs.start" to ArgSchema(stringMax = mapOf("type" to 20, "title" to 80, "text" to 200)),
-        "fgs.update" to ArgSchema(stringMax = mapOf("title" to 80, "text" to 200)),
-        "fgs.stop" to ArgSchema(),
         // Numbers are checked in LocationSpec; ids are short names.
         "location.watchBackground" to ArgSchema(stringMax = mapOf("intervalMs" to 24, "minDistanceM" to 24)),
         "location.watchStop" to ArgSchema(stringMax = mapOf("watchId" to 32)),
@@ -82,16 +65,6 @@ object LauncherArgs {
             stringMax = mapOf("name" to AccountsSpec.NAME_MAX * 2, "seconds" to 16),
         ),
         "accounts.listAll" to ArgSchema(),
-        // ArtworkUrl may be a data: image (MediaSessionSpec.ARTWORK_URL_MAX); eight action names.
-        "media.setMetadata" to ArgSchema(
-            stringMax = mapOf(
-                "title" to SHORT, "artist" to SHORT, "album" to SHORT,
-                "artworkUrl" to MediaSessionSpec.ARTWORK_URL_MAX, "durationMs" to 16,
-            ),
-        ),
-        "media.setState" to ArgSchema(stringMax = mapOf("state" to 16, "positionMs" to 16, "rate" to 16)),
-        "media.setActions" to ArgSchema(arrayMax = mapOf("actions" to 8)),
-        "media.release" to ArgSchema(),
         // sms.*, telephony.*, media.query/thumbnail/read, usage, geofences, admin, calls, ime, notifications, a11y.
     )
 

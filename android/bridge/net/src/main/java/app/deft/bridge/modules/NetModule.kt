@@ -4,13 +4,13 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import app.deft.bridge.BridgeErrors
-import app.deft.data.NetworkLog
-import app.deft.data.NetworkLogWriter
+import app.deft.data.NetworkKinds
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgeRequest
-import app.deft.bridge.BridgeService
+import app.deft.bridge.BridgeHost
 import app.deft.bridge.HostSurfaces
+import app.deft.bridge.NetFetchSpec
 import app.deft.bridge.NetSpec
 import app.deft.bridge.jsonArg
 import kotlinx.coroutines.CompletableDeferred
@@ -49,7 +49,10 @@ import kotlin.coroutines.resume
  * cannot change after the check. Sockets are closed when the app stops being live, when its
  * `net.*` grants are revoked, and when the app is uninstalled.
  */
-class NetModule(private val service: BridgeService) : BridgeModule {
+class NetModule(private val service: BridgeHost) : BridgeModule {
+    /** `net.fetch` is [NetFetchModule]'s. */
+    override fun handles(method: String) = method != NetFetchSpec.METHOD
+
     private class Handle(
         val webAppId: String,
         val id: String,
@@ -79,7 +82,7 @@ class NetModule(private val service: BridgeService) : BridgeModule {
             // The dashboard's "Block network" switch stops every new socket and discovery.
             if (service.repository.networkBlocked(webAppId)) {
                 logBlockedTarget(request)
-                return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, NetworkLog.BLOCKED_MESSAGE)
+                return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, NetworkKinds.BLOCKED_MESSAGE)
             }
         }
         return when (request.method) {
@@ -238,10 +241,10 @@ class NetModule(private val service: BridgeService) : BridgeModule {
         val addresses = lookup(host)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not find $host")
         checkAddresses(webAppId, addresses)?.let {
-            logTarget(webAppId, host, port, NetworkLog.KIND_TCP, allowed = false)
+            logTarget(webAppId, host, port, NetworkKinds.KIND_TCP, allowed = false)
             return it
         }
-        logTarget(webAppId, host, port, NetworkLog.KIND_TCP, allowed = true)
+        logTarget(webAppId, host, port, NetworkKinds.KIND_TCP, allowed = true)
         // Connect to the checked addresses themselves; the name is never looked up again.
         val socket = withContext(Dispatchers.IO) { connectFirst(addresses, port, timeout) }
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not connect to $host:$port")
@@ -311,10 +314,10 @@ class NetModule(private val service: BridgeService) : BridgeModule {
         val addresses = lookup(host)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not find $host")
         checkAddresses(webAppId, addresses)?.let {
-            logTarget(webAppId, host, port, NetworkLog.KIND_UDP, allowed = false)
+            logTarget(webAppId, host, port, NetworkKinds.KIND_UDP, allowed = false)
             return it
         }
-        logTarget(webAppId, host, port, NetworkLog.KIND_UDP, allowed = true)
+        logTarget(webAppId, host, port, NetworkKinds.KIND_UDP, allowed = true)
         return withContext(Dispatchers.IO) {
             runCatching {
                 val socket = DatagramSocket()
@@ -394,13 +397,13 @@ class NetModule(private val service: BridgeService) : BridgeModule {
     // ---- network log (host and port only, never the data) ----
 
     private fun logTarget(webAppId: String, host: String, port: Int, kind: String, allowed: Boolean) {
-        NetworkLogWriter.record(NetworkLog.socketEntry(webAppId, host, port, kind, allowed, System.currentTimeMillis()))
+        service.repository.logSocket(webAppId, host, port, kind, allowed)
     }
 
     private fun logBlockedTarget(request: BridgeRequest) {
         val kind = when (request.method) {
-            "net.tcpConnect" -> NetworkLog.KIND_TCP
-            "net.udpSend" -> NetworkLog.KIND_UDP
+            "net.tcpConnect" -> NetworkKinds.KIND_TCP
+            "net.udpSend" -> NetworkKinds.KIND_UDP
             else -> return
         }
         val host = NetSpec.host(jsonArg(request.args, "host")) ?: return
@@ -504,7 +507,7 @@ class NetModule(private val service: BridgeService) : BridgeModule {
     private fun unknownSocket() = BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "unknown socket")
 
     /** Called when the app stops being live, loses a `net.*` grant, or is uninstalled. */
-    fun releaseApp(webAppId: String) {
+    override fun releaseApp(webAppId: String) {
         stopDiscovery(webAppId)
         for (handle in handles.values.filter { it.webAppId == webAppId }) {
             handles.remove(handle.id)
@@ -512,7 +515,7 @@ class NetModule(private val service: BridgeService) : BridgeModule {
         }
     }
 
-    fun shutdown() {
+    override fun onDestroy() {
         for (webAppId in discoveries.keys.toList()) stopDiscovery(webAppId)
         for (handle in handles.values.toList()) {
             handles.remove(handle.id)
@@ -527,9 +530,5 @@ class NetModule(private val service: BridgeService) : BridgeModule {
     }
 }
 
-/** Review: the addresses of every network interface of the phone right now. */
-internal fun ownAddresses(): List<InetAddress> = runCatching {
-    NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().flatMap { it.inetAddresses.toList() }
-}.getOrDefault(emptyList())
 
 private const val OWN_REFRESH_MS = 5_000L

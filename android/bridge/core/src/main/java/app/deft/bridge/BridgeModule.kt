@@ -54,6 +54,12 @@ fun interface BridgeModule {
      */
     fun handles(method: String): Boolean = true
 
+    /**
+     * Close what the module holds open for [webAppId] (sockets, radios, connections): its last page closed, a run
+     * ended, a grant behind the module was revoked, the network was blocked or the app was uninstalled.
+     */
+    fun releaseApp(webAppId: String) {}
+
     /** The service stopped: close what the module holds open. */
     fun onDestroy() {}
 }
@@ -64,6 +70,8 @@ class CompositeModule(val parts: List<BridgeModule>) : BridgeModule {
         (parts.firstOrNull { it.handles(request.method) } ?: parts.last()).invoke(request)
 
     override fun handles(method: String): Boolean = parts.any { it.handles(method) }
+
+    override fun releaseApp(webAppId: String) = parts.forEach { runCatching { it.releaseApp(webAppId) } }
 
     override fun onDestroy() = parts.forEach { it.onDestroy() }
 }

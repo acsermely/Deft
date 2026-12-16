@@ -32,6 +32,9 @@ interface BridgeModuleProvider {
     /** The launcher's database and repository are ready (the process just started). */
     fun onAppStarted(context: Context) {}
 
+    /** The bridge service started, or was started again (an intent): start what the group runs inside it. */
+    fun onServiceStart(host: BridgeHost) {}
+
     /** After a reboot ([Intent.ACTION_BOOT_COMPLETED]); runs off the main thread. */
     suspend fun onBoot(context: Context) {}
 
@@ -134,6 +137,7 @@ object BridgeModules {
 
     fun onAppCreate(app: Application) = providers.forEach { runCatching { it.onAppCreate(app) } }
     fun onAppStarted(context: Context) = providers.forEach { runCatching { it.onAppStarted(context) } }
+    fun onServiceStart(host: BridgeHost) = providers.forEach { runCatching { it.onServiceStart(host) } }
     suspend fun onBoot(context: Context) = providers.forEach { runCatching { it.onBoot(context) } }
     fun onScreen(webAppId: String) = providers.forEach { runCatching { it.onScreen(webAppId) } }
     fun leftScreen(webAppId: String, context: Context) = providers.forEach { runCatching { it.leftScreen(webAppId, context) } }
