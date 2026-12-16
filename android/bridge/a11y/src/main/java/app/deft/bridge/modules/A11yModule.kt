@@ -35,14 +35,14 @@ class A11yModule(private val context: Context) : BridgeModule {
             return@withContext BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, "Accessibility")
         }
         val service = DeftAccessibilityService.instance
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Accessibility is starting; try again in a moment")
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Accessibility is starting; try again in a moment")
         when (request.method) {
             "android.a11y.windowTree" -> when (val a = A11ySpec.parseTree(request.args)) {
                 is A11ySpec.Parsed.Bad -> bad(a.message)
                 is A11ySpec.Parsed.Ok -> when (val t = service.windowTree(request.webAppId, a.value)) {
                     is DeftAccessibilityService.Tree.Ok -> BridgeOutcome.Ok(t.json, metadata = """{"count":${t.count}}""")
                     DeftAccessibilityService.Tree.Blocked -> blocked()
-                    DeftAccessibilityService.Tree.NoWindow -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No window to read right now")
+                    DeftAccessibilityService.Tree.NoWindow -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No window to read right now")
                 }
             }
             "android.a11y.perform" -> when (val a = A11ySpec.parsePerform(request.args)) {

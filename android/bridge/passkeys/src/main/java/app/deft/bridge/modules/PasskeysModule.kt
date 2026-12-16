@@ -53,9 +53,9 @@ class PasskeysModule(private val context: Context) : BridgeModule {
 
     private fun status(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val origin = facetOrigin()
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not read the launcher's signing certificate")
+            ?: return BridgeOutcome.Err(BridgeErrors.FAILED, "Could not read the launcher's signing certificate")
         return BridgeOutcome.Ok(
             buildJsonObject {
                 put("supported", JsonPrimitive(supported()))
@@ -76,8 +76,8 @@ class PasskeysModule(private val context: Context) : BridgeModule {
         val requestJson = checked.json
         if (!supported()) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Passkeys need Android 14 or newer")
         val surface = HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
-        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
+        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW)
 
         val repo = HostRuntime.repository
         val app = repo.getApp(request.webAppId)
@@ -102,7 +102,7 @@ class PasskeysModule(private val context: Context) : BridgeModule {
             }
             val response = withContext(Dispatchers.Main) {
                 val activity = surface.passkeyActivity()
-                    ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+                    ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
                 val manager = CredentialManager.create(activity)
                 when (kind) {
                     // No origin argument: the call carries the launcher's own origin, never one the page chose.
@@ -128,7 +128,7 @@ class PasskeysModule(private val context: Context) : BridgeModule {
         val result = manager.createCredential(activity, built)
         val json = (result as? CreatePublicKeyCredentialResponse)?.registrationResponseJson
         if (json == null) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The passkey provider returned no passkey")
+            BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The passkey provider returned no passkey")
         } else {
             BridgeOutcome.Ok(buildJsonObject { put("responseJson", JsonPrimitive(json)) })
         }
@@ -145,7 +145,7 @@ class PasskeysModule(private val context: Context) : BridgeModule {
         val result = manager.getCredential(activity, built)
         val json = (result.credential as? PublicKeyCredential)?.authenticationResponseJson
         if (json == null) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The passkey provider returned no passkey")
+            BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The passkey provider returned no passkey")
         } else {
             BridgeOutcome.Ok(buildJsonObject { put("responseJson", JsonPrimitive(json)) })
         }
@@ -157,18 +157,18 @@ class PasskeysModule(private val context: Context) : BridgeModule {
         is CreateCredentialCancellationException -> BridgeOutcome.Err(BridgeErrors.CANCELLED, "The passkey sheet was closed")
         is CreateCredentialInterruptedException -> BridgeOutcome.Err(BridgeErrors.CANCELLED, "The passkey sheet was interrupted; try again")
         is CreateCredentialNoCreateOptionException, is CreateCredentialProviderConfigurationException ->
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, NO_PROVIDER)
+            BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, NO_PROVIDER)
         is CreatePublicKeyCredentialDomException -> domError(e.domError.type, e.errorMessage)
-        else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, failed(e.type, e.errorMessage))
+        else -> BridgeOutcome.Err(BridgeErrors.FAILED, failed(e.type, e.errorMessage))
     }
 
     private fun getError(e: GetCredentialException): BridgeOutcome.Err = when (e) {
         is GetCredentialCancellationException -> BridgeOutcome.Err(BridgeErrors.CANCELLED, "The passkey sheet was closed")
         is GetCredentialInterruptedException -> BridgeOutcome.Err(BridgeErrors.CANCELLED, "The passkey sheet was interrupted; try again")
-        is NoCredentialException -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No passkey for this website on this phone")
-        is GetCredentialProviderConfigurationException -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, NO_PROVIDER)
+        is NoCredentialException -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No passkey for this website on this phone")
+        is GetCredentialProviderConfigurationException -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, NO_PROVIDER)
         is GetPublicKeyCredentialDomException -> domError(e.domError.type, e.errorMessage)
-        else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, failed(e.type, e.errorMessage))
+        else -> BridgeOutcome.Err(BridgeErrors.FAILED, failed(e.type, e.errorMessage))
     }
 
     /** A WebAuthn DOMException from the provider: NotAllowedError is the user saying no; the rest are failures. */
@@ -176,7 +176,7 @@ class PasskeysModule(private val context: Context) : BridgeModule {
         if (type.endsWith("NOT_ALLOWED_ERROR")) {
             BridgeOutcome.Err(BridgeErrors.CANCELLED, "The passkey request was refused or timed out")
         } else {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, failed(type, message))
+            BridgeOutcome.Err(BridgeErrors.FAILED, failed(type, message))
         }
 
     /** Type and provider message only, cut short: what a developer needs to see why the provider refused. */

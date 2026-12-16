@@ -49,7 +49,7 @@ Optional extras, each needing its own capability where it gives the app more pow
 
 ## Capabilities
 
-A capability is one kind of access, such as reading contacts or opening files. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/main/assets/agent/skills/js-bridge.md), generated from one catalog, `android/app/bridge/bridge-catalog.json`. The catalog lists every argument each method takes and every field each event carries: the launcher refuses any other argument, an event has no other field, and the linter flags both in your code.
+A capability is one kind of access, such as reading contacts or opening files. The user sees your reason for each one when they install the app, and can turn it off later. Ask only for what the app uses. The full list, with every method and its arguments, is the bridge reference: [js-bridge.md](../android/app/src/main/assets/agent/skills/js-bridge.md), generated from one catalog, merged from `android/app/bridge/bridge-catalog.json` and each bridge module's `android/bridge/<module>/catalog.json`. The catalog lists every argument each method takes and every field each event carries: the launcher refuses any other argument, an event has no other field, and the linter flags both in your code. It also lists, for every method and event, the platforms it exists on (today only Android). Names under `android.` are Android-only; the rest are meant to work the same wherever Deft runs.
 
 Roughly, there are capabilities for people (contacts), files and media, calendar, alarms and notifications, opening other apps, device features (sensors, torch, haptics, clipboard, keys stored in the phone's secure hardware, speech), radios (NFC, Bluetooth, USB, local network, Wi-Fi), the system (installed apps, accounts, sign-in, passkeys, push), and running in the background.
 
@@ -60,25 +60,29 @@ Location, camera and microphone are capabilities too, but your code uses the nor
 ## Calling the bridge
 
 ```js
-import { ready, call, on } from '/_deft/v1/bridge.js';
+import { ready, call, on, supports, capabilities } from '/_deft/v1/bridge.js';
 
 await ready();
 const people = await call('contacts.list', { limit: 50 });
 const stop = on('alarms.fired', (alarm) => { /* ... */ });
+if (supports('ble.central')) { /* this build and platform have Bluetooth LE */ }
+const caps = await capabilities(); // [{ id, state: 'granted' | 'prompt' | 'denied' | 'undeclared' }]
 ```
 
-Every call returns a promise. When it fails, check `error.code`, not the message:
+Every call returns a promise. When it fails, the error's `name` says what kind of failure it is and `code` gives the detail; check those, not the message:
 
-| Code | Meaning |
-| --- | --- |
-| `not_granted` | The manifest doesn't declare it, or the user didn't allow it. |
-| `os_permission_missing`, `role_missing` | Android hasn't given the launcher the permission or role yet. |
-| `invalid_args` | The arguments are wrong: a required one is missing, one is too long, or the method doesn't take it. The message names the argument and the ones the method accepts. |
-| `cancelled` | The user closed the sheet or said no. |
-| `unsupported` | This phone can't do it. |
-| `in_use`, `rate_limited` | Try again later. |
-| `needs_foreground` | Only works while the app is on screen. |
-| `bridge_not_ready` | The page isn't running inside Deft, for example in a desktop browser. |
+| `name` | `code` | Meaning |
+| --- | --- | --- |
+| `NotAllowedError` | `not_granted` | The manifest doesn't declare it, or the user didn't allow it. |
+| `NotAllowedError` | `denied` | The user said no on the launcher's confirm sheet. |
+| `NotAllowedError` | `os_permission_missing`, `role_missing` | Android hasn't given the launcher the permission or role yet. |
+| `NotAllowedError` | `needs_foreground` | Only works while the app is on screen. |
+| `InvalidArgumentError` | `invalid_args` | The arguments are wrong: a required one is missing, one is too long, or the method doesn't take it. The message names the argument and the ones the method accepts. |
+| `AbortError` | `cancelled` | The user closed the picker or sheet. |
+| `NotSupportedError` | `unsupported` | This build or this version of Android doesn't have it. |
+| `UnavailableError` | `unavailable`, `in_use`, `network_error` | The hardware or service is off, missing or busy, or the app isn't on screen. Try again later. |
+| `UnavailableError` | `bridge_not_ready` | The page isn't running inside Deft, for example in a desktop browser. |
+| `OperationError` | `failed`, `rate_limited` | It ran and failed. The message says why. |
 
 Some calls, such as reading the clipboard or starting speech recognition, work only right after the user taps something in the app.
 

@@ -218,7 +218,7 @@ class IntentsModule(
 
         /** The camera permission is checked first (see [OsPermissions.ensure]); this is the app check after it. */
         internal fun cameraAppRefusal(hasCameraApp: () -> Boolean): BridgeOutcome.Err? =
-            if (hasCameraApp()) null else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No camera app is installed on this phone")
+            if (hasCameraApp()) null else BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No camera app is installed on this phone")
 
         internal const val CAMERA_MISSING = "Allow the camera for Deft"
 

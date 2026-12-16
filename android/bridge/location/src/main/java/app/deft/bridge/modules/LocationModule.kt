@@ -62,7 +62,7 @@ class LocationModule(private val context: Context) : BridgeModule {
             is LocationSpec.Parsed.Bad -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, p.message)
         }
         if (!BackgroundLocation.fgsLocationActive(request.webAppId)) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, LocationSpec.NO_FGS)
+            return BridgeOutcome.Err(BridgeErrors.FAILED, LocationSpec.NO_FGS)
         }
         if (BackgroundLocation.count(request.webAppId) >= LocationSpec.MAX_WATCHES) {
             return BridgeOutcome.Err(BridgeErrors.IN_USE, "at most ${LocationSpec.MAX_WATCHES} watches; stop one first")

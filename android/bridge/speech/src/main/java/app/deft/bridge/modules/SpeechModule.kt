@@ -90,12 +90,12 @@ class SpeechModule(private val context: Context) : BridgeModule {
         val pitch = SpeechSpec.rateOrPitch(jsonArg(args, "pitch"))
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "pitch must be a number")
         val id = jsonArg(args, "id") ?: UUID.randomUUID().toString()
-        val tts = engine() ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, TTS_MISSING)
+        val tts = engine() ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, TTS_MISSING)
         val utteranceId = UUID.randomUUID().toString()
         return withContext(Dispatchers.Main) {
             val status = tts.setLanguage(lang?.let { Locale.forLanguageTag(it) } ?: Locale.getDefault())
             if (lang != null && status < TextToSpeech.LANG_AVAILABLE) {
-                return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The $lang voice is not installed on this phone")
+                return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The $lang voice is not installed on this phone")
             }
             tts.setSpeechRate(rate)
             tts.setPitch(pitch)
@@ -106,7 +106,7 @@ class SpeechModule(private val context: Context) : BridgeModule {
             val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             if (tts.speak(text, mode, null, utteranceId) != TextToSpeech.SUCCESS) {
                 utterances.remove(utteranceId)
-                return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Speech could not start")
+                return@withContext BridgeOutcome.Err(BridgeErrors.FAILED, "Speech could not start")
             }
             BridgeOutcome.Ok(buildJsonObject { put("id", JsonPrimitive(id)) })
         }
@@ -129,7 +129,7 @@ class SpeechModule(private val context: Context) : BridgeModule {
     }
 
     private suspend fun voices(): BridgeOutcome {
-        val tts = engine() ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, TTS_MISSING)
+        val tts = engine() ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, TTS_MISSING)
         val items: List<JsonObject> = withContext(Dispatchers.Main) {
             tts.voices.orEmpty().sortedBy { it.name }.map { voice ->
                 buildJsonObject {
@@ -145,7 +145,7 @@ class SpeechModule(private val context: Context) : BridgeModule {
     private suspend fun recognize(request: BridgeRequest): BridgeOutcome {
         val webAppId = request.webAppId
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val lang = jsonArg(request.args, "lang")
         if (lang != null && !SpeechSpec.isLangTag(lang)) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "lang must look like en-US")
@@ -161,7 +161,7 @@ class SpeechModule(private val context: Context) : BridgeModule {
         OsPermissions.ensure(context, webAppId, request.background, listOf(Manifest.permission.RECORD_AUDIO), "Allow the microphone")?.let { return it }
         val onDevice = offline && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(context)) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Speech to text is not available on this phone")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Speech to text is not available on this phone")
         }
         val entry = withContext(Dispatchers.Main) {
             if (listening.containsKey(webAppId)) return@withContext null
@@ -292,7 +292,7 @@ class SpeechModule(private val context: Context) : BridgeModule {
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
             BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, "Allow the microphone")
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> BridgeOutcome.Err(BridgeErrors.IN_USE, "Speech to text is busy")
-        else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Speech to text failed (error $code)")
+        else -> BridgeOutcome.Err(BridgeErrors.FAILED, "Speech to text failed (error $code)")
     }
 
     /** Called from [BridgeHost.onDestroy]: stop speaking, end listening and release the engine. */

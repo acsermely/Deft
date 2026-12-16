@@ -37,13 +37,13 @@ object ImeClipboard {
     /** From the keyboard page, while the launcher's keyboard is the chosen one. */
     suspend fun watchStart(context: Context, webAppId: String): BridgeOutcome = withContext(Dispatchers.Main) {
         if (DeftInputMethodService.forPage(webAppId) == null) {
-            return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The keyboard is not showing this app")
+            return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The keyboard is not showing this app")
         }
         if (!DeftInputMethodService.isCurrent(context)) {
-            return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Deft's keyboard is not the chosen keyboard")
+            return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Deft's keyboard is not the chosen keyboard")
         }
         val cm = context.getSystemService(ClipboardManager::class.java)
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Clipboard is not available")
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Clipboard is not available")
         synchronized(imeWatchers) {
             if (!imeWatchers.containsKey(webAppId)) {
                 val listener = ClipboardManager.OnPrimaryClipChangedListener { onChanged(webAppId, cm) }

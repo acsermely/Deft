@@ -52,10 +52,10 @@ class ForegroundModule(private val context: Context) : BridgeModule {
         val text = jsonArg(request.args, "text")?.trim()?.take(FgsType.TEXT_MAX)?.takeIf { it.isNotEmpty() }
         val surface = HostSurfaces.forRequest(request)
         if (request.background || surface == null) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         }
         // The service keeps the open app's page running; the Preview's page ends with the panel.
-        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW)
+        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW)
         val repo = HostRuntime.repository
         val granted = repo.grantedCapabilities(request.webAppId).toSet()
         if (!type.allowedWith(granted)) {
@@ -85,7 +85,7 @@ class ForegroundModule(private val context: Context) : BridgeModule {
             return BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, "Turn on notifications for Deft first")
         }
         val app = repo.getApp(request.webAppId)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Unknown app")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Unknown app")
         val error = AppForegroundService.start(
             context,
             AppForegroundService.Session(request.webAppId, app.name, type, title, text),

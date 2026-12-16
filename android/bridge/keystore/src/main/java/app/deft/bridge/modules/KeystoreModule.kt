@@ -62,19 +62,19 @@ private const val AUTH_TIMEOUT_MS = 120_000L
 class KeystoreModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val app = HostRuntime.repository.getApp(request.webAppId)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The app is not installed")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The app is not installed")
         return try {
             withContext(Dispatchers.IO) { dispatch(request, app) }
         } catch (_: KeyPermanentlyInvalidatedException) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This key was removed when your fingerprints or face changed. Delete it and make a new one.")
+            BridgeOutcome.Err(BridgeErrors.FAILED, "This key was removed when your fingerprints or face changed. Delete it and make a new one.")
         } catch (_: AEADBadTagException) {
             BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "The data does not match this key")
         } catch (_: GeneralSecurityException) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The key could not be used on this phone")
+            BridgeOutcome.Err(BridgeErrors.FAILED, "The key could not be used on this phone")
         } catch (_: ProviderException) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The key could not be used on this phone")
+            BridgeOutcome.Err(BridgeErrors.FAILED, "The key could not be used on this phone")
         }
     }
 
@@ -104,7 +104,7 @@ class KeystoreModule(private val context: Context) : BridgeModule {
         val name = KeystoreAliases.keystoreAlias(owner, alias)
         if (keyStore().containsAlias(name)) return BridgeOutcome.Err(BridgeErrors.IN_USE, "A key named $alias already exists")
         if (biometric && BiometricManager.from(context).canAuthenticate(STRONG) != BiometricManager.BIOMETRIC_SUCCESS) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Add a fingerprint or face to this phone first")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Add a fingerprint or face to this phone first")
         }
         val publicKey: String? = if (alg == "EC_P256") {
             val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, ANDROID_KEYSTORE)

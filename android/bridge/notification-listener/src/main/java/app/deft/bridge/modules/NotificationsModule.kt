@@ -37,7 +37,7 @@ class NotificationsModule(private val context: Context) : BridgeModule {
         val listener = DeftNotificationListener.instance
         if (listener == null) {
             DeftNotificationListener.rebind(context)
-            return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Notification access is starting; try again in a moment")
+            return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Notification access is starting; try again in a moment")
         }
         when (request.method) {
             "android.notifications.active" -> {
@@ -53,7 +53,7 @@ class NotificationsModule(private val context: Context) : BridgeModule {
             }
             "android.notifications.open" -> {
                 if (HostSurfaces.forRequest(request) == null) {
-                    return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+                    return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
                 }
                 withKey(request) { key -> outcome(listener.open(key)) }
             }
@@ -74,6 +74,6 @@ class NotificationsModule(private val context: Context) : BridgeModule {
         ActResult.NO_SUCH -> noSuch()
         ActResult.NO_ACTION -> BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "no such action")
         ActResult.NOT_REPLY -> BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "that action takes no reply")
-        ActResult.GONE -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The other app no longer accepts this")
+        ActResult.GONE -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The other app no longer accepts this")
     }
 }

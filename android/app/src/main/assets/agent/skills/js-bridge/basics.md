@@ -4,7 +4,7 @@
 App code uses `call()` from `/_deft/v1/bridge.js`:
 
 ```js
-import { ready, call, on, has } from '/_deft/v1/bridge.js';
+import { ready, call, on, has, supports, capabilities } from '/_deft/v1/bridge.js';
 
 await ready();
 await call('contacts.list', { limit: 50 });
@@ -12,6 +12,8 @@ const off = on('alarms.fired', (payload) => {});
 off();
 if (has('contacts')) { /* some contacts.* method is allowed */ }
 ```
+
+`supports(id)` is true when this build, on this platform, has the capability, method or event `id` (`supports('ble.central')`, `supports('android.sms.send')`); it is false before `ready`. It says nothing about grants. `await capabilities()` lists the build's capabilities as `{id, state}`, with `state` one of `granted`, `prompt` (declared and not refused: a call may ask), `denied` or `undeclared`. Names under `android.` exist only on Android; the rest are meant to be the same on every platform. Every catalog entry lists the platforms it exists on in `platforms`.
 
 `has(prefix)` is true when a granted method equals `prefix` or starts with `prefix.` (`has('contacts')`, `has('contacts.list')`). It takes method names, not capability ids: `has('contacts.read')` is always false.
 
@@ -43,14 +45,25 @@ OS permission dialogs still appear. GATT clients may overlap. Scan, advertise, G
 
 Agent tools `files.*`, `alarms.schedule`, and `notifications.post` act on **launcher config / my-app source**. In app JS, phone files are `call('files.listDir', …)`.
 
-**Error shape.** A failed `call()` rejects with a JS `Error`: `err.message` is the host's text (e.g. `"Not granted"`) and `err.code` is one string. Catch it and read `err.code`, never parse the message:
+**Error shape.** A failed `call()` rejects with a JS `Error`. `err.name` is the kind of failure, one of a fixed set that is the same on every platform; `err.code` is the detail; `err.message` is the host's text (show it, never parse it):
 
 ```js
 try { await call('sensors.stepsToday'); }
-catch (err) { if (err.code === 'os_permission_missing') { /* show "Open the app to allow activity access" */ } }
+catch (err) {
+  if (err.name === 'NotAllowedError' && err.code === 'os_permission_missing') { /* "Open the app to allow activity access" */ }
+  else if (err.name === 'UnavailableError') { /* the hardware or service is off or missing: show err.message */ }
+}
 ```
 
-Codes: `not_granted` (method or origin not allowed; also sent by the page itself when the method is not in the granted list), `unsupported` (unknown method, a response that cannot be used, e.g. `as: 'json'` on invalid JSON, or a method that needs the app on screen called from elsewhere: message `The app is not on screen …`. On screen means open or shown in the agent's Preview; `apps.verify` is not. Window-wide controls (orientation, picture-in-picture, secure, overlays, `foreground.start`) need the open app. Show `e.message` instead of a generic "not available"), `invalid_args`, `os_permission_missing`, `role_missing`, `origin_mismatch`, `cancelled`, `bridge_not_ready`, `in_use`, `rate_limited`, `network_error`, `needs_foreground` (background runs and widgets only). Outside the launcher (plain browser) `call()` rejects with `bridge_not_ready` and the message `Open in Deft`. An HTTP error status from `net.fetch` is not an error: it resolves with `status`. `in_use` is generic (no other-app identity). `ble.state` includes `radioOwner: true` only for the locking origin. `android.ble.bonded` is the full adapter list only for the radio owner; other apps see only MACs they already connected. `android.ble.createBond` / `android.ble.removeBond` require the radio lock or a GATT claim on that MAC.
+Names and their codes:
+- `NotSupportedError`: `unsupported` (unknown method, not in this build, or needs a newer Android).
+- `NotAllowedError`: `not_granted` (method or origin not allowed; also sent by the page itself when the method is not in the granted list), `denied` (the user said no on the launcher's confirm sheet), `os_permission_missing`, `role_missing`, `origin_mismatch`, `needs_foreground` (background runs and widgets only).
+- `UnavailableError`: `unavailable` (the hardware or service is off, missing or not ready, no app can handle it, or the method needs the app on screen and it is not: message `The app is not on screen …`; on screen means open or shown in the agent's Preview; `apps.verify` is not. Window-wide controls (orientation, picture-in-picture, secure, overlays, `foreground.start`) need the open app), `in_use`, `network_error`, `bridge_not_ready`.
+- `InvalidArgumentError`: `invalid_args`.
+- `AbortError`: `cancelled` (the user closed a picker or sheet).
+- `OperationError`: `failed` (the operation ran and failed, e.g. `as: 'json'` on invalid JSON, a write or a connect), `rate_limited`, and any other code.
+
+Outside the launcher (plain browser) `call()` rejects with `UnavailableError` / `bridge_not_ready` and the message `Open in Deft`. An HTTP error status from `net.fetch` is not an error: it resolves with `status`. `in_use` is generic (no other-app identity). `ble.state` includes `radioOwner: true` only for the locking origin. `android.ble.bonded` is the full adapter list only for the radio owner; other apps see only MACs they already connected. `android.ble.createBond` / `android.ble.removeBond` require the radio lock or a GATT claim on that MAC.
 
 ## subscribe
 

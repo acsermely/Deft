@@ -42,7 +42,7 @@ class MediaModule(private val context: Context) : BridgeModule {
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         return withContext(Dispatchers.IO) {
             when (request.method) {
                 "media.query" -> query(request, request.args)

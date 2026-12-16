@@ -207,8 +207,8 @@ class TelephonyModule(
         }
         return when (result) {
             is UssdResult.Reply -> BridgeOutcome.Ok(buildJsonObject { put("response", JsonPrimitive(result.text)) })
-            is UssdResult.Failed -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The carrier did not answer (code ${result.code})")
-            null -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The carrier did not answer in time")
+            is UssdResult.Failed -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The carrier did not answer (code ${result.code})")
+            null -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The carrier did not answer in time")
         }
     }
 

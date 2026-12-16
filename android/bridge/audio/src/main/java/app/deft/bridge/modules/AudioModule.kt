@@ -23,9 +23,9 @@ import kotlinx.serialization.json.buildJsonObject
 class AudioModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val audio = context.getSystemService(AudioManager::class.java)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Audio is not available")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Audio is not available")
         return when (request.method) {
             "audio.getVolumes" -> getVolumes(audio)
             "audio.setVolume" -> setVolume(audio, request)
@@ -133,9 +133,9 @@ class AudioModule(private val context: Context) : BridgeModule {
                 val device = audio.availableCommunicationDevices.firstOrNull {
                     if (target == "bluetooth") it.type in BLUETOOTH
                     else it.type == wanted
-                } ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No $target output is connected")
+                } ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No $target output is connected")
                 if (!audio.setCommunicationDevice(device)) {
-                    return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The $target output is not available right now")
+                    return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The $target output is not available right now")
                 }
                 AudioRoute.setOwner(request.webAppId)
             }

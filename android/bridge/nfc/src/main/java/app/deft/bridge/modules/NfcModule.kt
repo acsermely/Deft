@@ -93,11 +93,11 @@ class NfcModule(
     private suspend fun scanStart(request: BridgeRequest): BridgeOutcome {
         val webAppId = request.webAppId
         val surface = HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val started = withContext(Dispatchers.Main) {
             surface.startNfcScan { tag -> scope.launch { onTag(webAppId, tag) } }
         }
-        return if (started) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "NFC is off or missing")
+        return if (started) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "NFC is off or missing")
     }
 
     private suspend fun scanStop(webAppId: String): BridgeOutcome {
@@ -244,7 +244,7 @@ class NfcModule(
         val ndef = Ndef.get(s.tag)
         if (ndef != null) {
             val tech = connect(s, { Ndef.get(it) }, Ndef::class.java)
-            if (!tech.isWritable) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "tag is read-only")
+            if (!tech.isWritable) return BridgeOutcome.Err(BridgeErrors.FAILED, "tag is read-only")
             if (message.byteArrayLength > tech.maxSize) {
                 return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "message is ${message.byteArrayLength} bytes; tag holds ${tech.maxSize}")
             }
@@ -258,8 +258,8 @@ class NfcModule(
 
     private fun makeReadOnly(s: Session): BridgeOutcome {
         val tech = connect(s, { Ndef.get(it) }, Ndef::class.java)
-        if (!tech.canMakeReadOnly()) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "this tag cannot be locked")
-        return if (tech.makeReadOnly()) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "lock failed")
+        if (!tech.canMakeReadOnly()) return BridgeOutcome.Err(BridgeErrors.FAILED, "this tag cannot be locked")
+        return if (tech.makeReadOnly()) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.FAILED, "lock failed")
     }
 
     /** Raw commands: `{tagId, tech: IsoDep|NfcA|NfcB|NfcF|NfcV|MifareUltralight|MifareClassic, base64, timeout?}`. */

@@ -16,9 +16,9 @@ import kotlinx.coroutines.withContext
 class DisplayModule : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         val surface = HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         if (surface.isPreview && !worksInPreview(request.method)) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW)
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW)
         }
         return withContext(Dispatchers.Main) {
             when (request.method) {
@@ -33,7 +33,7 @@ class DisplayModule : BridgeModule {
                 }
                 "display.print" ->
                     if (surface.print(jsonArg(request.args, "title"))) BridgeOutcome.Ok()
-                    else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Printing is not available")
+                    else BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Printing is not available")
                 "android.display.secure" -> {
                     surface.setSecure(jsonArg(request.args, "on") == "true")
                     BridgeOutcome.Ok()

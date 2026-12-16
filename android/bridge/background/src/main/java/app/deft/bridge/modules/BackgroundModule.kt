@@ -14,7 +14,7 @@ import app.deft.bridge.RunContext
 class BackgroundModule(private val service: BridgeHost) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = when (request.method) {
         "background.done" -> if (!request.background || request.context != RunContext.RUN) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Only a background run can call this")
+            BridgeOutcome.Err(BridgeErrors.FAILED, "Only a background run can call this")
         } else {
             service.backgroundDone(request.webAppId)
             BridgeOutcome.Ok()

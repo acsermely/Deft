@@ -121,7 +121,7 @@ class MediaSessionModule(private val context: Context) : BridgeModule {
         }
     }
 
-    private fun noSession() = BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "start fgs type mediaPlayback first")
+    private fun noSession() = BridgeOutcome.Err(BridgeErrors.FAILED, "start foreground type mediaPlayback first")
 
     private fun text(request: BridgeRequest, key: String): String? =
         jsonArg(request.args, key)?.trim()?.take(MediaSessionSpec.TEXT_MAX)?.takeIf { it.isNotEmpty() }

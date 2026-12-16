@@ -2,9 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// The host injects samples/deft-bridge.js at document start. These tests run it against a
-// fake page and check the platform shims route standard APIs to launcher methods.
-const SOURCE = readFileSync(join(import.meta.dir, "../../samples/deft-bridge.js"), "utf8");
+// The Android host injects samples/deft-bridge.js (protocol client) and its WebView shims at document
+// start, as one script. These tests run both against a fake page: the client's protocol, discovery and
+// typed errors, and the shims routing standard APIs to launcher methods.
+const CLIENT = readFileSync(join(import.meta.dir, "../../samples/deft-bridge.js"), "utf8");
+const SHIMS = readFileSync(join(import.meta.dir, "../../android/app/src/main/assets/bridge/webview-shims.js"), "utf8");
+const SOURCE = CLIENT + "\n" + SHIMS;
 
 function page() {
   const sent = [];
@@ -44,7 +47,7 @@ function page() {
   const prevDoc = globalThis.document;
   globalThis.document = document;
   try {
-    new Function("window", SOURCE.replace(/typeof window !== 'undefined' \? window : this/, "window"))(win);
+    new Function("window", SOURCE.replace(/typeof window !== 'undefined' \? window : this/g, "window"))(win);
   } finally {
     globalThis.document = prevDoc;
   }
@@ -339,5 +342,45 @@ describe("askable capabilities reach the host", () => {
     await tick();
     expect(p.sent.filter((m) => m.method === "location.watchBackground").length).toBe(1);
     p.answer();
+  });
+});
+
+describe("protocol client", () => {
+  test("the client itself has no platform method names", () => {
+    expect(CLIENT).not.toMatch(/android\.|navigator\.|PaymentRequest|__deftOnBack/);
+  });
+
+  test("supports() answers from the build lists sent in ready", async () => {
+    const p = page();
+    expect(p.win.deftBridge.supports("contacts.list")).toBe(false);
+    p.deliver({
+      type: "ready", allowed: [], caps: [],
+      build: { platform: "android", capabilities: ["contacts.read"], methods: ["contacts.list"], events: ["alarms.fired"] },
+      states: { "contacts.read": "prompt" },
+    });
+    expect(p.win.deftBridge.supports("contacts.read")).toBe(true);
+    expect(p.win.deftBridge.supports("contacts.list")).toBe(true);
+    expect(p.win.deftBridge.supports("alarms.fired")).toBe(true);
+    expect(p.win.deftBridge.supports("android.sms.send")).toBe(false);
+    expect(p.win.deftBridge.platform).toBe("android");
+    expect(await p.win.deftBridge.capabilities()).toEqual([{ id: "contacts.read", state: "prompt" }]);
+    p.deliver({ type: "grants", allowed: ["contacts.list"], caps: ["contacts.read"], states: { "contacts.read": "granted" } });
+    expect(await p.win.deftBridge.capabilities()).toEqual([{ id: "contacts.read", state: "granted" }]);
+  });
+
+  test("failures reject with a typed name and keep the code", async () => {
+    const p = page();
+    p.deliver({ type: "ready", allowed: ["torch.set"], caps: ["torch"] });
+    const call = p.win.deftBridge.invoke("torch.set", { on: true });
+    await tick();
+    const m = p.sent.find((x) => x.type === "invoke");
+    p.deliver({ type: "result", id: m.id, ok: false, error: { name: "UnavailableError", code: "unavailable", message: "no flashlight" } });
+    const err = await call.catch((e) => e);
+    expect(err.name).toBe("UnavailableError");
+    expect(err.code).toBe("unavailable");
+    expect(err.message).toBe("no flashlight");
+    const refused = await p.win.deftBridge.invoke("contacts.list").catch((e) => e);
+    expect(refused.name).toBe("NotAllowedError");
+    expect(refused.code).toBe("not_granted");
   });
 });

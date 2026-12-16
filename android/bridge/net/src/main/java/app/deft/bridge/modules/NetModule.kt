@@ -78,7 +78,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         val webAppId = request.webAppId
         if (request.method != "net.close" && request.method != "net.discoverStop") {
             HostSurfaces.forRequest(request)
-                ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+                ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
             // The dashboard's "Block network" switch stops every new socket and discovery.
             if (service.repository.networkBlocked(webAppId)) {
                 logBlockedTarget(request)
@@ -107,7 +107,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         val type = NetSpec.serviceType(jsonArg(request.args, "type"))
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "type must look like _http._tcp")
         val manager = nsdManager()
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Network discovery is not available")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Network discovery is not available")
         val webAppId = request.webAppId
         stopDiscovery(webAppId)
         val typeName = type.trimEnd('.')
@@ -141,7 +141,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         runCatching { manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }
             .onFailure {
                 discoveries.remove(webAppId)?.let { releaseLock(it.lock) }
-                return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Discovery could not start")
+                return BridgeOutcome.Err(BridgeErrors.FAILED, "Discovery could not start")
             }
         val error = withTimeoutOrNull(DISCOVERY_START_TIMEOUT_MS) { started.await() } ?: "Discovery did not start in time"
         if (error.isNotEmpty()) {
@@ -158,14 +158,14 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         val type = NetSpec.serviceType(jsonArg(request.args, "type"))
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "type must look like _http._tcp")
         val manager = nsdManager()
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Network discovery is not available")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Network discovery is not available")
         val info = resolveService(manager, name, type)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not find $name")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Could not find $name")
         val host = info.host
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not find $name")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Could not find $name")
         // A service found on the Wi-Fi resolves to a LAN address; anything else is refused.
         if (NetSpec.admit(listOf(host), allowInternet = false) != NetSpec.Verdict.OK) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "$name is not on your network")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "$name is not on your network")
         }
         val txt = buildJsonObject {
             for ((key, value) in info.attributes) {
@@ -239,7 +239,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "timeoutMs must be 1 to ${NetSpec.MAX_TIMEOUT_MS}")
         if (countFor(webAppId) >= NetSpec.MAX_SOCKETS_PER_APP) return tooManySockets()
         val addresses = lookup(host)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not find $host")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Could not find $host")
         checkAddresses(webAppId, addresses)?.let {
             logTarget(webAppId, host, port, NetworkKinds.KIND_TCP, allowed = false)
             return it
@@ -247,7 +247,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         logTarget(webAppId, host, port, NetworkKinds.KIND_TCP, allowed = true)
         // Connect to the checked addresses themselves; the name is never looked up again.
         val socket = withContext(Dispatchers.IO) { connectFirst(addresses, port, timeout) }
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not connect to $host:$port")
+            ?: return BridgeOutcome.Err(BridgeErrors.FAILED, "Could not connect to $host:$port")
         val id = newId()
         val handle = Handle(webAppId, id, socket, null)
         val accepted = synchronized(registerLock) {
@@ -279,7 +279,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
                     out.flush()
                 }
                 BridgeOutcome.Ok()
-            }.getOrElse { BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Send failed") }
+            }.getOrElse { BridgeOutcome.Err(BridgeErrors.FAILED, "Send failed") }
         }
     }
 
@@ -312,7 +312,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         val bytes = NetSpec.decodeSend(jsonArg(request.args, "base64"))
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "base64 must be at most 64 KiB")
         val addresses = lookup(host)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not find $host")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Could not find $host")
         checkAddresses(webAppId, addresses)?.let {
             logTarget(webAppId, host, port, NetworkKinds.KIND_UDP, allowed = false)
             return it
@@ -327,7 +327,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
                     socket.close()
                 }
                 BridgeOutcome.Ok()
-            }.getOrElse { BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Send failed") }
+            }.getOrElse { BridgeOutcome.Err(BridgeErrors.FAILED, "Send failed") }
         }
     }
 
@@ -338,7 +338,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         if (countFor(webAppId) >= NetSpec.MAX_SOCKETS_PER_APP) return tooManySockets()
         val allowInternet = service.repository.internetSocketsAllowed(webAppId)
         val socket = runCatching { DatagramSocket(port) }.getOrNull()
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Port $port is in use")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Port $port is in use")
         val id = newId()
         val handle = Handle(webAppId, id, null, socket)
         val accepted = synchronized(registerLock) {
@@ -422,7 +422,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         val own = withContext(Dispatchers.IO) { ownAddresses() }
         return when (NetSpec.admit(addresses, allowInternet, own)) {
             NetSpec.Verdict.OK -> null
-            NetSpec.Verdict.EMPTY -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No address found")
+            NetSpec.Verdict.EMPTY -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No address found")
             NetSpec.Verdict.REFUSED -> BridgeOutcome.Err(
                 BridgeErrors.INVALID_ARGS,
                 "That address is not allowed (this phone, loopback, multicast or unspecified)",

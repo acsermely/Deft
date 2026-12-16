@@ -68,10 +68,10 @@ class HostSurfacesPreviewTest {
         HostSurfaces.registerIfFree(app, preview)
         for (method in listOf("display.setOrientation", "android.display.secure", "android.display.hideOverlays")) {
             val out = DisplayModule().invoke(request(method, "orientation" to "portrait", "on" to "true"))
-            assertEquals(method, BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW), out)
+            assertEquals(method, BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW), out)
         }
         val pip = PipModule().invoke(request("pip.enter", "aspect" to "16:9"))
-        assertEquals(BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW), pip)
+        assertEquals(BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW), pip)
         assertTrue(DisplayModule.worksInPreview("display.keepScreenOn"))
         assertTrue(DisplayModule.worksInPreview("display.print"))
     }
@@ -82,7 +82,7 @@ class HostSurfacesPreviewTest {
         assertSame(preview, HostSurfaces.forRequest(request("display.keepScreenOn")))
         assertNull(HostSurfaces.forRequest(request("display.keepScreenOn").copy(background = true)))
         val hidden = DisplayModule().invoke(request("display.keepScreenOn", "on" to "true").copy(background = true))
-        assertEquals(BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN), hidden)
+        assertEquals(BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN), hidden)
         // The open app's full-screen host counts for a background run, as before Preview existed.
         HostSurfaces.register(app, host)
         assertSame(host, HostSurfaces.forRequest(request("display.keepScreenOn").copy(background = true)))
@@ -95,7 +95,7 @@ class HostSurfacesPreviewTest {
     @Test
     fun notOnScreenNamesPreview() = runBlocking {
         val out = DisplayModule().invoke(request("display.keepScreenOn", "on" to "true"))
-        assertEquals(BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN), out)
+        assertEquals(BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN), out)
         assertTrue(BridgeErrors.NOT_ON_SCREEN.contains("Preview"))
     }
 

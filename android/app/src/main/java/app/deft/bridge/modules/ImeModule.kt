@@ -25,7 +25,7 @@ import kotlinx.serialization.json.buildJsonObject
 class ImeModule : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         if (request.runCapability != Capability.IME) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Only the app's keyboard page can do this")
+            return BridgeOutcome.Err(BridgeErrors.FAILED, "Only the app's keyboard page can do this")
         }
         val args = request.args
         // Arguments first, off the main thread.
@@ -53,7 +53,7 @@ class ImeModule : BridgeModule {
         }
         return withContext(Dispatchers.Main) {
             val ime = DeftInputMethodService.forPage(request.webAppId)
-                ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The keyboard is not showing this app")
+                ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The keyboard is not showing this app")
             val refused: String? = when (request.method) {
                 "android.ime.commitText" -> ime.commitText(text!!)
                 "android.ime.setComposing" -> ime.setComposing(text!!)

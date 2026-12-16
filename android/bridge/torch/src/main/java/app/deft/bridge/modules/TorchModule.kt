@@ -100,7 +100,7 @@ private fun flashCamera(context: Context): Flash? {
 class TorchModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         runCatching { TorchState.watch(context) }
         return when (request.method) {
             "torch.set" -> set(request)
@@ -120,7 +120,7 @@ class TorchModule(private val context: Context) : BridgeModule {
 
     private fun set(request: BridgeRequest): BridgeOutcome {
         val flash = flashCamera(context)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This device has no flashlight")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "This device has no flashlight")
         val on = jsonArg(request.args, "on") == "true"
         val level = if (on) {
             TorchLevels.clamp(jsonArg(request.args, "level"), flash.maxLevel)
@@ -129,7 +129,7 @@ class TorchModule(private val context: Context) : BridgeModule {
             0
         }
         val manager = context.getSystemService(CameraManager::class.java)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The flashlight is not available right now")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The flashlight is not available right now")
         try {
             // Review: with adjustable strength, level 1 is the dimmest light, not the default one.
             if (on && flash.maxLevel > 1 && Build.VERSION.SDK_INT >= 33) {
@@ -138,9 +138,9 @@ class TorchModule(private val context: Context) : BridgeModule {
                 manager.setTorchMode(flash.id, on)
             }
         } catch (_: CameraAccessException) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The flashlight is not available right now")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The flashlight is not available right now")
         } catch (_: IllegalArgumentException) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The flashlight is not available right now")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The flashlight is not available right now")
         }
         TorchState.setOwner(if (on) request.webAppId else null)
         return BridgeOutcome.Ok(

@@ -90,7 +90,7 @@ class SensorsModule(private val context: Context) : BridgeModule {
         // Daily steps come from the launcher's own store and work with the app closed or in a run.
         if (request.method == "sensors.stepsToday") return stepsToday(request)
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         return when (request.method) {
             "sensors.list" -> list()
             "sensors.subscribe" -> subscribe(request)
@@ -102,7 +102,7 @@ class SensorsModule(private val context: Context) : BridgeModule {
     private fun manager(): SensorManager? = context.getSystemService(SensorManager::class.java)
 
     private fun list(): BridgeOutcome {
-        val manager = manager() ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Sensors are not available")
+        val manager = manager() ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Sensors are not available")
         val items = buildJsonArray {
             for ((name, type) in SensorSpec.types) {
                 val sensor = manager.getDefaultSensor(type) ?: continue
@@ -132,9 +132,9 @@ class SensorsModule(private val context: Context) : BridgeModule {
                 "Allow physical activity",
             )?.let { return it }
         }
-        val manager = manager() ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Sensors are not available")
+        val manager = manager() ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Sensors are not available")
         val sensor = manager.getDefaultSensor(plan.type)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This device has no ${plan.name} sensor")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "This device has no ${plan.name} sensor")
         synchronized(subscriptions) {
             if (subscriptions.values.count { it.webAppId == request.webAppId } >= SensorSpec.MAX_SUBSCRIPTIONS) {
                 return BridgeOutcome.Err(BridgeErrors.IN_USE, "At most ${SensorSpec.MAX_SUBSCRIPTIONS} sensors at a time")
@@ -148,7 +148,7 @@ class SensorsModule(private val context: Context) : BridgeModule {
             )
             // Sensor delay is in microseconds; the module does the throttling, so ask for the rate.
             val registered = manager.registerListener(sub, sensor, 1_000_000 / plan.rateHz)
-            if (!registered) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The ${plan.name} sensor is not available right now")
+            if (!registered) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The ${plan.name} sensor is not available right now")
             subscriptions[sub.id] = sub
             return BridgeOutcome.Ok(buildJsonObject { put("id", JsonPrimitive(sub.id)) })
         }
@@ -163,9 +163,9 @@ class SensorsModule(private val context: Context) : BridgeModule {
                 "Allow physical activity",
             )?.let { return it }
         }
-        val manager = manager() ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Sensors are not available")
+        val manager = manager() ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Sensors are not available")
         if (manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) == null) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This device has no step counter")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "This device has no step counter")
         }
         val store = StepStore.get(context)
         store.markWanted()

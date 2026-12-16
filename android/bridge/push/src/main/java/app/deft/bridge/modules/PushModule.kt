@@ -34,14 +34,14 @@ class PushModule(private val context: Context) : BridgeModule {
 
     private suspend fun register(webAppId: String): BridgeOutcome {
         val waiter = PushRegistry.register(context, webAppId)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, NO_DISTRIBUTOR)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, NO_DISTRIBUTOR)
         // Already registered: the distributor answers again, and a new endpoint arrives as push.endpointChanged.
         PushRegistry.endpoint(context, webAppId)?.let { return endpoint(it) }
         val endpoint = withTimeoutOrNull(REGISTER_TIMEOUT_MS) { waiter.await() }
         return when {
             endpoint != null -> endpoint(endpoint)
-            waiter.isCompleted -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The push app did not accept this app")
-            else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The push app did not answer. Open it and try again")
+            waiter.isCompleted -> BridgeOutcome.Err(BridgeErrors.FAILED, "The push app did not accept this app")
+            else -> BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "The push app did not answer. Open it and try again")
         }
     }
 

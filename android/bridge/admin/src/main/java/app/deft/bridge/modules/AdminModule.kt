@@ -51,7 +51,7 @@ class AdminModule(private val context: Context) : BridgeModule {
             lastLock = now
         }
         val dpm = context.getSystemService(DevicePolicyManager::class.java)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Device admin is not available on this phone")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Device admin is not available on this phone")
         return try {
             dpm.lockNow()
             BridgeOutcome.Ok(buildJsonObject { put("locked", true) })

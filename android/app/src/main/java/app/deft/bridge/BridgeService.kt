@@ -303,8 +303,8 @@ class BridgeService : BridgeHost() {
                 biometric = biometric,
             )
             if (choice != ConfirmChoice.ALLOW) {
-                repository.log(app.id, "bridge", capability.id, method, BridgeErrors.CANCELLED)
-                return BridgeOutcome.Err(BridgeErrors.CANCELLED, "User denied this action")
+                repository.log(app.id, "bridge", capability.id, method, BridgeErrors.DENIED)
+                return BridgeOutcome.Err(BridgeErrors.DENIED, "User denied this action")
             }
         }
         ensureModules()

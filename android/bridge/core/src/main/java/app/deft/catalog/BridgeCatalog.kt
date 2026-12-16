@@ -72,4 +72,21 @@ object BridgeCatalog {
         methodToCap.filter { it.value == cap }.keys.sorted()
 
     fun allMethods(): Set<String> = methodToCap.keys
+
+    /** The platform this build runs on, as named in the catalog's `platforms` entries. */
+    const val PLATFORM = "android"
+
+    /**
+     * What this build offers, for `deftBridge.supports()` / `capabilities()`: every bridge capability, method and
+     * event in the module catalogs of the build. Each listed entry is marked available on [PLATFORM] (the generator
+     * refuses one that is not), so the build's own list is the answer. `net.fetch` is kept here although it has no
+     * grant of its own.
+     */
+    val buildCapabilities: List<String> by lazy {
+        BridgeModules.providers.flatMap { it.catalog.capabilities.keys }.filter { Capability.fromId(it) != null }.distinct().sorted()
+    }
+
+    val buildMethods: List<String> by lazy { (methodToCap.keys + NET_FETCH).sorted() }
+
+    val buildEvents: List<String> by lazy { eventToCaps.keys.sorted() }
 }

@@ -36,7 +36,7 @@ import java.io.ByteArrayOutputStream
 class AppsModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         return when (request.method) {
             "apps.list" -> list()
             "apps.icon" -> icon(request)
@@ -49,7 +49,7 @@ class AppsModule(private val context: Context) : BridgeModule {
 
     private suspend fun list(): BridgeOutcome = withContext(Dispatchers.IO) {
         val launcher = launcherApps()
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Apps are not available on this phone")
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Apps are not available on this phone")
         val infos = launcher.getActivityList(null, Process.myUserHandle())
             .filter { it.applicationInfo.packageName != context.packageName }
             .distinctBy { it.applicationInfo.packageName }
@@ -73,9 +73,9 @@ class AppsModule(private val context: Context) : BridgeModule {
         val pkg = packageArg(request)
             ?: return@withContext BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "package must be an Android package name")
         val launcher = launcherApps()
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Apps are not available on this phone")
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Apps are not available on this phone")
         val info = launcher.getActivityList(pkg, Process.myUserHandle()).firstOrNull()
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No app with that package on this phone")
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No app with that package on this phone")
         val drawable = info.getIcon(context.resources.displayMetrics.densityDpi)
         BridgeOutcome.Ok(JsonPrimitive(drawable.toPngBase64()))
     }
@@ -84,17 +84,17 @@ class AppsModule(private val context: Context) : BridgeModule {
         val pkg = packageArg(request)
             ?: return@withContext BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "package must be an Android package name")
         if (pkg == context.packageName) {
-            return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "That is this launcher")
+            return@withContext BridgeOutcome.Err(BridgeErrors.FAILED, "That is this launcher")
         }
         val intent = context.packageManager.getLaunchIntentForPackage(pkg)
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "That app cannot be opened")
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "That app cannot be opened")
         return@withContext try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             BridgeOutcome.Ok()
         } catch (_: ActivityNotFoundException) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "That app cannot be opened")
+            BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "That app cannot be opened")
         } catch (_: SecurityException) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "That app cannot be opened")
+            BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "That app cannot be opened")
         }
     }
 

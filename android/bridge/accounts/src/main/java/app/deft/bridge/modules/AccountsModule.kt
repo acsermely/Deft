@@ -33,7 +33,7 @@ class AccountsModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
         if (request.method == "android.accounts.listAll") return@withContext listAll(request)
         val app = HostRuntime.repository.getApp(request.webAppId)
-            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Unknown app")
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Unknown app")
         when (request.method) {
             "android.accounts.add" -> add(request, app)
             "android.accounts.list" -> BridgeOutcome.Ok(
@@ -81,13 +81,13 @@ class AccountsModule(private val context: Context) : BridgeModule {
             DeftAccounts.AddResult.Taken ->
                 BridgeOutcome.Err(BridgeErrors.IN_USE, "Another app already has an account with this name")
             DeftAccounts.AddResult.Failed ->
-                BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Android did not add the account")
+                BridgeOutcome.Err(BridgeErrors.FAILED, "Android did not add the account")
         }
     }
 
     private fun listAll(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val rows = DeftAccounts.listAll(context)
         return BridgeOutcome.Ok(
             buildJsonArray {

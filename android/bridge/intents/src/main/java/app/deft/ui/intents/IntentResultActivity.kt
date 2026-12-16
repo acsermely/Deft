@@ -66,7 +66,7 @@ class IntentResultActivity : ComponentActivity() {
             fail(requestId, BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, "Android would not open this for Deft"))
         } catch (e: ActivityNotFoundException) {
             Log.w(TAG, "no activity for intent", e)
-            fail(requestId, BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No app on this phone can do this"))
+            fail(requestId, BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No app on this phone can do this"))
         }
     }
 
@@ -82,7 +82,7 @@ class IntentResultActivity : ComponentActivity() {
             collectItems(returned, webAppId)
         } catch (e: Exception) {
             Log.w(TAG, "could not keep the returned items", e)
-            IntentReply(false, null, emptyList(), BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Could not keep what the app returned"))
+            IntentReply(false, null, emptyList(), BridgeOutcome.Err(BridgeErrors.FAILED, "Could not keep what the app returned"))
         }
     }
 

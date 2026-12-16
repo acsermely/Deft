@@ -13,9 +13,9 @@ import org.junit.Test
 
 class IntentsModuleCameraTest {
     @Test
-    fun cameraAppIsLookedUpAndMissingAppIsUnsupported() {
+    fun cameraAppIsLookedUpAndMissingAppIsUnavailable() {
         val err = IntentsModule.cameraAppRefusal { false } as BridgeOutcome.Err
-        assertEquals(BridgeErrors.UNSUPPORTED, err.code)
+        assertEquals(BridgeErrors.UNAVAILABLE, err.code)
     }
 
     @Test
@@ -25,7 +25,7 @@ class IntentsModuleCameraTest {
 
     @Test
     fun launchErrorIsReportedAsAnErrorNotACancel() {
-        val error = BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No app on this phone can do this")
+        val error = BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No app on this phone can do this")
         assertEquals(error, IntentsModule.intentOutcome(IntentReply(false, null, emptyList(), error)))
     }
 

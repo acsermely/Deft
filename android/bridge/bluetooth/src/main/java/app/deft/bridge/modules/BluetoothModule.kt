@@ -487,9 +487,9 @@ class BluetoothModule(
         }
         closeQuietly(request.webAppId)
         val adapter = BluetoothAdapter.getDefaultAdapter()
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Bluetooth not available")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Bluetooth not available")
         if (!adapter.isEnabled) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Bluetooth is disabled")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Bluetooth is disabled")
         }
         return withContext(Dispatchers.IO) {
             runCatching {

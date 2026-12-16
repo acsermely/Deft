@@ -28,7 +28,7 @@ class UsageModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         if (request.method != "android.usage.stats") return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val (since, until) = UsageSpec.usageRange(jsonArg(request.args, "sinceMs"), jsonArg(request.args, "untilMs"))
             ?: return BridgeOutcome.Err(
                 BridgeErrors.INVALID_ARGS,
@@ -38,7 +38,7 @@ class UsageModule(private val context: Context) : BridgeModule {
             return BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, "Usage access")
         }
         val usage = context.getSystemService(UsageStatsManager::class.java)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Usage statistics are not available on this phone")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Usage statistics are not available on this phone")
         return withContext(Dispatchers.IO) {
             try {
                 val rows = usage.queryAndAggregateUsageStats(since, until).values

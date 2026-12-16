@@ -207,6 +207,7 @@ class DeftJsBridge(
                 put("allowed", allowedArray())
                 put("askable", askableArray())
                 put("caps", capsArray())
+                put("states", statesObject())
             },
         )
     }
@@ -323,6 +324,17 @@ class DeftJsBridge(
                 put("allowed", allowedArray())
                 put("askable", askableArray())
                 put("caps", capsArray())
+                put("states", statesObject())
+                // Sent once per page: what this build and platform offer (deftBridge.supports / capabilities).
+                put(
+                    "build",
+                    buildJsonObject {
+                        put("platform", BridgeCatalog.PLATFORM)
+                        put("capabilities", JsonArray(BridgeCatalog.buildCapabilities.map { JsonPrimitive(it) }))
+                        put("methods", JsonArray(buildMethodNames().map { JsonPrimitive(it) }))
+                        put("events", JsonArray(BridgeCatalog.buildEvents.map { JsonPrimitive(it) }))
+                    },
+                )
             },
         )
     }
@@ -378,7 +390,10 @@ class DeftJsBridge(
                 put(
                     "error",
                     buildJsonObject {
-                        put("code", code ?: BridgeErrors.UNSUPPORTED)
+                        // `name` is the platform-neutral error type, `code` the detail (see BridgeErrors.nameFor).
+                        val c = code ?: BridgeErrors.UNSUPPORTED
+                        put("name", BridgeErrors.nameFor(c))
+                        put("code", c)
                         put("message", message ?: "bridge error")
                     },
                 )
@@ -395,6 +410,15 @@ class DeftJsBridge(
 
     /** Granted capability ids, so the page's platform shims can gate standard APIs (vibrate). */
     private fun capsArray(): JsonArray = JsonArray(grantedPrefixes.sorted().map { JsonPrimitive(it) })
+
+    /** [BridgeCatalog.buildMethods] plus the page-only `deft.open` of a widget frame. */
+    private fun buildMethodNames(): List<String> =
+        if (widget) (BridgeCatalog.buildMethods + WIDGET_OPEN).sorted() else BridgeCatalog.buildMethods
+
+    /** Capability id to grant state for `deftBridge.capabilities()` (see [grantState]). */
+    private fun statesObject(): JsonObject = buildJsonObject {
+        for (id in BridgeCatalog.buildCapabilities) put(id, grantState(id, grantedPrefixes, if (background) null else gates))
+    }
 
     /** Methods the page sees as granted now. Apps may use this for feature detection, so it stays strict. */
     private fun allowedArray(): JsonArray = JsonArray(
@@ -422,13 +446,30 @@ class DeftJsBridge(
     }
 
     companion object {
+        /**
+         * `granted`: calls go through. `prompt`: declared and not refused by the user, so a call may ask. `denied`:
+         * declared but refused, or (with no [gates], a background run) not granted. `undeclared`: the manifest does
+         * not ask for it.
+         */
+        fun grantState(id: String, granted: Set<String>, gates: GrantedPrefixes.Gates?): String = when {
+            id in granted -> "granted"
+            gates == null -> "denied"
+            id in gates.askable -> "prompt"
+            id in gates.declared -> "denied"
+            else -> "undeclared"
+        }
+
         private const val HAPTIC_GAP_MS = 40L
         const val PORT_NAME = "jsBridge"
 
         /** The one method only a home-widget frame may call; no grant, always its own app. */
         const val WIDGET_OPEN = "widget.open"
         const val PROTOCOL = 1
+        /** The protocol client, copied from samples/deft-bridge.js at build time. */
         const val CLIENT_ASSET = "bridge/deft-bridge.js"
+
+        /** This host's platform shims (WebView gaps routed to bridge methods); they run right after the client. */
+        const val SHIMS_ASSET = "bridge/webview-shims.js"
         private const val SERVICE_WAIT_MS = 2_000L
 
         fun webViewSupported(): Boolean =
@@ -436,7 +477,9 @@ class DeftJsBridge(
                 WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
 
         fun clientJs(context: Context): String =
-            context.assets.open(CLIENT_ASSET).bufferedReader().use { it.readText() }
+            listOf(CLIENT_ASSET, SHIMS_ASSET).joinToString("\n") { path ->
+                context.assets.open(path).bufferedReader().use { it.readText() }
+            }
 
         /** The capability ids a page may ask for at the point of use. A background run never asks, so it gets none. */
         internal fun askableFor(background: Boolean, gates: GrantedPrefixes.Gates?): Set<String> =

@@ -19,9 +19,9 @@ object HceArgs {
         val aids = app.deft.nfc.HceRouting.validAids(raw)
             .getOrElse { return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "invalid AIDs") }
         val ok = runCatching { register(aids) }.getOrDefault(false)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This phone has no NFC card emulation")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "This phone has no NFC card emulation")
         return if (ok) BridgeOutcome.Ok(buildJsonObject { put("aids", buildJsonArray { aids.forEach { add(JsonPrimitive(it)) } }) })
-        else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Android refused the AIDs")
+        else BridgeOutcome.Err(BridgeErrors.FAILED, "Android refused the AIDs")
     }
 
     /** `{requestId, base64}` checked, then handed to [respond] (false: unknown, expired or not this app's). */

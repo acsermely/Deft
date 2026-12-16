@@ -228,7 +228,7 @@ object NetFetchClient {
             } else {
                 val text = decode(response.body, response.headers["content-type"])
                 runCatching { Json.parseToJsonElement(text) }.getOrElse {
-                    return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "The response is not valid JSON")
+                    return BridgeOutcome.Err(BridgeErrors.FAILED, "The response is not valid JSON")
                 }
             }
             else -> JsonPrimitive(decode(response.body, response.headers["content-type"]))

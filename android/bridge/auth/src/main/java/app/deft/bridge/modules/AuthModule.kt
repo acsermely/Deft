@@ -61,7 +61,7 @@ class AuthModule(private val context: Context) : BridgeModule {
         AuthSpec.startUrlProblem(url)?.let { return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it) }
         if (!AuthSpec.isNonce(nonce)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "nonce is not valid")
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         if (!UserGesture.recent(request.webAppId)) {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "Sign-in needs a tap in the app first")
         }
@@ -72,7 +72,7 @@ class AuthModule(private val context: Context) : BridgeModule {
         val result = BridgePicks.registerAuth(nonce)
         try {
             val opened = withContext(Dispatchers.Main) { openTab(url) }
-            if (!opened) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No browser can open the sign-in page")
+            if (!opened) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No browser can open the sign-in page")
             val redirect = withTimeoutOrNull(AuthNonces.TTL_MS) { result.await() }
                 ?: return BridgeOutcome.Err(BridgeErrors.CANCELLED, "Sign-in was closed or timed out")
             return BridgeOutcome.Ok(buildJsonObject { put("url", JsonPrimitive(redirect)) })

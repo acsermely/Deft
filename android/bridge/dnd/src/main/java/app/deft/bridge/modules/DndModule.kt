@@ -21,9 +21,9 @@ import kotlinx.serialization.json.buildJsonObject
 class DndModule(private val context: Context) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val nm = context.getSystemService(NotificationManager::class.java)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Do Not Disturb is not available")
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Do Not Disturb is not available")
         return when (request.method) {
             "dnd.state" -> BridgeOutcome.Ok(
                 buildJsonObject {
@@ -60,7 +60,7 @@ class DndModule(private val context: Context) : BridgeModule {
      */
     private suspend fun requestAccess(webAppId: String): BridgeOutcome {
         if (!SpecialAccessFlow.start(context, SystemAccess.DND_ACCESS)) {
-            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This phone has no Do Not Disturb settings screen")
+            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "This phone has no Do Not Disturb settings screen")
         }
         HostSurfaces.awaitReturn(webAppId)
         return BridgeOutcome.Ok(buildJsonObject { put("accessGranted", JsonPrimitive(SystemAccess.DND_ACCESS.isGranted(context))) })

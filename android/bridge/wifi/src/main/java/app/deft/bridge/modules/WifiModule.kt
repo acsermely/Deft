@@ -86,13 +86,13 @@ class WifiModule(private val context: Context) : BridgeModule {
 
     private fun openPanel(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val intent = Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try {
             context.startActivity(intent)
             BridgeOutcome.Ok()
         } catch (_: ActivityNotFoundException) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This phone has no Wi-Fi settings screen")
+            BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "This phone has no Wi-Fi settings screen")
         }
     }
 
@@ -124,8 +124,8 @@ class WifiModule(private val context: Context) : BridgeModule {
             WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE ->
                 BridgeOutcome.Ok(buildJsonObject { put("status", JsonPrimitive("duplicate")) })
             WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_EXCEEDS_MAX_PER_APP ->
-                BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "This app has too many suggested networks")
-            else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Android did not accept the network")
+                BridgeOutcome.Err(BridgeErrors.FAILED, "This app has too many suggested networks")
+            else -> BridgeOutcome.Err(BridgeErrors.FAILED, "Android did not accept the network")
         }
     }
 
@@ -198,7 +198,7 @@ class WifiModule(private val context: Context) : BridgeModule {
 
     private fun wifiManager(): WifiManager? = context.getSystemService(WifiManager::class.java)
 
-    private fun unsupported() = BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Wi-Fi is not available on this phone")
+    private fun unsupported() = BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Wi-Fi is not available on this phone")
 
     private fun permissionMissing() = BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, WIFI_PERMISSION_MISSING)
 

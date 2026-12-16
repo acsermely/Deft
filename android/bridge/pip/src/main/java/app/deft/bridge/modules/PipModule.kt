@@ -17,18 +17,18 @@ import kotlinx.coroutines.withContext
 class PipModule : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         val surface = HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
-        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_IN_PREVIEW)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
+        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW)
         val ratio = PipAspect.parse(jsonArg(request.args, "aspect"))
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "aspect must look like 16:9")
         return withContext(Dispatchers.Main) {
             when (request.method) {
                 "pip.enter" ->
                     if (surface.enterPip(ratio)) BridgeOutcome.Ok()
-                    else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Picture-in-picture is not available")
+                    else BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Picture-in-picture is not available")
                 "pip.setAuto" ->
                     if (surface.setAutoPip(jsonArg(request.args, "on") == "true", ratio)) BridgeOutcome.Ok()
-                    else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Picture-in-picture is not available")
+                    else BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Picture-in-picture is not available")
                 else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
             }
         }

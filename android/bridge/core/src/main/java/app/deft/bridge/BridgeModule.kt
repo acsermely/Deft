@@ -42,7 +42,13 @@ enum class RunContext {
 sealed class BridgeOutcome {
     /** [metadata] is an optional short JSON text kept in the audit log (for example a row count). Never user content. */
     data class Ok(val value: JsonElement = JsonNull, val metadata: String? = null) : BridgeOutcome()
-    data class Err(val code: String, val message: String) : BridgeOutcome()
+    /**
+     * A failure. [code] is the detail (`not_granted`, `in_use`, ...); [name] is the platform-neutral error type the
+     * page's Error carries (see [BridgeErrors.nameFor]).
+     */
+    data class Err(val code: String, val message: String) : BridgeOutcome() {
+        val name: String get() = BridgeErrors.nameFor(code)
+    }
 }
 
 fun interface BridgeModule {
@@ -87,6 +93,15 @@ object BridgeErrors {
     const val BRIDGE_NOT_READY = "bridge_not_ready"
     const val IN_USE = "in_use"
 
+    /** The hardware or service is off, missing or not ready, or the app is not where the call needs it (on screen). */
+    const val UNAVAILABLE = "unavailable"
+
+    /** The operation ran and failed (a write, a send, a connect), or its precondition is not met. */
+    const val FAILED = "failed"
+
+    /** The user said no on the launcher's confirm sheet. */
+    const val DENIED = "denied"
+
     /** `net.fetch` and `system.stats`: the app called too often; try again shortly. */
     const val RATE_LIMITED = "rate_limited"
 
@@ -97,11 +112,26 @@ object BridgeErrors {
     const val NEEDS_FOREGROUND = "needs_foreground"
 
     /**
-     * Message for [UNSUPPORTED] when a method needs the app on screen ([HostSurfaces]): open, or shown in the agent's
+     * The error type a page sees (`err.name`), one of a fixed platform-neutral set; the code stays as the detail.
+     * NotSupportedError: not in this build or on this platform. NotAllowedError: no grant, the user said no, or the
+     * call is not allowed from where it came. UnavailableError: hardware or service off, missing or busy.
+     * InvalidArgumentError: bad arguments. AbortError: the user closed a picker or sheet. OperationError: the rest.
+     */
+    fun nameFor(code: String): String = when (code) {
+        UNSUPPORTED -> "NotSupportedError"
+        NOT_GRANTED, OS_PERMISSION_MISSING, ROLE_MISSING, ORIGIN_MISMATCH, NEEDS_FOREGROUND, DENIED -> "NotAllowedError"
+        UNAVAILABLE, IN_USE, BRIDGE_NOT_READY, NETWORK_ERROR -> "UnavailableError"
+        INVALID_ARGS -> "InvalidArgumentError"
+        CANCELLED -> "AbortError"
+        else -> "OperationError"
+    }
+
+    /**
+     * Message for [UNAVAILABLE] when a method needs the app on screen ([HostSurfaces]): open, or shown in the agent's
      * Preview. `apps.verify` has none, so the text says what counts: otherwise it reads as "no such sensor".
      */
     const val NOT_ON_SCREEN = "The app is not on screen (open it, or show it in the agent's Preview)"
 
-    /** Message for [UNSUPPORTED] when a window-wide control is called from the agent's Preview ([HostSurface.isPreview]). */
+    /** Message for [UNAVAILABLE] when a window-wide control is called from the agent's Preview ([HostSurface.isPreview]). */
     const val NOT_IN_PREVIEW = "Not available in the agent's Preview: open the app to use this"
 }

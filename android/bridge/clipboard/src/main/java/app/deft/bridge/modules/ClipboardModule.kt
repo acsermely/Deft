@@ -60,10 +60,10 @@ class ClipboardModule(private val context: Context) : BridgeModule {
         // the launcher's keyboard page may watch too (IME mode): the keyboard module answers.
         if (request.runCapability == Capability.IME) {
             return BridgeModules.clipboardWatchStart(context, request)
-                ?: BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No keyboard in this build")
+                ?: BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "No keyboard in this build")
         }
         HostSurfaces.forRequest(request)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, BridgeErrors.NOT_ON_SCREEN)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         val webAppId = request.webAppId
         val started = withContext(Dispatchers.Main) {
             val cm = context.getSystemService(ClipboardManager::class.java)
@@ -76,7 +76,7 @@ class ClipboardModule(private val context: Context) : BridgeModule {
             }
             true
         }
-        return if (started) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Clipboard is not available")
+        return if (started) BridgeOutcome.Ok() else BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Clipboard is not available")
     }
 
     private class Watcher(

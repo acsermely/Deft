@@ -106,7 +106,7 @@ class UsbModule(
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "device is open in another web app")
         }
         val connection = usbManager.openDevice(device)
-            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "could not open device")
+            ?: return BridgeOutcome.Err(BridgeErrors.FAILED, "could not open device")
         openConnections[key(request.webAppId, deviceName)] = connection
         return BridgeOutcome.Ok(buildJsonObject { put("opened", JsonPrimitive(true)) })
     }
@@ -222,7 +222,7 @@ class UsbModule(
 
     private fun transferResult(n: Int, inBuf: ByteArray?): BridgeOutcome =
         if (n < 0) {
-            BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "transfer failed or timed out")
+            BridgeOutcome.Err(BridgeErrors.FAILED, "transfer failed or timed out")
         } else {
             BridgeOutcome.Ok(
                 buildJsonObject {
