@@ -15,27 +15,6 @@ import org.junit.Test
 /** The parts of RoleSpecTest about capabilities only the full build has. */
 class RoleSpecFullTest {
     @Test
-    fun lockIsLimitedToOnceEvery30Seconds() {
-        val t = 1_700_000_000_000L
-        assertTrue(RoleSpec.lockAllowed(null, t))
-        assertFalse(RoleSpec.lockAllowed(t, t))
-        assertFalse(RoleSpec.lockAllowed(t, t + 29_999))
-        assertTrue(RoleSpec.lockAllowed(t, t + 30_000))
-        assertTrue("clock went back", RoleSpec.lockAllowed(t, t - 1))
-    }
-
-    @Test
-    fun deviceAdminDeclaresOnlyForceLock() {
-        val file = File("src/main/res/xml/device_admin.xml")
-        assertTrue("missing ${file.absolutePath}", file.isFile)
-        val text = file.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
-        val policies = Regex("<([a-z-]+)\\s*/>").findAll(text.substringAfter("<uses-policies>").substringBefore("</uses-policies>"))
-            .map { it.groupValues[1] }.toList()
-        assertEquals(listOf("force-lock"), policies)
-        assertFalse("wipe-data" in text)
-    }
-
-    @Test
     fun deviceAdminIsExclusiveSpecial() {
         assertEquals(Risk.SPECIAL, Capability.DEVICE_ADMIN.risk)
         assertEquals("device-admin", Capability.DEVICE_ADMIN.exclusiveGroup)

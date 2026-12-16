@@ -50,7 +50,7 @@ class LauncherProvider : BridgeModuleProvider {
                 android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
                 DeftWallpaperService.component(context),
             )
-        else -> FlavorFeatures.systemAccessRequestIntent(context, access)
+        else -> null
     }
 
     override fun systemAccessComponent(context: Context, access: SystemAccess): String? = when (access) {

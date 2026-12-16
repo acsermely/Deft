@@ -80,16 +80,6 @@ object RoleSpec {
         return rest.startsWith("//") && rest.length > 2 && rest[2] != '/'
     }
 
-    /** The shortest time between two `admin.lockNow` calls. */
-    const val LOCK_MIN_INTERVAL_MS = 30_000L
-
-    /**
-     * Whether `admin.lockNow` may lock now, [lastMs] being the last lock (null: none yet). A clock
-     * that went backwards allows it, so a time change never blocks locking for long.
-     */
-    fun lockAllowed(lastMs: Long?, nowMs: Long): Boolean =
-        lastMs == null || nowMs < lastMs || nowMs - lastMs >= LOCK_MIN_INTERVAL_MS
-
     /**
      * `assist.invoked {source}`: no screen content, no voice; only that the assistant was asked for.
      * [ASSIST_SOURCE_GESTURE] comes from Android's voice interaction session, which only the system

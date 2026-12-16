@@ -109,7 +109,6 @@ object FlavorFeatures {
         modules["sms"] = SmsModule(service)
         modules["notifications"] = NotificationsModule(service)
         modules["a11y"] = A11yModule(service)
-        modules["admin"] = AdminModule(service)
         modules["ime"] = ImeModule()
         modules["calls"] = CallsModule()
     }
@@ -171,9 +170,6 @@ object FlavorFeatures {
         "telephony.dtmf" to ArgSchema(stringMax = mapOf("digit" to 1)),
         "telephony.listCalls" to ArgSchema(stringMax = mapOf("limit" to 8, "offset" to 12)),
         "telephony.deleteCall" to ArgSchema(stringMax = mapOf("id" to SHORT)),
-        // No arguments.
-        "admin.lockNow" to ArgSchema(),
-        "admin.status" to ArgSchema(),
         // Action and flags checked in ScreeningSpec.parseRespond.
         "calls.screenRespond" to ArgSchema(
             stringMax = mapOf(
@@ -237,7 +233,6 @@ object FlavorFeatures {
         Capability.MEDIA_READ to listOf("media.query", "media.thumbnail", "media.read"),
         Capability.NOTIFICATIONS_LISTEN to listOf("notifications.active", "notifications.dismiss", "notifications.reply", "notifications.open"),
         Capability.ACCESSIBILITY to listOf("a11y.windowTree", "a11y.perform", "a11y.gesture", "a11y.global"),
-        Capability.DEVICE_ADMIN to listOf("admin.lockNow", "admin.status"),
         Capability.IME to listOf(
             "ime.commitText", "ime.deleteBefore", "ime.sendKey", "ime.setComposing", "ime.finishComposing",
             "ime.hide", "ime.switchKeyboard", "ime.setHeight",
@@ -289,20 +284,6 @@ object FlavorFeatures {
 
     // ---- grants, roles, uninstall ----
 
-    /**
-     * `device.admin` has no component to switch: the
-     * receiver must stay enabled for Android's activation screen, so with no holder the device admin goes off.
-     */
-    suspend fun onRoleSync(context: Context, repository: AppRepository, held: Set<String>) {
-        val adminGroup = Capability.DEVICE_ADMIN.exclusiveGroup ?: return
-        if (repository.specialHolder(adminGroup) == null && DeftDeviceAdminReceiver.isActive(context)) {
-            runCatching {
-                context.getSystemService(DevicePolicyManager::class.java)
-                    ?.removeActiveAdmin(DeftDeviceAdminReceiver.component(context))
-            }.onFailure { Log.w(TAG, "device admin not removed", it) }
-        }
-    }
-
     // ---- special access ----
 
     fun systemAccessGranted(context: Context, access: SystemAccess): Boolean? = when (access) {
@@ -315,18 +296,7 @@ object FlavorFeatures {
         // The launcher's own listener component, not just any listener of this package.
         SystemAccess.NOTIFICATION_LISTENER -> context.getSystemService(NotificationManager::class.java)
             ?.isNotificationListenerAccessGranted(DeftNotificationListener.component(context)) == true
-        SystemAccess.DEVICE_ADMIN -> DeftDeviceAdminReceiver.isActive(context)
         SystemAccess.IME -> DeftInputMethodService.isCurrent(context)
-        else -> null
-    }
-
-    fun systemAccessRequestIntent(context: Context, access: SystemAccess): Intent? = when (access) {
-        SystemAccess.DEVICE_ADMIN -> Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-            .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, DeftDeviceAdminReceiver.component(context))
-            .putExtra(
-                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "Deft only uses this to lock the screen for the one app you chose. It cannot erase the phone or change your screen lock.",
-            )
         else -> null
     }
 

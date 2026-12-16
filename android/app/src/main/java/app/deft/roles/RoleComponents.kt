@@ -1,6 +1,5 @@
 package app.deft.roles
 
-import app.deft.flavor.FlavorFeatures
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -35,9 +34,8 @@ object RoleComponents {
         val groups = RoleComponent.available.mapNotNull { it.cap.exclusiveGroup }.distinct()
         val held = groups.filter { repository.specialHolder(it) != null }.toSet()
         val on = RoleSpec.enabledComponents(held)
-        // with no payment holder its AIDs go (before the service is disabled, while Android still
-        // knows it), and with no `device.admin` holder the launcher's device admin goes off.
-        FlavorFeatures.onRoleSync(context, repository, held)
+        // Bridge modules first, while Android still knows the components switched off below: with no payment
+        // holder its AIDs go, with no `device.admin` holder the launcher's device admin goes off.
         app.deft.bridge.BridgeModules.onRoleSync(context, held)
         val pm = context.packageManager
         for (component in RoleComponent.available) {
