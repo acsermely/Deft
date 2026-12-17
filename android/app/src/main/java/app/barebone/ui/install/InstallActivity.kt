@@ -244,7 +244,8 @@ class InstallActivity : ComponentActivity() {
         private var website: WebsiteApps.Offer? = null
 
         private fun loadWebsite(address: String): SiteOffer {
-            val offer = WebsiteApps.inspect(address)
+            // Debug builds may install from the emulator host or the dev machine over http; release builds never.
+            val offer = WebsiteApps.inspect(address, allowLocalHttp = BuildConfig.DEBUG)
             if (offer.unknownCaps.isNotEmpty()) throw InstallGate.InstallRefusedException(offer.app.name, offer.unknownCaps)
             website = offer
             val caps = offer.app.barebone?.capabilities.orEmpty().mapNotNull { d ->

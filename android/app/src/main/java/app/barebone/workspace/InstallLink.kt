@@ -10,6 +10,9 @@ object InstallLink {
     private val LOCAL_DEV_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
     private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 
+    /** The emulator host or the dev machine, which a debug build may install from ([requireSafeUrl] allowLocalHttp). */
+    fun isLocalDevHost(host: String?): Boolean = host?.lowercase() in LOCAL_DEV_HOSTS
+
     /** Checks an address to install from; also used for every redirect hop. Returns the URI. */
     fun requireSafeUrl(url: String, allowLocalHttp: Boolean = false): URI {
         require(url.length <= MAX_URL) { "address is too long" }

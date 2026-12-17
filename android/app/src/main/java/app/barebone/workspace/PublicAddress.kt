@@ -23,8 +23,8 @@ object PublicAddress {
 
     /**
      * A public name can still resolve to the LAN or the phone itself (`127.0.0.1.nip.io`), so the
-     * resolved addresses are checked too. The connection resolves again, so a fast DNS rebind
-     * could slip past; this only keeps a website install from pointing at local services casually.
+     * resolved addresses are checked too. The connection resolves again, so a fast DNS rebind could
+     * slip past this check alone; [peerCheckingSocketFactory] checks the address actually connected to.
      */
     fun requirePublicAddress(host: String, allowLocalHttp: Boolean) {
         if (allowLocalHttp && host.lowercase() in setOf("localhost", "127.0.0.1", "10.0.2.2")) return
@@ -36,6 +36,36 @@ object PublicAddress {
         for (a in addresses) {
             if (isLocalAddress(a)) throw IllegalArgumentException("$host points at a local address")
         }
+    }
+
+    /**
+     * An [javax.net.ssl.SSLSocketFactory] that refuses to start TLS over a TCP connection whose peer is a local address
+     * ([isLocalAddress]). HttpsURLConnection layers TLS over the socket it already connected, so this sees the address
+     * the request really goes to, after every DNS lookup, before a byte is sent (no DNS rebinding window).
+     */
+    fun peerCheckingSocketFactory(
+        base: javax.net.ssl.SSLSocketFactory = javax.net.ssl.HttpsURLConnection.getDefaultSSLSocketFactory(),
+    ): javax.net.ssl.SSLSocketFactory = object : javax.net.ssl.SSLSocketFactory() {
+        private fun check(socket: java.net.Socket) {
+            val peer = socket.inetAddress ?: throw java.io.IOException("not connected")
+            if (isLocalAddress(peer)) {
+                runCatching { socket.close() }
+                throw java.io.IOException("connection reached a local address")
+            }
+        }
+        override fun getDefaultCipherSuites(): Array<String> = base.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = base.supportedCipherSuites
+        override fun createSocket(s: java.net.Socket, host: String?, port: Int, autoClose: Boolean): java.net.Socket {
+            check(s)
+            return base.createSocket(s, host, port, autoClose)
+        }
+        // Unlayered sockets are not used by HttpsURLConnection; each one is checked once connected.
+        override fun createSocket(host: String?, port: Int): java.net.Socket = base.createSocket(host, port).also(::check)
+        override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): java.net.Socket =
+            base.createSocket(host, port, localHost, localPort).also(::check)
+        override fun createSocket(host: InetAddress?, port: Int): java.net.Socket = base.createSocket(host, port).also(::check)
+        override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): java.net.Socket =
+            base.createSocket(address, port, localAddress, localPort).also(::check)
     }
 
     /**

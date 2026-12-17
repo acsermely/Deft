@@ -59,4 +59,17 @@ class PublicAddressTest {
             assertFalse(PublicAddress.isLocalAddress(f(93, 184, 216, 34)))
         }
     }
+
+    @Test
+    fun peerCheckRefusesTlsOverAConnectionToALocalAddress() {
+        java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress()).use { server ->
+            java.net.Socket(server.inetAddress, server.localPort).use { raw ->
+                val factory = PublicAddress.peerCheckingSocketFactory()
+                org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+                    factory.createSocket(raw, "example.com", 443, true)
+                }
+                org.junit.Assert.assertTrue(raw.isClosed)
+            }
+        }
+    }
 }
