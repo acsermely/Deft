@@ -1,6 +1,6 @@
 package app.deft.agent
 
-import app.deft.workspace.MergedAppTree
+import app.deft.workspace.AppTree
 
 import android.Manifest
 import android.content.Context
@@ -889,7 +889,7 @@ class AgentTools(
             "files.write" -> {
                 val path = req(args, "path")
                 if (isHome) throw IllegalArgumentException(HOME_NO_FILES)
-                app.deft.workspace.AppHistory.remember(context, myApps.mutationRoot(workspaceId), path, log?.sessionId ?: "default")
+                app.deft.workspace.AppHistory.remember(context, myApps.projectDir(workspaceId), path, log?.sessionId ?: "default")
                 myApps.write(path, req(args, "content"), workspaceId)
                 registerAfterChange(path)
                 lintNote(lintTree(), path, "wrote $path")
@@ -897,7 +897,7 @@ class AgentTools(
             "files.edit" -> {
                 val path = req(args, "path")
                 if (isHome) throw IllegalArgumentException(HOME_NO_FILES)
-                app.deft.workspace.AppHistory.remember(context, myApps.mutationRoot(workspaceId), path, log?.sessionId ?: "default")
+                app.deft.workspace.AppHistory.remember(context, myApps.projectDir(workspaceId), path, log?.sessionId ?: "default")
                 val before = myApps.read(path, workspaceId)
                 myApps.edit(path, reqOld(args), arg(args, "new_string"), workspaceId)
                 val after = myApps.read(path, workspaceId)
@@ -907,7 +907,7 @@ class AgentTools(
             "files.delete" -> {
                 val path = req(args, "path")
                 if (isHome) throw IllegalArgumentException(HOME_NO_FILES)
-                app.deft.workspace.AppHistory.remember(context, myApps.mutationRoot(workspaceId), path, log?.sessionId ?: "default")
+                app.deft.workspace.AppHistory.remember(context, myApps.projectDir(workspaceId), path, log?.sessionId ?: "default")
                 myApps.delete(path, workspaceId)
                 "deleted $path"
             }
@@ -917,10 +917,10 @@ class AgentTools(
                     isHome && appSlug.isNotBlank() -> {
                         val slug = MyAppsStore.requireSlug(appSlug)
                         if (slug !in homeApps()) throw IllegalArgumentException("app $slug is not one Home can edit")
-                        myApps.mutationRoot(slug)
+                        myApps.projectDir(slug)
                     }
                     isHome -> throw IllegalArgumentException("app required from Home")
-                    else -> myApps.mutationRoot(workspaceId)
+                    else -> myApps.projectDir(workspaceId)
                 }
                 app.deft.workspace.AppHistory.undo(context, root)
             }
@@ -1035,7 +1035,6 @@ class AgentTools(
                 tree.base,
                 parsed.startUrlRel,
                 origin = row?.origin ?: app.deft.workspace.MyAppsStore.origin(slug),
-                overlay = tree.overlay,
                 policy = policy,
                 netOpen = netOpen,
                 widget = parsed.widget,
@@ -1075,15 +1074,14 @@ class AgentTools(
             files,
             arg(args, "name").ifBlank { null },
             origin = row?.origin ?: app.deft.workspace.MyAppsStore.origin(slug),
-            overlay = tree.overlay,
             policy = policy,
             bridgeConfig = VerifyScript.bridgeConfigJs(grantedMethods(parsed.capabilities.map { it.id }), mocks),
         )
     }
 
-    private fun lintTree(): MergedAppTree = myApps.tree(workspaceId)
+    private fun lintTree(): AppTree = myApps.tree(workspaceId)
 
-    private suspend fun lintNote(tree: MergedAppTree, path: String, wrote: String, profile: String = "app"): String {
+    private suspend fun lintNote(tree: AppTree, path: String, wrote: String, profile: String = "app"): String {
         val files = DeftLintEngine.collectOne(tree, path)
         if (files.isEmpty()) return wrote
         noteSuppressions(files)
@@ -1094,7 +1092,7 @@ class AgentTools(
         return if (extra.isBlank()) wrote else "$wrote\n$extra"
     }
 
-    private suspend fun lintThenVerify(tree: MergedAppTree, profile: String, verify: suspend () -> String): String {
+    private suspend fun lintThenVerify(tree: AppTree, profile: String, verify: suspend () -> String): String {
         val files = DeftLintEngine.collect(tree)
         noteSuppressions(files)
         // Lint and the hidden-WebView verify are independent: run them side by side.
@@ -1308,18 +1306,18 @@ class AgentTools(
             "files.list" -> myApps.list(rel, slug)
             "files.read" -> readPaged(args, myApps.read(rel, slug), "files.read")
             "files.write" -> {
-                app.deft.workspace.AppHistory.remember(context, myApps.mutationRoot(slug), rel, log?.sessionId ?: "default")
+                app.deft.workspace.AppHistory.remember(context, myApps.projectDir(slug), rel, log?.sessionId ?: "default")
                 myApps.write(rel, req(args, "content"), slug)
                 lintNote(myApps.tree(slug), rel, "wrote $path", "app")
             }
             "files.edit" -> {
-                app.deft.workspace.AppHistory.remember(context, myApps.mutationRoot(slug), rel, log?.sessionId ?: "default")
+                app.deft.workspace.AppHistory.remember(context, myApps.projectDir(slug), rel, log?.sessionId ?: "default")
                 val before = myApps.read(rel, slug)
                 myApps.edit(rel, reqOld(args), arg(args, "new_string"), slug)
                 lintNote(myApps.tree(slug), rel, AgentContext.editSummary(path, before, myApps.read(rel, slug)), "app")
             }
             "files.delete" -> {
-                app.deft.workspace.AppHistory.remember(context, myApps.mutationRoot(slug), rel, log?.sessionId ?: "default")
+                app.deft.workspace.AppHistory.remember(context, myApps.projectDir(slug), rel, log?.sessionId ?: "default")
                 myApps.delete(rel, slug)
                 "deleted $path"
             }

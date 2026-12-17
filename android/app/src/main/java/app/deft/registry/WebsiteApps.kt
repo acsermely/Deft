@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Log
 import app.deft.data.AppRepository
 import app.deft.workspace.InstallLink
-import app.deft.workspace.SiteDownload
+import app.deft.workspace.PublicAddress
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -146,7 +146,7 @@ object WebsiteApps {
         var uri: URI = InstallLink.requireSafeUrl(url)
         var hops = 0
         while (true) {
-            SiteDownload.requirePublicAddress(uri.host, false)
+            PublicAddress.requirePublicAddress(uri.host, false)
             val conn = uri.toURL().openConnection() as HttpURLConnection
             try {
                 conn.instanceFollowRedirects = false
@@ -165,7 +165,7 @@ object WebsiteApps {
                 }
                 if (code != 200) throw IllegalArgumentException("${uri.host} returned HTTP $code for ${uri.path.ifEmpty { "/" }}")
                 if (conn.contentLengthLong > maxBytes) throw IllegalArgumentException("${uri.path} is too large")
-                val bytes = conn.inputStream.use { SiteDownload.readBounded(it, maxBytes) }
+                val bytes = conn.inputStream.use { PublicAddress.readBounded(it, maxBytes) }
                     ?: throw IllegalArgumentException("${uri.path} is too large")
                 val final = if (uri.rawPath.isNullOrEmpty()) "$uri/" else uri.toString()
                 return Fetched(final, bytes, conn.contentType)

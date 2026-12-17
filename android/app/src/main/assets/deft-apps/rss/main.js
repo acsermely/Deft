@@ -1,4 +1,4 @@
-// RSS Reader : reads any RSS or Atom feed the user types, with net.open.
+// RSS Reader : reads any RSS or Atom feed the user types,.
 // The feed server must allow cross-origin reads (CORS); pictures load from any https site.
 import '/_deft/v1/motion.js';
 import { store } from '/_deft/v1/store.js';

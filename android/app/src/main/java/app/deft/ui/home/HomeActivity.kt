@@ -70,7 +70,6 @@ import app.deft.ui.install.InstallActivity
 import app.deft.ui.theme.AppDeftTheme
 import app.deft.ui.theme.LocalDeftConfig
 import app.deft.ui.workspace.WorkspaceLaunchActivity
-import app.deft.workspace.AppDeps
 import app.deft.workspace.BundledApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -330,8 +329,7 @@ class HomeActivity : ComponentActivity() {
             if (bundledId != null) {
                 val caps = item.app.declaredCapabilities()
                 val need = withContext(Dispatchers.IO) { repo.ungrantedCapabilities(item.app.id, caps) }
-                val needsDeps = withContext(Dispatchers.IO) { AppDeps.missing(this@HomeActivity, item.app.id, null).isNotEmpty() }
-                if (need.isNotEmpty() || needsDeps) {
+                if (need.isNotEmpty()) {
                     startActivity(
                         ConsentActivity.bundledIntent(
                             this@HomeActivity, bundledId, item.app.name, item.app.startUrl, item.app.origin, need, newCapsOnly = true,

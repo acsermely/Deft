@@ -76,7 +76,6 @@ import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.MyAppDebugLog
 import app.deft.webview.WebViewFindings
 import app.deft.webview.WebViewHostRuntime
-import app.deft.workspace.OverlayStore
 import app.deft.workspace.BundledApps
 import app.deft.ui.consent.ConsentActivity
 import app.deft.registry.WebsiteApps
@@ -406,7 +405,7 @@ class WebViewHostActivity : ComponentActivity() {
 
     private fun filesStamp(slug: String): Long = runCatching {
         val store = DeftApp.instance.myApps
-        listOf(store.projectDir(slug), store.mutationRoot(slug)).distinct()
+        listOf(store.projectDir(slug))
             .flatMap { dir -> dir.walkTopDown().filter { it.isFile }.toList() }
             .fold(17L) { h, f -> h * 31 + f.path.hashCode() + f.length() * 7 + f.lastModified() * 13 }
     }.getOrDefault(0L)
@@ -526,7 +525,6 @@ class WebViewHostActivity : ComponentActivity() {
                     dir,
                     LocalOriginPathHandler.hostOfOrigin(installed.origin),
                     policy = p,
-                    overlay = OverlayStore.dir(this, installed.id),
                     webAppId = installed.id,
                 )
             }

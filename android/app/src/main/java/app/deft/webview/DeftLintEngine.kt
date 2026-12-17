@@ -1,6 +1,6 @@
 package app.deft.webview
 
-import app.deft.workspace.MergedAppTree
+import app.deft.workspace.AppTree
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -39,10 +39,10 @@ object DeftLintEngine {
     private var pending: CancellableContinuation<String?>? = null
     private var usedAt = 0L
 
-    fun collect(root: File): Map<String, String> = collect(MergedAppTree(root, null))
+    fun collect(root: File): Map<String, String> = collect(AppTree(root))
 
     /** Lint sees the merged app: overlay files win, deleted paths are absent. */
-    fun collect(tree: MergedAppTree): Map<String, String> {
+    fun collect(tree: AppTree): Map<String, String> {
         val out = linkedMapOf<String, String>()
         for ((rel, file) in tree.files()) {
             // A binary the lint rules need by path only (WebAssembly) is listed with empty text.
@@ -57,9 +57,9 @@ object DeftLintEngine {
         return out
     }
 
-    fun collectOne(root: File, relative: String): Map<String, String> = collectOne(MergedAppTree(root, null), relative)
+    fun collectOne(root: File, relative: String): Map<String, String> = collectOne(AppTree(root), relative)
 
-    fun collectOne(tree: MergedAppTree, relative: String): Map<String, String> {
+    fun collectOne(tree: AppTree, relative: String): Map<String, String> {
         val rel = relative.replace('\\', '/').trimStart('/')
         if (rel.isEmpty() || rel.contains("..")) return emptyMap()
         val file = tree.resolve(rel) ?: return emptyMap()

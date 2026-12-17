@@ -2,8 +2,6 @@ package app.deft.ui.agent
 
 import app.deft.agent.ToolRunner
 import app.deft.bridge.GrantedPrefixes
-import app.deft.registry.DeftDependency
-import app.deft.workspace.AppDeps
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentName
@@ -113,7 +111,6 @@ fun AgentMyAppPreview(slug: String, modifier: Modifier = Modifier) {
     var installed by remember(slug) { mutableStateOf<InstalledWebApp?>(null) }
     var pending by remember(slug) { mutableStateOf<List<Capability>>(emptyList()) }
     var newCapsOnly by remember(slug) { mutableStateOf(false) }
-    var missingDeps by remember(slug) { mutableStateOf<List<DeftDependency>>(emptyList()) }
     // Tools the app declares that the user has not allowed yet (Apply lists them on the consent screen).
     var pendingTools by remember(slug) { mutableStateOf<List<String>>(emptyList()) }
     val consent = rememberLauncherForActivityResult(
@@ -134,22 +131,19 @@ fun AgentMyAppPreview(slug: String, modifier: Modifier = Modifier) {
                 val row = app.repository.ensureWorkspaceApp(slug)
                 val need = app.repository.ungrantedCapabilities(row.id, row.requiredCapabilities)
                 val hasGrants = app.repository.grantsForApp(row.id).isNotEmpty()
-                val deps = AppDeps.missing(context, row.id, slug)
                 val tools = app.repository.unconsentedTools(row.id, slug)
                     .filter { !it.isolate || ToolRunner.isolateSupported() }
                     .map { it.name }
                 pendingTools = tools
-                Pair(Triple(row, need, hasGrants), deps)
+                Triple(row, need, hasGrants)
             }
         }
         loading = false
         result.fold(
-            onSuccess = { (granted, deps) ->
-                val (row, need, hasGrants) = granted
+            onSuccess = { (row, need, hasGrants) ->
                 installed = row
                 pending = need
                 newCapsOnly = hasGrants
-                missingDeps = deps
             },
             onFailure = { error = it.message ?: "Could not open preview." },
         )
@@ -159,8 +153,8 @@ fun AgentMyAppPreview(slug: String, modifier: Modifier = Modifier) {
     val blocker = when {
         loading -> null
         error != null -> "Preview shows an error: $error"
-        pending.isNotEmpty() || missingDeps.isNotEmpty() || pendingTools.isNotEmpty() ->
-            "Preview is waiting for the user to tap Allow (access, libraries or tools for this app)"
+        pending.isNotEmpty() || pendingTools.isNotEmpty() ->
+            "Preview is waiting for the user to tap Allow (access or tools for this app)"
         else -> null
     }
     LaunchedEffect(slug, blocker) { PreviewLink.setBlocker(slug, blocker) }
@@ -182,7 +176,7 @@ fun AgentMyAppPreview(slug: String, modifier: Modifier = Modifier) {
                 )
             }
         }
-        pending.isNotEmpty() || missingDeps.isNotEmpty() || pendingTools.isNotEmpty() -> {
+        pending.isNotEmpty() || pendingTools.isNotEmpty() -> {
             val row = installed
             Column(
                 modifier.fillMaxSize().padding(16.dp),
@@ -190,14 +184,13 @@ fun AgentMyAppPreview(slug: String, modifier: Modifier = Modifier) {
             ) {
                 Text(
                     when {
-                        pending.isEmpty() && missingDeps.isEmpty() -> "Allow the agent to use this app's tools."
-                        pending.isEmpty() -> "Download libraries to preview this app."
+                        pending.isEmpty() -> "Allow the agent to use this app's tools."
                         else -> "Allow access to preview this app."
                     },
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    (pending.map { it.title } + missingDeps.map { it.host + "/" + it.path.substringAfterLast('/') } +
+                    (pending.map { it.title } +
                         pendingTools.map { "tool $it" }).joinToString(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -257,29 +250,6 @@ private fun PreviewWebView(
     loadGate.revision = revision
     loadGate.slug = slug
     loadGate.url = startUrl(installed, revision)
-
-    val askedDeps = remember(installed.id) { mutableSetOf<String>() }
-    LaunchedEffect(installed.id, revision) {
-        // The agent added a library mid-session: ask on the same consent screen, once per URL set.
-        val deps = withContext(Dispatchers.IO) {
-            AppDeps.missing(context, installed.id, slug)
-        }
-        val key = deps.joinToString("|") { it.url }
-        if (deps.isEmpty() || !askedDeps.add(key)) return@LaunchedEffect
-        context.startActivity(
-            ConsentActivity.workspaceIntent(
-                context,
-                slug,
-                installed.name,
-                installed.startUrl,
-                installed.origin,
-                installed.manifestUrl,
-                emptyList(),
-                newCapsOnly = true,
-                skipLaunch = true,
-            ),
-        )
-    }
 
     // The preview gets the same CSP as the host (the wasm grant is the only switch).
     var network by remember(installed.id) { mutableStateOf<app.deft.webview.CspPolicy?>(null) }
@@ -779,8 +749,6 @@ private fun createPreviewWebView(
         tree.base,
         LocalOriginPathHandler.hostOfOrigin(installed.origin),
         policy = network,
-        overlay = tree.overlay,
-        depStore = app.deft.workspace.DepStore.root(context),
         webAppId = installed.id,
     )
     app.deft.webview.DeftWebViewConfig.serveLocalServiceWorkers(

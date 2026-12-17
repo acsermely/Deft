@@ -254,16 +254,14 @@ object DeftToolsParser {
  * W5: the code a tool's handler can run, hashed into its consent fingerprint so a silent swap (the agent writes
  * `tools.js` after the user allowed the tool) cannot keep the old consent. An isolate handler is one plain script, so
  * its file is the code. A page handler is a module that may import its siblings, so every script of the app counts.
- * Scripts that come from `/_deft/deps/` are not read here; the manifest `dependencies` (url, integrity hash, alias) are folded into the hash instead, so a changed pin is asked again.
+ * Modules a handler imports from an https CDN are not read here: pin a version in the URL so the code cannot change under it.
  */
 object DeftToolCode {
     private val SCRIPT = Regex(".*\\.(js|mjs|cjs)$", RegexOption.IGNORE_CASE)
 
-    /** [files] is the merged app tree (path to file). A missing handler file hashes as such, so creating it later changes the key. */
-    fun hash(tool: DeftTool, files: Map<String, java.io.File>, dependencies: List<DeftDependency> = emptyList()): String {
+    /** [files] is the app tree (path to file). A missing handler file hashes as such, so creating it later changes the key. */
+    fun hash(tool: DeftTool, files: Map<String, java.io.File>): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        // The manifest's hash-pinned CDN dependencies are code the handler can import: a changed pin is a new consent (an isolate handler has no imports, so it ignores them).
-        if (!tool.isolate) for (dep in dependencies.sortedBy { it.url }) digest.update("dep:${dep.url}|${dep.integrity.orEmpty()}|${dep.alias.orEmpty()}\n".toByteArray())
         val handler = tool.handlerPath.trimStart('/')
         val picked = if (tool.isolate) files.filterKeys { it == handler } else files.filterKeys { it == handler || SCRIPT.matches(it) }
         digest.update("handler:$handler:${handler in files}\n".toByteArray())

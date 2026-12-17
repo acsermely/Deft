@@ -178,21 +178,6 @@ class DeftToolsTest {
     }
 
     @Test
-    fun aChangedDependencyPinIsAnotherFingerprintForPageHandlersOnly() {
-        val page = parse("[$ok]").single()
-        val f = files("tools.js" to "import 'lib'")
-        val a = listOf(DeftDependency("https://cdn.example/x.js", "sha384-AAA", "lib"))
-        val b = listOf(DeftDependency("https://cdn.example/x.js", "sha384-BBB", "lib"))
-        val none = DeftToolCode.hash(page, f)
-        assertNotEquals(none, DeftToolCode.hash(page, f, a))
-        assertNotEquals(DeftToolCode.hash(page, f, a), DeftToolCode.hash(page, f, b))
-        assertEquals(DeftToolCode.hash(page, f, a), DeftToolCode.hash(page, f, a.reversed()))
-        assertNotEquals(page.withCode(none).consentKey(), page.withCode(DeftToolCode.hash(page, f, a)).consentKey())
-        val isolate = parse("""[{"name":"c","description":"d","handler":{"isolate":"./tools.js#convert"}}]""").single()
-        assertEquals(DeftToolCode.hash(isolate, f), DeftToolCode.hash(isolate, f, a))
-    }
-
-    @Test
     fun handlerPathsAreNormalisedBeforeTheFlCheck() {
         fun path(ref: String) = DeftToolsParser.parseHandlerRef(ref)?.first
         assertEquals("/a/tools.js", path("./a/./tools.js#f"))

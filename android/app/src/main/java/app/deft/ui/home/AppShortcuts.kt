@@ -20,7 +20,7 @@ import app.deft.registry.DeftManifestParser
 import app.deft.registry.DeftShortcut
 import app.deft.ui.host.WebViewHostActivity
 import app.deft.workspace.BundledApps
-import app.deft.workspace.MergedAppTree
+import app.deft.workspace.AppTree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,7 +31,7 @@ object AppShortcuts {
         val base = app.workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) }
             ?: BundledApps.idFromWebAppId(app.id)?.let { BundledApps.dir(context, it) }
             ?: return emptyList()
-        val manifest = MergedAppTree.of(context, base, app.id).manifestFile()
+        val manifest = AppTree(base).manifestFile()
         if (!manifest.isFile) return emptyList()
         return runCatching { DeftManifestParser.parse(manifest.readText()).shortcuts }.getOrDefault(emptyList())
     }

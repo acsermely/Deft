@@ -93,18 +93,6 @@ class DeftPathsTest {
     }
 
     @Test
-    fun largeCapsAreFreeSpaceBoundedAndNeverBelowNormal() {
-        // min(free - 1 GiB, 2 GiB) for the package, 200 MiB per binary.
-        val gib = 1024L * 1024 * 1024
-        DeftPaths.active = DeftPaths.defaultLimits()
-        assertEquals(2 * gib, DeftPaths.largeCaps(freeBytes = 10 * gib).packageBytes)
-        assertEquals(gib, DeftPaths.largeCaps(freeBytes = 2 * gib).packageBytes)
-        assertEquals(DeftPaths.HARD_PACKAGE_BYTES, DeftPaths.largeCaps(freeBytes = 0).packageBytes)
-        assertEquals(DeftPaths.LARGE_BINARY_BYTES, DeftPaths.largeCaps(freeBytes = 10 * gib).binaryBytes)
-        assertEquals(200L * 1024 * 1024, DeftPaths.LARGE_BINARY_BYTES)
-    }
-
-    @Test
     fun missingLimitKeysKeepDefaults() {
         val parsed = parseLimits(mapOf("max_text_bytes" to "1048576", "max_files" to "300"))
         assertEquals(1024L * 1024, parsed.maxTextBytes)

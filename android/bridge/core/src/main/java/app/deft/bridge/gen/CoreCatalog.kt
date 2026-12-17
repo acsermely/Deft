@@ -13,7 +13,6 @@ object CoreCatalog {
             "media.drm" to ModuleCatalog.Cap(listOf(), listOf()),
             "midi" to ModuleCatalog.Cap(listOf(), listOf()),
             "wasm" to ModuleCatalog.Cap(listOf(), listOf()),
-            "storage.large" to ModuleCatalog.Cap(listOf(), listOf()),
         ),
         methods = mapOf(),
         events = mapOf(),

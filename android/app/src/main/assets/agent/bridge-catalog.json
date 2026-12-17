@@ -7,7 +7,6 @@
     "media.drm": { "kind": "sensor", "risk": "medium", "methods": [], "events": [], "summary": "DRM-protected media" },
     "midi": { "kind": "sensor", "risk": "medium", "methods": [], "events": [], "summary": "Web MIDI with sysex" },
     "wasm": { "kind": "system", "risk": "medium", "methods": [], "events": [], "summary": "WebAssembly (.wasm) files shipped in the app" },
-    "storage.large": { "kind": "system", "risk": "low", "methods": [], "events": [], "summary": "Larger app package (up to the free space on the phone) and binaries up to 200 MiB; asset packs not included" },
     "android.a11y": { "kind": "system", "risk": "special", "methods": ["android.a11y.windowTree", "android.a11y.perform", "android.a11y.gesture", "android.a11y.global"], "events": ["android.a11y.event"], "summary": "Read other apps' screens and tap, type, scroll and swipe in them (special, one app at a time, asks later; needs the launcher's Accessibility switch)" },
     "android.accounts.read": { "kind": "read", "risk": "special", "methods": ["android.accounts.listAll"], "events": [], "summary": "See the other accounts on the phone that Android shows the launcher (special, asks later; foreground only)" },
     "android.accounts.own": { "kind": "system", "risk": "medium", "methods": ["android.accounts.add", "android.accounts.list", "android.accounts.remove", "android.accounts.requestSync", "android.accounts.setPeriodicSync"], "events": [], "summary": "The app's own accounts in system Settings, with a sync that wakes it (background trigger sync)" },

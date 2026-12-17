@@ -1,13 +1,21 @@
 {
-  "deft": 1,
-  "id": "run-tracker",
   "name": "Run Tracker",
-  "version": "1.0.0",
-  "profile": "myapp",
-  "start_url": "./index.html",
-  "capabilities": [
-    { "id": "foreground", "reason": "Keep recording your run with the screen off" },
-    { "id": "location", "reason": "Know where you are while you run" }
-  ],
-  "network": []
+  "short_name": "Run Tracker",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14120f",
+  "theme_color": "#14120f",
+  "deft": {
+    "capabilities": [
+      {
+        "id": "foreground",
+        "reason": "Keep recording your run with the screen off"
+      },
+      {
+        "id": "location",
+        "reason": "Know where you are while you run"
+      }
+    ]
+  }
 }

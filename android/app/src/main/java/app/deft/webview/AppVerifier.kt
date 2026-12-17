@@ -52,7 +52,6 @@ object AppVerifier {
         dir: File,
         startUrlRel: String,
         origin: String = MyAppsStore.origin(slug),
-        overlay: File? = null,
         policy: CspPolicy = CspPolicy(),
         /** Findings the caller already knows (W1: canvas `deft-widget` checks); listed with the page's own. */
         extra: List<WebViewFinding> = emptyList(),
@@ -77,7 +76,7 @@ object AppVerifier {
             val hosts = java.util.TreeSet<String>()
             val start = resolveStart(origin, startUrlRel)
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, overlay, policy, netOpen = netOpen, intercept = intercept, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, dir, origin, start, policy, netOpen = netOpen, intercept = intercept, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -110,7 +109,7 @@ object AppVerifier {
                     "verify $slug: create+load=${tLoaded - t0}ms settle=${tSettled - tLoaded}ms probe=${tProbed - tSettled}ms smoke=${tDone - tProbed}ms total=${tDone - t0}ms",
                 )
                 val (snapshot, overflow) = session.ring.snapshot()
-                val widgetFindings = widget?.let { widgetFindings(context, dir, origin, overlay, policy, it, netOpen, hosts, bridgeConfig) }.orEmpty()
+                val widgetFindings = widget?.let { widgetFindings(context, dir, origin, policy, it, netOpen, hosts, bridgeConfig) }.orEmpty()
                 hosts += session.net?.hosts.orEmpty()
                 // Console lines and fetched data are page-authored: apps.verify output always says so.
                 val netNote = if (netOpen == null && script == null) emptyList() else listOf(
@@ -146,14 +145,13 @@ object AppVerifier {
         files: List<String>,
         filter: String?,
         origin: String = MyAppsStore.origin(slug),
-        overlay: File? = null,
         policy: CspPolicy = CspPolicy(),
         bridgeConfig: String? = null,
     ): String =
         lock.withLock {
             val start = "$origin/${LocalOriginPathHandler.TEST_PAGE}"
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, overlay, policy, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, dir, origin, start, policy, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -201,7 +199,6 @@ object AppVerifier {
         context: Context,
         dir: File,
         origin: String,
-        overlay: File?,
         policy: CspPolicy,
         widget: DeftWidget,
         netOpen: Boolean?,
@@ -218,7 +215,7 @@ object AppVerifier {
             val frame = WidgetFit.framePx(size, widthDp, pad) ?: continue
             val start = resolveStart(origin, "${widget.page}?size=$size")
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, overlay, policy, frame = (frame.first * density).toInt().coerceAtLeast(1) to (frame.second * density).toInt().coerceAtLeast(1), netOpen = netOpen, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, dir, origin, start, policy, frame = (frame.first * density).toInt().coerceAtLeast(1) to (frame.second * density).toInt().coerceAtLeast(1), netOpen = netOpen, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -241,7 +238,6 @@ object AppVerifier {
         dir: File,
         origin: String,
         start: String,
-        overlay: File?,
         policy: CspPolicy,
         frame: Pair<Int, Int>? = null,
         netOpen: Boolean? = null,
@@ -254,8 +250,6 @@ object AppVerifier {
             dir,
             LocalOriginPathHandler.hostOfOrigin(origin),
             policy = policy,
-            overlay = overlay,
-            depStore = app.deft.workspace.DepStore.root(appContext),
         )
         val ring = WebViewFindingRing()
         fun add(finding: WebViewFinding) {

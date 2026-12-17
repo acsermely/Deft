@@ -20,8 +20,6 @@ import app.deft.registry.WebsiteApps
 import app.deft.webview.CspPolicy
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.workspace.BundledApps
-import app.deft.workspace.DepStore
-import app.deft.workspace.OverlayStore
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -223,8 +221,6 @@ class BackgroundRunner(
                 dir,
                 LocalOriginPathHandler.hostOfOrigin(app.origin),
                 policy = policy,
-                overlay = OverlayStore.dir(context, app.id),
-                depStore = DepStore.root(context),
             )
         }
         return withContext(Dispatchers.Main) {

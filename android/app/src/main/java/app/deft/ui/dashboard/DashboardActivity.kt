@@ -62,7 +62,6 @@ import app.deft.ui.workspace.WorkspaceLaunchActivity
 import app.deft.agent.AgentSession
 import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
-import app.deft.workspace.OverlayStore
 import app.deft.workspace.ProjectInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -109,30 +108,11 @@ class DashboardActivity : ComponentActivity() {
                 var removeWorkspace by remember { mutableStateOf<WebAppEntity?>(null) }
                 var deleteProject by remember { mutableStateOf<ProjectInfo?>(null) }
                 var disk by remember { mutableStateOf(emptyList<ProjectInfo>()) }
-                var overlayTick by remember { mutableIntStateOf(0) }
-                var overlayCards by remember { mutableStateOf(emptyMap<String, OverlayCard>()) }
                 LaunchedEffect(apps, tab) {
                     if (tab == TAB_WORKSPACES) {
                         disk = withContext(Dispatchers.IO) { myApps.listProjects() }
                     }
                 }
-                LaunchedEffect(disk, overlayTick, appsBySlug) {
-                    val projects = disk
-                    val rows = appsBySlug
-                    overlayCards = withContext(Dispatchers.IO) {
-                        projects.associate { proj ->
-                            val overlayDir = OverlayStore.dir(
-                                this@DashboardActivity,
-                                rows[proj.slug]?.id ?: MyAppsStore.webAppId(proj.slug),
-                            )
-                            val modified = OverlayStore.metaFile(overlayDir).isFile ||
-                                (overlayDir.isDirectory && overlayDir.list()?.isNotEmpty() == true)
-                            val conflict = if (modified) OverlayStore.firstConflict(proj.dir, overlayDir) else null
-                            proj.slug to OverlayCard(modified, conflict)
-                        }
-                    }
-                }
-
                 fun applyGrant(app: WebAppEntity, cap: Capability, level: GrantLevel) {
                     scope.launch {
                         repo.setGrant(app.id, cap, level)
@@ -282,20 +262,16 @@ class DashboardActivity : ComponentActivity() {
                                     if (disk.isEmpty()) {
                                         item {
                                             Text(
-                                                "No local apps yet. Ask the agent to apps.create a slug, or install one from a link.",
+                                                "No local apps yet. Ask the agent to make one.",
                                                 style = MaterialTheme.typography.bodyMedium,
                                             )
                                         }
                                     }
                                     items(disk, key = { it.slug }) { proj ->
                                         val row = appsBySlug[proj.slug]
-                                        val card = overlayCards[proj.slug]
-                                        val overlayDir = OverlayStore.dir(this@DashboardActivity, row?.id ?: MyAppsStore.webAppId(proj.slug))
                                         WorkspaceCard(
                                             proj = proj,
                                             row = row,
-                                            modified = card?.modified == true,
-                                            conflict = card?.conflict,
                                             grants = row?.id?.let { grantsByApp[it] }.orEmpty(),
                                             onOpen = {
                                                 startActivity(WorkspaceLaunchActivity.intent(this@DashboardActivity, proj.slug))
@@ -330,52 +306,11 @@ class DashboardActivity : ComponentActivity() {
                                                     }
                                                 }
                                             },
-                                            onFork = {
-                                                work {
-                                                    val created = myApps.fork(proj.slug, row?.id)
-                                                    disk = myApps.listProjects()
-                                                    overlayTick += 1
-                                                    "Forked $created"
-                                                }
-                                            },
-                                            onResetOverlay = {
-                                                work {
-                                                    myApps.resetOverlay(row?.id ?: proj.slug)
-                                                    overlayTick += 1
-                                                    "Reset edits"
-                                                }
-                                            },
                                             onResetGrants = {
                                                 row?.let { app ->
                                                     work {
                                                         repo.resetGrants(app.id)
                                                         "Permission decisions reset for ${app.name}. Reopen the app to see the asks again"
-                                                    }
-                                                }
-                                            },
-                                            onRollback = {
-                                                work {
-                                                    myApps.rollbackPackage(proj.slug)
-                                                    "Rolled back ${proj.slug}"
-                                                }
-                                            },
-                                            onKeepMine = {
-                                                val path = card?.conflict
-                                                if (path != null) {
-                                                    work {
-                                                        OverlayStore.keepMine(proj.dir, overlayDir, path)
-                                                        overlayTick += 1
-                                                        "Kept $path"
-                                                    }
-                                                }
-                                            },
-                                            onTakeUpstream = {
-                                                val path = card?.conflict
-                                                if (path != null) {
-                                                    work {
-                                                        OverlayStore.takeUpstream(overlayDir, path)
-                                                        overlayTick += 1
-                                                        "Took upstream for $path"
                                                     }
                                                 }
                                             },
@@ -493,14 +428,7 @@ private fun WorkspaceCard(
     onRemove: () -> Unit,
     onDelete: () -> Unit,
     onExport: (() -> Unit)?,
-    onFork: () -> Unit,
-    onResetOverlay: () -> Unit,
     onResetGrants: () -> Unit,
-    onRollback: () -> Unit,
-    modified: Boolean,
-    conflict: String?,
-    onKeepMine: () -> Unit,
-    onTakeUpstream: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (row != null) {
@@ -526,27 +454,16 @@ private fun WorkspaceCard(
             }
         }
         TextButton(onClick = onPin) { Text(if (row?.pinned == true) "Unpin" else "Pin") }
-        if (modified) Text("Modified by you", style = MaterialTheme.typography.bodySmall)
-        if (conflict != null) {
-            Text("Upstream changed: $conflict", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onKeepMine) { Text("Keep mine") }
-            TextButton(onClick = onTakeUpstream) { Text("Take upstream") }
-        }
         if (onExport != null) TextButton(onClick = onExport) { Text("Export folder") }
-        TextButton(onClick = onFork) { Text("Fork") }
-        TextButton(onClick = onResetOverlay) { Text("Reset my edits") }
         // Debug builds only: every capability is asked again on its next use.
         if (BuildConfig.DEBUG && row != null) {
             TextButton(onClick = onResetGrants) { Text(stringResource(R.string.debug_reset_grants)) }
         }
-        TextButton(onClick = onRollback) { Text("Roll back") }
         TextButton(onClick = onDelete) {
             Text("Delete project", color = MaterialTheme.colorScheme.error)
         }
     }
 }
-
-private data class OverlayCard(val modified: Boolean, val conflict: String?)
 
 @androidx.compose.runtime.Composable
 private fun SectionTitle(text: String) {

@@ -33,8 +33,6 @@ import app.deft.webview.ScriptUrlPolicy
 import app.deft.webview.DeftWebViewConfig
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.WebViewHostRuntime
-import app.deft.workspace.DepStore
-import app.deft.workspace.OverlayStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -350,8 +348,6 @@ class DeftInputMethodService : InputMethodService() {
             dir,
             LocalOriginPathHandler.hostOfOrigin(app.origin),
             policy = policy,
-            overlay = OverlayStore.dir(context, app.id),
-            depStore = DepStore.root(context),
         )
         return Target(app, page, assets, policy, prefixes)
     }

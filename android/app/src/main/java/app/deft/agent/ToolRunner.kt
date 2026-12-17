@@ -36,9 +36,7 @@ import app.deft.webview.MyAppDebugLog
 import app.deft.webview.RenderGone
 import app.deft.webview.WebViewFindings
 import app.deft.webview.WebViewHostRuntime
-import app.deft.workspace.DepStore
-import app.deft.workspace.MergedAppTree
-import app.deft.workspace.OverlayStore
+import app.deft.workspace.AppTree
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -208,8 +206,6 @@ class ToolRunner(context: Context) {
             dir,
             LocalOriginPathHandler.hostOfOrigin(app.origin),
             policy = policy,
-            overlay = OverlayStore.dir(context, app.id),
-            depStore = DepStore.root(context),
         )
         val service = awaitService()
         val fresh = withContext(Dispatchers.Main) {
@@ -368,7 +364,7 @@ class ToolRunner(context: Context) {
     }
 
     private fun filesStamp(app: InstalledWebApp, dir: File): Long {
-        val tree = MergedAppTree(dir, OverlayStore.dir(context, app.id))
+        val tree = AppTree(dir)
         var stamp = 0L
         for ((rel, file) in tree.files()) stamp = stamp * 31 + rel.hashCode() + file.lastModified() + file.length()
         return stamp

@@ -47,44 +47,19 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import app.deft.ui.OverlayGuard
 import app.deft.ui.theme.AppDeftTheme
-import app.deft.ui.workspace.WorkspaceLaunchActivity
-import app.deft.util.toHex
-import app.deft.workspace.DeftPackage
 import app.deft.workspace.InstallLink
-import app.deft.workspace.MyAppsStore
-import app.deft.workspace.PackageInstaller
-import app.deft.workspace.SiteDownload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.security.MessageDigest
-import java.util.Base64
 
 /**
  * The sheet for `https://deft.fyi/i#src=<url>`, `deft://install?src=<url>`, `web+deft:install?src=<url>`, a plain
- * https address, or no address at all (the launcher's "Add website": a field to type one). A site with a
- * `deft-package.json` is a Deft package: the sheet shows what it declares and its files download after Install.
- * Any other site installs as a website ([WebsiteApps]): its W3C manifest (or page title and icon) is read and it runs
- * from its own origin.
+ * https address, or no address at all (the launcher's "Add website": a field to type one). The site installs as a
+ * website ([WebsiteApps]): its W3C manifest (or page title and icon) is read and it runs from its own origin.
  */
 class InstallActivity : ComponentActivity() {
     internal class Cap(val title: String, val reason: String)
-
-    internal class Offer(
-        val prepared: MyAppsStore.PreparedInstall,
-        val name: String,
-        val icon: ImageBitmap?,
-        val host: String,
-        val fingerprint: String?,
-        val installedVersion: String?,
-        val caps: List<Cap>,
-        val fileCount: Int,
-        val totalBytes: Long,
-    )
 
     internal class SiteOffer(
         val offer: WebsiteApps.Offer,
@@ -98,19 +73,12 @@ class InstallActivity : ComponentActivity() {
         data object AskUrl : State
         data object Loading : State
 
-        /** A plain website (no `deft-package.json`). */
         data class WebsiteReady(val site: SiteOffer) : State
         data class WebsiteDone(val appId: String) : State
         data class Error(val text: String) : State
 
         /** This build cannot install the app (it declares a capability the catalog lacks); [text] says which. */
         data class Refused(val text: String) : State
-        data class Ready(val offer: Offer) : State
-        data class Downloading(val doneBytes: Long, val totalBytes: Long) : State
-
-        /** Downloaded; lint and the swap into place are running. */
-        data object Finishing : State
-        data class Done(val slug: String) : State
     }
 
     /** Holds the install across configuration changes, so a rotation neither refetches nor cancels it. */
@@ -132,10 +100,6 @@ class InstallActivity : ComponentActivity() {
                         val s = model.state
                         LaunchedEffect(s) {
                             // A recreated activity runs this again for the same Done; the model hands the launch out once.
-                            if (s is State.Done && model.claimLaunch()) {
-                                startActivity(WorkspaceLaunchActivity.intent(this@InstallActivity, s.slug))
-                                finish()
-                            }
                             if (s is State.WebsiteDone && model.claimLaunch()) {
                                 startActivity(WebViewHostActivity.intent(this@InstallActivity, s.appId))
                                 finish()
@@ -149,30 +113,11 @@ class InstallActivity : ComponentActivity() {
                                 LinearProgressIndicator(Modifier.fillMaxWidth())
                             }
                             State.Loading -> {
-                                Text("Install an app", style = MaterialTheme.typography.titleMedium)
-                                Text("Checking the app…", style = MaterialTheme.typography.bodyMedium)
+                                Text("Add a website", style = MaterialTheme.typography.titleMedium)
+                                Text("Checking the site…", style = MaterialTheme.typography.bodyMedium)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     TextButton(onClick = { finish() }) { Text("Cancel") }
                                 }
-                            }
-                            is State.Downloading -> {
-                                Text("Installing…", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "Downloading ${DeftPackage.formatSize(s.doneBytes)} of ${DeftPackage.formatSize(s.totalBytes)}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                LinearProgressIndicator(
-                                    progress = { if (s.totalBytes > 0) (s.doneBytes.toFloat() / s.totalBytes).coerceIn(0f, 1f) else 0f },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    TextButton(onClick = { finish() }) { Text("Cancel") }
-                                }
-                            }
-                            State.Finishing, is State.Done -> {
-                                Text("Installing…", style = MaterialTheme.typography.titleMedium)
-                                Text("Checking the app…", style = MaterialTheme.typography.bodyMedium)
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
                             }
                             is State.Error -> {
                                 Text("Can't install this app", style = MaterialTheme.typography.titleMedium)
@@ -182,7 +127,6 @@ class InstallActivity : ComponentActivity() {
                                 }
                             }
                             is State.Refused -> InstallRefusedContent(s.text) { finish() }
-                            is State.Ready -> OfferContent(s.offer)
                         }
                     }
                 }
@@ -249,63 +193,15 @@ class InstallActivity : ComponentActivity() {
         }
     }
 
-    @androidx.compose.runtime.Composable
-    private fun OfferContent(o: Offer) {
-        val prepared = o.prepared
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            o.icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(48.dp)) }
-            Column {
-                Text(o.name, style = MaterialTheme.typography.titleMedium)
-                Text("From ${o.host}", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        // Signed: updates must carry the same key, so a new owner of the domain can't push code.
-        Text(
-            if (o.fingerprint != null) "Signed · key ${o.fingerprint}" else "Not signed",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            if (prepared.update) "Update: ${o.installedVersion ?: "?"} → ${prepared.verified.version}" else "New app",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            "${DeftPackage.formatSize(o.totalBytes)} · ${o.fileCount} file${if (o.fileCount == 1) "" else "s"}",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (o.caps.isEmpty()) {
-            Text("Asks for no permissions", style = MaterialTheme.typography.bodyMedium)
-        } else {
-            Text("Wants to use", style = MaterialTheme.typography.labelLarge)
-            o.caps.forEach {
-                Column {
-                    Text(it.title, style = MaterialTheme.typography.bodyMedium)
-                    if (it.reason.isNotBlank()) Text(it.reason, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        Text("Installing grants nothing. Deft asks before the app gets any permission.", style = MaterialTheme.typography.bodySmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { finish() }) { Text("Cancel") }
-            Button(onClick = { model.install(applicationContext) }) { Text(if (prepared.update) "Update" else "Install") }
-        }
-    }
-
     /**
-     * The whole install. Both phases run in [viewModelScope], not the activity's scope, so rotating
-     * the phone neither refetches nor cancels a running install; a recreated activity reads the same
-     * [state]. Closing the sheet clears the ViewModel, which cancels the work; the coroutine's own
-     * `finally` then deletes the staging folder, after any blocking commit has returned. Nothing else
-     * deletes it, because a delete that overlapped the swap could leave a half-deleted folder as the live app.
+     * The whole install. It runs in [viewModelScope], not the activity's scope, so rotating the phone neither
+     * refetches nor cancels it; a recreated activity reads the same [state]. Closing the sheet cancels it.
      */
     // Public: the default ViewModelProvider factory creates it by reflection, which a private class blocks.
     internal class InstallModel : ViewModel() {
         var state by mutableStateOf<State>(State.Loading)
         private var started = false
         private var launched = false
-        private var site: SiteDownload.Site? = null
-
-        /** True once the staged folder has been moved into place; nothing is left to delete then. */
-        @Volatile private var committed = false
 
         /** True the first time it is asked, so the finished app opens once however often the activity is recreated. */
         fun claimLaunch(): Boolean {
@@ -333,7 +229,9 @@ class InstallActivity : ComponentActivity() {
             val app = context.applicationContext
             viewModelScope.launch {
                 state = try {
-                    withContext(Dispatchers.IO) { loadAny(app, link) }
+                    withContext(Dispatchers.IO) {
+                        State.WebsiteReady(loadWebsite(InstallLink.source(link, allowLocalHttp = BuildConfig.DEBUG)))
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: InstallGate.InstallRefusedException) {
@@ -345,28 +243,6 @@ class InstallActivity : ComponentActivity() {
         }
 
         private var website: WebsiteApps.Offer? = null
-
-        /**
-         * A Deft package when the site has a `deft-package.json`, else a website. A plain https address the user typed
-         * or tapped goes straight to the website path.
-         */
-        private fun loadAny(context: Context, link: String): State {
-            val src = InstallLink.source(link, allowLocalHttp = BuildConfig.DEBUG)
-            val plain = link.trim().let { it.startsWith("https://", true) || it.startsWith("http://", true) } &&
-                !link.contains("deft.fyi/i", ignoreCase = true)
-            if (!plain) {
-                try {
-                    return State.Ready(load(context, "deft://install?src=" + java.net.URLEncoder.encode(src, "UTF-8")))
-                } catch (e: Exception) {
-                    if (e is InstallGate.InstallRefusedException || !notAPackage(e)) throw e
-                }
-            }
-            return State.WebsiteReady(loadWebsite(src))
-        }
-
-        /** The site has no Deft package listing (missing, or an HTML page in its place). */
-        private fun notAPackage(e: Exception): Boolean =
-            e is SiteDownload.MissingFile || e.message.orEmpty().contains(DeftPackage.PACKAGE_FILE)
 
         private fun loadWebsite(address: String): SiteOffer {
             val offer = WebsiteApps.inspect(address)
@@ -395,94 +271,12 @@ class InstallActivity : ComponentActivity() {
             }
         }
 
-        /** Phase 1: listing, manifest and icon, and the pin rules, so a refused update fails before any download. */
-        private fun load(context: Context, link: String): Offer {
-            val base = InstallLink.parse(link, allowLocalHttp = BuildConfig.DEBUG)
-            val myApps = DeftApp.instance.myApps
-            val found = SiteDownload.inspect(
-                base,
-                allowLocalHttp = BuildConfig.DEBUG,
-                usableBytes = context.filesDir.usableSpace,
-                existingBytes = { id -> runCatching { myApps.installedFootprint(myApps.slugFor(id)) }.getOrDefault(0L) },
-            )
-            // An app that declares a capability this build lacks is refused before anything downloads.
-            InstallGate.require(String(found.verified.manifest, Charsets.UTF_8), found.verified.parsed.name)
-            val prepared = myApps.prepareInstall(found.verified, found.site)
-            site = found
-            val verified = found.verified
-            val parsed = verified.parsed
-            val caps = parsed.capabilities.map { (cap, reason) -> Cap(cap.title, reason) }
-            val icon = verified.icon
-                ?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
-            return Offer(
-                prepared = prepared,
-                name = parsed.name,
-                icon = icon,
-                host = found.base.host,
-                fingerprint = verified.publicKey?.let { fingerprint(it) },
-                installedVersion = if (prepared.update) myApps.acceptedVersion(prepared.slug) else null,
-                caps = caps,
-                fileCount = verified.entries.size,
-                totalBytes = verified.totalBytes,
-            )
-        }
-
-        /** Phase 2: download to a staging folder, lint it, then swap it in. */
-        fun install(context: Context) {
-            val offer = (state as? State.Ready)?.offer ?: return
-            val found = site ?: return
-            val app = context.applicationContext
-            val myApps = DeftApp.instance.myApps
-            val stagingRoot = File(app.filesDir, "deft/staging")
-            val dir = File(stagingRoot, "download-${System.nanoTime()}")
-            state = State.Downloading(0, offer.totalBytes)
-            viewModelScope.launch {
-                try {
-                    val slug = withContext(Dispatchers.IO) {
-                        DeftPackage.deleteStaleDownloads(stagingRoot)
-                        var lastUpdate = 0L
-                        SiteDownload.stage(found, dir, allowLocalHttp = BuildConfig.DEBUG) { done ->
-                            // Blocking reads don't see cancellation on their own; this is where a closed sheet stops the download.
-                            ensureActive()
-                            val now = System.nanoTime()
-                            if (now - lastUpdate > 100_000_000L || done >= offer.totalBytes) {
-                                lastUpdate = now
-                                state = State.Downloading(done, offer.totalBytes)
-                            }
-                        }
-                        state = State.Finishing
-                        val lint = PackageInstaller.lint(app, dir, found.verified)
-                        if (lint.errors.isNotEmpty()) throw IllegalArgumentException(PackageInstaller.errorText(lint.errors))
-                        // The commit can't be interrupted, so a Cancel tapped during lint has to stop here, not install.
-                        ensureActive()
-                        myApps.commitInstall(offer.prepared, dir).also { committed = true }
-                    }
-                    state = State.Done(slug)
-                } catch (e: CancellationException) {
-                    // A rotation never gets here (this scope outlives the activity); a closed sheet does, and that is not an error.
-                    throw e
-                } catch (e: Exception) {
-                    state = State.Error(describeInstallError(e))
-                } finally {
-                    if (!committed) withContext(NonCancellable + Dispatchers.IO) { dir.deleteRecursively() }
-                }
-            }
-        }
     }
-}
-
-private fun fingerprint(publicKey: String): String {
-    val raw = runCatching { Base64.getDecoder().decode(publicKey) }.getOrDefault(publicKey.toByteArray())
-    return MessageDigest.getInstance("SHA-256").digest(raw).toHex().take(8)
 }
 
 private fun describeInstallError(e: Exception): String {
     val msg = e.message.orEmpty()
     return when {
-        msg.startsWith("wrong key on update") -> "This update is signed by a different author than the app you have. It was not installed."
-        msg.startsWith("unsigned update to a signed app") -> "The app you have is signed, but this update isn't. It was not installed."
-        msg.contains("was installed from") -> "You have this app from another site. ($msg)"
-        msg.startsWith("downgrade rejected") -> "This is an older version than the one you have ($msg)."
         msg.isBlank() -> "Something went wrong (${e.javaClass.simpleName})."
         else -> msg
     }

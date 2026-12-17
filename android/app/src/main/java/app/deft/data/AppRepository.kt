@@ -1,7 +1,5 @@
 package app.deft.data
 
-import app.deft.workspace.DepStore
-import app.deft.workspace.OverlayStore
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.CspPolicy
 import androidx.room.withTransaction
@@ -280,17 +278,13 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     /**
      * What a widget of [app] still needs the user to settle before it can run (a widget cannot ask): capability ids
-     * with no grant row yet and missing libraries, read from the served manifest
+     * with no grant row yet, read from the served manifest
      * (not the row, which may predate a manifest edit). Empty means ready. Grants nothing.
      */
     suspend fun widgetSetupNeeds(row: InstalledWebApp): List<String> {
         val manifest = servedManifest(row.id, row.workspaceSlug) ?: return emptyList()
         // SPECIAL caps cannot be granted by the launch consent flow (dashboard sheet only), so they never count as setup.
-        val caps = ungrantedCapabilities(row.id, manifest.capabilities.map { it.first }).filter { it.risk != Risk.SPECIAL }.map { it.id }
-        val deps = runCatching {
-            app.deft.workspace.AppDeps.missing(DeftApp.instance, row.id, row.workspaceSlug).map { it.url }
-        }.getOrDefault(emptyList())
-        return caps + deps
+        return ungrantedCapabilities(row.id, manifest.capabilities.map { it.first }).filter { it.risk != Risk.SPECIAL }.map { it.id }
     }
 
     /** Ids of the SPECIAL capabilities the served manifest of [row] declares: a widget cannot use them (dashboard sheet only). */
@@ -304,18 +298,8 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         val id = MyAppsStore.webAppId(slug)
         val existing = db.webApps().get(id) ?: db.webApps().bySlug(slug)
         // The origin id is fixed once per row and is not the slug. Existing rows keep
-        // theirs (changing it would drop the app's storage); new rows get a random id, or the
-        // hash of the author key (or, unsigned, the installed site) and app id when the folder was
-        // installed from a site, so a reinstall from the same author gets the same storage.
-        val manifestId by lazy {
-            runCatching {
-                DeftManifestParser.parse(java.io.File(store.projectDir(slug), "manifest.json").readText()).id
-            }.getOrDefault(slug)
-        }
-        val originId = existing?.originId
-            ?: store.pinnedKey(slug)?.let { key -> OriginIds.packaged(key, manifestId) }
-            ?: store.pinnedSite(slug)?.let { site -> OriginIds.packaged("site:$site", manifestId) }
-            ?: OriginIds.local()
+        // theirs (changing it would drop the app's storage); new rows get a random id.
+        val originId = existing?.originId ?: OriginIds.local()
         val origin = existing?.origin?.takeIf { existing.originId != null } ?: MyAppsStore.originFor(originId)
         val entity = WebAppEntity(
             id = existing?.id ?: id,
@@ -423,7 +407,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
                 BundledApps.dir(DeftApp.instance, id)
             }
         }
-        val file = app.deft.workspace.MergedAppTree.of(DeftApp.instance, dir, webAppId).manifestFile()
+        val file = app.deft.workspace.AppTree(dir).manifestFile()
         if (!file.isFile) return null
         return runCatching { ConsentBinding.hash(file.readBytes()) }.getOrNull()
     }
@@ -437,7 +421,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
                 BundledApps.dir(DeftApp.instance, id)
             }
         }
-        val file = app.deft.workspace.MergedAppTree.of(DeftApp.instance, dir, webAppId).manifestFile()
+        val file = app.deft.workspace.AppTree(dir).manifestFile()
         if (!file.isFile) return null
         return runCatching { DeftManifestParser.parse(file.readText()) }.getOrNull()
     }
@@ -454,8 +438,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         val loader = LocalOriginPathHandler.loader(
             dir,
             LocalOriginPathHandler.hostOfOrigin(app.origin),
-            overlay = OverlayStore.dir(ctx, app.id),
-            depStore = DepStore.root(ctx),
         )
         return loader.shouldInterceptRequest(android.net.Uri.parse(url))
     }
@@ -544,8 +526,8 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
             workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
             else -> BundledApps.idFromWebAppId(webAppId)?.let { BundledApps.dir(DeftApp.instance, it) } ?: return emptyList()
         }
-        val files = app.deft.workspace.MergedAppTree.of(DeftApp.instance, dir, webAppId).files()
-        return tools.map { it.withCode(app.deft.registry.DeftToolCode.hash(it, files, manifest?.dependencies.orEmpty())) }
+        val files = app.deft.workspace.AppTree(dir).files()
+        return tools.map { it.withCode(app.deft.registry.DeftToolCode.hash(it, files)) }
     }
 
     /** Declared tools the user has not consented to yet (new or changed); non-empty means the consent screen must run. */
@@ -970,8 +952,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         db.recentLaunches().deleteWeb(id)
         db.alarms().deleteForApp(id)
         db.grants().deleteForApp(id)
-        // The app's downloaded asset packs go with it.
-        runCatching { app.deft.workspace.AssetPacks.root(ctx, id).deleteRecursively() }
         // Review: live listeners end with the app; with no `nfc.hce` holder left its AIDs go too.
         runCatching { app.deft.bridge.RevokeStops.recheck(id) }
         app.deft.bridge.BridgeModules.onUninstall(ctx, id)

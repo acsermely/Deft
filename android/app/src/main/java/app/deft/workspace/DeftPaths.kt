@@ -58,30 +58,6 @@ object DeftPaths {
         maxPackageBytes = pkg.coerceIn(MIN_PACKAGE_BYTES, PACKAGE_CEILING),
     )
 
-    /** Package and binary caps that apply to one package install. */
-    data class Caps(val packageBytes: Long, val binaryBytes: Long)
-
-    /** The normal caps: the live `limits.toml` values. */
-    fun normalCaps() = Caps(active.maxPackageBytes, active.maxBinaryBytes)
-
-    /**
-     * Caps for an app whose manifest declares `storage.large` (install checks the listed sizes against them; the sheet shows the size).
-     * Package: min(free space − 1 GiB, 2 GiB). Binary files: 200 MiB. Never lower than the normal caps.
-     */
-    fun largeCaps(freeBytes: Long): Caps {
-        val normal = normalCaps()
-        return Caps(
-            packageBytes = minOf(freeBytes - LARGE_FREE_RESERVE_BYTES, LARGE_PACKAGE_MAX_BYTES)
-                .coerceAtLeast(normal.packageBytes),
-            binaryBytes = LARGE_BINARY_BYTES.coerceAtLeast(normal.binaryBytes),
-        )
-    }
-
-    /** The capability id that opts an app into [largeCaps]. */
-    const val STORAGE_LARGE_ID = "storage.large"
-    const val LARGE_PACKAGE_MAX_BYTES = 2L * 1024 * 1024 * 1024
-    const val LARGE_BINARY_BYTES = 200L * 1024 * 1024
-    const val LARGE_FREE_RESERVE_BYTES = 1L * 1024 * 1024 * 1024
     const val RUNTIME_DIR = "_deft"
 
     const val RUNTIME_MESSAGE =

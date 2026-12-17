@@ -74,7 +74,6 @@ object OsPermissionHelper {
                 // Notification policy access is an install-time permission; the system screen grants the rest.
                 Capability.TORCH, Capability.PIP, Capability.SYSTEM_STATS, Capability.TTS, Capability.AUDIO_CONTROL, Capability.DND, Capability.KEYSTORE,
                 Capability.PAYMENTS_REQUEST, Capability.CALLS_BLOCK, Capability.WASM,
-                Capability.STORAGE_LARGE,
                 // The multicast lock is an install-time permission; sockets need no runtime grant.
                 Capability.NET_LOCAL, Capability.NET_SOCKETS,
                 // Wi-Fi state and suggestions are install-time permissions; the panel needs none.

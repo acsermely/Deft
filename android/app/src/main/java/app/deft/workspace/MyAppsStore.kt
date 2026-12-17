@@ -124,27 +124,8 @@ class MyAppsStore(private val context: Context) {
         _currentSlug.value = null
     }
 
-    /** Public key text pinned when this folder was installed from a signed site, or null. */
-    fun pinnedKey(slug: String): String? =
-        File(context.filesDir, "deft/keys/${requireSlug(slug)}.pub").takeIf { it.isFile }?.readText()
-
     /**
-     * Site base (see [SiteDownload.normalizedBase], ending in `/`) this folder was installed from, or
-     * null for a local app.
-     */
-    fun pinnedSite(slug: String): String? =
-        File(context.filesDir, "deft/keys/${requireSlug(slug)}.site").takeIf { it.isFile }?.readText()?.trim()
-
-    /**
-     * Installed from a site (signed or not), as opposed to a local app the user or agent writes.
-     * Edits to an installed app go to its overlay, so an update never overwrites them.
-     * Apps installed before sites existed have a key and no site.
-     */
-    fun isInstalled(slug: String): Boolean = pinnedKey(slug) != null || pinnedSite(slug) != null
-
-    /**
-     * Deletes every per-app path for [slug]: project, overlay and its metadata,
-     * pinned key, rollback copy and its key. Grants, consent rows and the WebView profile go with
+     * Deletes the project folder of [slug]. Grants, consent rows and the WebView profile go with
      * [app.deft.data.AppRepository.uninstall].
      */
     fun deleteProject(slug: String): Unit = synchronized(storeLock) {
@@ -153,37 +134,12 @@ class MyAppsStore(private val context: Context) {
         if (!dir.exists()) throw IllegalArgumentException("unknown app $clean")
         if (_currentSlug.value == clean) close()
         if (!dir.deleteRecursively()) throw IllegalStateException("could not delete ${dir.path}")
-        val overlay = OverlayStore.dir(context, webAppId(clean))
-        overlay.deleteRecursively()
-        OverlayStore.metaFile(overlay).delete()
-        File(context.filesDir, "deft/keys/$clean.pub").delete()
-        File(context.filesDir, "deft/keys/$clean.site").delete()
-        File(context.filesDir, "deft/keys/$clean.version").delete()
-        File(context.filesDir, "deft/rollback/$clean").deleteRecursively()
-        File(context.filesDir, "deft/rollback/$clean.pub").delete()
-        File(context.filesDir, "deft/rollback/$clean.site").delete()
-        File(context.filesDir, "deft/rollback/$clean.version").delete()
-        runCatching { DepStore.sweep(context) }
     }
 
-    fun readManifest(slug: String): ParsedManifest {
-        val base = parseManifestFile(File(projectDir(slug), "manifest.json"))
-        val overlayFile = File(OverlayStore.dir(context, webAppId(slug)), "manifest.json")
-        if (!overlayFile.isFile) return base
-        val extra = runCatching { parseManifestFile(overlayFile) }.getOrNull() ?: return base
-        return base.copy(capabilities = (base.capabilities + extra.capabilities).distinct())
-    }
+    fun readManifest(slug: String): ParsedManifest = parseManifestFile(File(projectDir(slug), "manifest.json"))
 
-    fun mutationRoot(slug: String): File = overlayDirIfPackaged(slug) ?: projectDir(slug)
-
-    /** What the app is made of: base plus overlay, minus deletions. */
-    fun tree(slug: String): MergedAppTree = MergedAppTree.of(context, projectDir(slug), webAppId(slug))
-
-    private fun overlayDirIfPackaged(slug: String): File? {
-        val clean = requireSlug(slug)
-        if (!isInstalled(clean)) return null
-        return OverlayStore.dir(context, webAppId(clean))
-    }
+    /** What the app is made of: the files of its project folder. */
+    fun tree(slug: String): AppTree = AppTree(projectDir(slug))
 
     private fun parseManifestFile(file: File): ParsedManifest {
         if (!file.isFile) throw IllegalArgumentException("missing manifest.json")
@@ -235,16 +191,6 @@ class MyAppsStore(private val context: Context) {
     }
 
     fun read(relative: String, slug: String): String {
-        val overlay = overlayDirIfPackaged(slug)
-        if (overlay != null) {
-            val rel = DeftPaths.parse(relative).normalized
-            if (rel in OverlayStore.deleted(overlay)) throw IllegalArgumentException("not a file")
-            val over = File(overlay, rel)
-            if (over.isFile) {
-                if (over.length() > MAX_BYTES) throw IllegalArgumentException("file too large")
-                return over.readText()
-            }
-        }
         val file = resolve(relative, slug)
         if (!file.isFile) throw IllegalArgumentException("not a file")
         if (file.length() > MAX_BYTES) throw IllegalArgumentException("file too large")
@@ -255,22 +201,6 @@ class MyAppsStore(private val context: Context) {
         val rel = DeftPaths.parse(relative)
         // Play build: the agent (or anything else) may not give an app a capability only Deft Full has.
         if (rel.normalized == "manifest.json") InstallGate.require(content, slug)
-        val overlay = overlayDirIfPackaged(slug)
-        if (overlay != null) {
-            val bytes = content.toByteArray(Charsets.UTF_8)
-            DeftPaths.requireContentSize(rel, bytes.size.toLong())
-            val prior = OverlayStore.read(overlay).files[rel.normalized]
-            val baseHash = if (prior != null) {
-                prior.baseSha256
-            } else {
-                val base = File(projectDir(slug), rel.normalized)
-                if (base.isFile) OverlayStore.sha256(base) else null
-            }
-            OverlayStore.writeFile(overlay, rel.normalized, bytes, baseHash, "")
-            bumpPreview()
-            manifestWritten(rel.normalized, slug)
-            return
-        }
         val file = resolve(rel.normalized, slug)
         val adding = !file.isFile
         DeftPaths.requireFileBudget(DeftPaths.countFiles(projectDir(slug)), adding)
@@ -291,279 +221,8 @@ class MyAppsStore(private val context: Context) {
         }
     }
 
-    /**
-     * A site that passed the checks that need no big download: the listing, manifest and pin rules.
-     * [previousKey], [previousSite] and [previousVersion] are the pins [MyAppsStore.prepareInstall]
-     * saw; [MyAppsStore.commitInstall] refuses to run if they changed while the sheet was open.
-     */
-    class PreparedInstall internal constructor(
-        val slug: String,
-        val verified: DeftPackage.Verified,
-        /** The normalized site base the files came from. */
-        val site: String,
-        internal val previousKey: String?,
-        internal val previousSite: String?,
-        internal val previousVersion: String?,
-    ) {
-        /** An update of an app installed from a site before, not a first install. */
-        val update: Boolean get() = previousKey != null || previousSite != null
-    }
-
-    /**
-     * Bytes an update of [slug] holds on disk besides the new files: the installed project (it is copied
-     * into the new rollback backup) and the old rollback backup (kept until the new one is built).
-     * Zero for a slug that isn't an app installed from a site, since an install over it is refused anyway.
-     */
-    fun installedFootprint(slug: String): Long {
-        val clean = requireSlug(slug)
-        if (!isInstalled(clean)) return 0
-        fun size(f: File) = f.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        return size(projectDir(clean)) + size(File(context.filesDir, "deft/rollback/$clean"))
-    }
-
-    /**
-     * Restores an app whose swap the process died in, and clears stale downloads. Run once at startup
-     * (see [DeftPackage.recoverRetired]).
-     */
-    // DEVICE-UNCHECKED (install): kill the app between the two renames of an update (needs a debugger or a slow disk) and check the old version is back after the next launch
-    fun recoverInterruptedInstalls() {
-        val stagingRoot = File(context.filesDir, "deft/staging")
-        val restored = synchronized(storeLock) { DeftPackage.recoverRetired(stagingRoot, root()) }
-        DeftPackage.deleteStaleDownloads(stagingRoot)
-        if (restored.isNotEmpty()) bumpPreview()
-    }
-
-    /** The folder name an app id installs under. */
-    fun slugFor(appId: String): String =
-        requireSlug(appId.lowercase().replace(Regex("[^a-z0-9-]"), "").take(40).ifBlank { "app" })
-
-    /**
-     * Who may install over what. The first install pins the site (its normalized base, see
-     * [SiteDownload.normalizedBase]) and its key when the file list is signed. A signed app's updates
-     * must carry the same key; they may then come from another site (the key proves the author),
-     * which is re-pinned. An unsigned app's updates must come from the pinned site, and a signature
-     * seen once is required from then on. Never a downgrade, and never over a local app. Writes nothing.
-     * It runs before the app's files download, so a refused update costs no download.
-     */
-    fun prepareInstall(verified: DeftPackage.Verified, site: String): PreparedInstall {
-        // Play build: never install an app that declares a capability only Deft Full has.
-        app.deft.registry.InstallGate.require(String(verified.manifest, Charsets.UTF_8), verified.parsed.name)
-        val slug = slugFor(verified.id)
-        // The manifest parser already limits ids to folder-safe names; this guards against ever installing under another name.
-        if (slug != verified.id) throw IllegalArgumentException("app id ${verified.id} can't be used as a folder name")
-        val previousKey = pinnedKey(slug)
-        val previousSite = pinnedSite(slug)
-        val previousVersion = acceptedVersion(slug)
-        requireNoLocalApp(slug, previousKey, previousSite)
-        DeftPackage.requireSameKey(previousKey, verified.publicKey)
-        if (previousKey == null && previousSite != null && previousSite != site) {
-            throw IllegalArgumentException("app $slug was installed from $previousSite")
-        }
-        DeftPackage.requireNotDowngrade(previousVersion, verified.version)
-        return PreparedInstall(slug, verified, site, previousKey, previousSite, previousVersion)
-    }
-
-    /** With no pin the folder must be free: an existing one is a local app, and swapping would delete it. */
-    private fun requireNoLocalApp(slug: String, previousKey: String?, previousSite: String?) {
-        val dir = projectDir(slug)
-        if (previousKey == null && previousSite == null && dir.exists() && dir.list()?.isNotEmpty() == true) {
-            throw IllegalArgumentException("app $slug already exists and was not installed from a site")
-        }
-    }
-
-    /**
-     * Swaps the downloaded, linted folder [staged] (under `filesDir/deft/staging`) into place. If anything
-     * fails before the swap, the previous version is still the live one, byte for byte.
-     *
-     * Order matters. The pins decide whether a folder is an installed app or a local one, so they must
-     * never lag behind the files: the new rollback copy is built first (the slow, failure-prone part),
-     * then the final pin files are put in place, and only then is the folder swapped. If the swap fails
-     * the old pins are written back. Once the swap has succeeded the install is done: nothing after it may
-     * turn the result into an error, so the remaining work (replacing the rollback copy, sweeping, the
-     * preview bump) only logs a failure. A crash in the middle leaves at worst new pins over old files,
-     * which a retry of the same version accepts, never a live app without pins.
-     *
-     * The whole commit runs under [storeLock], so two install sheets can't both pass the pin re-check and
-     * swap the same slug, and a rollback or delete can't run in the middle of one.
-     */
-    fun commitInstall(prepared: PreparedInstall, staged: File): String = synchronized(storeLock) {
-        val slug = prepared.slug
-        val verified = prepared.verified
-        // The install sheet can stay open for a while; another install of this slug may land meanwhile.
-        if (pinnedKey(slug) != prepared.previousKey || pinnedSite(slug) != prepared.previousSite ||
-            acceptedVersion(slug) != prepared.previousVersion
-        ) {
-            throw IllegalArgumentException("the app changed while the install sheet was open; open the link again")
-        }
-        // A local app made while the sheet was open has no pin to compare, so check the folder itself.
-        requireNoLocalApp(slug, prepared.previousKey, prepared.previousSite)
-        val dir = projectDir(slug)
-        val rollbackDir = File(context.filesDir, "deft/rollback")
-        val keys = File(context.filesDir, "deft/keys")
-        val tag = System.nanoTime()
-        val newBackup = File(rollbackDir, ".$slug-new-$tag")
-        val newPins = buildMap {
-            verified.publicKey?.let { put("$slug.pub", it) }
-            put("$slug.site", prepared.site)
-            put("$slug.version", verified.version)
-        }
-        // What the pin files held before, to put back if the swap fails (null = the file did not exist).
-        val oldPins = newPins.keys.associateWith { name -> File(keys, name).takeIf { it.isFile }?.readText() }
-        var swapped = false
-        try {
-            DeftPackage.swapInto(staged, dir) {
-                if (File(dir, "manifest.json").isFile) {
-                    rollbackDir.mkdirs()
-                    dir.copyRecursively(newBackup, overwrite = true)
-                }
-                keys.mkdirs()
-                for ((name, text) in newPins) writePin(keys, name, text, tag)
-            }
-            swapped = true
-        } finally {
-            if (!swapped) {
-                newBackup.deleteRecursively()
-                for ((name, old) in oldPins) {
-                    runCatching { if (old != null) writePin(keys, name, old, tag) else File(keys, name).delete() }
-                }
-            }
-        }
-        // From here the new version is live and pinned; whatever fails below is logged, not thrown.
-        runCatching { replaceRollback(rollbackDir, slug, newBackup, prepared) }.onFailure {
-            android.util.Log.w("MyAppsStore", "could not keep a rollback copy of $slug", it)
-            runCatching { newBackup.deleteRecursively() }
-            // Half a copy with mismatched pins is worse than none.
-            runCatching { removeRollback(rollbackDir, slug) }
-        }
-        runCatching { DepStore.sweep(context) }
-        runCatching { bumpPreview() }
-        slug
-    }
-
-    /** A pin file written whole or not at all: to a temp file in [keys], then renamed over [name]. */
-    private fun writePin(keys: File, name: String, text: String, tag: Long) {
-        val tmp = File(keys, ".$name.$tag")
-        try {
-            tmp.writeText(text)
-            if (!tmp.renameTo(File(keys, name))) {
-                tmp.copyTo(File(keys, name), overwrite = true)
-            }
-        } finally {
-            tmp.delete()
-        }
-    }
-
-    private fun removeRollback(rollbackDir: File, slug: String) {
-        File(rollbackDir, "$slug.pub").delete()
-        File(rollbackDir, "$slug.site").delete()
-        File(rollbackDir, "$slug.version").delete()
-        File(rollbackDir, slug).deleteRecursively()
-    }
-
-    /** Makes [newBackup] (the folder as it was before the swap) the rollback copy, with the pins it had. */
-    private fun replaceRollback(rollbackDir: File, slug: String, newBackup: File, prepared: PreparedInstall) {
-        if (!newBackup.isDirectory) return
-        // The old copy and its pins go first, so a failure from here on means "nothing to roll back", never a mismatched pair.
-        removeRollback(rollbackDir, slug)
-        if (!newBackup.renameTo(File(rollbackDir, slug))) {
-            newBackup.deleteRecursively()
-            return
-        }
-        prepared.previousKey?.let { File(rollbackDir, "$slug.pub").writeText(it) }
-        prepared.previousSite?.let { File(rollbackDir, "$slug.site").writeText(it) }
-        prepared.previousVersion?.let { File(rollbackDir, "$slug.version").writeText(it) }
-    }
-
-    /** Last version installed under the pinned key, or null for a first install. */
-    fun acceptedVersion(slug: String): String? =
-        File(context.filesDir, "deft/keys/${requireSlug(slug)}.version").takeIf { it.isFile }?.readText()?.trim()
-
-    fun fork(slug: String, overlayAppId: String? = null): String {
-        val clean = requireSlug(slug)
-        val src = projectDir(clean)
-        if (!File(src, "manifest.json").isFile) throw IllegalArgumentException("unknown app $clean")
-        var destSlug = "$clean-fork"
-        var n = 2
-        while (hasProject(destSlug)) {
-            destSlug = "$clean-fork-$n"
-            n++
-        }
-        val dest = projectDir(destSlug)
-        src.copyRecursively(dest, overwrite = true)
-        val overlayId = overlayAppId ?: clean
-        val overlay = OverlayStore.dir(context, overlayId)
-        if (overlay.isDirectory) overlay.copyRecursively(dest, overwrite = true)
-        val manifestFile = File(dest, "manifest.json")
-        val manifest = org.json.JSONObject(manifestFile.readText())
-        manifest.put("id", destSlug)
-        manifest.put("forked_from", org.json.JSONObject().put("id", clean))
-        val text = manifest.toString(2)
-        // Same gate as write and edit: a fork of a full-only app is refused on the play build, and leaves nothing behind.
-        try {
-            InstallGate.require(text, destSlug)
-        } catch (e: Exception) {
-            dest.deleteRecursively()
-            throw e
-        }
-        manifestFile.writeText(text)
-        bumpPreview()
-        return destSlug
-    }
-
-    fun resetOverlay(appId: String) {
-        OverlayStore.reset(OverlayStore.dir(context, appId))
-        runCatching { DepStore.sweep(context) }
-        bumpPreview()
-    }
-
-    fun rollbackPackage(slug: String): Unit = synchronized(storeLock) {
-        val clean = requireSlug(slug)
-        val backup = File(context.filesDir, "deft/rollback/$clean")
-        if (!backup.isDirectory) throw IllegalArgumentException("nothing to roll back")
-        // Same gate as write and edit, before anything is replaced.
-        File(backup, "manifest.json").takeIf { it.isFile }?.let { InstallGate.require(it.readText(), clean) }
-        val dir = projectDir(clean)
-        dir.deleteRecursively()
-        backup.copyRecursively(dir, overwrite = true)
-        backup.deleteRecursively()
-        val backupKey = File(context.filesDir, "deft/rollback/$clean.pub")
-        if (backupKey.isFile) {
-            backupKey.copyTo(File(context.filesDir, "deft/keys/$clean.pub"), overwrite = true)
-            backupKey.delete()
-        }
-        // A key pinned by the rolled-back version stays: a signature seen once is always required.
-        val backupSite = File(context.filesDir, "deft/rollback/$clean.site")
-        if (backupSite.isFile) {
-            backupSite.copyTo(File(context.filesDir, "deft/keys/$clean.site"), overwrite = true)
-            backupSite.delete()
-        } else {
-            // The older version had no site pin; the newer one added it, and it must not outlive the version it described.
-            File(context.filesDir, "deft/keys/$clean.site").delete()
-        }
-        // The accepted version goes back too, so the rolled-back app is the one the pins describe.
-        val backupVersion = File(context.filesDir, "deft/rollback/$clean.version")
-        if (backupVersion.isFile) {
-            backupVersion.copyTo(File(context.filesDir, "deft/keys/$clean.version"), overwrite = true)
-            backupVersion.delete()
-        } else {
-            File(context.filesDir, "deft/keys/$clean.version").delete()
-        }
-        runCatching { DepStore.sweep(context) }
-        bumpPreview()
-    }
-
     fun edit(relative: String, old: String, new: String, slug: String) {
         if (old.isEmpty()) throw IllegalArgumentException("old_string required")
-        if (overlayDirIfPackaged(slug) != null) {
-            val text = read(relative, slug)
-            val first = text.indexOf(old)
-            if (first < 0) throw IllegalArgumentException("old_string not found in $relative")
-            if (text.indexOf(old, first + old.length) >= 0) {
-                throw IllegalArgumentException("old_string matches more than once in $relative")
-            }
-            write(relative, text.replaceFirst(old, new), slug)
-            return
-        }
         val file = resolve(relative, slug)
         if (!file.isFile) throw IllegalArgumentException("not a file")
         val text = file.readText()
@@ -588,12 +247,6 @@ class MyAppsStore(private val context: Context) {
     }
 
     fun delete(relative: String, slug: String) {
-        val overlay = overlayDirIfPackaged(slug)
-        if (overlay != null) {
-            OverlayStore.deletePath(overlay, relative, "")
-            bumpPreview()
-            return
-        }
         val file = resolve(relative, slug)
         val root = projectDir(slug)
         if (file.canonicalFile == root) throw IllegalArgumentException("cannot delete workspace root")
@@ -675,7 +328,7 @@ class MyAppsStore(private val context: Context) {
         const val HOST_SUFFIX = ".app.deft.internal"
         private val SLUG = Regex("^[a-z0-9-]{1,40}$")
 
-        /** Held while installs, rollbacks, deletes and crash recovery change a project folder and its pins. */
+        /** Held while a project folder is deleted. */
         private val storeLock = Any()
         private val RESERVED = setOf("home", "home-canvas")
         val MAX_BYTES: Long get() = DeftPaths.active.maxTextBytes

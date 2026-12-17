@@ -83,13 +83,7 @@ class WorkspaceLaunchActivity : ComponentActivity() {
             val pending = withContext(Dispatchers.IO) {
                 repo.ungrantedCapabilities(installed.id, installed.requiredCapabilities)
             }
-            val needsDeps = withContext(Dispatchers.IO) {
-                app.deft.workspace.AppDeps.missing(this@WorkspaceLaunchActivity, installed.id, slug).isNotEmpty() ||
-                    // Asset packs not downloaded yet go through the same screen.
-                    runCatching { app.deft.workspace.AssetPacks.pendingFor(this@WorkspaceLaunchActivity, installed.id, slug) }
-                        .getOrDefault(emptyList()).isNotEmpty()
-            }
-            if (pending.isNotEmpty() || needsDeps) {
+            if (pending.isNotEmpty()) {
                 val existingGrants = withContext(Dispatchers.IO) { repo.grantsForApp(installed.id) }
                 startActivity(
                     ConsentActivity.workspaceIntent(

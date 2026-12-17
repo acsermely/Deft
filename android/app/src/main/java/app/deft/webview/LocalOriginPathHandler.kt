@@ -5,44 +5,28 @@ import android.net.Uri
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
-import app.deft.registry.DeftDependency
 import app.deft.registry.DeftManifestParser
-import app.deft.workspace.AssetPacks
-import app.deft.workspace.DepStore
-import app.deft.workspace.MergedAppTree
-import app.deft.workspace.OverlayStore
+import app.deft.workspace.AppTree
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.security.MessageDigest
-import java.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Serves a local-origin app (`https://<id>.app.deft.internal`): an app the agent made or edits (and, for now, the
- * bundled samples and package installs), with the `/_deft/v1/` runtime and the launcher's CSP on every response.
+ * Serves a local-origin app (`https://<id>.app.deft.internal`): an app the agent made or edits, with the
+ * `/_deft/v1/` runtime and the launcher's CSP on every response.
  * Installed websites never come here; they load from their own origin.
  */
 class LocalOriginPathHandler(
     private val dir: File,
     /** What the CSP allows; built by [CspBuilder]. */
     private val policy: CspPolicy = CspPolicy(),
-    private val overlay: File? = null,
-    /** Dependency store root; null disables /_deft/deps/ and the import map. */
-    private val depStore: File? = null,
-    /** This app's installed asset packs ([AssetPacks.root]); null disables /_deft/packs/. */
-    private val packsRoot: File? = null,
     /** The app this handler serves; scopes `/_deft/v1/picked/` (see [PickedMedia]). Null disables it. */
     private val webAppId: String? = null,
 ) : WebViewAssetLoader.PathHandler {
-    private val tree = MergedAppTree(dir, overlay)
-    private var deletedAt = Long.MIN_VALUE
-    private var deletedPaths: Set<String> = emptySet()
-    private var depsStamp = ""
-    private var depsCache: List<DeftDependency> = emptyList()
+    private val tree = AppTree(dir)
     // Built eagerly: a policy the builder refuses fails here, not on every response.
     private val csp: String = CspBuilder.build(policy)
 
-    private fun cspWith(extraScript: String): String = CspBuilder.build(policy, extraScript)
     private val cssHeaders: Map<String, String> by lazy { headerMap("no-store") }
     private val otherHeaders: Map<String, String> by lazy { headerMap("max-age=0") }
 
@@ -90,11 +74,9 @@ class LocalOriginPathHandler(
                 }
                 return notFound()
             }
-            if (rel.startsWith("_deft/deps/")) return serveDep(rel.removePrefix("_deft/deps/").substringBefore('?'))
-            if (rel.startsWith("_deft/packs/")) return servePack(rel.removePrefix("_deft/packs/").substringBefore('?'))
-            // Reserved: only /_deft/v1/ and /_deft/deps/ are served (above); other /_deft/ paths never reach app files.
+            // Reserved: only /_deft/v1/ is served (above); other /_deft/ paths never reach app files.
             if (rel.startsWith("_deft/")) return notFound()
-            val file = tree.resolve(rel, deletedNow()) ?: return notFound()
+            val file = tree.resolve(rel) ?: return notFound()
             if (file.length() > MAX_BYTES) return notFound()
             val mime = guessMime(file.name)
             val encoding = if (mime.startsWith("text/") || mime.contains("json") || mime.contains("javascript")) {
@@ -105,8 +87,6 @@ class LocalOriginPathHandler(
             if (mime == "text/html") {
                 val text = file.readText()
                 val html = withFontPreload(withWidgetElements(text))
-                val map = depStore?.let { DepStore.importMap(it, dependencies()) }
-                if (map != null) return htmlWithImportMap(html, map)
                 if (html !== text) {
                     return WebResourceResponse(mime, encoding, 200, "OK", headers(mime), ByteArrayInputStream(html.toByteArray()))
                 }
@@ -141,8 +121,6 @@ class LocalOriginPathHandler(
         val module = runCatching { DeftManifestParser.parse(manifest.readText()).background?.module }.getOrNull()
             ?: return notFound()
         val html = backgroundHtml(module)
-        val map = depStore?.let { DepStore.importMap(it, dependencies()) }
-        if (map != null) return htmlWithImportMap(html, map)
         return WebResourceResponse(
             "text/html",
             "utf-8",
@@ -153,19 +131,8 @@ class LocalOriginPathHandler(
         )
     }
 
-    private fun toolPage(html: String = toolHtml()): WebResourceResponse {
-        val map = depStore?.let { DepStore.importMap(it, dependencies()) }
-        if (map != null) return htmlWithImportMap(html, map)
-        return WebResourceResponse("text/html", "utf-8", 200, "OK", headers("text/html"), ByteArrayInputStream(html.toByteArray()))
-    }
-
-    /** `<host>/<path>` of a declared CDN URL, resolved only through this app's own manifest. */
-    private fun serveDep(rest: String): WebResourceResponse {
-        val store = depStore ?: return notFound()
-        // A pinned `.wasm` dependency only for an app whose CSP allows WebAssembly (wasm declared and granted).
-        val served = DepStore.serve(store, dependencies(), rest, wasmAllowed = policy.wasm) ?: return notFound()
-        return WebResourceResponse(served.mime, "utf-8", 200, "OK", headers(served.mime), served.file.inputStream())
-    }
+    private fun toolPage(html: String = toolHtml()): WebResourceResponse =
+        WebResourceResponse("text/html", "utf-8", 200, "OK", headers("text/html"), ByteArrayInputStream(html.toByteArray()))
 
     /**
      * A file this app picked with `files.pickMedia`, streamed from its content URI. Only this app's own tokens
@@ -187,57 +154,6 @@ class LocalOriginPathHandler(
             "Cache-Control" to "max-age=0",
         )
         return WebResourceResponse(entry.mime.substringBefore(';').trim().lowercase(), null, 200, "OK", headers, stream)
-    }
-
-    /** `<name>/<path>` of an installed asset pack the served manifest declares. */
-    private fun servePack(rest: String): WebResourceResponse {
-        val root = packsRoot ?: return notFound()
-        val file = AssetPacks.serve(root, AssetPacks.packsIn(tree.manifestFile()), rest) ?: return notFound()
-        val mime = guessMime(file.name)
-        return WebResourceResponse(mime, null, 200, "OK", headers(mime), file.inputStream())
-    }
-
-    /** Inserts the host import map first in <head> and allows exactly that inline script by hash. */
-    private fun htmlWithImportMap(html: String, map: String): WebResourceResponse {
-        val tag = "<script type=\"importmap\">$map</script>"
-        val head = HEAD_TAG.find(html) ?: HTML_TAG.find(html)
-        val out = if (head != null) {
-            html.substring(0, head.range.last + 1) + tag + html.substring(head.range.last + 1)
-        } else {
-            tag + html
-        }
-        val hash = Base64.getEncoder().encodeToString(
-            MessageDigest.getInstance("SHA-256").digest(map.toByteArray(Charsets.UTF_8)),
-        )
-        val headers = mapOf(
-            "Content-Security-Policy" to cspWith(" 'sha256-$hash'"),
-            "X-Content-Type-Options" to "nosniff",
-            "Cache-Control" to "max-age=0",
-        )
-        return WebResourceResponse("text/html", "utf-8", 200, "OK", headers, ByteArrayInputStream(out.toByteArray()))
-    }
-
-    /** This app's declared dependencies; the overlay manifest wins, re-read when it changes. */
-    @Synchronized
-    private fun dependencies(): List<DeftDependency> {
-        val manifest = tree.manifestFile()
-        val stamp = "${manifest.path}:${manifest.lastModified()}:${manifest.length()}"
-        if (stamp != depsStamp) {
-            depsCache = DepStore.dependenciesIn(manifest)
-            depsStamp = stamp
-        }
-        return depsCache
-    }
-
-    @Synchronized
-    private fun deletedNow(): Set<String> {
-        val dir = overlay ?: return emptySet()
-        val meta = OverlayStore.metaFile(dir)
-        val stamp = if (meta.isFile) meta.lastModified() else 0L
-        if (stamp == deletedAt) return deletedPaths
-        deletedPaths = if (stamp == 0L) emptySet() else OverlayStore.deleted(dir)
-        deletedAt = stamp
-        return deletedPaths
     }
 
     private fun headers(mime: String): Map<String, String> =
@@ -272,7 +188,7 @@ class LocalOriginPathHandler(
             "<!doctype html><html><head><meta charset=\"utf-8\"><title>tool</title>" +
                 "<script type=\"module\" src=\"/_deft/v1/tool-runner.js\"></script></head><body></body></html>"
 
-        /** The page an agent unit-test run loads (see AppTests); the import map lets tests import declared CDN deps. */
+        /** The page an agent unit-test run loads (see AppTests). */
         const val TEST_PAGE = "_deft/v1/test.html"
 
         fun testHtml(): String =
@@ -288,15 +204,12 @@ class LocalOriginPathHandler(
             dir: File,
             host: String,
             policy: CspPolicy = CspPolicy(),
-            overlay: File? = null,
-            depStore: File? = null,
-            packsRoot: File? = null,
             webAppId: String? = null,
         ): WebViewAssetLoader =
             WebViewAssetLoader.Builder()
                 .setDomain(host)
                 .setHttpAllowed(false)
-                .addPathHandler("/", LocalOriginPathHandler(dir, policy, overlay, depStore, packsRoot, webAppId))
+                .addPathHandler("/", LocalOriginPathHandler(dir, policy, webAppId))
                 .build()
 
         private val ELEMENTS_REF = Regex("/_deft/v1/elements\\.js|deft-runtime/v1/elements\\.js|/_deft/v1/motion\\.js")
@@ -322,7 +235,6 @@ class LocalOriginPathHandler(
         private val BASE_CSS = Regex("/_deft/v1/base\\.css|deft-runtime/v1/base\\.css")
         private val FONT_PRELOAD_MARK = Regex("rel=\"preload\"[^>]*/_deft/v1/fonts/")
         private val FONT_FILE = Regex("fonts/[a-z0-9-]+\\.woff2")
-        private val HTML_TAG = Regex("<html\\b[^>]*>", RegexOption.IGNORE_CASE)
 
         @Volatile
         var assets: AssetManager? = null

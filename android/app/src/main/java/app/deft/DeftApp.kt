@@ -89,9 +89,13 @@ class DeftApp : Application() {
         WorkspaceDirs.ensure(this)
         myApps = MyAppsStore(this)
         BundledApps.sync(this, repository)
-        Thread { runCatching { app.deft.workspace.DepStore.sweep(this) } }.start()
-        // An install the process died in the middle of: put the old version back before anything cleans staging.
-        Thread { runCatching { myApps.recoverInterruptedInstalls() } }.start()
+        // Folders of features this build no longer has (CDN dependency store, asset packs, package installs and
+        // their overlays, pins and rollback copies). Deleting them frees space; nothing reads them any more.
+        Thread {
+            for (name in listOf("deps", "packs", "overlay", "keys", "rollback", "staging")) {
+                runCatching { File(filesDir, "deft/$name").deleteRecursively() }
+            }
+        }.start()
         agentWorkspace = AgentWorkspace(File(filesDir, "config/agent.recents"))
         AgentSession.syncPreviewSlug()
         NativeDrawer.warm(this)

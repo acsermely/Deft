@@ -1,13 +1,23 @@
 {
-  "deft": 1,
-  "id": "steps",
   "name": "Steps",
-  "version": "1.0.0",
-  "profile": "myapp",
-  "start_url": "./index.html",
-  "capabilities": [
-    { "id": "sensors", "reason": "Read today's step count from the phone's step counter" }
-  ],
-  "network": [],
-  "widget": { "page": "./widget.html", "sizes": ["1x1"] }
+  "short_name": "Steps",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14120f",
+  "theme_color": "#14120f",
+  "deft": {
+    "capabilities": [
+      {
+        "id": "sensors",
+        "reason": "Read today's step count from the phone's step counter"
+      }
+    ],
+    "widget": {
+      "page": "./widget.html",
+      "sizes": [
+        "1x1"
+      ]
+    }
+  }
 }

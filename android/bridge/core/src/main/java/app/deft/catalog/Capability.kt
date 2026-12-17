@@ -533,15 +533,6 @@ enum class Capability(
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.MEDIUM,
     ),
-    // A larger package cap and 200 MiB binaries (DeftPaths.largeCaps). No bridge method.
-    STORAGE_LARGE(
-        id = "storage.large",
-        kind = CapabilityKind.STANDARD,
-        title = "More storage",
-        description = "Let this app store more than the usual limit, up to the free space on the phone.",
-        defaultGrant = GrantLevel.WHILE_USING,
-        risk = Risk.LOW,
-    ),
     // Devices on the local network only (RFC 1918, link-local, IPv6 ULA); no internet.
     NET_LOCAL(
         id = "net.local",

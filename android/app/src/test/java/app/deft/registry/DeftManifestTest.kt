@@ -73,44 +73,6 @@ class DeftManifestTest {
     }
 
     @Test
-    fun parsesDependencies() {
-        val parsed = DeftManifestParser.parse(
-            """
-            {
-              "deft": 1, "id": "game", "name": "Game", "version": "1.0.0", "start_url": "./index.html",
-              "dependencies": {
-                "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js": "sha256-PmkKx9GAsKrfCJG+o57sZD4p4tPnXJmxholRhmX2m6Y=",
-                "https://unpkg.com/a@1.0.0/a.js": { "integrity": null, "as": "a" },
-                "https://esm.sh/b@2.0.0": null
-              }
-            }
-            """.trimIndent(),
-        )
-        val deps = parsed.dependencies.associateBy { it.url }
-        assertEquals(3, deps.size)
-        assertEquals("cdn.jsdelivr.net", deps.values.first().host)
-        assertEquals("a", deps["https://unpkg.com/a@1.0.0/a.js"]?.alias)
-        assertEquals(null, deps["https://esm.sh/b@2.0.0"]?.integrity)
-    }
-
-    @Test
-    fun rejectsBadDependencies() {
-        fun error(deps: String): String = runCatching {
-            DeftManifestParser.parseDependencies(kotlinx.serialization.json.Json.parseToJsonElement(deps))
-        }.exceptionOrNull()?.message.orEmpty()
-        assertTrue(error("""{"http://cdn.example.com/x@1.0.0/x.js": null}""").contains("https file URL"))
-        assertTrue(error("""{"https://cdn.example.com/x@1.0.0/x.js?module": null}""").contains("https file URL"))
-        assertTrue(error("""{"https://cdn.example.com/x@1.0.0/x.css": null}""").contains("JavaScript module"))
-        assertTrue(error("""{"https://cdn.example.com/x@1.0.0/x.js": "md5-abc"}""").contains("hash must be"))
-        val canvas = runCatching {
-            DeftManifestParser.parse(
-                """{"deft":1,"id":"home","name":"Home","profile":"canvas","dependencies":{"https://cdn.example.com/x@1.0.0/x.js":null}}""",
-            )
-        }
-        assertTrue(canvas.exceptionOrNull()?.message.orEmpty().contains("profile must be myapp"))
-    }
-
-    @Test
     fun linkOriginsArePublicHttpsOrigins() {
         val bad = listOf(
             "https://127.0.0.1", "https://10.0.0.5:8443", "https://localhost", "https://api.localhost",

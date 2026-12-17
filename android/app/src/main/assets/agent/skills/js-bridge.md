@@ -17,7 +17,7 @@ Declare each capability the app calls, with a plain-language `reason` of 10-140 
 "capabilities": [ { "id": "sensors", "reason": "Show your step count and the light level" } ]
 ```
 
-No phone features: `"capabilities": []`. Manifest-only ids with no methods: `wasm` `storage.large`.
+No phone features: `"capabilities": []`. Manifest-only ids with no methods: `wasm`.
 
 `net.fetch` (HTTPS reads of a feed or API, no CORS limits, no cookies) needs no capability and reaches any public https URL. Plain `fetch()` to any https origin works too.
 

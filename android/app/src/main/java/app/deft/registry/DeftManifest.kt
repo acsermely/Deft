@@ -14,31 +14,6 @@ data class DeftCapabilityDecl(
     val reason: String,
 )
 
-/**
- * One CDN file from manifest.dependencies. [integrity] is an SRI hash,
- * null until a local app pins it. [alias] is an optional bare import name.
- */
-data class DeftDependency(
-    val url: String,
-    val integrity: String?,
-    val alias: String? = null,
-) {
-    val host: String get() = url.removePrefix("https://").substringBefore('/')
-    val path: String get() = url.removePrefix("https://").substringAfter('/', "")
-}
-
-/**
- * Manifest `assetPacks[]`. A zip the launcher downloads after a consent line
- * that shows [size], checks against [sha256] (lowercase hex of the zip) and serves same-origin
- * under `/_deft/packs/<name>/`.
- */
-data class DeftAssetPack(
-    val name: String,
-    val url: String,
-    val sha256: String,
-    val size: Long,
-)
-
 data class DeftManifest(
     val deft: Int,
     val id: String,
@@ -47,7 +22,6 @@ data class DeftManifest(
     val profile: String,
     val startUrl: String,
     val capabilities: List<Pair<Capability, String>>,
-    val dependencies: List<DeftDependency> = emptyList(),
     val shortcuts: List<DeftShortcut> = emptyList(),
     /** The module the host may run when the app is closed; null when not declared. */
     val background: DeftBackground? = null,
@@ -63,8 +37,6 @@ data class DeftManifest(
     val tools: List<DeftTool> = emptyList(),
     /** Websites (relying party ids) whose passkeys the app may use ([app.deft.bridge.PasskeyPolicy]); empty when none. */
     val passkeyRpIds: List<String> = emptyList(),
-    /** Asset packs ([DeftManifestParser.parseAssetPacks]); empty when none. */
-    val assetPacks: List<DeftAssetPack> = emptyList(),
     val license: String?,
     val source: String?,
 )
@@ -168,7 +140,6 @@ object DeftManifestParser {
                 caps += cap to reason
             }
         }
-        val dependencies = parseDependencies(root["dependencies"])
         val shortcuts = parseShortcuts(root["shortcuts"])
         val background = parseBackground(root["background"])
         val handles = parseHandles(root["handles"])
@@ -177,7 +148,6 @@ object DeftManifestParser {
         val widget = parseWidget(root["widget"])
         val tools = DeftToolsParser.parse(root["tools"])
         val passkeyRpIds = app.deft.bridge.PasskeyPolicy.parseManifest(root["passkeys"]).orEmpty()
-        val assetPacks = parseAssetPacks(root["assetPacks"])
         return DeftManifest(
             deft = version1,
             id = id,
@@ -186,7 +156,6 @@ object DeftManifestParser {
             profile = profile,
             startUrl = startUrl,
             capabilities = caps,
-            dependencies = dependencies,
             shortcuts = shortcuts,
             background = background,
             handles = handles,
@@ -195,7 +164,6 @@ object DeftManifestParser {
             widget = widget,
             tools = tools,
             passkeyRpIds = passkeyRpIds,
-            assetPacks = assetPacks,
             license = root["license"]?.jsonPrimitive?.content,
             source = root["source"]?.jsonPrimitive?.content,
         )
@@ -407,80 +375,6 @@ object DeftManifestParser {
         if (url.startsWith("//") || url.contains("..") || url.contains('\\') || url.any { it.isWhitespace() }) return false
         return !reservedPath(url)
     }
-
-    private val depUrl = Regex("^https://[a-z0-9.-]+\\.[a-z]{2,}(?::[0-9]{1,5})?/[A-Za-z0-9@._~+/-]+$")
-    private val sri = Regex("^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$")
-    private val alias = Regex("^(@[a-z0-9-~][a-z0-9-._~]*/)?[a-z0-9-~][a-z0-9-._~]*$")
-
-    /** At most this many packs per app. */
-    const val MAX_ASSET_PACKS = 8
-    private val packName = Regex("^[a-z0-9][a-z0-9-]{0,31}$")
-    private val packSha = Regex("^[0-9a-f]{64}$")
-
-    /**
-     * `assetPacks: [{name, url, sha256, size}]`. Same URL rule as
-     * dependencies, ending in `.zip`; `sha256` is the lowercase hex of the zip; `size` its byte
-     * count, at most the `storage.large` package cap. Names are unique. Deft-lint FL720 mirrors this.
-     */
-    fun parseAssetPacks(element: kotlinx.serialization.json.JsonElement?): List<DeftAssetPack> {
-        if (element == null || element is kotlinx.serialization.json.JsonNull) return emptyList()
-        val list = element as? kotlinx.serialization.json.JsonArray
-            ?: throw IllegalArgumentException("assetPacks must be an array of {name, url, sha256, size}")
-        if (list.size > MAX_ASSET_PACKS) throw IllegalArgumentException("at most $MAX_ASSET_PACKS asset packs")
-        val seen = mutableSetOf<String>()
-        return list.map { el ->
-            val o = el as? JsonObject ?: throw IllegalArgumentException("each asset pack must be {name, url, sha256, size}")
-            val name = (o["name"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
-            val url = (o["url"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
-            val sha = (o["sha256"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty()
-            val size = (o["size"] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { !it.isString }?.content?.toLongOrNull()
-            if (!packName.matches(name)) throw IllegalArgumentException("asset pack name must be 1-32 chars [a-z0-9-]")
-            if (!seen.add(name)) throw IllegalArgumentException("asset pack $name is listed twice")
-            if (url.length > 2048 || !depUrl.matches(url) || url.contains("..") || url.indexOf("//", 8) >= 0 || !url.endsWith(".zip")) {
-                throw IllegalArgumentException("asset pack $name url must be an https .zip URL without query or fragment")
-            }
-            if (!packSha.matches(sha)) throw IllegalArgumentException("asset pack $name sha256 must be 64 lowercase hex characters")
-            if (size == null || size < 1 || size > app.deft.workspace.DeftPaths.LARGE_PACKAGE_MAX_BYTES) {
-                throw IllegalArgumentException("asset pack $name size must be 1 to ${app.deft.workspace.DeftPaths.LARGE_PACKAGE_MAX_BYTES} bytes")
-            }
-            DeftAssetPack(name, url, sha, size)
-        }
-    }
-
-    fun parseDependencies(element: kotlinx.serialization.json.JsonElement?): List<DeftDependency> {
-        if (element == null) return emptyList()
-        val obj = element as? JsonObject
-            ?: throw IllegalArgumentException("dependencies must be an object of https URL -> SRI hash")
-        return obj.entries.sortedBy { it.key }.map { (url, value) ->
-            if (url.length > 2048 || !depUrl.matches(url) || url.contains("..") || url.indexOf("//", 8) >= 0) {
-                throw IllegalArgumentException("dependency '$url' must be an https file URL without query or fragment")
-            }
-            val last = url.substringAfterLast('/')
-            val ext = last.substringAfterLast('.', "").lowercase()
-            // Only a letters-only suffix is an extension: `three@0.160.0` is extensionless JS.
-            // A .wasm dependency is allowed; deft-lint requires its hash and the wasm capability.
-            if (ext.matches(Regex("[a-z]+")) && ext !in setOf("js", "mjs", "json", "wasm")) {
-                throw IllegalArgumentException("dependency $url must be a JavaScript module (.js, .mjs), .json or .wasm")
-            }
-            val spec = value as? JsonObject
-            val integrity = when {
-                spec != null -> spec["integrity"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullCompat() }
-                value is kotlinx.serialization.json.JsonNull -> null
-                else -> value.jsonPrimitive.content
-            }
-            if (integrity != null && !sri.matches(integrity)) {
-                throw IllegalArgumentException("dependency $url hash must be sha256-, sha384- or sha512-<base64>")
-            }
-            val name = spec?.get("as")?.jsonPrimitive?.content
-            if (name != null && (name.length > 214 || !alias.matches(name))) {
-                throw IllegalArgumentException("dependency alias '$name' must be a bare package name")
-            }
-            DeftDependency(url, integrity, name)
-        }
-    }
-
-    private fun kotlinx.serialization.json.JsonPrimitive.contentOrNullCompat(): String? =
-        if (this is kotlinx.serialization.json.JsonNull) null else content
 
     private fun JsonObject.str(key: String): String =
         this[key]?.jsonPrimitive?.content ?: throw IllegalArgumentException("manifest.json is missing $key")
