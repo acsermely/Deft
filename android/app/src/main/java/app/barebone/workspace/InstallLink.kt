@@ -65,6 +65,19 @@ object InstallLink {
         return requireSafeUrl(src, allowLocalHttp).toString()
     }
 
+    /**
+     * True for an explicit install link that can arrive as an ordinary web link (`https://deft.fyi/i#src=...`).
+     * When Barebone is the default browser such a link reaches it as a browsable link, not through
+     * InstallActivity's own filter, so link routing hands it to the install sheet first. Plain https addresses are
+     * not install links here: they are pages to open.
+     */
+    fun isInstallLink(link: String): Boolean {
+        if (link.length > MAX_URL) return false
+        val uri = runCatching { URI(link.trim()) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) && uri.host.equals("deft.fyi", ignoreCase = true) &&
+            (uri.path == "/i" || uri.path == "/i/")
+    }
+
     /** What a person types in the "Add website" field: `example.com/app` becomes `https://example.com/app`. */
     fun websiteInput(input: String): String {
         val t = input.trim()

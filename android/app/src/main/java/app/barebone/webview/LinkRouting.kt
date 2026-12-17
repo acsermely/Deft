@@ -36,6 +36,14 @@ object LinkRouting {
     /** Routes [url] and opens it. [fromAppId] is the app the navigation comes from (null for an outside link). */
     suspend fun open(context: Context, url: String, fromAppId: String? = null) {
         if (!RoleSpec.validBrowserUrl(url)) return
+        // An install link opens the install sheet (which asks before anything is stored), whatever else claims it.
+        if (app.barebone.workspace.InstallLink.isInstallLink(url)) {
+            val install = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .setClass(context, app.barebone.ui.install.InstallActivity::class.java)
+            if (context !is android.app.Activity) install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(install) }.onFailure { Log.w(TAG, "install sheet not opened", it) }
+            return
+        }
         val repo = BareboneApp.instance.repository
         val route = withContext(Dispatchers.IO) { decide(context, repo, url, fromAppId) }
         Log.i(TAG, "route ${route.javaClass.simpleName}")

@@ -81,4 +81,15 @@ class InstallLinkTest {
             InstallLink.source("https://deft.fyi/i#src=" + "a".repeat(InstallLink.MAX_URL))
         }
     }
+
+    @Test
+    fun recognisesOnlyExplicitInstallLinksAsInstallLinks() {
+        org.junit.Assert.assertTrue(InstallLink.isInstallLink("https://deft.fyi/i#src=${enc(site)}"))
+        org.junit.Assert.assertTrue(InstallLink.isInstallLink("https://DEFT.fyi/i/#src=${enc(site)}"))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink(site))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink("https://deft.fyi/"))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink("http://deft.fyi/i#src=${enc(site)}"))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink("https://deft.fyi.example.com/i#src=x"))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink("not a link at all"))
+    }
 }
