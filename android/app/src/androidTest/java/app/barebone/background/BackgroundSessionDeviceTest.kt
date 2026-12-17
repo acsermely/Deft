@@ -41,7 +41,7 @@ class BackgroundSessionDeviceTest {
                 app = app(),
                 assets = LocalOriginPathHandler.loader(dir, HOST),
                 policy = CspPolicy(),
-                grantedPrefixes = setOf(Capability.BACKGROUND.id),
+                gates = app.barebone.bridge.GrantedPrefixes.Gates(granted = setOf(Capability.BACKGROUND.id), askable = emptySet(), declared = setOf(Capability.BACKGROUND.id)),
                 service = null,
                 budgetMs = BUDGET_MS,
                 debugSlug = null,
@@ -77,7 +77,7 @@ class BackgroundSessionDeviceTest {
         instrumentation.runOnMainSync {
             val session = BackgroundSession(
                 context.applicationContext, app(), LocalOriginPathHandler.loader(dir, HOST),
-                policy = CspPolicy(), grantedPrefixes = setOf(Capability.BACKGROUND.id), service = null,
+                policy = CspPolicy(), gates = app.barebone.bridge.GrantedPrefixes.Gates(granted = setOf(Capability.BACKGROUND.id), askable = emptySet(), declared = setOf(Capability.BACKGROUND.id)), service = null,
                 budgetMs = BUDGET_MS, debugSlug = null,
             ) { _, result -> calls += result }
             assertTrue(session.start(BackgroundTrigger("manual", "{}", 0)))
