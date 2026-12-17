@@ -37,7 +37,6 @@ import app.barebone.R
 import app.barebone.bridge.BridgeService
 import app.barebone.bridge.SpecialAsks
 import app.barebone.catalog.Capability
-import app.barebone.catalog.CapabilityKind
 import app.barebone.catalog.Risk
 import app.barebone.catalog.isGranted
 import app.barebone.permissions.OsPermissionHelper
@@ -147,7 +146,8 @@ class ConsentActivity : ComponentActivity() {
                         }
                     }.orEmpty()
                     reasons = withContext(Dispatchers.IO) {
-                        specialCaps.associate { cap ->
+                        // The app's own reason for each capability, else the catalog's plain description.
+                        (normalCaps + specialCaps).associate { cap ->
                             cap.id to runCatching {
                                 BareboneApp.instance.repository.reasonFor(depsAppId ?: "", slug, cap)
                             }.getOrDefault(cap.description)
@@ -203,17 +203,15 @@ class ConsentActivity : ComponentActivity() {
                         }
                         if (normalCaps.isNotEmpty()) {
                             Text(
-                                if (slug != null) "Bridge capabilities can read contacts or files."
-                                else "This is not a normal browser install. Bridge capabilities can read contacts or files.",
+                                "What you allow here reaches your phone's data, such as contacts or files. You can change it later in Settings.",
                             )
                         }
                         normalCaps.forEach { cap ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(checked = enabled[cap.id] == true, onCheckedChange = { enabled[cap.id] = it })
                                 Column {
-                                    val kind = if (cap.kind == CapabilityKind.BRIDGE) "Launcher bridge" else "Standard web API"
-                                    Text("${cap.title} ($kind)", style = MaterialTheme.typography.titleSmall)
-                                    Text(cap.description, style = MaterialTheme.typography.bodySmall)
+                                    Text(cap.title, style = MaterialTheme.typography.titleSmall)
+                                    Text(reasons[cap.id] ?: cap.description, style = MaterialTheme.typography.bodySmall)
                                     if (cap == app.barebone.catalog.Capability.WEBAUTHN && passkeySites.isNotEmpty()) {
                                         Text("Websites: ${passkeySites.joinToString()}", style = MaterialTheme.typography.bodySmall)
                                     }

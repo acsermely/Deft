@@ -30,7 +30,6 @@ import app.barebone.BareboneApp
 import app.barebone.R
 import app.barebone.bluetooth.BluetoothRadioLock
 import app.barebone.catalog.Capability
-import app.barebone.catalog.CapabilityKind
 import app.barebone.catalog.GrantLevel
 import app.barebone.catalog.Risk
 import app.barebone.data.GrantEntity
@@ -147,7 +146,6 @@ private fun GrantRow(
     caption: String? = null,
 ) {
     val denied = level == GrantLevel.DENIED.name
-    val kind = if (cap.kind == CapabilityKind.BRIDGE) "Launcher bridge" else "Standard web API"
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -155,7 +153,7 @@ private fun GrantRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                Text("${cap.title} ($kind)", style = MaterialTheme.typography.titleSmall)
+                Text(cap.title, style = MaterialTheme.typography.titleSmall)
                 Text(level, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (denied) {

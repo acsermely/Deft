@@ -419,8 +419,9 @@ class BareboneJsBridge(
             gates == null -> "denied"
             // A declared capability with no grant row is in [granted] (the page may call it) but the call still asks.
             id in granted && id in gates.held -> "granted"
-            !background && id in gates.askable -> "prompt"
-            id in gates.declared -> "denied"
+            id in gates.otherHeld -> "granted"
+            !background && (id in gates.askable || id in gates.otherAskable) -> "prompt"
+            id in gates.declared || id in gates.otherDeclared -> "denied"
             else -> "undeclared"
         }
 

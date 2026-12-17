@@ -67,4 +67,15 @@ class BridgeDiscoveryTest {
         assertTrue("contacts.list" in BridgeCatalog.buildMethods)
         assertTrue("alarms.fired" in BridgeCatalog.buildEvents)
     }
+
+    @Test
+    fun standardWebCapabilitiesAreReportedLikeBridgeOnes() {
+        val declared = listOf(app.barebone.catalog.Capability.CAMERA, app.barebone.catalog.Capability.MICROPHONE, app.barebone.catalog.Capability.ALARMS)
+        val rows = listOf(app.barebone.data.GrantEntity("w", "camera", app.barebone.catalog.GrantLevel.WHILE_USING.name))
+        val gates = GrantedPrefixes.gatesOf(declared, rows)
+        assertEquals("granted", BareboneJsBridge.grantState("camera", gates.granted, gates))
+        assertEquals("prompt", BareboneJsBridge.grantState("microphone", gates.granted, gates))
+        assertEquals("denied", BareboneJsBridge.grantState("microphone", gates.granted, gates, background = true))
+        assertEquals("undeclared", BareboneJsBridge.grantState("contacts.read", gates.granted, gates))
+    }
 }

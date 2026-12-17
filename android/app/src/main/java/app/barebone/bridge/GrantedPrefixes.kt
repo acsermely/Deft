@@ -42,12 +42,19 @@ object GrantedPrefixes {
      * the bridge capabilities the manifest still declares; it only tells a refusal's reason apart. [held] is the declared
      * ones with a granted row: [granted] also lists a declared capability that was never decided (the page may call it
      * and BridgeService asks), but only a held one is reported as `granted` by `capabilities()`.
+     *
+     * The `other*` sets are the same for declared capabilities that are not bridge ones (camera, microphone, ...: the
+     * page uses the browser API and the launcher asks at its prompt). They only feed `capabilities()`, so a website,
+     * which declares those for every site, sees them as declared like any other.
      */
     data class Gates(
         val granted: Set<String>,
         val askable: Set<String>,
         val declared: Set<String>,
         val held: Set<String> = granted,
+        val otherDeclared: Set<String> = emptySet(),
+        val otherHeld: Set<String> = emptySet(),
+        val otherAskable: Set<String> = emptySet(),
     )
 
     fun gatesOf(declared: List<Capability>, rows: List<GrantEntity>): Gates {
@@ -59,7 +66,20 @@ object GrantedPrefixes {
         }.map { it.id }.toSet()
         val declaredIds = bridge.map { it.id }.toSet()
         val held = rows.filter { it.capability in declaredIds && it.level != GrantLevel.DENIED.name }.map { it.capability }.toSet()
-        return Gates(granted = of(declared, rows), askable = askable, declared = declaredIds, held = held)
+        val other = declared.filter { it.kind != CapabilityKind.BRIDGE }
+        val otherIds = other.map { it.id }.toSet()
+        return Gates(
+            granted = of(declared, rows),
+            askable = askable,
+            declared = declaredIds,
+            held = held,
+            otherDeclared = otherIds,
+            otherHeld = rows.filter { it.capability in otherIds && it.level != GrantLevel.DENIED.name }.map { it.capability }.toSet(),
+            otherAskable = other.filter { cap ->
+                val row = byId[cap.id]
+                !isUserDenial(row?.level, row?.deniedByUser == true)
+            }.map { it.id }.toSet(),
+        )
     }
 
     suspend fun gatesForApp(repository: AppRepository, app: InstalledWebApp): Gates {
