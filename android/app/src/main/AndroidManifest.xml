@@ -123,9 +123,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Own task: in the home task it sat above the singleTask HomeActivity, and the home intent Android sends
+             when Barebone becomes the home app cleared it (SetupActivity). -->
         <activity
             android:name=".ui.setup.SetupActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.setup" />
 
         <activity
             android:name=".ui.workspace.WorkspaceLaunchActivity"

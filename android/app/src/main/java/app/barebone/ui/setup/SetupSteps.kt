@@ -1,0 +1,53 @@
+package app.barebone.ui.setup
+
+/**
+ * Which setup step is current. Pure, so the order is unit-tested. Steps go home app, default browser, apps that open
+ * web links; the current one is the first that is neither done nor skipped. A role step is done when Barebone holds
+ * the role. The link step has nothing to hold: it counts as done when no app claims links, and otherwise stays until
+ * the user skips it or taps Done. Null means every step is through and setup shows Done.
+ */
+object SetupSteps {
+    enum class Step { HOME, BROWSER, LINKS }
+
+    data class Status(
+        val home: Boolean,
+        val browser: Boolean,
+        /** The browser role exists on this phone; without it the step is a link to Default apps, which we can't read back. */
+        val browserAvailable: Boolean,
+        /** Android 12+: per-domain link state is readable. */
+        val linksSupported: Boolean,
+        val claimers: Int,
+    )
+
+    fun done(step: Step, s: Status): Boolean = when (step) {
+        Step.HOME -> s.home
+        Step.BROWSER -> s.browser
+        Step.LINKS -> !s.linksSupported || s.claimers == 0
+    }
+
+    fun current(s: Status, skipped: Set<Step>): Step? =
+        Step.entries.firstOrNull { !done(it, s) && it !in skipped }
+
+    /** The steps shown: the link step only where Android can list the apps. */
+    fun visible(s: Status): List<Step> = Step.entries.filter { it != Step.LINKS || s.linksSupported }
+}
+
+/**
+ * Whether the home screen should bring setup back to the front. Accepting the home-app prompt makes Android start
+ * the (new) home screen, which covers setup; without this the user lands on home with the browser and link steps
+ * not done. Setup arms it before a role prompt; the result narrows it to a short window, because the home start
+ * comes right after the result (or, on some phones, just before it). Done, Not now and Back disarm it.
+ * Times are [android.os.SystemClock.elapsedRealtime] millis. Pure.
+ */
+data class SetupReturn(val until: Long = 0L) {
+    fun armed(now: Long): SetupReturn = SetupReturn(now + PROMPT_OPEN_MS)
+    fun resultArrived(now: Long): SetupReturn = if (until == 0L) this else SetupReturn(maxOf(now + AFTER_RESULT_MS, 0L))
+    fun shouldReturn(now: Long): Boolean = until != 0L && now <= until
+    fun disarmed(): SetupReturn = SetupReturn(0L)
+
+    companion object {
+        /** A role prompt left open longer than this no longer pulls setup back. */
+        const val PROMPT_OPEN_MS = 5 * 60_000L
+        const val AFTER_RESULT_MS = 5_000L
+    }
+}
