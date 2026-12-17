@@ -213,21 +213,6 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
         }
     }
 
-    /**
-     * What a widget of [app] still needs the user to settle before it can run (a widget cannot ask): capability ids
-     * with no grant row yet, read from the served manifest
-     * (not the row, which may predate a manifest edit). Empty means ready. Grants nothing.
-     */
-    suspend fun widgetSetupNeeds(row: InstalledWebApp): List<String> {
-        val manifest = servedManifest(row.id, row.workspaceSlug) ?: return emptyList()
-        // SPECIAL caps cannot be granted by the launch consent flow (dashboard sheet only), so they never count as setup.
-        return ungrantedCapabilities(row.id, manifest.capabilities.map { it.first }).filter { it.risk != Risk.SPECIAL }.map { it.id }
-    }
-
-    /** Ids of the SPECIAL capabilities the served manifest of [row] declares: a widget cannot use them (dashboard sheet only). */
-    suspend fun widgetSpecialCaps(row: InstalledWebApp): List<String> =
-        servedManifest(row.id, row.workspaceSlug)?.capabilities?.map { it.first }?.filter { it.risk == Risk.SPECIAL }?.map { it.id }.orEmpty()
-
     /** Upsert My Apps metadata only. Does not create or change grants. */
     suspend fun ensureWorkspaceApp(slug: String): InstalledWebApp {
         val store = BareboneApp.instance.myApps
@@ -317,12 +302,13 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     /**
      * The manifest `background`. For an installed website it comes from `barebone.triggers` ([WebsiteBarebone]), and
      * [app.barebone.registry.BareboneBackground.module] is the absolute URL of the page a run loads; null when it declares
-     * no trigger.
+     * no trigger, unless [manual]: the dashboard's "Run now" needs only the `background` capability and the page.
      */
-    fun backgroundFor(app: InstalledWebApp): app.barebone.registry.BareboneBackground? {
+    fun backgroundFor(app: InstalledWebApp, manual: Boolean = false): app.barebone.registry.BareboneBackground? {
         if (app.tier == WebsiteApps.TIER) {
             val site = websiteBarebone[app.id] ?: return null
-            return site.triggers.takeIf { it.isNotEmpty() }?.let { BareboneBackground(site.page, it) }
+            if (site.triggers.isEmpty() && !manual) return null
+            return BareboneBackground(site.page, site.triggers)
         }
         return servedManifest(app.id, app.workspaceSlug)?.background
     }
@@ -334,10 +320,6 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     /** The manifest `keyboard` the host serves, or null (URL apps have none; the play build never parses one). */
     fun keyboardFor(app: InstalledWebApp): app.barebone.registry.BareboneKeyboard? =
         servedManifest(app.id, app.workspaceSlug)?.keyboard
-
-    /** The manifest `widget` the host serves, or null (URL apps have none). */
-    fun widgetFor(app: InstalledWebApp): app.barebone.registry.BareboneWidget? =
-        servedManifest(app.id, app.workspaceSlug)?.widget
 
     /** The manifest `tools` the host serves (all declared, consented or not), or empty (URL apps have none). */
     fun toolsFor(app: InstalledWebApp): List<app.barebone.registry.BareboneTool> =
@@ -529,11 +511,6 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
             purgeDisallowedEvents(webAppId)
             recheckForeground(webAppId)
         }
-    }
-
-    suspend fun setPinned(id: String, pinned: Boolean) {
-        val app = db.webApps().get(id) ?: return
-        db.webApps().upsert(app.copy(pinned = pinned))
     }
 
     suspend fun touchWorkspaceOpened(id: String) {

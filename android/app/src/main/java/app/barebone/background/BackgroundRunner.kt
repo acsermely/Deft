@@ -174,7 +174,7 @@ class BackgroundRunner(
     private suspend fun refusal(app: InstalledWebApp, name: String): String? {
         if (Capability.BACKGROUND !in app.requiredCapabilities) return OUTCOME_NOT_DECLARED
         if (!repository.grantLevel(app.id, Capability.BACKGROUND).isGranted()) return BridgeErrors.NOT_GRANTED
-        val spec = repository.backgroundFor(app) ?: return OUTCOME_NOT_DECLARED
+        val spec = repository.backgroundFor(app, manual = name == BackgroundPolicy.MANUAL) ?: return OUTCOME_NOT_DECLARED
         if (name != BackgroundPolicy.MANUAL && !BackgroundPolicy.declares(spec.triggers, name)) return OUTCOME_NOT_DECLARED
         return null
     }
@@ -211,7 +211,7 @@ class BackgroundRunner(
         // An installed website runs from its real origin: the page its `barebone` member names (else its start URL),
         // with the same document-start injection as its window and no launcher CSP or local files.
         val website = app.tier == WebsiteApps.TIER
-        val remotePage = if (website) repository.backgroundFor(app)?.module ?: return OUTCOME_NOT_DECLARED else null
+        val remotePage = if (website) repository.backgroundFor(app, manual = trigger.name == BackgroundPolicy.MANUAL)?.module ?: return OUTCOME_NOT_DECLARED else null
         val policy = if (website) CspPolicy() else repository.cspPolicyFor(app)
         val assets = if (website) {
             null
