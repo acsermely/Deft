@@ -70,7 +70,7 @@ Node and `npx` are not required. Run wrangler as `bunx --bun wrangler …`, or `
 ## Architecture
 
 ```
-HomeActivity (native list: web apps + agent apps + Android apps, search, widget cards; Setup for home/browser roles)
+HomeActivity (native, 2 pages: clock + web/agent apps over widget cards, recents dock, agent bar | all apps; pull-down search; SetupActivity in its own task for home/browser roles)
   -> WebViewHostActivity: one task per app, own WebView profile
        -> installed website: its real origin and CSP; document-start bridge client + theme vars (WebsiteApps, WebManifest)
        -> agent-made app: origin https://<id>.app.barebone.internal, LocalOriginPathHandler serves files + /_barebone/v1/ + CSP

@@ -60,7 +60,7 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 The debug package is `app.barebone.debug`.
 
-Make it the Home app: tap **Set as home app** when Barebone opens, press **Home** and choose Barebone, or Settings → Apps → Default apps → Home app. Until it is the Home app, Barebone asks each time you open it; **Not now** skips it for that time. The same screen offers to make Barebone the default browser and lists apps that open web links themselves. The home list still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
+Make it the Home app: tap **Set as home app** when Barebone opens, press **Home** and choose Barebone, or Settings → Apps → Default apps → Home app. Until it is the Home app, Barebone asks each time you open it; **Not now** skips it for that time. The same screen offers to make Barebone the default browser and lists apps that open web links themselves. The all-apps page (swipe left on home) still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
 
 ## 5. Install a sample
 
@@ -70,7 +70,7 @@ The samples in `samples/` are plain websites with a web app manifest and a `bare
 2. Open it. The first time it uses a phone feature (contacts, files, calendar…), Barebone asks, right after your tap. Tap **Allow** and accept the Android dialogs:
    - **Files**: pick a folder (`files.pickTree`).
    - **Calendar** / **Clock**: calendar and reminders.
-3. To make your own app, ask the agent (the button at the top of the home screen).
+3. To make your own app, ask the agent (tap **Build something...** at the bottom of the home screen).
 
 What to try:
 

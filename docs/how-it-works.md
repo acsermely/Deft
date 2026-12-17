@@ -3,7 +3,7 @@
 Barebone is one ordinary Android app (no root, no custom ROM) that you set as your home screen. It runs web apps and lets them do what native apps do: read contacts, send texts, use Bluetooth and NFC, run in the background. The web apps never get Android permissions themselves. The launcher holds them and hands out access one capability at a time, after you agree.
 
 ```
-Home screen (native list of web apps and Android apps, search, widget cards)
+Home screen (native: clock and web apps, widget cards, recents dock, agent bar; all-apps page; pull-down search)
   -> one Android task per web app, each in its own WebView and WebView profile
        -> an installed website: its real address, its own files and CSP, plus the bridge client
        -> an app made with the agent: its files and the /_barebone/v1/ runtime, served by the launcher
@@ -64,9 +64,11 @@ Location, camera and microphone use the normal browser APIs (`navigator.geolocat
 
 ## The home screen
 
-The home screen is a native list, not a web page: installed websites, then apps made with the agent, then Android apps, each sorted by name, with a search field over all of them. Widget cards that apps send with `widgets.update` sit above the list. Buttons along the top open the agent, the dashboard and Android settings, and **Add website** is at the end of the list. The colours come from the launcher theme (`theme.toml`); `shell.toml` has only `type_scale`, the launcher's text size.
+The home screen is native, not a web page, and has two pages. The first shows the time and date, your installed websites and the apps made with the agent (each sorted by name), and **Add website** at the end; buttons beside the clock open the dashboard and Android settings. Pinned to its bottom are the widget cards that apps send with `widgets.update`, a dock with the apps you opened last from home, and the agent bar: tap **Build something...** (or the mic) to open the agent panel, or swipe up from the dock. Swipe left for all apps: websites, apps made with the agent and Android apps, with **Add website**, the dashboard and Android settings at the top. Pull the first page down for the search sheet, which searches all of them.
 
-The setup screen asks to make Barebone the home app, then the default browser, and on Android 12 and later lists the installed apps that open web links themselves, each with a button to its **Open by default** page. The dashboard's Config tab opens the same screen.
+The colours come from the launcher theme (`theme.toml`). `shell.toml` sets the dock's corner radius and translucency (`dock_radius`, `dock_alpha`), whether the search field is centred (`search_center`), the home window colour (`wallpaper`), the launcher's text size (`type_scale`) and the number of dock slots (`recents_count`, 0 hides the dock). `home.toml` sets how far to pull for search and swipe for the agent (`search_open_dp`, `agent_open_dp`) and the fraction of that past which each snaps open (`search_snap`, `agent_snap`). The dashboard's Config tab edits both.
+
+The setup screen goes one step at a time: make Barebone the home app, then the default browser, then (Android 12 and later) the installed apps that open web links themselves, each with a button to its **Open by default** page. Each step can be skipped. It stays open after each Android prompt and moves on to the next step, even when becoming the home app brings the home screen up (the home screen sends you straight back), until you tap **Done** or **Not now**. The dashboard's Config tab opens the same screen.
 
 ### Link routing
 

@@ -1,62 +1,61 @@
 package app.barebone.ui.home
 
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import app.barebone.BareboneApp
 import app.barebone.agent.AgentKeyStore
 import app.barebone.agent.AgentSession
@@ -68,30 +67,47 @@ import app.barebone.ui.install.InstallActivity
 import app.barebone.ui.theme.AppBareboneTheme
 import app.barebone.ui.theme.LocalBareboneConfig
 import app.barebone.ui.workspace.WorkspaceLaunchActivity
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+// DEVICE-UNCHECKED (home gestures): check that pulling the home list down at its top opens the search sheet (keyboard
+// up past search_snap), a fling up from the dock or agent bar opens the agent panel, pressing Home mid-gesture neither,
+// and that swiping left reaches all apps without opening either sheet.
 /**
- * The home screen: one native list of every app (installed websites, apps made with the agent, Android apps) with a
- * search field, the widget cards apps post with `widgets.update`, and the ways out (agent, dashboard, "Add website",
- * Android settings). Colours come from the launcher theme (theme.toml through [AppBareboneTheme]); there is nothing else to set up.
+ * The home screen, two pages in a pager. Page one ([HomeScreen]): the clock, the web apps and apps made with the
+ * agent, and the native chrome at the bottom (widget cards, recents dock, agent bar). Page two ([AllAppsPage]): every
+ * app, with Add website, the dashboard and Android settings. Pull down on page one for the search sheet
+ * ([AppSearchOverlay]); swipe up on the chrome, or tap the agent bar, for the agent panel. Gesture distances come
+ * from home.toml, dock and glass from shell.toml, colours from theme.toml.
  */
 class HomeActivity : ComponentActivity() {
     private val homeReset = MutableStateFlow(0)
     private val openAgent = MutableStateFlow(false)
+    private val gesturesReady = MutableStateFlow(true)
+    private var allowIme = false
+    private var gestureGate = 0
     private var reopenAgent = false
 
     override fun onStart() {
         super.onStart()
         AgentSession.setHomeShown(true)
-        // Each open of Barebone while another app is the home app asks again; Not now only skips this open.
-        if (app.barebone.ui.setup.OpenTracker.consumeHomeOpen() && app.barebone.ui.setup.SetupActivity.needed(this)) {
-            startActivity(Intent(this, app.barebone.ui.setup.SetupActivity::class.java))
+        val opened = app.barebone.ui.setup.OpenTracker.consumeHomeOpen()
+        when {
+            // A role prompt from setup just returned (becoming the home app starts home over setup): back to setup,
+            // which moves on to its next step.
+            app.barebone.ui.setup.SetupFlow.take(this) -> startActivity(app.barebone.ui.setup.SetupActivity.intent(this))
+            // Each open of Barebone while another app is the home app asks again; Not now only skips this open.
+            opened && app.barebone.ui.setup.SetupActivity.needed(this) ->
+                startActivity(app.barebone.ui.setup.SetupActivity.intent(this))
         }
     }
 
     override fun onResume() {
         super.onResume()
+        suppressHomeGestures()
+        hideIdleImeSoon()
         app.barebone.bridge.BridgeModules.homeVisible(this, true)
     }
 
@@ -110,11 +126,44 @@ class HomeActivity : ComponentActivity() {
         outState.putBoolean(STATE_REOPEN_AGENT, reopenAgent)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideIdleImeSoon()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         consumeAgentIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) homeReset.value += 1
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            homeReset.value += 1
+            suppressHomeGestures()
+            hideIdleImeSoon()
+        }
+    }
+
+    // The home-button press that brings Barebone back often arrives with the finger still moving (a gesture-nav swipe
+    // up ends over the home page): without this pause it would be read as a pull for search or the agent.
+    private fun suppressHomeGestures() {
+        val token = ++gestureGate
+        gesturesReady.value = false
+        window.decorView.postDelayed({
+            if (token == gestureGate) gesturesReady.value = true
+        }, 450)
+    }
+
+    private fun hideIdleImeSoon() {
+        hideIdleIme()
+        window.decorView.post { hideIdleIme() }
+    }
+
+    // A keyboard left over from an app (or the search field restored by the framework) must not cover home.
+    private fun hideIdleIme() {
+        if (allowIme) return
+        currentFocus?.clearFocus()
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+        (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.hideSoftInputFromWindow(window.decorView.windowToken, 0)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -138,198 +187,409 @@ class HomeActivity : ComponentActivity() {
                 isAppearanceLightNavigationBars = light
             }
         }
+        // shell.toml `wallpaper`: the window colour, seen behind the pages while they scale down for the search sheet.
+        LaunchedEffect(cfg.shell.wallpaper) { window.setBackgroundDrawable(ColorDrawable(cfg.shell.wallpaper.toArgb())) }
         val apps by repo.observeApps().collectAsState(initial = emptyList())
+        val recentsRows by repo.observeRecents().collectAsState(initial = emptyList())
         val nativeApps by NativeDrawer.apps.collectAsState()
         var query by remember { mutableStateOf("") }
+        var searchOpen by remember { mutableStateOf(false) }
         var agentOpen by remember { mutableStateOf(false) }
         var agentFocusInput by remember { mutableStateOf(false) }
+        var agentStartListen by remember { mutableStateOf(false) }
         var hasApiKey by remember { mutableStateOf(AgentKeyStore.get(this) != null) }
         val keyChanges by AgentKeyStore.changes.collectAsState()
         LaunchedEffect(keyChanges) { hasApiKey = AgentKeyStore.get(this@HomeActivity) != null }
+        val wantAgent by openAgent.collectAsState()
         val scope = rememberCoroutineScope()
-        val focus = LocalFocusManager.current
+        val agentReveal = remember { Animatable(0f) }
+        var agentSheetH by remember { mutableFloatStateOf(1f) }
+        val agentSpringIn = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 380f) }
+        val agentSpringOut = remember { spring<Float>(dampingRatio = 0.9f, stiffness = 420f) }
+        val focusManager = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
-        val listState = rememberLazyListState()
-        val reveal = remember { Animatable(0f) }
-        var sheetPx by remember { mutableFloatStateOf(1f) }
-        val springIn = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 380f) }
-        val springOut = remember { spring<Float>(dampingRatio = 0.9f, stiffness = 420f) }
+        val density = LocalDensity.current
+        val pagerState = rememberPagerState(pageCount = { 2 })
+        val homeList = rememberLazyListState()
+        val allList = rememberLazyListState()
+        val reset by homeReset.collectAsState()
+        val searchGesturesReady by gesturesReady.collectAsState()
 
-        fun showAgent(focusInput: Boolean = false) {
-            focus.clearFocus(true)
+        fun snapAgent(v: Float) {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { agentReveal.snapTo(v.coerceIn(0f, 1f)) }
+        }
+
+        fun settleAgent(target: Float, spec: AnimationSpec<Float>) {
+            scope.launch { agentReveal.animateTo(target.coerceIn(0f, 1f), spec) }
+        }
+
+        fun showAgent(focusInput: Boolean = false, startListen: Boolean = false) {
             agentFocusInput = focusInput
+            agentStartListen = startListen
             AgentSession.setPanelVisible(true)
             agentOpen = true
-            scope.launch { reveal.animateTo(1f, springIn) }
+            settleAgent(1f, agentSpringIn)
         }
 
         fun hideAgent() {
             reopenAgent = false
             agentFocusInput = false
+            agentStartListen = false
             AgentSession.setPanelVisible(false)
             agentOpen = false
-            scope.launch { reveal.animateTo(0f, springOut) }
+            settleAgent(0f, agentSpringOut)
         }
 
-        val wantAgent by openAgent.collectAsState()
         LaunchedEffect(wantAgent) {
             if (wantAgent) {
                 showAgent()
                 openAgent.value = false
             }
         }
-        val reset by homeReset.collectAsState()
-        LaunchedEffect(reset) {
-            if (reset == 0) return@LaunchedEffect
-            query = ""
-            focus.clearFocus(true)
-            keyboard?.hide()
-            listState.scrollToItem(0)
-            if (reopenAgent) showAgent() else if (agentOpen) hideAgent()
-        }
-        BackHandler(enabled = agentOpen || query.isNotEmpty()) {
-            if (agentOpen) hideAgent() else query = ""
-        }
 
-        val sections = remember(apps, nativeApps, query) { HomeList.sections(apps, nativeApps, query) }
-        // A section that appears above the first visible row (the web apps load after the Android apps, or the first
-        // site is installed) would otherwise be inserted off screen: the list keeps its keyed first row in place. So
-        // when the first section changes while the list is at the top, go back to the top. Read without observing,
-        // in composition, so the position is the one from before the new rows were laid out.
-        val firstSection = sections.firstOrNull()?.title
-        val wasAtTop = remember(firstSection) {
-            androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
-                listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        val fallbackSheetPx = with(density) { (LocalConfiguration.current.screenHeightDp * 0.92f).dp.toPx() }
+        var imeVisible by remember { mutableStateOf(false) }
+        val imeInsets = WindowInsets.ime
+        // Boolean only: reading the inset height here would recompose home on every frame of the keyboard animation.
+        LaunchedEffect(imeInsets) {
+            snapshotFlow { imeInsets.getBottom(density) > 0 }
+                .distinctUntilChanged()
+                .collect { imeVisible = it }
+        }
+        var searchShown by remember { mutableStateOf(false) }
+        var imeWanted by remember { mutableStateOf(false) }
+        SideEffect { allowIme = imeWanted || agentOpen }
+        LaunchedEffect(searchOpen, agentOpen, pagerState.currentPage, searchGesturesReady) {
+            if (!searchOpen && !agentOpen && (pagerState.currentPage == 0 || !searchGesturesReady)) {
+                focusManager.clearFocus(true)
+                keyboard?.hide()
             }
         }
-        LaunchedEffect(firstSection) { if (wasAtTop) listState.scrollToItem(0) }
+        val pull = remember { Animatable(0f) }
+        val openPx = with(density) { cfg.home.searchOpenDp.dp.toPx() }
+        val searchSnapPx = openPx * cfg.home.searchSnap
+        val agentSpanPx = if (agentSheetH > 8f) agentSheetH else fallbackSheetPx
+        // The agent commits after agent_open_dp * agent_snap of travel (same scale as search); the sheet still tracks
+        // the finger across its full height.
+        val agentCommitPx = with(density) { cfg.home.agentOpenDp.dp.toPx() } * cfg.home.agentSnap
+        val agentFlingPx = with(density) { 32.dp.toPx() }
+        val searchSpringIn = remember { spring<Float>(dampingRatio = 0.82f, stiffness = 900f) }
+        val searchSpringOut = remember { spring<Float>(dampingRatio = 0.9f, stiffness = 1100f) }
+        val gesturesReadyRef = rememberUpdatedState(searchGesturesReady)
+        val searchOpenRef = rememberUpdatedState(searchOpen)
+        val openPxRef = rememberUpdatedState(openPx)
+        val agentSpanRef = rememberUpdatedState(agentSpanPx)
+        val agentCommitRef = rememberUpdatedState(agentCommitPx)
+        val agentFlingRef = rememberUpdatedState(agentFlingPx)
+        var peekUp by remember { mutableFloatStateOf(0f) }
+        var peekUpVelocity by remember { mutableFloatStateOf(0f) }
+        var peekSampleAt by remember { mutableLongStateOf(0L) }
+
+        val homeSections = remember(apps) { HomeList.homePage(apps) }
+        val allSections = remember(apps, nativeApps) { HomeList.sections(apps, nativeApps, "") }
+        val recents = remember(recentsRows, apps, nativeApps, cfg.shell.recentsCount) {
+            HomeList.recents(recentsRows, apps, nativeApps, cfg.shell.recentsCount)
+        }
+        val searchResults = remember(query, apps, nativeApps) { HomeList.sections(apps, nativeApps, query).flatMap { it.items } }
+
+        // A section that appears above the first visible row (the first site is installed) would otherwise be inserted
+        // off screen: the list keeps its keyed first row in place. So when the first section changes while a list is at
+        // the top, go back to the top. Read without observing, in composition, so the position is the one from before
+        // the new rows were laid out.
+        val firstAll = allSections.firstOrNull()?.title
+        val allWasAtTop = remember(firstAll) {
+            androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+                allList.firstVisibleItemIndex == 0 && allList.firstVisibleItemScrollOffset == 0
+            }
+        }
+        LaunchedEffect(firstAll) { if (allWasAtTop) allList.scrollToItem(0) }
 
         fun open(item: Launchable) {
-            focus.clearFocus(true)
             when (item) {
-                is Launchable.Web -> openWeb(item)
-                is Launchable.Native -> startActivity(
-                    Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_LAUNCHER)
-                        .setClassName(item.app.packageName, item.app.activityName)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+                is Launchable.Web -> {
+                    val slug = item.app.workspaceSlug
+                    if (slug != null) {
+                        startActivity(WorkspaceLaunchActivity.intent(this@HomeActivity, slug))
+                    } else {
+                        startActivity(WebViewHostActivity.intent(this@HomeActivity, item.app.id))
+                    }
+                    scope.launch { repo.recordWebLaunch(item.app) }
+                }
+                is Launchable.Native -> {
+                    startActivity(
+                        Intent(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_LAUNCHER)
+                            .setClassName(item.app.packageName, item.app.activityName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                    scope.launch { repo.recordNativeLaunch(item.app.packageName, item.app.activityName, item.app.label) }
+                }
             }
         }
 
-        Box(Modifier.fillMaxSize().background(cfg.colors.background)) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        placeholder = { Text("Search apps") },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, contentDescription = "Clear") }
-                            }
-                        },
-                        shape = RoundedCornerShape(28.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = { sections.firstOrNull()?.items?.firstOrNull()?.let(::open) }),
-                    )
-                    IconButton(onClick = { showAgent(focusInput = true) }) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = "Agent")
-                    }
-                    IconButton(onClick = { startActivity(Intent(this@HomeActivity, DashboardActivity::class.java)) }) {
-                        Icon(Icons.Outlined.Tune, contentDescription = "Dashboard")
-                    }
-                    IconButton(onClick = { startActivity(Intent(Settings.ACTION_SETTINGS)) }) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "Android settings")
-                    }
+        fun armSearch(pullPx: Float) {
+            if (pullPx > 0.5f && !searchShown) searchShown = true
+            if (!imeWanted && pullPx >= searchSnapPx) {
+                allowIme = true
+                imeWanted = true
+            }
+        }
+
+        fun clearSearchPull() {
+            searchOpen = false
+            imeWanted = false
+            searchShown = false
+            query = ""
+        }
+
+        suspend fun snapPull() {
+            val shouldOpen = pull.value > searchSnapPx
+            searchOpen = shouldOpen
+            if (shouldOpen) {
+                allowIme = true
+                imeWanted = true
+                searchShown = true
+            } else {
+                imeWanted = false
+            }
+            pull.animateTo(if (shouldOpen) openPx else 0f, if (shouldOpen) searchSpringIn else searchSpringOut)
+            if (!shouldOpen) {
+                query = ""
+                searchShown = false
+            }
+        }
+
+        fun onPeekFinished() {
+            if (peekUp > 0.5f && pull.value <= 0f && !searchOpenRef.value) {
+                val flung = peekUpVelocity > 800f && peekUp >= agentFlingRef.value
+                if (peekUp >= agentCommitRef.value || flung) showAgent() else hideAgent()
+            } else if (pull.value > 0f) {
+                scope.launch { snapPull() }
+            }
+            peekUpVelocity = 0f
+            peekSampleAt = 0L
+            peekUp = 0f
+        }
+
+        // A vertical drag on the chrome: up pulls the agent sheet with the finger, down pulls the search sheet.
+        fun onPeekDelta(amount: Float) {
+            if (!gesturesReadyRef.value) return
+            val agent = !searchOpenRef.value && pull.value <= 0f &&
+                (peekUp > 0f || agentReveal.value > 0.001f || amount < 0f)
+            if (agent) {
+                if (peekUp <= 0.5f) {
+                    peekUpVelocity = 0f
+                    peekSampleAt = 0L
                 }
-                if (query.isBlank()) WidgetRow(modifier = Modifier.fillMaxWidth())
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    state = listState,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                val now = SystemClock.uptimeMillis()
+                if (peekSampleAt != 0L) {
+                    val dt = (now - peekSampleAt).coerceIn(1L, 48L)
+                    val upward = -amount / dt * 1000f
+                    peekUpVelocity = peekUpVelocity * 0.4f + upward * 0.6f
+                }
+                peekSampleAt = now
+                val span = agentSpanRef.value.coerceAtLeast(1f)
+                peekUp = (peekUp - amount).coerceIn(0f, span)
+                snapAgent(peekUp / span)
+            } else {
+                peekUp = 0f
+                val next = (pull.value + amount).coerceIn(0f, openPxRef.value * 1.15f)
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(next) }
+                if (next == 0f) clearSearchPull() else armSearch(next)
+            }
+        }
+
+        suspend fun closeSearch() {
+            searchOpen = false
+            imeWanted = false
+            query = ""
+            pull.animateTo(0f, searchSpringOut)
+            searchShown = false
+        }
+
+        // Pulling the home list down past its top opens the search sheet; pushing back up closes it again.
+        val nestedScroll = object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (!searchGesturesReady || searchOpen) return Offset.Zero
+                if (available.y < 0f && pull.value > 0f) {
+                    val next = (pull.value + available.y).coerceAtLeast(0f)
+                    val consumed = next - pull.value
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(next) }
+                    if (next == 0f) clearSearchPull() else armSearch(next)
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (searchGesturesReady && !searchOpen && source == NestedScrollSource.UserInput &&
+                    available.y > 0f && pagerState.currentPage == 0
                 ) {
-                    for (section in sections) {
-                        item(key = "h:" + section.title) {
-                            Text(
-                                section.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp, start = 4.dp),
-                            )
-                        }
-                        items(section.items, key = { it.key }) { item -> AppListRow(item) { open(item) } }
-                    }
-                    if (sections.isEmpty() && query.isNotBlank()) {
-                        item {
-                            Text(
-                                "No app matches \"${query.trim()}\"",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
-                    }
-                    item(key = "add") {
-                        TextButton(
-                            onClick = { startActivity(Intent(this@HomeActivity, InstallActivity::class.java)) },
-                            modifier = Modifier.padding(top = 12.dp),
-                        ) { Text("Add website") }
-                    }
+                    val next = (pull.value + available.y).coerceAtMost(openPx * 1.15f)
+                    val consumedY = next - pull.value
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(next) }
+                    armSearch(next)
+                    return Offset(0f, consumedY)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (searchGesturesReady && pull.value > 0f && pagerState.currentPage == 0) {
+                    snapPull()
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+
+        LaunchedEffect(reset) {
+            if (reset > 0) {
+                pagerState.animateScrollToPage(0)
+                closeSearch()
+                homeList.scrollToItem(0)
+                if (reopenAgent) {
+                    reopenAgent = false
+                    showAgent()
+                } else {
+                    hideAgent()
                 }
             }
-            if (agentOpen || reveal.value > 0.01f) {
-                val scrim = remember { MutableInteractionSource() }
+        }
+
+        BackHandler(enabled = agentOpen || searchOpen || pagerState.currentPage != 0) {
+            if (agentOpen) {
+                if (imeVisible) {
+                    focusManager.clearFocus(true)
+                    keyboard?.hide()
+                } else {
+                    hideAgent()
+                }
+            } else if (searchOpen) {
+                scope.launch { closeSearch() }
+            } else {
+                scope.launch { pagerState.animateScrollToPage(0) }
+            }
+        }
+
+        val openDashboard = { startActivity(Intent(this@HomeActivity, DashboardActivity::class.java)) }
+        val openSettings = { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+        val addWebsite = { startActivity(Intent(this@HomeActivity, InstallActivity::class.java)) }
+
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().nestedScroll(nestedScroll)) {
+                HorizontalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    userScrollEnabled = !searchOpen && !agentOpen && !searchShown,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val p = (pull.value / openPx).coerceIn(0f, 1f)
+                            scaleX = 1f - 0.08f * p
+                            scaleY = 1f - 0.08f * p
+                            translationY = 48f * p
+                            alpha = 1f - 0.5f * p
+                        },
+                ) { page ->
+                    Box(Modifier.fillMaxSize().background(cfg.colors.background)) {
+                        if (page == 0) {
+                            HomeScreen(
+                                sections = homeSections,
+                                recents = recents,
+                                onOpen = ::open,
+                                onAskAi = { showAgent(focusInput = true) },
+                                onDictate = { showAgent(startListen = true) },
+                                onAddWebsite = addWebsite,
+                                onDashboard = openDashboard,
+                                onSettings = openSettings,
+                                listState = homeList,
+                                chromeModifier = Modifier.pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = { peekUp = 0f },
+                                        onDragCancel = { onPeekFinished() },
+                                        onDragEnd = { onPeekFinished() },
+                                        onVerticalDrag = { change, amount ->
+                                            change.consume()
+                                            onPeekDelta(amount)
+                                        },
+                                    )
+                                },
+                            )
+                        } else {
+                            AllAppsPage(
+                                sections = allSections,
+                                onOpen = ::open,
+                                onDashboard = openDashboard,
+                                onSettings = openSettings,
+                                onAddWebsite = addWebsite,
+                                listState = allList,
+                            )
+                        }
+                    }
+                }
+                val searchScrim = MaterialTheme.colorScheme.scrim
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .drawBehind {
+                            val p = (pull.value / openPx).coerceIn(0f, 1f)
+                            if (p > 0f) drawRect(searchScrim.copy(alpha = 0.45f * p))
+                        },
+                )
+                AppSearchOverlay(
+                    progress = { pull.value / openPx },
+                    query = query,
+                    onQueryChange = { query = it },
+                    results = searchResults,
+                    imeWanted = imeWanted,
+                    interactive = searchShown,
+                    onOpen = { item ->
+                        scope.launch { closeSearch() }
+                        open(item)
+                    },
+                    onDismiss = { scope.launch { closeSearch() } },
+                    onPullDelta = { amount ->
+                        val next = (pull.value + amount).coerceIn(0f, openPx * 1.15f)
+                        scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(next) }
+                        if (next == 0f) clearSearchPull()
+                    },
+                    onPullEnd = { scope.launch { snapPull() } },
+                )
+            }
+            if (agentOpen || agentReveal.value > 0.01f) {
+                val agentScrim = remember { MutableInteractionSource() }
                 Box(Modifier.fillMaxSize()) {
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f * reveal.value))
-                            .clickable(interactionSource = scrim, indication = null, onClick = { hideAgent() }),
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f * agentReveal.value))
+                            .clickable(interactionSource = agentScrim, indication = null, onClick = { hideAgent() }),
                     )
                     HomeAgentOverlay(
                         hasKey = hasApiKey,
                         autoFocus = agentFocusInput,
+                        autoListen = agentStartListen,
                         onSavedKey = { hasApiKey = true },
                         onClose = { hideAgent() },
                         onOpenPreview = { slug -> startActivity(WorkspaceLaunchActivity.intent(this@HomeActivity, slug)) },
-                        reveal = reveal.value,
-                        sheetHintPx = sheetPx,
-                        onHeaderDragStart = { focus.clearFocus(true); keyboard?.hide() },
-                        onHeaderDrag = { dy ->
-                            val next = (reveal.value - dy / sheetPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                            scope.launch { reveal.snapTo(next) }
+                        reveal = agentReveal.value,
+                        sheetHintPx = agentSpanPx,
+                        onHeaderDragStart = {
+                            snapAgent(agentReveal.value)
+                            focusManager.clearFocus(true)
+                            keyboard?.hide()
                         },
+                        onHeaderDrag = { dy -> snapAgent(agentReveal.value - dy / agentSpanPx.coerceAtLeast(1f)) },
                         onHeaderDragEnd = { velocityY ->
-                            if (reveal.value < 0.82f || velocityY > 1200f) hideAgent() else scope.launch { reveal.animateTo(1f, springIn) }
+                            if (agentReveal.value < 0.82f || velocityY > 1200f) hideAgent() else settleAgent(1f, agentSpringIn)
                         },
-                        onSheetHeight = { h -> if (h > 8f && h != sheetPx) sheetPx = h },
+                        onSheetHeight = { h -> if (h != agentSheetH) agentSheetH = h },
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }
             }
         }
-    }
-
-    /** An app made with the agent opens through its workspace; a website opens in its host. */
-    private fun openWeb(item: Launchable.Web) {
-        val slug = item.app.workspaceSlug
-        if (slug != null) {
-            startActivity(WorkspaceLaunchActivity.intent(this, slug))
-            return
-        }
-        startActivity(WebViewHostActivity.intent(this, item.app.id))
     }
 
     private fun consumeAgentIntent(intent: Intent) {
