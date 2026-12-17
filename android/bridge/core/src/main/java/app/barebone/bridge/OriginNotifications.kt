@@ -3,7 +3,6 @@ package app.barebone.bridge
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationChannelGroupCompat
@@ -136,10 +135,7 @@ object OriginNotifications {
             .setOnlyAlertOnce(spec.silent)
             .setSilent(spec.silent)
         val bitmap = spec.imageBase64?.let { b64 ->
-            runCatching {
-                val bytes = Base64.decode(b64, Base64.DEFAULT)
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = 1 })
-            }.getOrNull()
+            runCatching { NotificationImage.decode(Base64.decode(b64, Base64.DEFAULT)) }.getOrNull()
         }
         when {
             bitmap != null -> b.setLargeIcon(bitmap).setStyle(NotificationCompat.BigPictureStyle().bigPicture(bitmap).bigLargeIcon(null as android.graphics.Bitmap?))
