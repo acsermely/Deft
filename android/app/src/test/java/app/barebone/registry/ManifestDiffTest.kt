@@ -14,7 +14,7 @@ class ManifestDiffTest {
 
     private fun barebone(vararg ids: String): WebManifest.Barebone =
         WebManifest.parseBareboneText(
-            ids.joinToString(",", "{\"capabilities\":[", "]}") { "{\"id\":\"$it\",\"reason\":\"r\"}" },
+            ids.joinToString(",", "{\"capabilities\":[", "]}") { "{\"id\":\"$it\",\"reason\":\"A reason long enough\"}" },
         )!!
 
     @Test

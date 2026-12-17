@@ -20,15 +20,20 @@ object WebManifest {
 
     /**
      * The `barebone` member. [raw] is kept as written so the next launch can diff against it. [triggers] and [handles]
-     * are read through [WebsiteBarebone]; [widget] is stored but has no host (the launcher has no HTML home screen).
+     * are read through [WebsiteBarebone]. [capabilities] holds only entries with a reason of [REASON_LENGTH]
+     * characters; [badReasons] are the ids whose reason is missing or out of range (the install sheet refuses such a
+     * site, a refresh leaves them undeclared).
      */
     data class Barebone(
         val capabilities: List<DeclaredCap>,
         val triggers: JsonArray?,
         val handles: JsonObject?,
-        val widget: JsonObject?,
         val raw: JsonObject,
+        val badReasons: List<String> = emptyList(),
     )
+
+    /** The length a capability reason must have; the same rule as local manifests, check.ts and barebone-lint FL708. */
+    val REASON_LENGTH = 10..140
 
     data class App(
         val name: String,
@@ -116,21 +121,25 @@ object WebManifest {
         )
     }
 
-    /** The `barebone` member. A capability entry without a string `id` is skipped; a missing reason is empty. */
+    /**
+     * The `barebone` member. A capability entry without a string `id` is skipped; one whose reason is missing or not
+     * [REASON_LENGTH] characters (a bare id string has none) goes to [Barebone.badReasons], not [Barebone.capabilities].
+     */
     fun parseBarebone(o: JsonObject): Barebone {
-        val caps = (o["capabilities"] as? JsonArray).orEmpty().mapNotNull { el ->
+        val all = (o["capabilities"] as? JsonArray).orEmpty().mapNotNull { el ->
             when (el) {
                 is JsonObject -> el.str("id")?.trim()?.takeIf { it.isNotEmpty() }?.let { DeclaredCap(it, el.str("reason").orEmpty()) }
                 is JsonPrimitive -> el.contentOrNull?.trim()?.takeIf { el.isString && it.isNotEmpty() }?.let { DeclaredCap(it, "") }
                 else -> null
             }
         }.distinctBy { it.id }
+        val (caps, bad) = all.partition { it.reason.length in REASON_LENGTH }
         return Barebone(
             capabilities = caps,
             triggers = o["triggers"] as? JsonArray,
             handles = o["handles"] as? JsonObject,
-            widget = o["widget"] as? JsonObject,
             raw = o,
+            badReasons = bad.map { it.id },
         )
     }
 

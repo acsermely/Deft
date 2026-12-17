@@ -31,11 +31,11 @@ Barebone reads the standard web app manifest (`name`, `short_name`, `icons`, `st
 }
 ```
 
-- `capabilities`: what the site wants to do, each with an `id` and a `reason` (10 to 140 characters) the user reads. A capability this build does not have stops the install.
+- `capabilities`: what the site wants to do, each with an `id` and a `reason` (10 to 140 characters) the user reads. A capability this build does not have, or one without such a reason, stops the install; after an update to the manifest such an entry is ignored.
 - `triggers` wake the site while it is closed. Each entry is `{ "type": ... }` with one of `alarms`, `notifications.action`, `boot`, `network`, `charging`, `push`, `sync`, `sms`, `calls`, `geofence`, `notification`, `screening`, or `{ "type": "periodic", "every": "1h" }` (`every` in minutes, or `"30m"`, `"2h"`, `"1d"`; 15 minutes to 7 days; one periodic entry). An entry Barebone does not know is ignored. A trigger runs only when the site also declares the `background` capability and the user granted it: it asks the first time the open site calls `background.done`, or the user turns it on in the dashboard.
 - `background.page` is the page a run loads, on the site's own origin (default: `start_url`). It loads hidden, with the bridge and the theme like the app window, gets the `background.trigger` event, and should call `background.done` when finished; it is stopped after 30 seconds either way.
 - `handles` takes `mimeTypes` and `schemes`: the site shows up in Android's "Open with" and share lists. Files arrive in its share inbox (they need `share.receive`).
-- A site that wants a card above the home list calls `widgets.update`.
+- A site that wants a card above the home list calls `widgets.update`. There is no widget page: a `widget` entry in `barebone` is ignored.
 
 The user is asked for each capability the first time the site uses it, right after a tap. Camera, microphone, location, protected media and MIDI need no entry: the site uses the usual browser APIs, and Barebone shows its own consent sheet the first time. Barebone checks the manifest again each time the app opens; a capability you add asks at its first use, and one you remove loses its grant.
 

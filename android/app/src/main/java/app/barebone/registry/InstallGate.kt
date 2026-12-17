@@ -53,6 +53,14 @@ object InstallGate {
     /** Thrown where an install path can only fail with a message; the UI shows [TITLE] and the message. */
     class InstallRefusedException(val appName: String, val ids: List<String>) : IllegalStateException(message(appName, ids))
 
+    /**
+     * A website whose `barebone` member gives capabilities [ids] no reason of 10-140 characters; the sheet shows
+     * [TITLE] and the message, like an unknown capability.
+     */
+    class BadReasonsException(val appName: String, val ids: List<String>) : IllegalStateException(
+        "${appName.ifBlank { "This site" }} asks for ${ids.joinToString(", ")} without saying why: each capability needs a reason of 10-140 characters.",
+    )
+
     /** Throws [InstallRefusedException] when [manifestJson] is refused here. */
     fun require(manifestJson: String, fallbackName: String) {
         val refused = refusal(manifestJson) ?: return

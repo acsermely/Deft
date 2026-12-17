@@ -235,6 +235,8 @@ class InstallActivity : ComponentActivity() {
                     throw e
                 } catch (e: InstallGate.InstallRefusedException) {
                     State.Refused(e.message.orEmpty())
+                } catch (e: InstallGate.BadReasonsException) {
+                    State.Refused(e.message.orEmpty())
                 } catch (e: Exception) {
                     State.Error(describeInstallError(e))
                 }
@@ -247,6 +249,7 @@ class InstallActivity : ComponentActivity() {
             // Debug builds may install from the emulator host or the dev machine over http; release builds never.
             val offer = WebsiteApps.inspect(address, allowLocalHttp = BuildConfig.DEBUG)
             if (offer.unknownCaps.isNotEmpty()) throw InstallGate.InstallRefusedException(offer.app.name, offer.unknownCaps)
+            if (offer.badReasons.isNotEmpty()) throw InstallGate.BadReasonsException(offer.app.name, offer.badReasons)
             website = offer
             val caps = offer.app.barebone?.capabilities.orEmpty().mapNotNull { d ->
                 Capability.fromId(d.id)?.let { Cap(it.title, d.reason) }

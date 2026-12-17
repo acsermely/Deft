@@ -67,10 +67,10 @@ class WebManifestTest {
         val app = WebManifest.parse(
             """
             {"name":"X","barebone":{
-              "capabilities":[{"id":"contacts.read","reason":"Pick a friend"},{"id":"contacts.read"},{"reason":"no id"},"notifications.show"],
+              "capabilities":[{"id":"contacts.read","reason":"Pick a friend"},{"id":"contacts.read"},{"reason":"no id"},
+                {"id":"notifications.show","reason":"Tell you when a friend replies"}],
               "triggers":[{"type":"push"},{"type":"periodic","every":"1h"}],
-              "handles":{"mimeTypes":["image/*"]},
-              "widget":{"page":"./widget.html","sizes":["1x1"]}}}
+              "handles":{"mimeTypes":["image/*"]}}}
             """.trimIndent(),
             manifestUrl,
             doc,
@@ -80,7 +80,6 @@ class WebManifestTest {
         assertEquals("Pick a friend", barebone.capabilities[0].reason)
         assertEquals(2, barebone.triggers!!.size)
         assertTrue(barebone.handles!!.containsKey("mimeTypes"))
-        assertTrue(barebone.widget!!.containsKey("page"))
         // Stored and read back for the next launch's diff.
         assertEquals(barebone.capabilities, WebManifest.parseBareboneText(barebone.raw.toString())!!.capabilities)
     }
@@ -136,5 +135,22 @@ class WebManifestTest {
         assertEquals("https://e.com/256.png", WebManifest.bestIcon(icons)!!.src)
         assertNull(WebManifest.bestIcon(listOf(WebManifest.Icon("https://e.com/a.svg"))))
         assertFalse(WebManifest.bestIcon(icons)!!.src.endsWith(".svg"))
+    }
+
+    @Test
+    fun capabilitiesNeedAReasonOfTenToHundredFortyCharacters() {
+        val barebone = WebManifest.parse(
+            """
+            {"name":"X","barebone":{"capabilities":[
+              {"id":"contacts.read","reason":"Short"},
+              "notifications.show",
+              {"id":"alarms","reason":"${"x".repeat(141)}"},
+              {"id":"location","reason":"Show the weather where you are"}]}}
+            """.trimIndent(),
+            manifestUrl,
+            doc,
+        ).barebone!!
+        assertEquals(listOf("location"), barebone.capabilities.map { it.id })
+        assertEquals(listOf("contacts.read", "notifications.show", "alarms"), barebone.badReasons)
     }
 }

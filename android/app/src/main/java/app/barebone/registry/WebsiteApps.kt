@@ -32,7 +32,10 @@ object WebsiteApps {
         val icon: ByteArray?,
         val iconUrl: String?,
         val unknownCaps: List<String>,
-    )
+    ) {
+        /** Declared capabilities without a proper reason ([WebManifest.Barebone.badReasons]); such a site is refused. */
+        val badReasons: List<String> get() = app.barebone?.badReasons.orEmpty()
+    }
 
     class Fetched(val url: String, val bytes: ByteArray, val contentType: String?)
 
@@ -59,6 +62,7 @@ object WebsiteApps {
     /** Phase 2: store the row (grants nothing) and the icon. Returns the app id. */
     suspend fun install(context: Context, repo: AppRepository, offer: Offer): String {
         require(offer.unknownCaps.isEmpty()) { InstallGate.message(offer.app.name, offer.unknownCaps) }
+        if (offer.badReasons.isNotEmpty()) throw InstallGate.BadReasonsException(offer.app.name, offer.badReasons)
         val row = repo.installWebsite(offer.app, offer.iconUrl)
         offer.icon?.let { saveIcon(context, row.id, it) }
         return row.id
@@ -135,6 +139,7 @@ object WebsiteApps {
             val oldBarebone = WebManifest.parseBareboneText(row.bareboneJson)
             val diff = ManifestDiff.capabilities(ManifestDiff.ids(oldBarebone), ManifestDiff.ids(offer.app.barebone))
             if (offer.unknownCaps.isNotEmpty()) Log.w(TAG, "ignored capabilities this build lacks: ${offer.unknownCaps}")
+            if (offer.badReasons.isNotEmpty()) Log.w(TAG, "ignored capabilities without a 10-140 character reason: ${offer.badReasons}")
             // Uninstalled while the manifest was fetched: nothing is written back, no icon is left behind.
             if (!repo.updateWebsite(appId, offer.app, offer.iconUrl ?: row.iconUrl, now)) return null
             offer.icon?.let {
