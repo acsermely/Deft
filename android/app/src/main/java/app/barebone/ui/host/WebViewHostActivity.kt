@@ -84,6 +84,7 @@ import app.barebone.webview.RemoteTheme
 import app.barebone.webview.LinkRouting
 import app.barebone.webview.LinkRouter
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
@@ -361,6 +362,7 @@ class WebViewHostActivity : ComponentActivity() {
         lifecycleScope.launch {
             BareboneApp.instance.configStore.config.collect { cfg ->
                 applyBareboneChrome(cfg)
+                applySiteChrome()
                 webView?.let { applyTheme(it) }
             }
         }
@@ -501,7 +503,10 @@ class WebViewHostActivity : ComponentActivity() {
         // Genuine taps are tracked in dispatchTouchEvent, so fullscreen content counts too.
         val website = isWebsite(installed)
         if (website) {
-            websiteBackground = withContext(Dispatchers.IO) { BareboneApp.instance.repository.websiteRow(installed.id)?.backgroundColor }
+            val row = withContext(Dispatchers.IO) { BareboneApp.instance.repository.websiteRow(installed.id) }
+            websiteBackground = row?.backgroundColor
+            websiteBar = row?.themeColor ?: row?.backgroundColor
+            applySiteChrome()
         }
         BareboneWebViewConfig.apply(
             view,
@@ -770,6 +775,28 @@ class WebViewHostActivity : ComponentActivity() {
 
     /** The website's manifest `background_color`, read once at setup. */
     private var websiteBackground: String? = null
+
+    /** The website's manifest `theme_color` (else `background_color`): the status and navigation bar colour. */
+    private var websiteBar: String? = null
+
+    /**
+     * A website keeps its own colours, so the system bars take its theme colour, with dark icons over a light one
+     * (the launcher's dark theme would otherwise leave white icons on a white site). A site without colours keeps the
+     * launcher's chrome.
+     */
+    private fun applySiteChrome() {
+        val hex = websiteBar ?: return
+        val color = parseColor(hex, androidx.compose.ui.graphics.Color.Unspecified)
+        if (color == androidx.compose.ui.graphics.Color.Unspecified) return
+        val argb = color.copy(alpha = 1f).toArgb()
+        window.statusBarColor = argb
+        window.navigationBarColor = argb
+        val light = SiteChrome.lightBars(color.luminance())
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
 
     /**
      * A website's top-level navigation: inside its scope (or anywhere on its own origin, for sign-in and settings
