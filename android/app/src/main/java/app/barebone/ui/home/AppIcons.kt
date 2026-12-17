@@ -74,9 +74,7 @@ private fun webIcon(row: app.barebone.data.WebAppEntity): androidx.compose.ui.gr
     if (row.tier != app.barebone.registry.WebsiteApps.TIER) return null
     val context = androidx.compose.ui.platform.LocalContext.current
     return androidx.compose.runtime.remember(row.id, row.iconUrl) {
-        val file = app.barebone.registry.WebsiteApps.iconFile(context, row.id)
-        if (!file.isFile) null
-        else runCatching { android.graphics.BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull()
+        app.barebone.registry.SiteIcon.decode(app.barebone.registry.WebsiteApps.iconFile(context, row.id))?.asImageBitmap()
     }
 }
 

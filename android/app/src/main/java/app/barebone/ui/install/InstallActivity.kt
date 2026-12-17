@@ -1,7 +1,6 @@
 package app.barebone.ui.install
 
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.Window
 import androidx.activity.compose.setContent
@@ -251,7 +250,7 @@ class InstallActivity : ComponentActivity() {
             val caps = offer.app.barebone?.capabilities.orEmpty().mapNotNull { d ->
                 Capability.fromId(d.id)?.let { Cap(it.title, d.reason) }
             }
-            val icon = offer.icon?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }.getOrNull() }
+            val icon = offer.icon?.let { app.barebone.registry.SiteIcon.decode(it)?.asImageBitmap() }
             return SiteOffer(offer, icon, offer.app.origin.substringAfter("://"), caps)
         }
 

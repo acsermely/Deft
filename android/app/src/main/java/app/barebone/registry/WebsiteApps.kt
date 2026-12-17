@@ -81,7 +81,10 @@ object WebsiteApps {
         val candidates = listOfNotNull(WebManifest.bestIcon(app.icons)) + app.icons
         for (icon in candidates.distinct().take(4)) {
             val bytes = runCatching { fetch(icon.src, MAX_ICON, "image/*").bytes }.getOrNull() ?: continue
-            if (bytes.isNotEmpty()) return bytes to icon.src
+            // Decoded bounded and re-encoded small here, so neither the install sheet nor the home screen ever
+            // decodes the site's own bytes; an SVG or oversized image falls through to the next candidate.
+            val png = SiteIcon.normalize(bytes) ?: continue
+            return png to icon.src
         }
         return null to null
     }
