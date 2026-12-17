@@ -52,7 +52,6 @@ class BareboneApp : Application() {
         app.barebone.ui.setup.OpenTracker.install(this)
         database = Room.databaseBuilder(this, AppDatabase::class.java, "barebone.db")
             .addMigrations(app.barebone.data.MIGRATION_12_13, app.barebone.data.MIGRATION_13_14, app.barebone.data.MIGRATION_14_15)
-            .fallbackToDestructiveMigration()
             .build()
         repository = AppRepository(database)
         // What the bridge modules reach from receivers, tiles and listeners: the launcher's repository, screens and service.
