@@ -12,8 +12,8 @@ import kotlinx.serialization.json.contentOrNull
  * An app that declares a capability this build's catalog does not contain is refused; [DeftManifest.parse] still
  * checks the rest.
  *
- * Used by every way an app comes in: a hosted site ([app.deft.workspace.MyAppsStore.prepareInstall]), a folder
- * from Documents/myapps, and the agent's Apply.
+ * Used by every way an app comes in: an installed website (its `deft` member), a folder from Documents/myapps,
+ * and the agent's Apply.
  */
 object InstallGate {
     const val TITLE = "Cannot install"

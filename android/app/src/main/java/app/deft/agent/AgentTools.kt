@@ -1442,7 +1442,7 @@ class AgentTools(
         }
     }
 
-    /** The handler script of an isolate tool, from the app's served files (overlay wins), at most 128 KB. */
+    /** The handler script of an isolate tool, from the app's files, at most 128 KB. */
     private fun readHandlerSource(row: app.deft.data.InstalledWebApp, tool: DeftTool): String {
         val slug = row.workspaceSlug ?: throw ToolFailure("this app has no files")
         val file = myApps.tree(slug).resolve(tool.handlerPath.trimStart('/'))

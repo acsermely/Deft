@@ -112,7 +112,7 @@ Checked for an app with a manifest `widget` page, which is meant to sit on a hom
 | FL009 | W | Suppression without a reason. |
 | FL700 | E | Too many files, empty or too deep path, bad segment or file type. |
 | FL701 | E | `manifest.json` invalid or missing `deft`, `id`, `name`, `start_url`. |
-| FL702 | E | Unknown capability id. A capability only Deft Full has (SMS, calls, accessibility, and so on) is a W when linting for the Google Play build, which will not install the app. |
+| FL702 | E | Unknown capability id: not in this build's catalog (the bridge modules in `modules.txt`). |
 | FL703 | E | `version` missing or not semver. |
 | FL705 | W | Unknown manifest field. `network`, `embeds`, `dependencies`, `license` and `source` are not used by the lint any more. |
 | FL708 | E | Capability `reason` must be 10 to 140 characters; shortcuts: at most 8 `{id, name, url}`. |
@@ -120,7 +120,7 @@ Checked for an app with a manifest `widget` page, which is meant to sit on a hom
 | FL713 | E | Bad `background`. |
 | FL714 | E/W | Bad `handles`. |
 | FL715 | E | Bad `android.wallpaper`. |
-| FL716 | E | Bad `keyboard` (Deft Full only). |
+| FL716 | E | Bad `keyboard`. |
 | FL717 | E | Bad `widget` (page or sizes). |
 | FL718 | E/W | Bad `tools` (name, description, params schema subset, handler ref), or a handler file that is missing, does not export its function (W), or, for an `isolate` handler, is not a plain synchronous script. |
 | FL719 | E | Bad `passkeys` (rpIds: 1–4 lowercase domains, no IP, localhost, .internal, .local, .localhost, .test), the `passkeys` member without the `passkeys` capability, or the capability without the member. |

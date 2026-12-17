@@ -2,14 +2,7 @@
 
 This repo builds a **debug APK you sideload**. Run it on an **emulator** or a **physical phone** with USB debugging. Android Studio is the easiest way in; `./gradlew` is the same build without the GUI.
 
-There are two builds of the same app (Gradle product flavors):
-
-| Build | What it is | Debug package |
-|---|---|---|
-| `play` | The Google Play version. No SMS, calls, call log, notification or accessibility access, keyboard, usage stats, device admin, tap to pay, photo library reads or location all the time. | `app.deft.debug` |
-| `full` | Deft Full, the version deft.fyi offers. Everything, including the above. | `app.deft.full.debug` |
-
-Both can be installed side by side. Pick one in Studio under **Build → Select Build Variant** (`playDebug` or `fullDebug`).
+There is one build. The debug package is `app.barebone.debug` (release `app.barebone`). Which phone features it contains is set by `android/app/bridge/modules.txt` (see [how-it-works.md](how-it-works.md#one-build-composed-from-modules)).
 
 ## 1. Prerequisites
 
@@ -43,9 +36,9 @@ If the terminal build picks the wrong JDK, set `org.gradle.java.home=/path/to/jd
 
 ## 3. Something to run on
 
-**Emulator.** Tools → Device Manager → Create Device → a Pixel with an API 35 image. NFC and Bluetooth (and, in the full build, SMS and real calls) do not work on a typical emulator; the launcher UI, contacts, files, calendar and geolocation do.
+**Emulator.** Tools → Device Manager → Create Device → a Pixel with an API 35 image. NFC, Bluetooth, SMS and real calls do not work on a typical emulator; the launcher UI, contacts, files, calendar and geolocation do.
 
-**Phone** (needed for NFC, Bluetooth, and the full build's SMS and calls):
+**Phone** (needed for NFC, Bluetooth, SMS and calls):
 
 1. Settings → About phone → tap **Build number** seven times.
 2. Developer options → **USB debugging** on.
@@ -65,19 +58,19 @@ Click **Run** (▶) with the `app` configuration, or:
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The debug package is `app.deft.debug` for the play build and `app.deft.full.debug` for the full one.
+The debug package is `app.barebone.debug`.
 
 Make it the Home app: tap **Set as home app** when Deft opens, press **Home** and choose Deft, or Settings → Apps → Default apps → Home app. Until it is the Home app, Deft asks each time you open it; **Not now** skips it for that time. The same screen offers to make Deft the default browser and lists apps that open web links themselves. The home list still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
 
-## 5. Open a sample
+## 5. Install a sample
 
-Samples ship inside the APK as bundled, read-only apps (`samples/` is copied to `assets/deft-apps/` at build). There is no store; other apps are installed from a link to a hosted site (see [writing-apps.md](writing-apps.md#sharing-with-a-link)).
+The samples in `samples/` are plain websites with a web app manifest and a `deft` member. They are hosted at `https://<sample>.app.acsermely.hu/`; nothing is built into the APK.
 
-1. On the home screen, bundled samples are listed under **Web apps**.
-2. Open one and read the consent list. Bridge items (contacts, files, calendar…) are launcher powers, not normal browser APIs. Tap **Allow** and accept the Android dialogs:
-   - **Files**: pick a folder (`files.pickTree`), otherwise it stays in Downloads.
+1. On the home screen, tap **Add website** at the end of the list and type a sample's address, such as `https://clock.app.acsermely.hu/`.
+2. Open it. The first time it uses a phone feature (contacts, files, calendar…), Deft asks, right after your tap. Tap **Allow** and accept the Android dialogs:
+   - **Files**: pick a folder (`files.pickTree`).
    - **Calendar** / **Clock**: calendar and reminders.
-3. To edit a sample: Settings → Apps → **Copy to my apps**. The copy lives in private storage (`filesDir/deft/local`). Or ask the agent to create or change an app.
+3. To make your own app, ask the agent (the button at the top of the home screen).
 
 What to try:
 
@@ -91,13 +84,15 @@ What to try:
 
 The **Dashboard** shows grants and a chronological log of bridge calls and WebView permission requests.
 
+To host the samples yourself: `bun scripts/build-samples-site.ts` builds `build/samples-site/`, and `bunx --bun wrangler deploy` publishes it to the Worker in `wrangler.toml`. `scripts/serve-samples.sh` serves them locally.
+
 ## 6. Developing apps
 
 See [writing-apps.md](writing-apps.md): the manifest, capabilities, the bridge, the `/_deft/v1/` runtime, lint, and how to get an app onto the phone.
 
 ## 7. Debugging a crash
 
-Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.deft.debug` (or `app.deft.full.debug`) and `level:ERROR`, reproduce, and look for `FATAL EXCEPTION`. The first `at app.deft…` line is usually the cause. From a terminal: `adb logcat -s AndroidRuntime`.
+Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.barebone.debug` and `level:ERROR`, reproduce, and look for `FATAL EXCEPTION`. The first `at app.deft…` line is usually the cause. From a terminal: `adb logcat -s AndroidRuntime`.
 
 ## 8. Common failures
 
@@ -108,8 +103,8 @@ Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.def
 | `adb devices` empty | Data-capable cable, unlock, accept the prompt |
 | `unauthorized` | Revoke USB debugging authorizations on the phone, replug |
 | Home button opens the old launcher | Set the default Home app (step 4) |
-| An app says **Needs Deft Full** | It declares something only the full build has; install the `full` build |
-| No SMS / calls in the full build | Use a real phone with a SIM |
+| An app says **Cannot install** | It declares a capability this build does not have (see `modules.txt`) |
+| No SMS / calls | Use a real phone with a SIM |
 
 ## 9. Google Play services
 
@@ -119,9 +114,8 @@ Some features use GMS when it is there: passkeys go through whatever passkey pro
 
 ## 10. Uninstall
 
-If the full build is the default SMS app or dialer, switch those back first, then:
+If Deft is the default SMS app or dialer, switch those back first, then:
 
 ```bash
-adb uninstall app.deft.debug        # play
-adb uninstall app.deft.full.debug   # full
+adb uninstall app.barebone.debug
 ```

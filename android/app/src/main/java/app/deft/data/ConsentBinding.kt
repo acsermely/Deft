@@ -5,9 +5,9 @@ import java.security.MessageDigest
 
 /**
  * Binds the consent screen's Allow tap to the manifest the user saw. The screen
- * records [hash] of the served manifest (overlay wins, as the host serves it) before it reads
+ * records [hash] of the served manifest (as the host serves it) before it reads
  * anything to show; Allow writes grants only when the manifest still has that hash. Otherwise
- * the screen opens again, so an edit made while it was open (agent, overlay, update) cannot
+ * the screen opens again, so an edit made while it was open (by the agent or an update) cannot
  * ride along on a tap meant for the older manifest.
  */
 object ConsentBinding {
