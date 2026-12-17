@@ -14,7 +14,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Deft"
+rootProject.name = "Barebone"
 include(":app")
 
 // Bridge modules: every directory under bridge/ with a build.gradle.kts is a Gradle module (:bridge:<dir>).

@@ -5,9 +5,9 @@
 // and whenever it becomes visible. The position only changes when the Weather app is opened; with none pushed
 // the tile shows a dash. No IP lookup, no background run (too heavy for one number).
 // DEVICE-UNCHECKED (weather widget): open the app once, go Home: the tile shows the temperature, and updates on unlock after 15 min (a dash before).
-import '/_deft/v1/motion.js';
-import { ready, call } from '/_deft/v1/bridge.js';
-import { store } from '/_deft/v1/store.js';
+import '/_barebone/v1/motion.js';
+import { ready, call } from '/_barebone/v1/bridge.js';
+import { store } from '/_barebone/v1/store.js';
 const MAX_AGE_MS = 15 * 60 * 1000;
 const NONE = '—'; const $ = (id) => document.getElementById(id);
 const widget = !!$('value');
@@ -21,7 +21,7 @@ function paint(note) {
   if (widget) {
     const text = deg(d.temp);
     $('value').textContent = text;
-    $('value').style.setProperty('--deft-glyphs', String(Math.max(3, text.length)));   // "-12°" is 4 glyphs
+    $('value').style.setProperty('--bb-glyphs', String(Math.max(3, text.length)));   // "-12°" is 4 glyphs
     return;
   }
   $('big').textContent = deg(d.temp);
@@ -77,4 +77,4 @@ async function refresh() {
 }
 refresh();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-if (widget) document.body.addEventListener('click', () => { Promise.resolve(self.deft?.open?.()).catch(() => {}); });
+if (widget) document.body.addEventListener('click', () => { Promise.resolve(self.bb?.open?.()).catch(() => {}); });

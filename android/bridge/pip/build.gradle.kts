@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.pip"
+    namespace = "app.barebone.bridge.pip"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

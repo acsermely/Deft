@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.share"
+    namespace = "app.barebone.bridge.share"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

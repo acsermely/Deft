@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.contacts"
+    namespace = "app.barebone.bridge.contacts"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

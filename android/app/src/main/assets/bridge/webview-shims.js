@@ -1,16 +1,16 @@
 /**
- * Android WebView platform shims, injected by the host right after the protocol client (samples/deft-bridge.js),
- * as one document-start script (DeftJsBridge.clientJs). They are Android-host code: standard web APIs that
+ * Android WebView platform shims, injected by the host right after the protocol client (samples/barebone-bridge.js),
+ * as one document-start script (BareboneJsBridge.clientJs). They are Android-host code: standard web APIs that
  * Android WebView lacks or drops are routed to launcher methods, and system back gets a default handler. They use
  * only the client's public surface (allowed, caps, ready, invoke, subscribe), so the client stays protocol only.
  */
 (function (global) {
-  if (!global.deftBridge || !global.deftBridge.__deftPort || global.deftBridge.__deftShims) return;
-  Object.defineProperty(global.deftBridge, '__deftShims', { value: true });
+  if (!global.barebone || !global.barebone.__barebonePort || global.barebone.__bareboneShims) return;
+  Object.defineProperty(global.barebone, '__bareboneShims', { value: true });
 
   var READY_MS = 5000;
-  var allowed = { has: function (m) { return global.deftBridge.allowed.has(m); } };
-  var caps = { has: function (c) { return global.deftBridge.caps.has(c); } };
+  var allowed = { has: function (m) { return global.barebone.allowed.has(m); } };
+  var caps = { has: function (c) { return global.barebone.caps.has(c); } };
 
   // Runs fn once the bridge is ready, or rejects like the client does when it never gets ready.
   function whenReady(fn) {
@@ -21,7 +21,7 @@
         err.name = 'UnavailableError';
         reject(err);
       }, READY_MS);
-      global.deftBridge.ready.then(function () {
+      global.barebone.ready.then(function () {
         clearTimeout(timer);
         try { resolve(fn()); } catch (e) { reject(e); }
       });
@@ -29,9 +29,9 @@
   }
 
   function installDefaultBack() {
-    if (typeof global.__deftOnBack === 'function') return;
-    global.__deftOnBack = function () {
-      var sheet = document.querySelector('.deft-sheet:not(.hidden)');
+    if (typeof global.__bareboneOnBack === 'function') return;
+    global.__bareboneOnBack = function () {
+      var sheet = document.querySelector('.bb-sheet:not(.hidden)');
       if (sheet) { sheet.classList.add('hidden'); return true; }
       var chat = document.getElementById('chat');
       var inbox = document.getElementById('inbox');
@@ -78,7 +78,7 @@
     });
   }
 
-  function call(method, args) { return global.deftBridge.invoke(method, args || {}); }
+  function call(method, args) { return global.barebone.invoke(method, args || {}); }
 
   // A Blob's bytes; the client sends them as binary.
   function blobBytes(blob) {
@@ -463,7 +463,7 @@
       var markMedia = function () {
         if (mediaDirty) return;
         mediaDirty = true;
-        global.deftBridge.ready.then(function () { return Promise.resolve(); }).then(flushMedia);
+        global.barebone.ready.then(function () { return Promise.resolve(); }).then(flushMedia);
       };
 
       var onMediaAction = function (payload) {
@@ -499,7 +499,7 @@
           try { if (nativeSession) nativeSession.setActionHandler(action, handler); } catch (e) {}
           if (!mediaSubscribed) {
             mediaSubscribed = true;
-            global.deftBridge.subscribe('media.action', onMediaAction);
+            global.barebone.subscribe('media.action', onMediaAction);
           }
           markMedia();
         },
@@ -531,8 +531,8 @@
       });
 
       // A new mediaPlayback service has a new, empty session: send what the page set again.
-      var bridgeInvoke = global.deftBridge.invoke;
-      global.deftBridge.invoke = function (method, args) {
+      var bridgeInvoke = global.barebone.invoke;
+      global.barebone.invoke = function (method, args) {
         var p = bridgeInvoke(method, args);
         if (method === 'foreground.start' && args && args.type === 'mediaPlayback') {
           p.then(function () { markMedia(); }, quiet);

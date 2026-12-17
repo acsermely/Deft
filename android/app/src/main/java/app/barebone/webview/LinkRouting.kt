@@ -1,0 +1,124 @@
+package app.barebone.webview
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.util.Log
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
+import app.barebone.BareboneApp
+import app.barebone.catalog.Capability
+import app.barebone.data.AppRepository
+import app.barebone.roles.RoleSpec
+import app.barebone.share.InboxDelivery
+import app.barebone.ui.host.WebViewHostActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// DEVICE-UNCHECKED (link-routing): with Barebone as the default browser, tap a link in another app and check: a host a
+// native app claims (unverified) opens that app; a link inside an installed site's scope opens the site's Barebone app;
+// anything else opens Chrome (Custom Tab by default, full browser with open_in = "browser") and never loops back.
+// Sign-in flows that hop to another origin (OAuth) leave the app's WebView for the browser.
+/**
+ * The Android half of [LinkRouter]: looks up the link's handlers and the browsers, then opens the route. Used for
+ * links Barebone receives as the default browser and for out-of-scope navigations inside an app's WebView.
+ */
+object LinkRouting {
+    private const val TAG = "LinkRouting"
+
+    /** A host nobody registers; whatever opens it is a browser. */
+    private const val PROBE_URL = "https://barebone-link-probe.invalid/"
+
+    /** Routes [url] and opens it. [fromAppId] is the app the navigation comes from (null for an outside link). */
+    suspend fun open(context: Context, url: String, fromAppId: String? = null) {
+        if (!RoleSpec.validBrowserUrl(url)) return
+        val repo = BareboneApp.instance.repository
+        val route = withContext(Dispatchers.IO) { decide(context, repo, url, fromAppId) }
+        Log.i(TAG, "route ${route.javaClass.simpleName}")
+        launch(context, url, route)
+    }
+
+    suspend fun decide(context: Context, repo: AppRepository, url: String, fromAppId: String?): LinkRouter.Route {
+        val pm = context.packageManager
+        val handlers = handlersFor(pm, url)
+        val browsers = handlersFor(pm, PROBE_URL).map { it.packageName }.toSet()
+        val apps = repo.scopedApps()
+        val holder = Capability.ROLE_BROWSER.exclusiveGroup?.let { repo.specialHolder(it) }
+        val links = BareboneApp.instance.configStore.config.value.links
+        return LinkRouter.route(
+            url = url,
+            handlers = handlers,
+            browsers = browsers,
+            selfPackage = context.packageName,
+            apps = apps,
+            currentAppId = fromAppId,
+            roleHolder = holder,
+            fallbackSetting = links.fallbackBrowser,
+            customTab = links.customTab,
+        )
+    }
+
+    private fun handlersFor(pm: PackageManager, url: String): List<LinkRouter.Handler> {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        val flags = PackageManager.MATCH_ALL or PackageManager.GET_RESOLVED_FILTER
+        val found = runCatching { pm.queryIntentActivities(intent, flags) }.getOrDefault(emptyList())
+        return found.mapNotNull { ri ->
+            val info = ri.activityInfo ?: return@mapNotNull null
+            LinkRouter.Handler(
+                packageName = info.packageName,
+                activityName = info.name,
+                // An app that names hosts in its filter claims those sites; a browser names none.
+                declaresHost = (ri.filter?.countDataAuthorities() ?: 0) > 0,
+            )
+        }
+    }
+
+    private suspend fun launch(context: Context, url: String, route: LinkRouter.Route) {
+        val uri = Uri.parse(url)
+        val newTask = context !is android.app.Activity
+        fun Intent.task(): Intent = if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else this
+        try {
+            when (route) {
+                is LinkRouter.Route.Native -> context.startActivity(
+                    Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+                        .setClassName(route.packageName, route.activityName).task(),
+                )
+                is LinkRouter.Route.App -> context.startActivity(WebViewHostActivity.intent(context, route.appId, url))
+                is LinkRouter.Route.RoleHolder -> {
+                    val repo = BareboneApp.instance.repository
+                    withContext(Dispatchers.IO) {
+                        // The link itself is not logged (user content); the row keeps the grant from looking unused.
+                        repo.log(route.appId, "inbound", Capability.ROLE_BROWSER.id, "share.viewReceived", "ok")
+                    }
+                    InboxDelivery.emit(route.appId, "share.viewReceived", RoleSpec.browserPayload(url))
+                    context.startActivity(WebViewHostActivity.intent(context, route.appId))
+                }
+                is LinkRouter.Route.Browser -> openBrowser(context, uri, route, newTask)
+                LinkRouter.Route.Nowhere ->
+                    Toast.makeText(context, "No browser is installed to open this link.", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "route target missing", e)
+            Toast.makeText(context, "This link can't be opened.", Toast.LENGTH_SHORT).show()
+        } catch (e: SecurityException) {
+            Log.w(TAG, "route target refused", e)
+            Toast.makeText(context, "This link can't be opened.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** The package is set explicitly, so the link never resolves back to Barebone (the default browser). */
+    private fun openBrowser(context: Context, uri: Uri, route: LinkRouter.Route.Browser, newTask: Boolean) {
+        if (route.customTab) {
+            val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
+            tab.intent.setPackage(route.packageName)
+            if (newTask) tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            tab.launchUrl(context, uri)
+            return
+        }
+        val view = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(route.packageName)
+        if (newTask) view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(view)
+    }
+}

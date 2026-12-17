@@ -7,9 +7,9 @@
 <body>
   <p>bridge-test</p>
   <script>
-    window.__deftTest = {
+    window.__bareboneTest = {
       done: false,
-      hasBridge: !!window.deftBridge,
+      hasBridge: !!window.barebone,
       hasPort: typeof jsBridge !== 'undefined',
       ping: null,
       invokeCode: '',
@@ -17,23 +17,23 @@
     };
     (async function () {
       try {
-        if (!window.deftBridge) {
-          window.__deftTest.error = 'no-bridge';
+        if (!window.barebone) {
+          window.__bareboneTest.error = 'no-bridge';
           return;
         }
-        await deftBridge.ready;
-        window.__deftTest.hasBridge = true;
-        window.__deftTest.ping = await deftBridge.ping();
+        await barebone.ready;
+        window.__bareboneTest.hasBridge = true;
+        window.__bareboneTest.ping = await barebone.ping();
         try {
-          await deftBridge.invoke('contacts.list', {});
-          window.__deftTest.invokeCode = 'ok';
+          await barebone.invoke('contacts.list', {});
+          window.__bareboneTest.invokeCode = 'ok';
         } catch (e) {
-          window.__deftTest.invokeCode = e.code || String(e.message || e);
+          window.__bareboneTest.invokeCode = e.code || String(e.message || e);
         }
       } catch (e) {
-        window.__deftTest.error = e.code || String(e.message || e);
+        window.__bareboneTest.error = e.code || String(e.message || e);
       } finally {
-        window.__deftTest.done = true;
+        window.__bareboneTest.done = true;
       }
     })();
   </script>

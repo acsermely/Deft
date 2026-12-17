@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.payments"
+    namespace = "app.barebone.bridge.payments"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

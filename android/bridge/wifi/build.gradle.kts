@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.wifi"
+    namespace = "app.barebone.bridge.wifi"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

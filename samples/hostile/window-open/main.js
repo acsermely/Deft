@@ -1,1 +1,1 @@
-window.__deftOpen = String(window.open("https://example.com"));
+window.__bareboneOpen = String(window.open("https://example.com"));

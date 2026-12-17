@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.a11y"
+    namespace = "app.barebone.bridge.a11y"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

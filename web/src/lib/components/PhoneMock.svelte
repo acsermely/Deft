@@ -15,7 +15,7 @@
 		<div class="flex h-full flex-col px-4 pt-11 pb-5">
 			<div class="micro flex items-center justify-between text-ink-muted">
 				<span>9:41</span>
-				<span>Deft</span>
+				<span>Barebone</span>
 			</div>
 			<p class="display mt-6 text-3xl leading-none">Install</p>
 			<p class="mt-2 text-xs text-ink-muted">deft.fyi</p>

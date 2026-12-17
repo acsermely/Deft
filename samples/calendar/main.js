@@ -1,6 +1,6 @@
 // Calendar: month grid, day agenda and the event sheet. Logic is the legacy page's.
-import '/_deft/v1/motion.js';
-import { ready, call, inLauncher } from '/_deft/v1/bridge.js';
+import '/_barebone/v1/motion.js';
+import { ready, call, inLauncher } from '/_barebone/v1/bridge.js';
 import { renderGrid } from './grid.js';
 import { renderAgenda, emptyState } from './agenda.js';
 import { openSheet, initSheet } from './sheet.js';
@@ -34,7 +34,7 @@ function renderAll() {
   renderGrid($('grid'), view, selected, (d) => { selected = d; renderAll(); });
   $('dayLabel').textContent = selected.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   if (!inLauncher()) {
-    $('agenda').replaceChildren(emptyState('smartphone', 'Open in Deft', 'Calendar needs the launcher bridge.'));
+    $('agenda').replaceChildren(emptyState('smartphone', 'Open in Barebone', 'Calendar needs the launcher bridge.'));
     return;
   }
   const day = events.filter((e) => e.dtStart >= startOfDay(selected) && e.dtStart <= endOfDay(selected));
@@ -48,14 +48,14 @@ async function load() {
     const { start, end } = monthBounds();
     events = asList(await call('calendar.listEvents', { start, end, limit: 100 }));
     renderAll();
-    const group = $('agenda').querySelector('.deft-group');
-    if (group) deft.enter(group);
+    const group = $('agenda').querySelector('.bb-group');
+    if (group) bb.enter(group);
   } catch (e) {
     err(e.message);
     events = [];
     renderAll();
     $('agenda').replaceChildren(emptyState('circle-alert', "Can't load calendar",
-      e.message || 'Allow Calendar for this app, and Calendar access for Deft.'));
+      e.message || 'Allow Calendar for this app, and Calendar access for Barebone.'));
   }
 }
 

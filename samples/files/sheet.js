@@ -1,6 +1,6 @@
-// The file sheet: Open, Share, Rename, Copy, Delete for the file it was opened for. Rename and Copy ask with deft.prompt, Delete with confirm.
-import { call } from '/_deft/v1/bridge.js';
-import { confirm, prompt } from '/_deft/v1/app.js';
+// The file sheet: Open, Share, Rename, Copy, Delete for the file it was opened for. Rename and Copy ask with bb.prompt, Delete with confirm.
+import { call } from '/_barebone/v1/bridge.js';
+import { confirm, prompt } from '/_barebone/v1/app.js';
 
 const $ = (id) => document.getElementById(id);
 // ctx: { target(), dir(), reload(dir), err(message) }

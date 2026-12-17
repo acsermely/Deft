@@ -1,4 +1,4 @@
-import { test, assert } from '/_deft/v1/test.js';
+import { test, assert } from '/_barebone/v1/test.js';
 import { encodePacketAsync, decodePacket, T, bytes } from './lib/packet.js';
 
 test('same bytes, different wrapper', async () => {

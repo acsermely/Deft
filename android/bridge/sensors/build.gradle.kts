@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.sensors"
+    namespace = "app.barebone.bridge.sensors"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

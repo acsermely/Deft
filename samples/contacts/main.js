@@ -1,6 +1,6 @@
 // Contacts: list with search, a detail drill-down, and the new or edit sheet.
-import '/_deft/v1/motion.js';
-import { ready, call } from '/_deft/v1/bridge.js';
+import '/_barebone/v1/motion.js';
+import { ready, call } from '/_barebone/v1/bridge.js';
 import { listView, paint } from './view.js';
 import { openForm, wireForm } from './form.js';
 import { showList, openDetail } from './detail.js';
@@ -15,7 +15,7 @@ let bridge = true;
 let shown = false;
 
 async function awaitBridge() {
-  if (!window.deftBridge) return false;
+  if (!window.barebone) return false;
   try { await ready(); return true; } catch (e) { return false; }
 }
 function filtered() {
@@ -29,7 +29,7 @@ function filtered() {
 function paintList() {
   const rows = filtered().slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   paint('list', listView({ bridge, note: listNote, rows }, openContact));
-  if (rows.length && !shown) { shown = true; deft.enter($('list')); }
+  if (rows.length && !shown) { shown = true; bb.enter($('list')); }
 }
 function openContact(id) {
   const c = people.find((x) => x.id === id);

@@ -7,7 +7,7 @@
         <!-- Payment-category card emulation. Declared disabled; RoleComponents turns it on
              only while a web app holds android.nfc.payment (disabling it makes Android pick another payment app). -->
         <service
-            android:name="app.deft.nfc.DeftPaymentApduService"
+            android:name="app.barebone.nfc.BarebonePaymentApduService"
             android:enabled="false"
             android:exported="true"
             android:permission="android.permission.BIND_NFC_SERVICE">

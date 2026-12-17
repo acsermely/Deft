@@ -38,7 +38,7 @@ echo "  Calendar    http://127.0.0.1:3004/"
 echo "  Clock       http://127.0.0.1:3005/"
 echo "  Three TPS   http://127.0.0.1:3008/"
 echo
-echo "Paste into Deft (trailing slash required):"
+echo "Paste into Barebone (trailing slash required):"
 echo "  Emulator:  http://10.0.2.2:3001/ … http://10.0.2.2:3008/"
 echo "  Phone:     http://${LAN}:3001/ … http://${LAN}:3008/"
 echo

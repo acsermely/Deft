@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.calendar"
+    namespace = "app.barebone.bridge.calendar"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

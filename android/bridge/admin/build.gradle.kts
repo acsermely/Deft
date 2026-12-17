@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.admin"
+    namespace = "app.barebone.bridge.admin"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

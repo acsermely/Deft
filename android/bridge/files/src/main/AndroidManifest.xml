@@ -2,22 +2,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
-            android:name="app.deft.ui.files.TreePickActivity"
+            android:name="app.barebone.ui.files.TreePickActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
+            android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
         <activity
-            android:name="app.deft.ui.files.MediaPickActivity"
+            android:name="app.barebone.ui.files.MediaPickActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
+            android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
         <activity
-            android:name="app.deft.ui.files.SaveAsActivity"
+            android:name="app.barebone.ui.files.SaveAsActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
+            android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
     </application>
 </manifest>

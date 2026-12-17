@@ -5,7 +5,7 @@ const STORE = 'run-tracker.track';
 
 export function load() {
   try {
-    // deft-allow FL403: growing track, see above
+    // bb-allow FL403: growing track, see above
     const list = JSON.parse(localStorage.getItem(STORE) || '[]');
     return Array.isArray(list) ? list.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)) : [];
   } catch (e) {
@@ -14,7 +14,7 @@ export function load() {
 }
 
 export function save(track) {
-  // deft-allow FL403: growing track, see above
+  // bb-allow FL403: growing track, see above
   localStorage.setItem(STORE, JSON.stringify(track));
 }
 

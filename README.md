@@ -1,10 +1,10 @@
-# Deft
+# Barebone
 
 **Your phone, your apps, your rules.**
 
-Deft replaces your Android home screen with one where apps are yours to shape. Want a tracker, a dashboard or a tool that no store sells? Describe it, and the built-in assistant makes it for you, right on the phone. Like a website? Install it as an app.
+Barebone replaces your Android home screen with one where apps are yours to shape. Want a tracker, a dashboard or a tool that no store sells? Describe it, and the built-in assistant makes it for you, right on the phone. Like a website? Install it as an app.
 
-These aren't toys. Apps in Deft can read your contacts and calendar, talk to Bluetooth and NFC devices, send texts, and work with your files, like the apps you'd install from a store. They only do it after you say yes.
+These aren't toys. Apps in Barebone can read your contacts and calendar, talk to Bluetooth and NFC devices, send texts, and work with your files, like the apps you'd install from a store. They only do it after you say yes.
 
 ## Why you'll like it
 
@@ -15,12 +15,12 @@ These aren't toys. Apps in Deft can read your contacts and calendar, talk to Blu
 - **Apps can't snoop on each other.** Every app lives in its own sealed space, apart from the others.
 - **Still your Android phone.** Your regular apps are all there, in one searchable list with your web apps.
 - **Nothing to hack.** It's one ordinary app. No rooting, no custom software, no voided warranty.
-- **Share what you build.** Host an app as a plain website and share the link. Anyone with Deft can install it from there.
+- **Share what you build.** Host an app as a plain website and share the link. Anyone with Barebone can install it from there.
 
 ## Learn more
 
 - [Getting started](docs/GETTING_STARTED.md): put it on a phone or emulator.
 - [How it works](docs/how-it-works.md): how apps are kept apart, how access is granted, and what Android doesn't allow.
-- [Writing an app](docs/writing-apps.md): a website with a `deft` member, or an app made with the agent.
+- [Writing an app](docs/writing-apps.md): a website with a `barebone` member, or an app made with the agent.
 
 Contributing? `bun scripts/check.ts` runs the unit tests and every check; add `--device` to also run the tests on a connected phone (this can wipe the debug app's data).

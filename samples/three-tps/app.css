@@ -1,9 +1,9 @@
 /* Fireball Duel: HUD, joystick, fire and shield buttons, and the lobby overlay. The scene is not styled here. */
-@layer deft.components {
+@layer bb.components {
   body {
     overflow: hidden;
-    background: var(--deft-bg);
-    color: var(--deft-label);
+    background: var(--bb-bg);
+    color: var(--bb-label);
     -webkit-user-select: none;
     user-select: none;
   }
@@ -20,24 +20,24 @@
   }
   #hud {
     position: absolute;
-    top: calc(var(--deft-space-xs) + env(safe-area-inset-top, 0px));
-    left: calc(var(--deft-space-s) + env(safe-area-inset-left, 0px));
-    right: calc(var(--deft-space-s) + env(safe-area-inset-right, 0px));
+    top: calc(var(--bb-space-xs) + env(safe-area-inset-top, 0px));
+    left: calc(var(--bb-space-s) + env(safe-area-inset-left, 0px));
+    right: calc(var(--bb-space-s) + env(safe-area-inset-right, 0px));
     display: flex;
     flex-direction: column;
-    gap: var(--deft-space-3xs);
+    gap: var(--bb-space-3xs);
   }
-  /* Health bars are .deft-meter: green for you, red for the enemy, neutral for the shield. */
-  #hud .deft-meter {
+  /* Health bars are .bb-meter: green for you, red for the enemy, neutral for the shield. */
+  #hud .bb-meter {
     block-size: 14px;
-    border: 1px solid var(--deft-separator);
+    border: 1px solid var(--bb-separator);
   }
   #bt {
     display: none;
     position: absolute;
     top: 64px;
-    left: calc(var(--deft-space-s) + env(safe-area-inset-left, 0px));
-    color: var(--deft-label-2);
+    left: calc(var(--bb-space-s) + env(safe-area-inset-left, 0px));
+    color: var(--bb-label-2);
   }
   #msg {
     position: absolute;
@@ -51,13 +51,13 @@
   /* Controls: a joystick on the left, fire and shield on the right */
   #stick {
     position: absolute;
-    left: calc(var(--deft-space-m) + env(safe-area-inset-left, 0px));
+    left: calc(var(--bb-space-m) + env(safe-area-inset-left, 0px));
     bottom: calc(24px + env(safe-area-inset-bottom, 0px));
     width: 130px;
     height: 130px;
-    border-radius: var(--deft-radius-full);
-    background: var(--deft-fill);
-    border: 2px solid var(--deft-separator);
+    border-radius: var(--bb-radius-full);
+    background: var(--bb-fill);
+    border: 2px solid var(--bb-separator);
     pointer-events: auto;
   }
   #knob {
@@ -66,8 +66,8 @@
     top: 40px;
     width: 50px;
     height: 50px;
-    border-radius: var(--deft-radius-full);
-    background: var(--deft-fill-3);
+    border-radius: var(--bb-radius-full);
+    background: var(--bb-fill-3);
   }
   #fire,
   #shield {
@@ -75,10 +75,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--deft-radius-full);
-    background: var(--deft-fill-2);
-    border: 2px solid var(--deft-label-2);
-    color: var(--deft-label);
+    border-radius: var(--bb-radius-full);
+    background: var(--bb-fill-2);
+    border: 2px solid var(--bb-label-2);
+    color: var(--bb-label);
     pointer-events: auto;
   }
   #fire {
@@ -93,8 +93,8 @@
     width: 70px;
     height: 70px;
   }
-  #fire deft-icon,
-  #shield deft-icon {
+  #fire bb-icon,
+  #shield bb-icon {
     width: 2rem;
     height: 2rem;
   }
@@ -112,9 +112,9 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    padding: calc(var(--deft-space-m) + env(safe-area-inset-top, 0px)) calc(var(--deft-space-m) + env(safe-area-inset-right, 0px))
-      calc(var(--deft-space-m) + env(safe-area-inset-bottom, 0px)) calc(var(--deft-space-m) + env(safe-area-inset-left, 0px));
-    background: var(--deft-bg);
+    padding: calc(var(--bb-space-m) + env(safe-area-inset-top, 0px)) calc(var(--bb-space-m) + env(safe-area-inset-right, 0px))
+      calc(var(--bb-space-m) + env(safe-area-inset-bottom, 0px)) calc(var(--bb-space-m) + env(safe-area-inset-left, 0px));
+    background: var(--bb-bg);
     overflow-y: auto;
     pointer-events: auto;
   }
@@ -126,7 +126,7 @@
   }
   #status {
     text-align: center;
-    color: var(--deft-label-2);
+    color: var(--bb-label-2);
   }
   #hostJoin,
   #scanList,
@@ -136,7 +136,7 @@
   #scanList:empty {
     display: none;
   }
-  #cal .deft-cell-sub {
-    color: var(--deft-label-2);
+  #cal .bb-cell-sub {
+    color: var(--bb-label-2);
   }
 }

@@ -1,7 +1,7 @@
 // Photo grid: pick photos with the system photo picker (files.pickMedia). Status goes to #log and the console.
 // "Open with → Gallery" from another app shows the picture at the top of the grid.
-import '/_deft/v1/motion.js';
-import { call, on } from '/_deft/v1/bridge.js';
+import '/_barebone/v1/motion.js';
+import { call, on } from '/_barebone/v1/bridge.js';
 const $ = (id) => document.getElementById(id);
 
 function status(text) {
@@ -18,7 +18,7 @@ async function pickPhoto() {
   img.alt = 'Picked photo';
   img.src = url;
   const caption = document.createElement('figcaption');
-  caption.className = 'deft-caption deft-truncate';
+  caption.className = 'bb-caption bb-truncate';
   caption.textContent = mime;
   cell.append(img, caption);
   $('grid').prepend(cell);
@@ -38,7 +38,7 @@ async function showOpened(event) {
     img.alt = item.name;
     img.src = URL.createObjectURL(new Blob([data], { type: mime }));
     const caption = document.createElement('figcaption');
-    caption.className = 'deft-caption deft-truncate';
+    caption.className = 'bb-caption bb-truncate';
     caption.textContent = 'Opened: ' + item.name;
     cell.append(img, caption);
     $('grid').prepend(cell);

@@ -2,7 +2,7 @@
 // Verifies: no write past the 8-byte fragment id, one send path per link side,
 // 600-byte frame on a 185-mtu server link fragments into ≤182-byte FRAGMENT
 // notifies carrying the deviceId, and reassembles to the original frame.
-import { test, assert } from '/_deft/v1/test.js';
+import { test, assert } from '/_barebone/v1/test.js';
 import { T, bytes, encodePacket } from './lib/packet.js';
 
 const { b64, concat } = bytes;

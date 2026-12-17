@@ -1,6 +1,6 @@
 // bitchat packet codec tests: header layout, padding, compression flag, decode
 // roundtrip, and rejection of truncated/corrupt frames.
-import { test, assert } from '/_deft/v1/test.js';
+import { test, assert } from '/_barebone/v1/test.js';
 import { encodePacket, decodePacket, encodePacketAsync, decompressPayload, signPacket, verifyPacket, T, bytes, MAX_TTL } from './lib/packet.js';
 import { HandshakeState, initCrypto } from './lib/noise.js';
 import { x25519, ed } from './lib/crypto.js';

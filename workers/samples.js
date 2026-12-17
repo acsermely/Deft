@@ -1,7 +1,7 @@
 /**
  * One Worker, one origin per sample: the first hostname label selects a folder under samples/.
  * contacts.app.acsermely.hu/ → samples/contacts/. Each sample is a plain website with a web app
- * manifest (and a `deft` member); Deft installs it like any site.
+ * manifest (and a `barebone` member); Barebone installs it like any site.
  *
  * Path prefixes (/contacts/…) are only for the directory host / workers.dev preview.
  * Those share one origin — do not install more than one sample from that host.
@@ -28,7 +28,7 @@ export default {
     }
 
     // Shared design-system runtime, served at the same path on every app host.
-    if (url.pathname.startsWith("/_deft/v1/")) {
+    if (url.pathname.startsWith("/_barebone/v1/")) {
       return withAssetCache(await env.ASSETS.fetch(request));
     }
 
@@ -107,18 +107,18 @@ function directoryIndex(url) {
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Deft samples</title>
+  <title>Barebone samples</title>
   <style>
-    :root { color-scheme: dark; --deft-bg:#14120F; --deft-fg:#F2EADF; --deft-muted:#A8A29E; --deft-accent:#F0784A; --deft-surface:#1E1B17; }
-    body { font-family: system-ui, sans-serif; margin: 24px; max-width: 44rem; line-height: 1.45; background: var(--deft-bg); color: var(--deft-fg); }
-    a { color: var(--deft-accent); }
-    code { font-size: 0.9em; background: var(--deft-surface); padding: 0.1em 0.35em; border-radius: 6px; }
-    .muted { color: var(--deft-muted); font-size: 0.85em; }
+    :root { color-scheme: dark; --bb-bg:#14120F; --bb-fg:#F2EADF; --bb-muted:#A8A29E; --bb-accent:#F0784A; --bb-surface:#1E1B17; }
+    body { font-family: system-ui, sans-serif; margin: 24px; max-width: 44rem; line-height: 1.45; background: var(--bb-bg); color: var(--bb-fg); }
+    a { color: var(--bb-accent); }
+    code { font-size: 0.9em; background: var(--bb-surface); padding: 0.1em 0.35em; border-radius: 6px; }
+    .muted { color: var(--bb-muted); font-size: 0.85em; }
     li { margin: 12px 0; }
   </style>
 </head>
 <body>
-  <h1>Deft sample apps</h1>
+  <h1>Barebone sample apps</h1>
   <p>Each sample must be its own origin (<code>scheme://host</code>). Install the <strong>subdomain</strong> URLs in the launcher, not the path previews.</p>
   <p>This directory is <code>${url.origin}/</code>. Locally, use <code>http://contacts.localhost:${url.port || "8787"}/</code> and the other first labels.</p>
   <ul>

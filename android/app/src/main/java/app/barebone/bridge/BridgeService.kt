@@ -1,0 +1,490 @@
+package app.barebone.bridge
+
+import app.barebone.flavor.FlavorFeatures
+import android.content.Context
+import android.content.Intent
+import android.os.Binder
+import android.os.IBinder
+import android.util.Log
+import app.barebone.BareboneApp
+import app.barebone.background.BackgroundPolicy
+import app.barebone.background.BackgroundRunner
+import app.barebone.background.BackgroundWake
+import app.barebone.background.SystemTriggers
+import app.barebone.catalog.BridgeCatalog
+import app.barebone.catalog.Capability
+import app.barebone.catalog.GrantLevel
+import app.barebone.special.SystemAccess
+import app.barebone.catalog.isGranted
+import app.barebone.data.AppRepository
+import app.barebone.data.InstalledWebApp
+import app.barebone.data.canonicalOrigin
+import app.barebone.catalog.CapabilityKind
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import java.util.concurrent.CopyOnWriteArrayList
+
+class BridgeService : BridgeHost() {
+    inner class LocalBinder : Binder() {
+        fun service(): BridgeService = this@BridgeService
+    }
+
+    private val binder = LocalBinder()
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t ->
+            Log.e("BridgeService", "background work failed", t)
+        },
+    )
+    private val sinks = CopyOnWriteArrayList<BridgeEventSink>()
+    private val modules = mutableMapOf<String, BridgeModule>()
+
+    override lateinit var repository: AppRepository
+        private set
+
+    override val hostScope: CoroutineScope get() = scope
+
+    override fun module(prefix: String): BridgeModule? = modules[prefix]
+
+    /**
+     * The module serving [method]: the longest registered dotted prefix of it (`android.sms` for `android.sms.send`,
+     * `ble` for `ble.connect`), so neutral groups and their `android.*` namespaces can live in different modules.
+     */
+    private fun moduleFor(method: String): BridgeModule? {
+        var prefix = method.substringBeforeLast('.', "")
+        while (prefix.isNotEmpty()) {
+            modules[prefix]?.let { return it }
+            prefix = prefix.substringBeforeLast('.', "")
+        }
+        return null
+    }
+
+    /** Host-scheduled background runs; [BackgroundRunner.trigger] is the entry point. */
+    val background: BackgroundRunner by lazy { BackgroundRunner(this) }
+
+    /** `network` and `charging` triggers, watched while the service runs. */
+    private val systemTriggers by lazy { SystemTriggers(this) { name, payload -> wakeBackground(name, payload) } }
+
+    override fun onCreate() {
+        super.onCreate()
+        repository = BareboneApp.instance.repository
+        // the hosting notification (BridgeService is a foreground service there).
+        FlavorFeatures.onServiceStarted(this)
+        instance = this
+        BridgeHost.setCurrent(this)
+        scope.launch {
+            ensureModules()
+            BridgeModules.onServiceStart(this@BridgeService)
+        }
+        systemTriggers.start()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        FlavorFeatures.onServiceStarted(this)
+        scope.launch {
+            ensureModules()
+            BridgeModules.onServiceStart(this@BridgeService)
+            when (intent?.action) {
+                ACTION_BACKGROUND_TRIGGER -> handleBackgroundTrigger(intent)
+                // incoming SMS, MMS, compose requests and call events.
+                null -> Unit
+                else -> BridgeModules.handleServiceIntent(this@BridgeService, intent)
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder = binder
+
+    override fun onDestroy() {
+        systemTriggers.stop()
+        background.shutdown()
+        // Every module closes what it holds open (sockets, listeners, recognizers).
+        // One module may sit under several prefixes (Bluetooth under `ble`, `android.ble`, `android.bluetooth`).
+        modules.values.flatMap { (it as? CompositeModule)?.parts ?: listOf(it) }.distinct().forEach { runCatching { it.onDestroy() } }
+        instance = null
+        BridgeHost.setCurrent(null)
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    /**
+     * Closes what the modules under [prefixes] hold open for [webAppId] ([BridgeModule.releaseApp]): its Bluetooth
+     * radio and connections (`bluetooth`), its sockets and discovery (`net`).
+     */
+    fun releaseApp(webAppId: String, vararg prefixes: String) {
+        for (prefix in prefixes) modules[prefix]?.let { runCatching { it.releaseApp(webAppId) } }
+    }
+
+    fun releaseBluetooth(webAppId: String) = releaseApp(webAppId, "ble")
+
+    override fun backgroundDone(webAppId: String) = background.done(webAppId)
+
+    private fun ensureModules() {
+        synchronized(modules) {
+            if (modules.isNotEmpty()) return
+            // sms, telephony, calls, usage, notifications, a11y, admin, ime, and media.* reads.
+            FlavorFeatures.registerModules(this, modules)
+            // The bridge modules the build contains (android/bridge/*), each under its method prefix.
+            for ((prefix, module) in BridgeModules.providers.flatMap { it.modules(this) }) {
+                val existing = modules[prefix]
+                modules[prefix] = when {
+                    existing == null -> module
+                    existing is CompositeModule -> CompositeModule(existing.parts + module)
+                    else -> CompositeModule(listOf(existing, module))
+                }
+            }
+        }
+    }
+
+    /** True when the app has a page bridge connected right now (its WebView is open). */
+    override fun isLive(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId }
+
+    /** True when the app has any bridge: its sockets and discovery may run. */
+    override fun hasSink(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId }
+
+    fun registerSink(sink: BridgeEventSink) {
+        if (!sinks.contains(sink)) sinks.add(sink)
+        scope.launch { flushPending(sink) }
+    }
+
+    fun unregisterSink(sink: BridgeEventSink) {
+        sinks.remove(sink)
+        // Sockets and discovery stop as soon as the app has no open bridge.
+        if (!hasSink(sink.webAppId)) releaseNetwork(sink.webAppId)
+    }
+
+    /** Ends the app's background run now and drops its waiting triggers. */
+    fun cancelBackground(webAppId: String) {
+        background.cancel(webAppId)
+    }
+
+    /**
+     * Hands trigger [name] to the runner for every app that declares it and holds
+     * `background` ([only]: just that app). Extra to the UI event, never
+     * instead of it.
+     */
+    override fun wakeBackground(name: String, payloadJson: String, only: String?) {
+        scope.launch {
+            for (id in BackgroundWake.targets(repository, name, only)) background.trigger(id, name, payloadJson)
+        }
+    }
+
+    /** Closes the app's sockets and stops its discovery (also on revoke and uninstall). */
+    fun releaseNetwork(webAppId: String) = releaseApp(webAppId, "net")
+
+    /**
+     * An agent-tool run ([RunContext.TOOL], the agent screen is in front). It needs no run grant and
+     * never asks for access, but confirm-each actions still show their dialog (see [BackgroundPolicy.needsForegroundForTool]).
+     */
+    private fun isToolContext(context: RunContext) = context == RunContext.TOOL
+
+    private fun sourceOf(background: Boolean, runCapability: Capability, context: RunContext): String = when {
+        !background -> "bridge"
+        context == RunContext.TOOL -> "agent_tool"
+        runCapability == Capability.BACKGROUND -> "background"
+        else -> runCapability.id
+    }
+
+    suspend fun invoke(
+        app: InstalledWebApp,
+        method: String,
+        args: JsonObject,
+        webViewOrigin: String?,
+        background: Boolean = false,
+        /** The grant a [background] page needs on every call (`android.wallpaper` for the live wallpaper). */
+        runCapability: Capability = Capability.BACKGROUND,
+        /** Widget frame or agent tool run; never decided by a page and never a capability (see [RunContext]). */
+        context: RunContext = RunContext.RUN,
+    ): BridgeOutcome {
+        if (webViewOrigin == null || canonicalOrigin(webViewOrigin) != canonicalOrigin(app.origin)) {
+            repository.log(app.id, "bridge", method.substringBefore('.'), method, BridgeErrors.ORIGIN_MISMATCH)
+            return BridgeOutcome.Err(BridgeErrors.ORIGIN_MISMATCH, "Bridge is locked to ${app.origin}")
+        }
+        if (method == NET_FETCH) return invokeFetch(app, args, background, runCapability, context)
+        val prefix = method.substringBefore('.')
+        val capability = BridgeCatalog.capabilityFor(method)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Unknown method $method").also {
+                repository.log(app.id, "bridge", prefix, method, BridgeErrors.UNSUPPORTED)
+            }
+        if (capability.kind != CapabilityKind.BRIDGE) {
+            repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
+            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Use the standard web API for ${capability.id}")
+        }
+        // android.ime.* only from the keyboard page the launcher's keyboard shows.
+        FlavorFeatures.methodRefusal(method, background, runCapability)?.let { why ->
+            repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
+            return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, why)
+        }
+        val invalid = BridgeArgs.validate(method, args)
+        if (invalid != null) {
+            repository.log(app.id, "bridge", capability.id, method, BridgeErrors.INVALID_ARGS)
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, invalid)
+        }
+        // Review: a grant row only counts while the app's current manifest declares the capability
+        // (read fresh: the app object a live WebView holds was captured when it opened).
+        val declared = repository.declaredCapabilities(app.id)
+        if (capability !in declared) {
+            repository.log(app.id, "bridge", capability.id, method, BridgeErrors.NOT_GRANTED)
+            logGrantRefusal(app.id, capability.id, BridgeErrors.NOT_GRANTED)
+            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${capability.id} is not declared")
+        }
+        var grant = repository.grantLevel(app.id, capability)
+        // A capability the app declares and the user has not turned off opens the launcher's point-of-use
+        // ask right here (special: the sheet and its screen lock; plain: the consent screen for this capability).
+        // The call goes on only once the grant is held.
+        if (grant == GrantLevel.DENIED) {
+            when (val ask = SpecialAsk.ensure(
+                this, repository, app.id, capability, background, needSystem = false,
+                code = BridgeErrors.NOT_GRANTED, message = "${capability.id} is revoked",
+            )) {
+                is SpecialAsk.Outcome.Refused -> {
+                    repository.log(app.id, "bridge", capability.id, method, ask.err.code)
+                    logGrantRefusal(app.id, capability.id, ask.err.code)
+                    return ask.err
+                }
+                else -> Unit
+            }
+            grant = repository.grantLevel(app.id, capability)
+        }
+        if (grant == GrantLevel.DENIED) {
+            repository.log(app.id, "bridge", capability.id, method, BridgeErrors.NOT_GRANTED)
+            logGrantRefusal(app.id, capability.id, BridgeErrors.NOT_GRANTED)
+            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${capability.id} is revoked")
+        }
+        // A background run needs the background grant on every call (kill switch), and
+        // gets needs_foreground for anything that would show a screen or ask the user.
+        // The live wallpaper's page follows the same rules, with `android.wallpaper` as its kill switch.
+        val source = sourceOf(background, runCapability, context)
+        if (background) {
+            if (!isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
+                repository.log(app.id, source, capability.id, method, BridgeErrors.NOT_GRANTED)
+                logGrantRefusal(app.id, runCapability.id, BridgeErrors.NOT_GRANTED)
+                return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${runCapability.id} is revoked")
+            }
+            val refused = if (isToolContext(context)) {
+                BackgroundPolicy.needsForegroundForTool(method, args)
+            } else {
+                BackgroundPolicy.needsForeground(method, args, capability)
+            }
+            if (refused) {
+                repository.log(app.id, source, capability.id, method, BridgeErrors.NEEDS_FOREGROUND)
+                return BridgeOutcome.Err(BridgeErrors.NEEDS_FOREGROUND, "Open the app to do this")
+            }
+        }
+        // A send or call the user just tapped for goes straight out. Anything else (timers,
+        // radio events, wakeups, the end of a scroll) is confirmed, as is everything when the
+        // app asks for biometrics. The biometric flag is read fresh: the app object a live
+        // WebView holds was captured when it opened.
+        val always = method in BridgeArgs.ALWAYS_CONFIRM
+        val confirm = capability.confirmEach || always
+        val biometric = confirm &&
+            (repository.getApp(app.id)?.confirmBiometric ?: app.confirmBiometric)
+        // An agent tool run has no tap behind it: it always asks, whatever gesture the app's own page just had.
+        if (confirm && (always || biometric || isToolContext(context) || !UserGesture.consume(app.id))) {
+            val choice = GrantPrompt.ask(
+                this,
+                app,
+                title = capability.title,
+                message = BridgeArgs.confirmSummary(method, args),
+                biometric = biometric,
+            )
+            if (choice != ConfirmChoice.ALLOW) {
+                repository.log(app.id, "bridge", capability.id, method, BridgeErrors.DENIED)
+                return BridgeOutcome.Err(BridgeErrors.DENIED, "User denied this action")
+            }
+        }
+        ensureModules()
+        val module = moduleFor(method)
+            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No module for $method")
+        val request = BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background && context == RunContext.RUN }, context.takeIf { background } ?: RunContext.RUN)
+        var result = module.invoke(request)
+        // Android's own access behind the capability is off (or Do Not Disturb). The sheet opens on that
+        // step only; the call runs once more if the access is on now, and never opens a second sheet.
+        if (result is BridgeOutcome.Err && result.code == BridgeErrors.OS_PERMISSION_MISSING && SystemAccess.forAsk(capability) != null) {
+            // Only a sheet that ran earns a second call; a call already satisfied keeps its own result.
+            when (val ask = SpecialAsk.ensure(
+                this, repository, app.id, capability, background, needSystem = true,
+                code = BridgeErrors.OS_PERMISSION_MISSING, message = result.message,
+            )) {
+                SpecialAsk.Outcome.SheetRan -> result = module.invoke(request)
+                is SpecialAsk.Outcome.Refused -> result = ask.err
+                SpecialAsk.Outcome.Satisfied -> Unit
+            }
+        }
+        (result as? BridgeOutcome.Err)?.takeIf { it.code == BridgeErrors.NOT_GRANTED || it.code == BridgeErrors.OS_PERMISSION_MISSING }
+            ?.let { logGrantRefusal(app.id, capability.id, it.code) }
+        val outcome = when (result) {
+            is BridgeOutcome.Ok -> "ok"
+            is BridgeOutcome.Err -> result.code
+        }
+        // keyboard typing is logged at most once a minute per app.
+        if (FlavorFeatures.skipAudit(app.id, method, outcome)) return result
+        repository.log(app.id, source, capability.id, method, outcome, (result as? BridgeOutcome.Ok)?.metadata)
+        return result
+    }
+
+    /**
+     * `net.fetch` has no grant of its own: any public https URL may be read (no cookies, public addresses only,
+     * checked inside [NetFetchModule]). A background run still needs its run grant. Every call is audited with
+     * host, status and size only, under the method name.
+     */
+    private suspend fun invokeFetch(
+        app: InstalledWebApp,
+        args: JsonObject,
+        background: Boolean,
+        runCapability: Capability,
+        context: RunContext,
+    ): BridgeOutcome {
+        val method = NET_FETCH
+        val source = sourceOf(background, runCapability, context)
+        val declared = repository.declaredCapabilities(app.id)
+        val capId = NET_FETCH
+        if (background && !isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
+            repository.log(app.id, source, capId, method, BridgeErrors.NOT_GRANTED)
+            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${runCapability.id} is revoked")
+        }
+        BridgeArgs.validate(method, args)?.let {
+            repository.log(app.id, source, capId, method, BridgeErrors.INVALID_ARGS)
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it)
+        }
+        // The `net` group's fetch module; without the group in the build there is no net.fetch.
+        ensureModules()
+        val netFetch = modules["net"]?.takeIf { it.handles(method) }
+            ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, method)
+        val result = netFetch.invoke(BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background && context == RunContext.RUN }, context.takeIf { background } ?: RunContext.RUN))
+        val outcome = when (result) {
+            is BridgeOutcome.Ok -> "ok"
+            is BridgeOutcome.Err -> result.code
+        }
+        repository.log(app.id, source, capId, method, outcome, (result as? BridgeOutcome.Ok)?.metadata)
+        return result
+    }
+
+
+    override suspend fun emit(webAppId: String, event: String, payloadJson: String) {
+        val pages = sinks.filter { it.webAppId == webAppId }
+        if (pages.isEmpty()) {
+            // Not delivered to anyone: the app's page gets it later.
+            repository.enqueueEvent(webAppId, event, payloadJson)
+        } else {
+            withContext(Dispatchers.Main) {
+                pages.forEach { it.dispatchEvent(event, payloadJson) }
+            }
+        }
+    }
+
+    /**
+     * Like [emit], but only to an open page of [webAppId]; never queued (for content
+     * the launcher must not store, such as another app's screen). False when no page is open.
+     */
+    override suspend fun emitLive(webAppId: String, event: String, payloadJson: String): Boolean {
+        val live = sinks.filter { it.webAppId == webAppId }
+        if (live.isEmpty()) return false
+        withContext(Dispatchers.Main) {
+            live.forEach { it.dispatchEvent(event, payloadJson) }
+        }
+        return true
+    }
+
+    private suspend fun flushPending(sink: BridgeEventSink) {
+        // Review: a row queued before a revoke, a holder change or a manifest change is dropped
+        // unless the event's capability is still granted and declared.
+        val allowed = repository.grantedCapabilities(sink.webAppId).toSet()
+        val rows = repository.takePendingEvents(sink.webAppId)
+            .filter { BridgeCatalog.eventAllowed(it.event, allowed) }
+        withContext(Dispatchers.Main) {
+            for (row in rows) sink.dispatchEvent(row.event, row.payloadJson)
+        }
+    }
+
+    private fun handleBackgroundTrigger(intent: Intent) {
+        val webAppId = intent.getStringExtra(EXTRA_BACKGROUND_WEB_APP_ID).orEmpty()
+        val name = intent.getStringExtra(EXTRA_BACKGROUND_TRIGGER).orEmpty()
+        if (webAppId.isBlank() || name.isBlank()) return
+        background.trigger(webAppId, name, intent.getStringExtra(EXTRA_BACKGROUND_PAYLOAD) ?: "{}")
+    }
+
+    companion object {
+        /** `net.fetch` has no capability of its own (see [invokeFetch]); the `net` group serves it. */
+        private const val NET_FETCH = "net.fetch"
+
+        @Volatile
+        private var instance: BridgeService? = null
+
+        fun instanceOrNull(): BridgeService? = instance
+
+        const val ACTION_BACKGROUND_TRIGGER = "app.barebone.BACKGROUND_TRIGGER"
+        const val EXTRA_BACKGROUND_WEB_APP_ID = "backgroundWebAppId"
+        const val EXTRA_BACKGROUND_TRIGGER = "backgroundTrigger"
+        const val EXTRA_BACKGROUND_PAYLOAD = "backgroundPayload"
+
+        /**
+         * Wakes the service (if needed) and hands [name] to [BackgroundRunner.trigger].
+         * For callers without a service reference: the dashboard's "Run now", and the receivers that fire triggers.
+         *
+         * A running service gets the trigger directly. Otherwise the service is started with
+         * [startPlain]; Android refuses that from the background outside broadcast receivers
+         * and similar exempt moments, and then the trigger is dropped with the audit outcome
+         * [BackgroundRunner.OUTCOME_SERVICE_BLOCKED].
+         *
+         * Returns false when Android refused to start the service.
+         */
+        fun backgroundTrigger(context: Context, webAppId: String, name: String, payloadJson: String = "{}"): Boolean {
+            instance?.let {
+                it.background.trigger(webAppId, name, payloadJson)
+                return true
+            }
+            val i = Intent(context, BridgeService::class.java).apply {
+                action = ACTION_BACKGROUND_TRIGGER
+                putExtra(EXTRA_BACKGROUND_WEB_APP_ID, webAppId)
+                putExtra(EXTRA_BACKGROUND_TRIGGER, name)
+                putExtra(EXTRA_BACKGROUND_PAYLOAD, payloadJson)
+            }
+            val started = startPlain(context, i)
+            if (!started) BackgroundRunner.auditBlocked(webAppId, name)
+            return started
+        }
+
+        fun start(context: Context) {
+            startPlain(context, Intent(context, BridgeService::class.java))
+        }
+
+        /**
+         * BridgeService runs in the foreground (specialUse, see AndroidManifest.xml) so incoming SMS and calls
+         * reach it, and [FlavorFeatures.startService] uses startForegroundService.
+         *
+         * The visible launcher may start a plain service. From a background moment (even a
+         * receiver, for an inexact alarm on Android 12+) Android 8+ throws IllegalStateException
+         * (BackgroundServiceStartNotAllowedException on 12+); that is caught here. So receivers
+         * never depend on the service: alarms, push, notification actions and boot do their
+         * work in-process (goAsync) and queue events for the next open; only [backgroundTrigger]
+         * (background JS) needs the service and is audited as blocked when it is refused.
+         *
+         * DEVICE-UNCHECKED (bridge no fgs): with Barebone in the background and no service running,
+         * set a Clock reminder (inexact alarm): its notification must post and `alarms.fired`
+         * must arrive on next open, with no BackgroundServiceStartNotAllowedException lost
+         * work. Also check that push messages arrive, a BLE peripheral keeps advertising during
+         * a connectedDevice foreground.start session, USB/NFC/step events reach an open app, and
+         * nothing logs ForegroundServiceDidNotStartInTime. Without a session the process (and
+         * the BLE server, USB connections, HCE routing) may be killed in the background.
+         */
+        private fun startPlain(context: Context, intent: Intent): Boolean = try {
+            FlavorFeatures.startService(context, intent)
+            true
+        } catch (e: IllegalStateException) {
+            Log.w("BridgeService", "service start refused: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+}
+
+/** A call refused for a grant reason (no grant, or Android's permission missing). Ids and codes only, never arguments. */
+private fun logGrantRefusal(appId: String, capability: String, code: String) {
+    Log.i("BareboneBridge", "refused app=$appId capability=$capability code=$code")
+}

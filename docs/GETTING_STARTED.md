@@ -10,7 +10,7 @@ There is one build. The debug package is `app.barebone.debug` (release `app.bare
   - **SDK Platforms:** Android 15 (API 35). The project compiles and targets SDK 35, min SDK 30.
   - **SDK Tools:** Build-Tools 35+, Platform-Tools (`adb`), Android Emulator, and an API 35 system image if you want an emulator ("Google APIs" images have fewer GMS surprises than "Google Play").
 - **JDK 17 or 21** for Gradle. Studio's bundled JBR works. Newer JDKs (e.g. 26) can fail the Gradle 8.9 build.
-- **Bun** for `scripts/check.ts`, `tools/deft-lint` and the other repo scripts.
+- **Bun** for `scripts/check.ts`, `tools/barebone-lint` and the other repo scripts.
 
 `android/local.properties` must point at your SDK. Studio writes it on first open; it is gitignored.
 
@@ -60,14 +60,14 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 The debug package is `app.barebone.debug`.
 
-Make it the Home app: tap **Set as home app** when Deft opens, press **Home** and choose Deft, or Settings → Apps → Default apps → Home app. Until it is the Home app, Deft asks each time you open it; **Not now** skips it for that time. The same screen offers to make Deft the default browser and lists apps that open web links themselves. The home list still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
+Make it the Home app: tap **Set as home app** when Barebone opens, press **Home** and choose Barebone, or Settings → Apps → Default apps → Home app. Until it is the Home app, Barebone asks each time you open it; **Not now** skips it for that time. The same screen offers to make Barebone the default browser and lists apps that open web links themselves. The home list still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
 
 ## 5. Install a sample
 
-The samples in `samples/` are plain websites with a web app manifest and a `deft` member. They are hosted at `https://<sample>.app.acsermely.hu/`; nothing is built into the APK.
+The samples in `samples/` are plain websites with a web app manifest and a `barebone` member. They are hosted at `https://<sample>.app.acsermely.hu/`; nothing is built into the APK.
 
 1. On the home screen, tap **Add website** at the end of the list and type a sample's address, such as `https://clock.app.acsermely.hu/`.
-2. Open it. The first time it uses a phone feature (contacts, files, calendar…), Deft asks, right after your tap. Tap **Allow** and accept the Android dialogs:
+2. Open it. The first time it uses a phone feature (contacts, files, calendar…), Barebone asks, right after your tap. Tap **Allow** and accept the Android dialogs:
    - **Files**: pick a folder (`files.pickTree`).
    - **Calendar** / **Clock**: calendar and reminders.
 3. To make your own app, ask the agent (the button at the top of the home screen).
@@ -88,11 +88,11 @@ To host the samples yourself: `bun scripts/build-samples-site.ts` builds `build/
 
 ## 6. Developing apps
 
-See [writing-apps.md](writing-apps.md): the manifest, capabilities, the bridge, the `/_deft/v1/` runtime, lint, and how to get an app onto the phone.
+See [writing-apps.md](writing-apps.md): the manifest, capabilities, the bridge, the `/_barebone/v1/` runtime, lint, and how to get an app onto the phone.
 
 ## 7. Debugging a crash
 
-Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.barebone.debug` and `level:ERROR`, reproduce, and look for `FATAL EXCEPTION`. The first `at app.deft…` line is usually the cause. From a terminal: `adb logcat -s AndroidRuntime`.
+Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.barebone.debug` and `level:ERROR`, reproduce, and look for `FATAL EXCEPTION`. The first `at app.barebone…` line is usually the cause. From a terminal: `adb logcat -s AndroidRuntime`.
 
 ## 8. Common failures
 
@@ -108,13 +108,13 @@ Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.bar
 
 ## 9. Google Play services
 
-Deft does not need Google Play services (GMS). If they are installed, they keep sending their own telemetry, which the launcher can't see or stop; the home screen and dashboard say so. `scripts/debloat.sh` is an optional ADB helper that disables GMS packages (dry run by default). It does not touch OEM or baseband telemetry.
+Barebone does not need Google Play services (GMS). If they are installed, they keep sending their own telemetry, which the launcher can't see or stop; the home screen and dashboard say so. `scripts/debloat.sh` is an optional ADB helper that disables GMS packages (dry run by default). It does not touch OEM or baseband telemetry.
 
 Some features use GMS when it is there: passkeys go through whatever passkey provider the phone has, often Google Password Manager.
 
 ## 10. Uninstall
 
-If Deft is the default SMS app or dialer, switch those back first, then:
+If Barebone is the default SMS app or dialer, switch those back first, then:
 
 ```bash
 adb uninstall app.barebone.debug

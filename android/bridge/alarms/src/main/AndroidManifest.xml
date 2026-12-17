@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <application>
         <receiver
-            android:name="app.deft.alarms.AlarmReceiver"
+            android:name="app.barebone.alarms.AlarmReceiver"
             android:exported="false" />
     </application>
 </manifest>

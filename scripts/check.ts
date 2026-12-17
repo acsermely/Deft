@@ -8,7 +8,7 @@
  * Instrumented tests replace the debug app on the device, and after the run Gradle can
  * uninstall it, wiping its private storage (local apps, grants, config). That is why
  * they never run just because a phone is plugged in.
- * Also validates the samples' web app manifests (their `deft` member) against the bridge catalog.
+ * Also validates the samples' web app manifests (their `barebone` member) against the bridge catalog.
  * The hostile suite is part of the instrumented tests.
  */
 
@@ -72,12 +72,12 @@ function gradle(): string {
 }
 
 run("unit tests", [gradle(), ":app:testDebugUnitTest"], android);
-const lintDir = join(root, "tools/deft-lint");
-run("deft-lint dependencies", ["bun", "install", "--frozen-lockfile"], lintDir);
-run("deft-lint", ["bun", "test"], lintDir);
+const lintDir = join(root, "tools/barebone-lint");
+run("barebone-lint dependencies", ["bun", "install", "--frozen-lockfile"], lintDir);
+run("barebone-lint", ["bun", "test"], lintDir);
 checkLintBundle(lintDir);
-run("runtime", ["bun", "test"], join(root, "tools/deft-runtime"));
-run("deft-design generated files", ["bun", "tools/deft-design/build.js", "--check"], root);
+run("runtime", ["bun", "test"], join(root, "tools/barebone-runtime"));
+run("barebone-design generated files", ["bun", "tools/barebone-design/build.js", "--check"], root);
 run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);
 
@@ -96,7 +96,7 @@ if (!process.argv.includes("--device")) {
 }
 
 const samplesDir = join(root, "samples");
-const skipNames = new Set(["catalog.json", "deft-bridge.js"]);
+const skipNames = new Set(["catalog.json", "barebone-bridge.js"]);
 const apps = existsSync(samplesDir)
   ? readdirSync(samplesDir).filter((name) => {
       if (skipNames.has(name) || name.startsWith(".")) return false;
@@ -133,18 +133,18 @@ if (existsSync(catalogPath)) {
       console.log(`FAIL ${id}: ${err}`);
       continue;
     }
-    const deft = manifest.deft;
+    const barebone = manifest.barebone;
     if (typeof manifest.name !== "string" || !manifest.name) {
       failures.push(`${id}: manifest has no name`);
       console.log(`FAIL ${id}: web app manifest needs a name`);
     }
-    if (deft !== undefined && (typeof deft !== "object" || deft === null || Array.isArray(deft))) {
-      failures.push(`${id}: deft member is not an object`);
-      console.log(`FAIL ${id}: the deft member must be an object`);
+    if (barebone !== undefined && (typeof barebone !== "object" || barebone === null || Array.isArray(barebone))) {
+      failures.push(`${id}: barebone member is not an object`);
+      console.log(`FAIL ${id}: the barebone member must be an object`);
       continue;
     }
-    const caps = Array.isArray((deft as { capabilities?: unknown } | undefined)?.capabilities)
-      ? ((deft as { capabilities: unknown[] }).capabilities)
+    const caps = Array.isArray((barebone as { capabilities?: unknown } | undefined)?.capabilities)
+      ? ((barebone as { capabilities: unknown[] }).capabilities)
       : [];
     for (const cap of caps) {
       const capId = typeof cap === "object" && cap && "id" in cap ? String((cap as { id: unknown }).id) : "";
@@ -170,17 +170,17 @@ if (existsSync(catalogPath)) {
 }
 
 function checkLintBundle(lintDir: string) {
-  console.log("\n==> deft-lint bundle");
-  const committedPath = join(root, "android/app/src/main/assets/lint/deft-lint.js");
+  console.log("\n==> barebone-lint bundle");
+  const committedPath = join(root, "android/app/src/main/assets/lint/barebone-lint.js");
   if (!existsSync(committedPath)) {
-    failures.push("deft-lint bundle missing");
-    console.log("FAIL: committed deft-lint.js is missing");
+    failures.push("barebone-lint bundle missing");
+    console.log("FAIL: committed barebone-lint.js is missing");
     return;
   }
-  const freshDir = mkdtempSync(join(tmpdir(), "deft-lint-"));
-  const freshPath = join(freshDir, "deft-lint.js");
+  const freshDir = mkdtempSync(join(tmpdir(), "barebone-lint-"));
+  const freshPath = join(freshDir, "barebone-lint.js");
   const built = run(
-    "deft-lint bundle",
+    "barebone-lint bundle",
     ["bun", "build", "src/browser.js", "--outfile", freshPath, "--target", "browser", "--minify"],
     lintDir,
   );
@@ -189,10 +189,10 @@ function checkLintBundle(lintDir: string) {
     const committed = readFileSync(committedPath);
     const fresh = readFileSync(freshPath);
     if (!committed.equals(fresh)) {
-      failures.push("deft-lint bundle differs from a fresh build");
-      console.log("FAIL: committed android/app/src/main/assets/lint/deft-lint.js differs from a fresh build");
+      failures.push("barebone-lint bundle differs from a fresh build");
+      console.log("FAIL: committed android/app/src/main/assets/lint/barebone-lint.js differs from a fresh build");
     } else {
-      console.log("ok deft-lint bundle matches");
+      console.log("ok barebone-lint bundle matches");
     }
   } finally {
     rmSync(freshDir, { recursive: true, force: true });

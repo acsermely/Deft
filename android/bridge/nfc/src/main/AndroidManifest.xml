@@ -5,13 +5,13 @@
     <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
     <application>
         <activity
-            android:name="app.deft.ui.nfc.NfcReadActivity"
+            android:name="app.barebone.ui.nfc.NfcReadActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
+            android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
         <service
-            android:name="app.deft.nfc.DeftHostApduService"
+            android:name="app.barebone.nfc.BareboneHostApduService"
             android:exported="true"
             android:permission="android.permission.BIND_NFC_SERVICE">
             <intent-filter>

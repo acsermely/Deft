@@ -1,15 +1,15 @@
 /* RSS Reader: a feed address bar and a feed of items with pictures. */
-@layer deft.components {
+@layer bb.components {
   .bar {
     display: flex;
-    gap: var(--deft-space-xs);
+    gap: var(--bb-space-xs);
     align-items: center;
-    padding: var(--deft-space-xs) 0 var(--deft-space-s);
+    padding: var(--bb-space-xs) 0 var(--bb-space-s);
   }
-  .bar .deft-input { flex: 1; min-width: 0; }
+  .bar .bb-input { flex: 1; min-width: 0; }
   .feed-row {
     display: flex;
-    gap: var(--deft-space-s);
+    gap: var(--bb-space-s);
     align-items: flex-start;
   }
   .feed-thumb {
@@ -17,16 +17,16 @@
     aspect-ratio: 4 / 3;
     flex: none;
     object-fit: cover;
-    border-radius: var(--deft-radius-md);
-    background: var(--deft-fill);
+    border-radius: var(--bb-radius-md);
+    background: var(--bb-fill);
   }
   .feed-body {
     display: flex;
     flex-direction: column;
-    gap: var(--deft-space-3xs);
+    gap: var(--bb-space-3xs);
     min-width: 0;
   }
-  .feed-body p { margin: 0; color: var(--deft-label-2); }
-  #items { display: flex; flex-direction: column; gap: var(--deft-space-s); }
+  .feed-body p { margin: 0; color: var(--bb-label-2); }
+  #items { display: flex; flex-direction: column; gap: var(--bb-space-s); }
   #items:empty { display: none; }
 }

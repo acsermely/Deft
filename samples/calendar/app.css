@@ -1,35 +1,35 @@
 /* Calendar: month grid and day agenda. Tokens and runtime components only. */
-@layer deft.components {
+@layer bb.components {
   .cal-page {
-    padding-bottom: calc(var(--deft-tap) + 3 * var(--deft-space-m));
+    padding-bottom: calc(var(--bb-tap) + 3 * var(--bb-space-m));
   }
-  .deft-cal-grid {
+  .bb-cal-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--deft-space-3xs);
-    margin-block: var(--deft-space-s);
+    gap: var(--bb-space-3xs);
+    margin-block: var(--bb-space-s);
   }
-  .deft-cal-dow {
+  .bb-cal-dow {
     text-align: center;
-    color: var(--deft-label-2);
+    color: var(--bb-label-2);
   }
-  .deft-cal-spacer {
-    min-height: var(--deft-tap);
+  .bb-cal-spacer {
+    min-height: var(--bb-tap);
   }
-  .deft-cal-day {
-    min-height: var(--deft-tap);
+  .bb-cal-day {
+    min-height: var(--bb-tap);
     padding: 0;
     border: 0;
-    border-radius: var(--deft-radius-full);
+    border-radius: var(--bb-radius-full);
     background: transparent;
-    color: var(--deft-label);
+    color: var(--bb-label);
   }
-  .deft-cal-day.today {
-    box-shadow: inset 0 0 0 2px var(--deft-label-3);
+  .bb-cal-day.today {
+    box-shadow: inset 0 0 0 2px var(--bb-label-3);
   }
-  .deft-cal-day.on {
-    background: var(--deft-label);
-    color: var(--deft-bg);
+  .bb-cal-day.on {
+    background: var(--bb-label);
+    color: var(--bb-bg);
     font-weight: 650;
   }
 }

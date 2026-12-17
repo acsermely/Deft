@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.speech"
+    namespace = "app.barebone.bridge.speech"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

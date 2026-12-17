@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <application>
         <receiver
-            android:name="app.deft.bridge.StepStore$MidnightReceiver"
+            android:name="app.barebone.bridge.StepStore$MidnightReceiver"
             android:exported="false" />
     </application>
 </manifest>

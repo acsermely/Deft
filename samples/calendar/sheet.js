@@ -1,6 +1,6 @@
 // Event sheet: a dialog that creates, edits and deletes one event. Saves go through the bridge.
-import { call } from '/_deft/v1/bridge.js';
-import { confirm } from '/_deft/v1/app.js';
+import { call } from '/_barebone/v1/bridge.js';
+import { confirm } from '/_barebone/v1/app.js';
 
 const $ = (id) => document.getElementById(id);
 const sheet = $('sheet');

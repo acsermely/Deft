@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.clipboard"
+    namespace = "app.barebone.bridge.clipboard"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

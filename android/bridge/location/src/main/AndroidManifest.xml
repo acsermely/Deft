@@ -5,7 +5,7 @@
     <application>
         <!-- Proximity alerts for app geofences; only the launcher's own PendingIntent reaches it. -->
         <receiver
-            android:name="app.deft.location.GeofenceReceiver"
+            android:name="app.barebone.location.GeofenceReceiver"
             android:exported="false" />
     </application>
 </manifest>

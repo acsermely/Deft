@@ -1,12 +1,12 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-	themes: deft --default;
+	themes: barebone --default;
 }
 
-/* Deft brand tokens (brand book: claude.ai/artifact/3aFn884YcDngAz2tXBrEaW).
+/* Barebone brand tokens (brand book: claude.ai/artifact/3aFn884YcDngAz2tXBrEaW).
    Ember is the send button: at most one ember element per screen, never text on light. */
 @plugin "daisyui/theme" {
-	name: "deft";
+	name: "barebone";
 	default: true;
 	prefersdark: true;
 	color-scheme: dark;

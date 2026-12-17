@@ -4,6 +4,9 @@
 #
 #   cd web && bun run deploy
 #   ./scripts/publish-apk.sh
+#
+# The project name, R2 bucket and /deft.apk path are the deployed ones, kept from the
+# project's old name (deft.fyi links point at them).
 
 name = "deft"
 pages_build_output_dir = ".svelte-kit/cloudflare"

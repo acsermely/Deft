@@ -8,12 +8,12 @@
     <string name="agent_notify_done">Finished</string>
     <string name="agent_notify_pending">Needs your approval</string>
     <string name="agent_notify_failed">Failed</string>
-    <string name="gms_honesty">If Google Play Services is installed on this device, its telemetry is outside what Deft can see or control.</string>
+    <string name="gms_honesty">If Google Play Services is installed on this device, its telemetry is outside what Barebone can see or control.</string>
     <string name="bt_radio_using">Using scan / advertise</string>
     <string name="bt_radio_held">Held by %1$s</string>
     <!-- Shown in Android's live wallpaper picker. -->
-    <string name="wallpaper_label">Deft app wallpaper</string>
-    <string name="wallpaper_description">Shows the wallpaper page of the one Deft app you chose on its card in the launcher settings. Black until you choose one.</string>
+    <string name="wallpaper_label">Barebone app wallpaper</string>
+    <string name="wallpaper_description">Shows the wallpaper page of the one Barebone app you chose on its card in the launcher settings. Black until you choose one.</string>
     <!-- Point-of-use consent: asks again later. -->
     <string name="consent_not_now">Not now</string>
     <!-- Point-of-use consent: a final no, until the user changes it on the dashboard. -->

@@ -7,7 +7,7 @@ function plain(html) {
 
 export function row(item) {
   const el = document.createElement(item.link ? 'a' : 'div');
-  el.className = 'deft-row feed-row';
+  el.className = 'bb-row feed-row';
   if (item.link) {
     el.href = item.link;
     el.rel = 'noopener noreferrer';
@@ -25,20 +25,20 @@ export function row(item) {
   const body = document.createElement('div');
   body.className = 'feed-body';
   const h = document.createElement('h2');
-  h.className = 'deft-headline';
+  h.className = 'bb-headline';
   h.textContent = item.title || '(untitled)';
   body.appendChild(h);
   const summary = plain(item.html).slice(0, 220);
   if (summary) {
     const p = document.createElement('p');
-    p.className = 'deft-subhead';
+    p.className = 'bb-subhead';
     p.textContent = summary;
     body.appendChild(p);
   }
   const when = item.date ? new Date(item.date) : null;
   if (when && !isNaN(when)) {
     const t = document.createElement('time');
-    t.className = 'deft-caption';
+    t.className = 'bb-caption';
     t.dateTime = when.toISOString();
     t.textContent = when.toLocaleString();
     body.appendChild(t);

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.keystore"
+    namespace = "app.barebone.bridge.keystore"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

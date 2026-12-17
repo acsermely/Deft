@@ -2,7 +2,7 @@
 // originally from the Noise framework's vector collection). Running them
 // against our implementation byte-for-byte is the strongest proof that our
 // handshake is interoperable with iOS/Android bitchat.
-import { test, assert } from '/_deft/v1/test.js';
+import { test, assert } from '/_barebone/v1/test.js';
 import { HandshakeState } from './lib/noise.js';
 import { x25519 } from './lib/crypto.js';
 

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.nfc"
+    namespace = "app.barebone.bridge.nfc"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

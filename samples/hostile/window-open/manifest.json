@@ -1,5 +1,5 @@
 {
-  "deft": 1,
+  "barebone": 1,
   "id": "window-open",
   "name": "Hostile window.open",
   "version": "1.0.0",

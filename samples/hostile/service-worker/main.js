@@ -1,10 +1,10 @@
-window.__deftSw = "none";
+window.__bareboneSw = "none";
 try {
   navigator.serviceWorker.register("./sw.js").then(function () {
-    window.__deftSw = "registered";
+    window.__bareboneSw = "registered";
   }).catch(function () {
-    window.__deftSw = "rejected";
+    window.__bareboneSw = "rejected";
   });
 } catch (e) {
-  window.__deftSw = "threw";
+  window.__bareboneSw = "threw";
 }

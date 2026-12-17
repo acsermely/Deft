@@ -2,11 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
-            android:name="app.deft.ui.keystore.KeystoreAuthActivity"
+            android:name="app.barebone.ui.keystore.KeystoreAuthActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
+            android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
     </application>
 </manifest>

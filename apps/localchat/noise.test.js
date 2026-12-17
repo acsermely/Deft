@@ -1,6 +1,6 @@
 // Noise XX handshake tests: initiator/responder agree on transport keys,
 // handshake hash, and static keys are transmitted encrypted end to end.
-import { test, assert } from '/_deft/v1/test.js';
+import { test, assert } from '/_barebone/v1/test.js';
 import { HandshakeState, SymmetricState, CipherState, initCrypto } from './lib/noise.js';
 import { x25519 } from './lib/x25519.js';
 

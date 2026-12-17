@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.roles_browser"
+    namespace = "app.barebone.bridge.roles_browser"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

@@ -3,7 +3,7 @@
     <application>
         <!-- The launcher's account type (android.accounts.own). Only the system may call it. -->
         <service
-            android:name="app.deft.account.DeftAuthenticatorService"
+            android:name="app.barebone.account.BareboneAuthenticatorService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.accounts.AccountAuthenticator" />
@@ -14,7 +14,7 @@
         </service>
         <!-- One sync adapter for every app's accounts; wakes the app with trigger sync. -->
         <service
-            android:name="app.deft.account.DeftSyncService"
+            android:name="app.barebone.account.BareboneSyncService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.content.SyncAdapter" />
@@ -24,7 +24,7 @@
                 android:resource="@xml/syncadapter" />
         </service>
         <provider
-            android:name="app.deft.account.DeftSyncStubProvider"
+            android:name="app.barebone.account.BareboneSyncStubProvider"
             android:authorities="${applicationId}.sync"
             android:exported="false"
             android:syncable="true" />

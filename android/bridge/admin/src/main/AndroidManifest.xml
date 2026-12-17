@@ -5,7 +5,7 @@
              it does nothing until the user activates it from the special-access sheet, and removing the grant
              deactivates it. -->
         <receiver
-            android:name="app.deft.admin.DeftDeviceAdminReceiver"
+            android:name="app.barebone.admin.BareboneDeviceAdminReceiver"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_DEVICE_ADMIN">

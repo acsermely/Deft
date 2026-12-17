@@ -1,5 +1,5 @@
-// Fireball Duel — game logic + main loop. Practice vs AI or BLE duel over deftBridge.
-import '/_deft/v1/motion.js';
+// Fireball Duel — game logic + main loop. Practice vs AI or BLE duel over barebone.
+import '/_barebone/v1/motion.js';
 import bt from './lib/bt.js';
 
 const status = document.getElementById('status');
@@ -24,8 +24,8 @@ const SHIELD_DRAIN = 40, SHIELD_REGEN = 18, SHIELD_MAX = 100;
 
 // ---------- bridge ----------
 let bridge = null;
-if (window.deftBridge){
-  bridge = window.deftBridge;
+if (window.barebone){
+  bridge = window.barebone;
   await bridge.ready;
 }
 bt.init(bridge, {
@@ -281,7 +281,7 @@ document.getElementById('btnAi').addEventListener('click', ()=>{
 });
 
 document.getElementById('btnHost').addEventListener('click', async ()=>{
-  if (!bridge){ status.textContent = 'BLE requires Deft'; return; }
+  if (!bridge){ status.textContent = 'BLE requires Barebone'; return; }
   try {
     await bt.startHost();
     status.textContent = 'Hosting… waiting for guest (both phones need Bluetooth on)';
@@ -289,15 +289,15 @@ document.getElementById('btnHost').addEventListener('click', async ()=>{
 });
 
 document.getElementById('btnJoin').addEventListener('click', async ()=>{
-  if (!bridge){ status.textContent = 'BLE requires Deft'; return; }
+  if (!bridge){ status.textContent = 'BLE requires Barebone'; return; }
   scanList.replaceChildren();
   status.textContent = 'Scanning for FireDuel hosts…';
   try {
     const off = bt.scanForHost(d => {
       if (!d.deviceId || scanList.querySelector(`[data-id="${d.deviceId}"]`)) return;
       const b = document.createElement('button');
-      b.className = 'deft-cell';
-      b.dataset.deftPress = '';
+      b.className = 'bb-cell';
+      b.dataset.bbPress = '';
       b.dataset.id = d.deviceId;
       b.textContent = d.name || d.deviceId;
       b.addEventListener('click', async ()=>{
@@ -374,7 +374,7 @@ function loop(t){
     aimDot.position.set(player.position.x + Math.sin(yaw)*ad, 0.02, player.position.z - Math.cos(yaw)*ad);
     aimDot.material.opacity = 0.35 + 0.35*(1 - fireTimer/FB_CD);
     // HUD
-    phpBar.style.setProperty('--deft-level', hp/100); ehpBar.style.setProperty('--deft-level', ehp/100); stBar.style.setProperty('--deft-level', stam/SHIELD_MAX);
+    phpBar.style.setProperty('--bb-level', hp/100); ehpBar.style.setProperty('--bb-level', ehp/100); stBar.style.setProperty('--bb-level', stam/SHIELD_MAX);
     phpTxt.textContent = hp; ehpTxt.textContent = ehp;
   }
   camUpdate();

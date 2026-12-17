@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.accounts"
+    namespace = "app.barebone.bridge.accounts"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

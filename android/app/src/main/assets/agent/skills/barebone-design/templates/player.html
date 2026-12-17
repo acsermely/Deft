@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Template: media player. Runtime classes and tokens only. Copy as index.html with a main.js (header comment, then import '/_barebone/v1/motion.js';) and a manifest.json (example in references/recipes/bridge.md). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="stylesheet" href="/_barebone/v1/base.css" />
+  <link rel="stylesheet" href="/_barebone/v1/tokens.css" />
+  <link rel="stylesheet" href="/_barebone/v1/components.css" />
+  <link rel="stylesheet" href="/_barebone/v1/theme.css" />
+  <title>Player</title>
+</head>
+<body>
+  <div class="bb-app">
+    <main class="bb-scroll bb-center">
+      <section class="bb-stack" aria-labelledby="track-title" data-bb-enter="scale">
+        <div class="bb-hero">
+          <div class="bb-hero-body">
+            <span class="bb-labelMono">Now playing</span>
+            <h1 id="track-title" class="bb-title1">Night Drive</h1>
+            <p class="bb-subhead">Artist name, Album</p>
+          </div>
+        </div>
+        <input class="bb-slider" type="range" min="0" max="100" value="40" aria-label="Position" />
+        <div class="bb-cluster">
+          <span class="bb-footnote bb-cell-value">1:12</span>
+          <span class="bb-footnote bb-cell-value">-2:48</span>
+        </div>
+        <div class="bb-cluster">
+          <button class="bb-btn bb-btn-ghost" type="button" aria-label="Previous"><bb-icon name="skip-back" aria-hidden="true"></bb-icon></button>
+          <button class="bb-fab" data-primary type="button" aria-label="Play"><bb-icon name="play" aria-hidden="true"></bb-icon></button>
+          <button class="bb-btn bb-btn-ghost" type="button" aria-label="Next"><bb-icon name="skip-forward" aria-hidden="true"></bb-icon></button>
+        </div>
+        <div class="bb-cluster">
+          <bb-icon name="volume-1" aria-hidden="true"></bb-icon>
+          <input class="bb-slider" type="range" min="0" max="100" value="70" aria-label="Volume" />
+          <bb-icon name="volume-2" aria-hidden="true"></bb-icon>
+        </div>
+        <div class="bb-cluster">
+          <button class="bb-chip" type="button" aria-pressed="true">Shuffle</button>
+          <button class="bb-chip" type="button" aria-pressed="false">Repeat</button>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

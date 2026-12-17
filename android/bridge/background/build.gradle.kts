@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.background"
+    namespace = "app.barebone.bridge.background"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

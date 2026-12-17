@@ -1,7 +1,7 @@
 // RSS Reader : reads any RSS or Atom feed the user types,.
 // The feed server must allow cross-origin reads (CORS); pictures load from any https site.
-import '/_deft/v1/motion.js';
-import { store } from '/_deft/v1/store.js';
+import '/_barebone/v1/motion.js';
+import { store } from '/_barebone/v1/store.js';
 import { httpsUrl, fetchFeed } from './feed.js';
 import { row } from './row.js';
 
@@ -13,7 +13,7 @@ const last = store('rss.lastFeed', '', { version: 1 });
 function status(text, error) {
   const box = $('status');
   box.dataset.tone = error ? 'error' : 'info';
-  box.querySelector('deft-icon').setAttribute('name', error ? 'circle-alert' : 'info');
+  box.querySelector('bb-icon').setAttribute('name', error ? 'circle-alert' : 'info');
   box.querySelector('span').textContent = text;
 }
 
@@ -29,7 +29,7 @@ async function load() {
     const feed = await fetchFeed(url);
     const list = $('items');
     list.replaceChildren(...feed.items.slice(0, MAX_ITEMS).map(row));
-    deft.enter(list);
+    bb.enter(list);
     $('title').textContent = feed.title || 'RSS Reader';
     status(feed.items.length ? feed.items.length + ' items' : 'The feed has no items.');
     last.value = url;

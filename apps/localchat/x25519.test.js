@@ -1,5 +1,5 @@
 // RFC 7748 test vectors + basic invariants for the vendored x25519.
-import { test, assert } from '/_deft/v1/test.js';
+import { test, assert } from '/_barebone/v1/test.js';
 import { x25519 } from './lib/x25519.js';
 
 const H = s => Uint8Array.from(s.match(/.{1,2}/g), h => parseInt(h, 16));

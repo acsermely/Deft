@@ -19,7 +19,7 @@ export const GET: RequestHandler = async ({ platform }) => {
 		headers: {
 			'content-type': 'application/vnd.android.package-archive',
 			'content-length': String(object.size),
-			'content-disposition': 'attachment; filename="Deft.apk"',
+			'content-disposition': 'attachment; filename="Barebone.apk"',
 			'cache-control': 'public, max-age=300',
 			etag: object.httpEtag
 		}

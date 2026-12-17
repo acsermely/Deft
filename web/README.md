@@ -1,4 +1,4 @@
-# Deft landing
+# Barebone landing
 
 SvelteKit + Tailwind + daisyUI. The homepage is **prerendered** (SSR at build). `/deft.apk` is an **SSR** Pages Function that streams the package from R2.
 

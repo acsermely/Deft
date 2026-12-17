@@ -1,4 +1,4 @@
-Font licences for the Deft bundled fonts
+Font licences for the Barebone bundled fonts
 ====================================================
 
 These fonts are subsets of the upstream releases, converted to woff2 (assets) and TTF (res/font).

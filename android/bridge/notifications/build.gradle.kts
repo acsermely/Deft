@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.notifications"
+    namespace = "app.barebone.bridge.notifications"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

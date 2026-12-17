@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- Template: list to detail. Runtime classes and tokens only. Copy as index.html with a main.js (header comment, then import '/_barebone/v1/motion.js';) and a manifest.json (example in references/recipes/bridge.md). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Notes</title>
+  <link rel="stylesheet" href="/_barebone/v1/base.css" />
+  <link rel="stylesheet" href="/_barebone/v1/tokens.css" />
+  <link rel="stylesheet" href="/_barebone/v1/components.css" />
+  <link rel="stylesheet" href="/_barebone/v1/theme.css" />
+</head>
+<body>
+  <div class="bb-app">
+    <main class="bb-scroll">
+      <div class="bb-sidebar">
+        <section class="bb-page" data-large-title aria-labelledby="list-title">
+          <h1 id="list-title" class="bb-largeTitle">Notes</h1>
+          <input class="bb-input" type="search" placeholder="Search notes" aria-label="Search notes" />
+          <div class="bb-group" data-bb-enter="rise">
+            <a class="bb-cell" href="#note-1" aria-current="page">
+              <span class="bb-cell-body"><span class="bb-body bb-cell-title">Trip plan</span><span class="bb-footnote bb-cell-sub">Lisbon, three days</span></span>
+              <span class="bb-subhead bb-cell-value">Today</span>
+              <bb-icon class="bb-chevron" name="chevron-right" aria-hidden="true"></bb-icon>
+            </a>
+            <a class="bb-cell" href="#note-2">
+              <span class="bb-cell-body"><span class="bb-body bb-cell-title">Groceries</span><span class="bb-footnote bb-cell-sub">Milk, eggs, coffee</span></span>
+              <span class="bb-subhead bb-cell-value">Mon</span>
+              <bb-icon class="bb-chevron" name="chevron-right" aria-hidden="true"></bb-icon>
+            </a>
+            <a class="bb-cell" href="#note-3">
+              <span class="bb-cell-body"><span class="bb-body bb-cell-title">Reading list</span><span class="bb-footnote bb-cell-sub">Three books</span></span>
+              <span class="bb-subhead bb-cell-value">Nov 3</span>
+              <bb-icon class="bb-chevron" name="chevron-right" aria-hidden="true"></bb-icon>
+            </a>
+          </div>
+        </section>
+        <article class="bb-card" aria-labelledby="detail-title">
+          <h2 id="detail-title" class="bb-title2">Trip plan</h2>
+          <p class="bb-subhead">Lisbon, three days. Edited today.</p>
+          <p class="bb-body">Day one: Alfama and the tram. Day two: Sintra. Day three: the coast at Cascais.</p>
+          <div class="bb-card-actions">
+            <button class="bb-btn" data-primary type="button">Share</button>
+            <button class="bb-btn bb-btn-ghost" type="button">Move</button>
+          </div>
+        </article>
+      </div>
+    </main>
+    <nav class="bb-tabbar" aria-label="Sections">
+      <a href="#notes" aria-current="page"><bb-icon name="list" aria-hidden="true"></bb-icon><span>Notes</span></a>
+      <a href="#search"><bb-icon name="search" aria-hidden="true"></bb-icon><span>Search</span></a>
+      <a href="#settings"><bb-icon name="settings" aria-hidden="true"></bb-icon><span>Settings</span></a>
+    </nav>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.bluetooth"
+    namespace = "app.barebone.bridge.bluetooth"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

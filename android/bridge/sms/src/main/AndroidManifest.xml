@@ -10,7 +10,7 @@
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
     <application>
         <activity
-            android:name="app.deft.sms.SendToActivity"
+            android:name="app.barebone.sms.SendToActivity"
             android:exported="true"
             android:label="@string/sms_compose_forward">
             <intent-filter>
@@ -23,7 +23,7 @@
             </intent-filter>
         </activity>
         <service
-            android:name="app.deft.sms.RespondViaMessageService"
+            android:name="app.barebone.sms.RespondViaMessageService"
             android:exported="true"
             android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
             <intent-filter>
@@ -36,7 +36,7 @@
             </intent-filter>
         </service>
         <receiver
-            android:name="app.deft.sms.SmsDeliverReceiver"
+            android:name="app.barebone.sms.SmsDeliverReceiver"
             android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>
@@ -44,7 +44,7 @@
             </intent-filter>
         </receiver>
         <receiver
-            android:name="app.deft.sms.WapPushDeliverReceiver"
+            android:name="app.barebone.sms.WapPushDeliverReceiver"
             android:exported="true"
             android:permission="android.permission.BROADCAST_WAP_PUSH">
             <intent-filter>
@@ -53,7 +53,7 @@
             </intent-filter>
         </receiver>
         <receiver
-            android:name="app.deft.sms.MmsDownloadReceiver"
+            android:name="app.barebone.sms.MmsDownloadReceiver"
             android:exported="false" />
     </application>
 </manifest>

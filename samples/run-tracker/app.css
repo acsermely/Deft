@@ -1,36 +1,36 @@
 /* Run Tracker: distance, a route drawing and the start, stop and clear buttons. */
-@layer deft.components {
+@layer bb.components {
   .run {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--deft-space-s);
-    padding: var(--deft-space-m) 0;
+    gap: var(--bb-space-s);
+    padding: var(--bb-space-m) 0;
   }
   .distance { align-items: baseline; }
   .map {
     width: 100%;
     max-width: 22.5rem;
     aspect-ratio: 1;
-    border-radius: var(--deft-radius-lg);
-    background: var(--deft-fill);
+    border-radius: var(--bb-radius-lg);
+    background: var(--bb-fill);
   }
   .track {
     fill: none;
-    stroke: var(--deft-label);
+    stroke: var(--bb-label);
     stroke-width: 3;
     stroke-linejoin: round;
     stroke-linecap: round;
   }
-  .here { fill: var(--deft-label); }
-  .map[data-live] .here { fill: var(--deft-accent); }
+  .here { fill: var(--bb-label); }
+  .map[data-live] .here { fill: var(--bb-accent); }
   .controls { justify-content: center; }
   .hint {
     max-width: 32em;
     margin: 0;
     text-align: center;
-    color: var(--deft-label-2);
+    color: var(--bb-label-2);
   }
-  #log { padding: var(--deft-space-s); }
+  #log { padding: var(--bb-space-s); }
   #log:empty { display: none; }
 }

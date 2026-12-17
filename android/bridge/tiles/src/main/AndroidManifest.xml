@@ -2,30 +2,30 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <service
-            android:name="app.deft.tiles.DeftTile1"
+            android:name="app.barebone.tiles.BareboneTile1"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Deft tile 1"
+            android:label="Barebone tile 1"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
         <service
-            android:name="app.deft.tiles.DeftTile2"
+            android:name="app.barebone.tiles.BareboneTile2"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Deft tile 2"
+            android:label="Barebone tile 2"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
         <service
-            android:name="app.deft.tiles.DeftTile3"
+            android:name="app.barebone.tiles.BareboneTile3"
             android:exported="true"
             android:icon="@drawable/ic_notification"
-            android:label="Deft tile 3"
+            android:label="Barebone tile 3"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

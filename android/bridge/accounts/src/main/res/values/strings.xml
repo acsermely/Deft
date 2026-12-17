@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Shown in system Settings > Accounts for the launcher's account type. -->
-    <string name="accounts_label">Deft apps</string>
+    <string name="accounts_label">Barebone apps</string>
     <!-- Placeholders so this library's xml links; the app's build replaces both with
          <applicationId>.account and <applicationId>.sync (resValues in app/build.gradle.kts, which win). -->
-    <string name="fl_account_type" translatable="false">app.deft.account</string>
-    <string name="fl_sync_authority" translatable="false">app.deft.sync</string>
+    <string name="fl_account_type" translatable="false">app.barebone.account</string>
+    <string name="fl_sync_authority" translatable="false">app.barebone.sync</string>
 </resources>

@@ -1,0 +1,389 @@
+/* Components layer (bb.components). Tokens only (--bb-bg*, --bb-label*, --bb-fill*, --bb-separator, --bb-accent, --bb-error). Colour map. Requires base.css and tokens.css. */
+@layer bb.components {
+  /* Buttons. Secondary (fill + label) is the default; the accent marks one primary per screen. */
+  .bb-btn, .bb-btn-secondary {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--bb-space-2xs);
+    min-block-size: var(--bb-tap); padding-inline: var(--bb-space-m);
+    border: 0; border-radius: var(--bb-radius-screen);
+    background: var(--bb-fill); color: var(--bb-label);
+    font: var(--bb-type-headline-weight) var(--bb-type-headline-size) / var(--bb-type-headline-leading) var(--bb-type-headline-family);
+    letter-spacing: var(--bb-type-headline-tracking); text-decoration: none; cursor: pointer;
+  }
+  .bb-btn[data-primary], .bb-btn-primary { background: var(--bb-accent); color: var(--bb-on-accent); }
+  .bb-btn-ghost, .bb-ghost { background: transparent; color: var(--bb-label); }
+  .bb-btn-outline { background: transparent; box-shadow: inset 0 0 0 var(--bb-hairline) var(--bb-label-3); }
+  .bb-btn-soft { background: var(--bb-fill-2); }
+  .bb-btn-link { background: transparent; color: var(--bb-label); padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .bb-btn-sm { min-block-size: 2.25rem; padding-inline: var(--bb-space-s); font-size: var(--bb-type-subhead-size); }
+  .bb-btn-lg { min-block-size: 3.5rem; padding-inline: var(--bb-space-l); font-size: var(--bb-type-body-size); }
+  .bb-btn:disabled, .bb-btn[aria-disabled=true] { opacity: .38; }
+  .bb-fab {
+    display: inline-grid; place-items: center; flex: none; inline-size: var(--bb-tap); block-size: var(--bb-tap);
+    border: 0; border-radius: var(--bb-radius-screen); background: var(--bb-fill-2); color: var(--bb-label); cursor: pointer;
+  }
+  .bb-fab[data-primary] { background: var(--bb-accent); color: var(--bb-on-accent); }
+  /* Create action floating bottom-trailing over the scrolling content. Give the scroll page bottom padding of at least calc(var(--bb-tap) + 2 * var(--bb-space-m)). */
+  .bb-fab[data-float] { position: fixed; z-index: 2; inset-block-end: calc(var(--bb-space-m) + env(safe-area-inset-bottom)); inset-inline-end: var(--bb-space-m); }
+  .bb-btn:not(:disabled):active, .bb-fab:active, .bb-cell[href]:active, .bb-row[href]:active,
+  [data-bb-press]:not(:disabled):active, .bb-stepper > button:not(:disabled):active { transform: scale(.96); }
+  .bb-btn-xs { font-size: var(--bb-type-caption-size); }
+  /* Destructive: still the secondary style; only the label and icon turn --bb-error (always with text, 8.1). */
+  .bb-btn[data-tone=destructive] { color: var(--bb-error); }
+
+  /* Switch: a real styled checkbox with role=switch. On = label track + bg knob; off = fill track. */
+  .bb-switch, .bb-toggle {
+    appearance: none; position: relative; flex: none; margin: 0;
+    inline-size: 51px; block-size: 31px; border-radius: var(--bb-radius-screen);
+    background: var(--bb-fill); cursor: pointer;
+    transition: background-color var(--bb-duration-m) var(--bb-ease);
+  }
+  .bb-switch::before, .bb-toggle::before {
+    content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px;
+    inline-size: 27px; block-size: 27px; border-radius: var(--bb-radius-screen); background: var(--bb-label);
+    transition: transform var(--bb-spring-snappy-duration) var(--bb-spring-snappy), background-color var(--bb-duration-m) var(--bb-ease);
+  }
+  .bb-switch:checked, .bb-toggle:checked { background: var(--bb-label); }
+  .bb-switch:checked::before, .bb-toggle:checked::before { background: var(--bb-bg); transform: translateX(20px); }
+  .bb-switch:disabled, .bb-toggle:disabled { opacity: .38; }
+  .bb-checkbox { accent-color: var(--bb-label); }
+
+  /* Segmented control and chips: selected is label text on a fill pill, never accent. */
+  .bb-segmented {
+    display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--bb-radius-screen);
+    box-shadow: inset 0 0 0 var(--bb-hairline) var(--bb-separator);
+  }
+  .bb-segmented > * {
+    appearance: none; border: 0; min-block-size: 2.25rem; padding-inline: var(--bb-space-s); border-radius: var(--bb-radius-screen);
+    background: transparent; color: var(--bb-label-2); cursor: pointer;
+    font: var(--bb-type-subhead-weight) var(--bb-type-subhead-size) / var(--bb-type-subhead-leading) var(--bb-type-subhead-family);
+  }
+  .bb-segmented > [aria-selected=true], .bb-segmented > [aria-pressed=true], .bb-segmented > [data-selected] { background: var(--bb-fill); color: var(--bb-label); }
+  .bb-chip {
+    display: inline-flex; align-items: center; gap: var(--bb-space-3xs); min-block-size: 2rem; padding-inline: var(--bb-space-s);
+    border: 0; border-radius: var(--bb-radius-screen); background: transparent; color: var(--bb-label-2); cursor: pointer;
+    box-shadow: inset 0 0 0 var(--bb-hairline) var(--bb-separator);
+    font: var(--bb-type-subhead-weight) var(--bb-type-subhead-size) / var(--bb-type-subhead-leading) var(--bb-type-subhead-family);
+  }
+  .bb-chip[aria-pressed=true], .bb-chip[aria-selected=true], .bb-chip[data-selected] { background: var(--bb-fill); color: var(--bb-label); box-shadow: none; }
+
+  /* Stepper: fill capsule with two round buttons around a Doto value. */
+  .bb-stepper { display: inline-flex; align-items: center; border-radius: var(--bb-radius-screen); background: var(--bb-fill); }
+  .bb-stepper > button {
+    appearance: none; display: grid; place-items: center; flex: none; padding: 0; border: 0; border-radius: var(--bb-radius-screen);
+    inline-size: var(--bb-tap); block-size: var(--bb-tap); background: transparent; color: var(--bb-label); cursor: pointer;
+  }
+  .bb-stepper > output {
+    min-inline-size: 3ch; text-align: center; color: var(--bb-label);
+    font-family: var(--bb-font-numeric); font-size: var(--bb-type-title3-size); font-variant-numeric: tabular-nums;
+  }
+
+  /* Slider and progress: fill is label; [data-live] switches the fill to accent (recording, live signal). */
+  .bb-slider {
+    appearance: none; inline-size: 100%; min-block-size: var(--bb-tap); margin: 0; background: transparent; cursor: pointer;
+    --_fill: var(--bb-label); --bb-value: 50%;
+  }
+  .bb-slider[data-live] { --_fill: var(--bb-accent); }
+  .bb-slider::-webkit-slider-runnable-track {
+    block-size: 4px; border-radius: var(--bb-radius-screen);
+    background: linear-gradient(to right, var(--_fill) var(--bb-value), var(--bb-fill-3) var(--bb-value));
+  }
+  .bb-slider::-webkit-slider-thumb {
+    appearance: none; inline-size: 28px; block-size: 28px; margin-top: -12px; border: 0; border-radius: var(--bb-radius-screen); background: var(--bb-label);
+  }
+  .bb-slider::-moz-range-track { block-size: 4px; border-radius: var(--bb-radius-screen); background: var(--bb-fill-3); }
+  .bb-slider::-moz-range-progress { block-size: 4px; border-radius: var(--bb-radius-screen); background: var(--_fill); }
+  .bb-slider::-moz-range-thumb { inline-size: 28px; block-size: 28px; border: 0; border-radius: var(--bb-radius-screen); background: var(--bb-label); }
+  .bb-progress {
+    position: relative; overflow: hidden; block-size: 6px; border-radius: var(--bb-radius-screen);
+    background: var(--bb-fill); --_bar: var(--bb-label);
+  }
+  .bb-progress[data-live] { --_bar: var(--bb-accent); }
+  .bb-progress::before {
+    content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--bb-value, 0%);
+    border-radius: inherit; background: var(--_bar);
+    transition: inline-size var(--bb-spring-smooth-duration) var(--bb-spring-smooth);
+  }
+  .bb-progress[data-segments]::before { transition-timing-function: var(--bb-step-dot); }
+  .bb-progress[data-segments]::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(to right, transparent 0 calc(100% / var(--bb-segs, 8) - 3px), var(--bb-bg) 0 calc(100% / var(--bb-segs, 8)));
+  }
+
+  /* Meter: a gauge or HUD bar. Set --bb-level (0 to 1) from JS; the child scales on the compositor, so it is cheap to update every frame. */
+  .bb-meter {
+    position: relative; overflow: hidden; block-size: 0.75rem; border-radius: var(--bb-radius-screen);
+    background: var(--bb-fill); --_bar: var(--bb-label);
+  }
+  .bb-meter[data-tone="success"] { --_bar: var(--bb-success); }
+  .bb-meter[data-tone="warning"] { --_bar: var(--bb-warning); }
+  .bb-meter[data-tone="error"] { --_bar: var(--bb-error); }
+  .bb-meter[data-live] { --_bar: var(--bb-accent); }
+  .bb-meter > * {
+    display: block; block-size: 100%; inline-size: 100%; border-radius: inherit; background: var(--_bar);
+    transform: scaleX(var(--bb-level, 0)); transform-origin: left center;
+    transition: transform var(--bb-spring-snappy-duration) var(--bb-spring-snappy);
+  }
+  .bb-meter:dir(rtl) > * { transform-origin: right center; }
+
+  /* Skeleton, badge, empty state. */
+  .bb-skeleton { position: relative; overflow: hidden; min-block-size: 1em; border-radius: var(--bb-radius-sm); background: var(--bb-fill); }
+  .bb-skeleton::after {
+    content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, var(--bb-fill-2), transparent);
+    animation: bb-shimmer 1.6s var(--bb-ease) infinite;
+  }
+  .bb-badge {
+    display: inline-flex; align-items: center; gap: var(--bb-space-3xs); min-block-size: 1.25rem; padding-inline: var(--bb-space-2xs);
+    border-radius: var(--bb-radius-screen); background: var(--bb-fill); color: var(--bb-label);
+    font: 600 var(--bb-type-caption-size) / var(--bb-type-caption-leading) var(--bb-type-caption-family);
+  }
+  .bb-badge::before { content: ""; inline-size: .4rem; block-size: .4rem; border-radius: var(--bb-radius-screen); background: var(--bb-accent); }
+  .bb-badge:empty { min-block-size: 0; inline-size: .5rem; block-size: .5rem; padding: 0; background: var(--bb-accent); }
+  .bb-badge:empty::before { display: none; }
+  .bb-empty {
+    display: flex; flex-direction: column; align-items: center; gap: var(--bb-space-xs);
+    padding: var(--bb-space-l) var(--bb-space-m); text-align: center; color: var(--bb-label-2);
+  }
+  .bb-empty > :is(h2, h3) { margin: 0; color: var(--bb-label); }
+  .bb-empty > p { margin: 0; }
+  .bb-empty > .bb-icon { inline-size: 2.5rem; block-size: 2.5rem; color: var(--bb-label-2); }
+
+  /* Tile (glanceable number) and hero (media header with scrim). */
+  .bb-tile {
+    --bb-radius-outer: var(--bb-radius-lg); --bb-pad: var(--bb-space-s);
+    display: flex; flex-direction: column; gap: var(--bb-space-3xs); min-inline-size: 0; overflow: hidden;
+    padding: var(--bb-pad); border-radius: var(--bb-radius-outer); background: var(--bb-bg-grouped); color: var(--bb-label);
+  }
+  .bb-tile-value {
+    margin: 0; color: var(--bb-label); font-family: var(--bb-font-numeric); font-weight: var(--bb-font-numeric-weight); font-variant-numeric: tabular-nums;
+    font-size: clamp(2.25rem, 1.9rem + 1.6vw, 3.25rem); line-height: 1;
+  }
+  .bb-tile > svg { inline-size: 100%; block-size: 2rem; fill: none; stroke: var(--bb-label-2); stroke-width: var(--bb-icon-stroke); }
+  .bb-labelMono { color: var(--bb-label-2); }
+  /* Mono text (ids, paths, logs): footnote size, Geist Mono. Add data-wrap for pre-wrap. */
+  .bb-mono { font-family: var(--bb-font-mono); font-size: var(--bb-type-footnote-size); line-height: var(--bb-type-footnote-leading); color: var(--bb-label); }
+  .bb-mono[data-wrap] { white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* Media grid: square tiles of photos or videos. Tile radius is concentric with the grid's outer radius and gap. */
+  .bb-media-grid {
+    --bb-radius-outer: var(--bb-radius-sm); --bb-pad: var(--bb-space-3xs);
+    display: grid; grid-template-columns: repeat(var(--bb-cols, 3), minmax(0, 1fr)); gap: var(--bb-pad);
+  }
+  .bb-media-grid > * { position: relative; overflow: hidden; margin: 0; min-inline-size: 0; aspect-ratio: 1; border-radius: var(--bb-radius-inner); background: var(--bb-fill); }
+  .bb-media-grid img, .bb-media-grid video { inline-size: 100%; block-size: 100%; object-fit: cover; }
+  .bb-media-grid figcaption { position: absolute; inset: auto 0 0; padding: var(--bb-space-3xs); background: linear-gradient(to top, var(--bb-bg), transparent); }
+  .bb-hero {
+    position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+    min-block-size: 12rem; border-radius: var(--bb-radius-xl); background: var(--bb-bg-grouped); color: var(--bb-label);
+  }
+  .bb-hero > img, .bb-hero > video { position: absolute; inset: 0; z-index: -2; inline-size: 100%; block-size: 100%; object-fit: cover; }
+  .bb-hero::after {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(to top, var(--bb-bg) 8%, transparent 70%);
+  }
+  .bb-hero > .bb-hero-body { display: flex; flex-direction: column; gap: var(--bb-space-3xs); padding: var(--bb-space-m); }
+
+  /* Page, bars and tab bar. Glass only on bars; content stays opaque. */
+  .bb-page {
+    display: flex; flex-direction: column; gap: var(--bb-space-s); min-block-size: 100%;
+    padding: var(--bb-space-s) var(--bb-space-m) var(--bb-space-l); background: var(--bb-bg); color: var(--bb-label);
+  }
+  .bb-page > :first-child { margin: 0; }
+  @supports (animation-timeline: scroll()) {
+    .bb-page[data-large-title] > :first-child { animation: bb-title-collapse linear both; animation-timeline: scroll(nearest); animation-range: 0 3rem; }
+  }
+  .bb-bar, .bb-toolbar, .bb-appbar, .bb-topbar {
+    position: sticky; inset-block-start: 0; z-index: 2; display: flex; align-items: center; gap: var(--bb-space-s);
+    padding: var(--bb-space-s) var(--bb-space-m); color: var(--bb-label);
+    background: var(--bb-material-bar); -webkit-backdrop-filter: var(--bb-material-blur); backdrop-filter: var(--bb-material-blur);
+    box-shadow: var(--bb-material-rim);
+  }
+  .bb-appbar, .bb-topbar { padding-block-start: calc(var(--bb-space-s) + env(safe-area-inset-top)); }
+  .bb-tabbar {
+    position: sticky; inset-block-end: calc(var(--bb-space-s) + env(safe-area-inset-bottom)); z-index: 2;
+    display: flex; align-items: stretch; gap: 2px; width: max-content; max-inline-size: calc(100% - 2 * var(--bb-space-s));
+    margin-inline: auto; padding: 4px; border-radius: var(--bb-radius-screen);
+    background: var(--bb-material-bar); -webkit-backdrop-filter: var(--bb-material-blur); backdrop-filter: var(--bb-material-blur);
+    box-shadow: var(--bb-material-rim);
+  }
+  .bb-tabbar > * {
+    appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-inline-size: 3.5rem; padding: var(--bb-space-3xs) var(--bb-space-s); border: 0; border-radius: var(--bb-radius-screen);
+    background: transparent; color: var(--bb-label-3); text-decoration: none;
+    font: var(--bb-type-caption-weight) var(--bb-type-caption-size) / var(--bb-type-caption-leading) var(--bb-type-caption-family);
+  }
+  .bb-tabbar > [aria-current], .bb-tabbar > [aria-selected=true] { color: var(--bb-label); }
+  .bb-tabbar > [aria-current]::after, .bb-tabbar > [aria-selected=true]::after {
+    content: ""; inline-size: 4px; block-size: 4px; border-radius: var(--bb-radius-screen); background: var(--bb-accent);
+  }
+
+  /* Grouped inset list. 4px group padding gives cells the concentric inner radius. */
+  .bb-group {
+    --bb-radius-outer: var(--bb-radius-lg); --bb-pad: 4px;
+    display: flex; flex-direction: column; overflow: hidden; padding: var(--bb-pad);
+    border-radius: var(--bb-radius-outer); background: var(--bb-bg-grouped);
+  }
+  .bb-cell, .bb-row {
+    position: relative; display: flex; align-items: center; gap: var(--bb-space-s);
+    min-block-size: var(--bb-tap); padding: var(--bb-space-xs) var(--bb-space-s);
+    border-radius: var(--bb-radius-inner); color: var(--bb-label); text-decoration: none;
+  }
+  button.bb-cell { inline-size: 100%; border: 0; background: none; font: inherit; text-align: start; }
+  .bb-cell:has(> .bb-tile-icon) { --_cell-lead: calc(2rem + var(--bb-space-s)); }
+  .bb-cell + .bb-cell::before, .bb-row + .bb-row::before {
+    content: ""; position: absolute; inset-block-start: 0; inset-inline: calc(var(--bb-space-s) + var(--_cell-lead, 0px)) var(--bb-space-s);
+    block-size: var(--bb-hairline); background: var(--bb-separator);
+  }
+  .bb-cell-body { display: flex; flex: 1; flex-direction: column; gap: 1px; min-inline-size: 0; }
+  .bb-cell-title { overflow: hidden; color: var(--bb-label); text-overflow: ellipsis; white-space: nowrap; }
+  .bb-cell-sub { color: var(--bb-label-2); }
+  .bb-cell-value { color: var(--bb-label-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .bb-tile-icon {
+    display: grid; place-items: center; flex: none; inline-size: 2rem; block-size: 2rem;
+    border-radius: var(--bb-radius-sm); background: var(--bb-fill); color: var(--bb-label);
+  }
+  .bb-icon { flex: none; inline-size: 1.25rem; block-size: 1.25rem; fill: none; stroke: currentColor; stroke-width: var(--bb-icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+  .bb-tile-icon > .bb-icon { inline-size: 1.125rem; block-size: 1.125rem; }
+  .bb-chevron { color: var(--bb-label-3); }
+
+  /* Sheets, dialogs, popovers, toasts. */
+  dialog, .bb-dialog {
+    border: 0; padding: var(--bb-space-m); border-radius: var(--bb-radius-xl);
+    background: var(--bb-bg-elevated); color: var(--bb-label); max-inline-size: min(32rem, 100% - 2rem);
+  }
+  dialog::backdrop { background: color-mix(in oklch, var(--bb-bg) 60%, transparent); }
+  dialog.bb-sheet {
+    inline-size: 100%; max-inline-size: 100%; margin: auto 0 0;
+    padding-block-start: var(--bb-space-xs); border-radius: var(--bb-radius-xl) var(--bb-radius-xl) var(--bb-radius-xs) var(--bb-radius-xs);
+    background: var(--bb-material-bar); -webkit-backdrop-filter: var(--bb-material-blur); backdrop-filter: var(--bb-material-blur);
+    box-shadow: var(--bb-material-rim);
+  }
+  dialog.bb-sheet::before {
+    content: ""; display: block; inline-size: 2.25rem; block-size: 5px; margin: 0 auto var(--bb-space-s);
+    border-radius: var(--bb-radius-screen); background: var(--bb-label-4);
+  }
+  /* Full-screen modal (call screen, camera, onboarding takeover): dialog.bb-dialog.bb-fullscreen, open with showModal(). Centred stack, safe-area padding. */
+  dialog.bb-fullscreen {
+    inset: 0; inline-size: 100%; block-size: 100%; max-inline-size: none; max-block-size: none; margin: 0; box-sizing: border-box;
+    padding: calc(var(--bb-space-l) + env(safe-area-inset-top)) var(--bb-space-l) calc(var(--bb-space-l) + env(safe-area-inset-bottom));
+    border-radius: 0; background: var(--bb-bg);
+  }
+  dialog.bb-fullscreen > .bb-stack { min-block-size: 100%; justify-content: center; text-align: center; }
+  dialog.bb-fullscreen .bb-cluster { justify-content: center; }
+  /* Keypad: 3 columns of round digit keys (Geist, not Doto). Buttons are direct children; add a data-key label if you want. */
+  .bb-keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; gap: var(--bb-space-xs); padding-block: var(--bb-space-s); }
+  .bb-keypad > button {
+    appearance: none; display: grid; place-items: center; inline-size: min(100%, calc(var(--bb-tap) * 1.5)); aspect-ratio: 1; padding: 0;
+    border: 0; border-radius: var(--bb-radius-full); background: var(--bb-fill); color: var(--bb-label); cursor: pointer;
+    font: var(--bb-type-title2-weight) var(--bb-type-title2-size) / 1 var(--bb-type-title2-family); font-variant-numeric: tabular-nums;
+  }
+  .bb-keypad > button:active { transform: scale(.94); }
+  [popover], .bb-menu { border: 0; border-radius: var(--bb-radius-lg); background: var(--bb-bg-elevated); color: var(--bb-label); padding: var(--bb-space-2xs); box-shadow: var(--bb-material-rim); }
+  .bb-menu { display: flex; flex-direction: column; gap: 2px; }
+  .bb-menu > * { display: flex; align-items: center; justify-content: flex-start; gap: var(--bb-space-xs); min-block-size: var(--bb-tap); padding-inline: var(--bb-space-s); border: 0; border-radius: var(--bb-radius-inner); background: transparent; color: var(--bb-label); text-align: start; }
+  .bb-toast { margin: auto; padding: var(--bb-space-s) var(--bb-space-m); border-radius: var(--bb-radius-lg); background: var(--bb-bg-elevated); color: var(--bb-label); box-shadow: var(--bb-material-rim); }
+
+  /* Press feedback: a currentColor state layer clipped to the control's own radius (base.css drops the square WebView highlight). In at once, fades on release. */
+  :is(.bb-btn, .bb-fab, .bb-chip, .bb-segmented > *, .bb-tabbar > *, .bb-tab, .bb-menu > *, .bb-stepper > button, .bb-keypad > button, .bb-cell[href], .bb-row[href], button.bb-cell, [data-bb-press]) {
+    background-image: linear-gradient(var(--bb-press-layer), var(--bb-press-layer));
+    transition: transform var(--bb-spring-snappy-duration) var(--bb-spring-snappy), background-color var(--bb-duration-s) var(--bb-ease), --bb-press-layer var(--bb-duration-l) var(--bb-ease);
+  }
+  :is(.bb-btn, .bb-fab, .bb-chip, .bb-segmented > *, .bb-tabbar > *, .bb-tab, .bb-menu > *, .bb-stepper > button, .bb-keypad > button, .bb-cell[href], .bb-row[href], button.bb-cell, [data-bb-press]):not(:disabled, [aria-disabled=true]):active { --bb-press-layer: var(--bb-press); transition-duration: var(--bb-spring-snappy-duration), 0s, 0s; }
+
+  /* Cards, alerts and status. Status colour is only ever an icon tint next to text (8.1). */
+  .bb-card { --bb-radius-outer: var(--bb-radius-lg); --bb-pad: var(--bb-space-s); display: flex; flex-direction: column; gap: var(--bb-space-xs); padding: var(--bb-pad); border-radius: var(--bb-radius-outer); background: var(--bb-bg-grouped); color: var(--bb-label); }
+  .bb-card-body { display: flex; flex-direction: column; gap: var(--bb-space-xs); padding: var(--bb-space-m); }
+  .bb-card-actions { display: flex; flex-wrap: wrap; gap: var(--bb-space-xs); }
+  .bb-alert {
+    display: flex; align-items: flex-start; gap: var(--bb-space-xs); padding: var(--bb-space-s) var(--bb-space-m);
+    border-radius: var(--bb-radius-md); background: var(--bb-fill); color: var(--bb-label); --_tone: var(--bb-label);
+  }
+  .bb-alert > .bb-icon { color: var(--_tone); }
+  .bb-alert[data-tone=error] { --_tone: var(--bb-error); }
+  .bb-alert[data-tone=warning] { --_tone: var(--bb-warning); }
+  .bb-alert[data-tone=success] { --_tone: var(--bb-success); }
+  .bb-alert[data-tone=info] { --_tone: var(--bb-label-2); }
+
+  /* Inputs, tabs, lists. */
+  .bb-input, .bb-select, .bb-textarea {
+    inline-size: 100%; min-block-size: var(--bb-tap); padding: var(--bb-space-xs) var(--bb-space-s);
+    border: 0; border-radius: var(--bb-radius-md); background: var(--bb-fill); color: var(--bb-label);
+    font: var(--bb-type-body-weight) var(--bb-type-body-size) / var(--bb-type-body-leading) var(--bb-type-body-family);
+  }
+  .bb-input::placeholder, .bb-textarea::placeholder { color: var(--bb-label-3); }
+  .bb-textarea { min-block-size: calc(var(--bb-tap) * 2); resize: vertical; }
+  .bb-tabs { display: flex; gap: var(--bb-space-xs); overflow-x: auto; }
+  .bb-tab {
+    appearance: none; min-block-size: var(--bb-tap); padding-inline: var(--bb-space-2xs); border: 0; border-radius: var(--bb-radius-sm); background: transparent;
+    color: var(--bb-label-3); font: var(--bb-type-subhead-weight) var(--bb-type-subhead-size) / var(--bb-type-subhead-leading) var(--bb-type-subhead-family);
+  }
+  .bb-tab[aria-selected=true], .bb-tab[aria-current] { color: var(--bb-label); box-shadow: inset 0 -2px 0 var(--bb-label); }
+  details { padding: var(--bb-space-s); border-radius: var(--bb-radius-lg); background: var(--bb-bg-grouped); }
+  summary { display: flex; align-items: center; min-block-size: var(--bb-tap); cursor: pointer; }
+
+  /* Links and focus. */
+  a { color: var(--bb-label); text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--bb-label); outline-offset: 2px; }
+  @supports (corner-shape: squircle) {
+    .bb-group, .bb-card, .bb-tile, .bb-hero, .bb-alert, .bb-toast, .bb-menu, dialog, [popover] { corner-shape: squircle; }
+  }
+
+  /* Motion: springs, view transitions, sheet and dialog enter/exit. Reduced motion: base.css. */
+  .bb-sheet:not(dialog):not(.hidden) > form,
+  .bb-sheet:not(dialog):not(.hidden) > div { animation: bb-sheet-in var(--bb-duration-l) var(--bb-ease-enter); }
+  .bb-morph { view-transition-name: bb-morph; }
+  ::view-transition-old(root) { animation: bb-fade-out var(--bb-duration-s) var(--bb-ease-exit) both; }
+  ::view-transition-new(root) { animation: bb-rise-in var(--bb-duration-l) var(--bb-ease-enter) both; }
+  ::view-transition-group(bb-morph) { animation-duration: var(--bb-duration-l); animation-timing-function: var(--bb-ease-enter); }
+  /* The tab bar stays put while the page under it rises in. */
+  .bb-tabbar { view-transition-name: bb-tabbar; }
+  ::view-transition-old(bb-tabbar) { display: none; }
+  ::view-transition-group(bb-tabbar), ::view-transition-new(bb-tabbar) { animation: none; }
+  dialog.bb-dialog, dialog.bb-sheet {
+    transition: opacity var(--bb-duration-s) var(--bb-ease-exit), transform var(--bb-duration-s) var(--bb-ease-exit), overlay var(--bb-duration-s) allow-discrete, display var(--bb-duration-s) allow-discrete;
+  }
+  dialog.bb-dialog { transform: translateY(12px) scale(.96); opacity: 0; }
+  dialog.bb-sheet { transform: translateY(100%); }
+  dialog.bb-dialog[open], dialog.bb-sheet[open] {
+    opacity: 1; transform: none;
+    transition: opacity var(--bb-duration-l) var(--bb-ease-enter), transform var(--bb-duration-l) var(--bb-ease-enter), overlay var(--bb-duration-l) allow-discrete, display var(--bb-duration-l) allow-discrete;
+  }
+  dialog.bb-dialog::backdrop, dialog.bb-sheet::backdrop { opacity: 0; transition: opacity var(--bb-duration-s) var(--bb-ease-exit), overlay var(--bb-duration-s) allow-discrete, display var(--bb-duration-s) allow-discrete; }
+  dialog.bb-dialog[open]::backdrop, dialog.bb-sheet[open]::backdrop { opacity: 1; transition: opacity var(--bb-duration-l) var(--bb-ease-enter), overlay var(--bb-duration-l) allow-discrete, display var(--bb-duration-l) allow-discrete; }
+  @starting-style {
+    dialog.bb-dialog[open] { opacity: 0; transform: translateY(12px) scale(.96); }
+    dialog.bb-sheet[open] { transform: translateY(100%); }
+    dialog.bb-dialog[open]::backdrop, dialog.bb-sheet[open]::backdrop { opacity: 0; }
+    .bb-toast:popover-open, [popover]:popover-open { opacity: 0; transform: translateY(8px); }
+  }
+  [popover], .bb-toast { opacity: 0; transform: translateY(8px); transition: opacity var(--bb-duration-s) var(--bb-ease-exit), transform var(--bb-duration-s) var(--bb-ease-exit), overlay var(--bb-duration-s) allow-discrete, display var(--bb-duration-s) allow-discrete; }
+  .bb-toast:popover-open, [popover]:popover-open { opacity: 1; transform: none; transition: opacity var(--bb-duration-m) var(--bb-ease-enter), transform var(--bb-duration-m) var(--bb-ease-enter), overlay var(--bb-duration-m) allow-discrete, display var(--bb-duration-m) allow-discrete; }
+  @keyframes bb-sheet-in { from { transform: translateY(100%); } }
+  @keyframes bb-fade-out { to { opacity: 0; } }
+  @keyframes bb-rise-in { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes bb-shimmer { to { transform: translateX(100%); } }
+  @keyframes bb-title-collapse { to { opacity: 0; transform: translateY(-.5rem); } }
+
+  /* motion.js: enter gating, sheet detents (glass at medium, opaque at large), grab zone, <bb-icon>, <bb-number>. */
+  .bb-motion [data-bb-enter]:not(.bb-in)>* { opacity: 0; }
+  dialog.bb-sheet[data-detents] { block-size: var(--bb-sheet-h, 60dvh); max-block-size: 100dvh; }
+  dialog.bb-sheet[data-detent=large] { background: var(--bb-bg-elevated); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .bb-grab { position: absolute; inset: 0 0 auto; block-size: 2.5rem; touch-action: none; }
+  bb-icon { display: inline-flex; inline-size: 1.25rem; block-size: 1.25rem; }
+  bb-icon > svg { inline-size: 100%; block-size: 100%; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  bb-number, bb-number[value] { display: inline-flex; font-family: var(--bb-font-numeric); font-weight: var(--bb-font-numeric-weight); font-variant-numeric: tabular-nums; }
+  .bb-toast[data-tone=error]::before { content: "!"; color: var(--bb-error); font-weight: 700; margin-inline-end: .5em; }
+
+  /* A widget page's body: transparent, so the card it sits on shows through. */
+  .bb-widget-body { background: transparent; }
+  /* Widget page: label top, value bottom. vw is the tile; a Doto glyph is ~0.7em wide. */
+  .bb-widget-body .bb-page { background: transparent; padding: var(--bb-space-s); justify-content: space-between; }
+  .bb-widget-body .bb-tile-value { font-size: min(3.25rem, calc((100vw - 2 * var(--bb-space-s)) / (var(--bb-glyphs, 3) * 0.7))); }
+
+  /* Accessibility fallbacks (3.3). bb.components wins over bb.theme. */
+  @media (prefers-reduced-transparency: reduce) {
+    :root { --bb-material-bar: var(--bb-material-bar-reduced); --bb-material-blur: none; }
+  }
+  @media (prefers-contrast: more) {
+    :root { --bb-material-bar: var(--bb-material-bar-reduced); --bb-material-blur: none; --bb-separator: var(--bb-label-3); }
+  }
+}

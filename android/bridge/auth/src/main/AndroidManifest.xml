@@ -4,7 +4,7 @@
         <!-- The sign-in redirect from the Custom Tab. Scheme is <applicationId>.auth (debug: .debug.auth).
              It has no screen and finishes at once; it runs in its own task so the app's task is untouched. -->
         <activity
-            android:name="app.deft.ui.auth.AuthRedirectActivity"
+            android:name="app.barebone.ui.auth.AuthRedirectActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"

@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.media"
+    namespace = "app.barebone.bridge.media"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

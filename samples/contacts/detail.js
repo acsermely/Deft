@@ -1,5 +1,5 @@
 // Contact detail drill-down: the list and detail views, the detail top bar, and the Call and Message actions.
-import { call } from '/_deft/v1/bridge.js';
+import { call } from '/_barebone/v1/bridge.js';
 import { detailView, paint } from './view.js';
 
 const $ = (id) => document.getElementById(id);

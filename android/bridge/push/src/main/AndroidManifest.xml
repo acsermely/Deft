@@ -4,7 +4,7 @@
         <!-- UnifiedPush distributor broadcasts. Exported so the distributor app can
              reach it; the connector drops any broadcast without the instance's secret token. -->
         <receiver
-            android:name="app.deft.push.PushReceiver"
+            android:name="app.barebone.push.PushReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="org.unifiedpush.android.connector.MESSAGE" />

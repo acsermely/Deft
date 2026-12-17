@@ -1,5 +1,5 @@
 export const site = {
-	title: 'Deft',
+	title: 'Barebone',
 	tagline: 'Limitless creation is back.',
 	description: 'Web apps with real Android powers. Build them with an agent, share them with one link. Each app is sandboxed and gets only what you allow, so your phone stays secure.',
 	version: '0.1.0',

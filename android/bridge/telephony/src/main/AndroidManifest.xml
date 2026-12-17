@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <application>
         <service
-            android:name="app.deft.telephony.DeftInCallService"
+            android:name="app.barebone.telephony.BareboneInCallService"
             android:exported="true"
             android:permission="android.permission.BIND_INCALL_SERVICE">
             <intent-filter>
@@ -22,7 +22,7 @@
         <!-- Call screening for the web app holding android.calls.screen. Starts disabled; RoleComponents
              turns it on only while a web app holds the grant (also what qualifies for ROLE_CALL_SCREENING). -->
         <service
-            android:name="app.deft.telephony.DeftCallScreeningService"
+            android:name="app.barebone.telephony.BareboneCallScreeningService"
             android:enabled="false"
             android:exported="true"
             android:permission="android.permission.BIND_SCREENING_SERVICE">

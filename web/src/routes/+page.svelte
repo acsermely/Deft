@@ -1,8 +1,8 @@
 <script lang="ts">
 	import PhoneMock from '$lib/components/PhoneMock.svelte';
 	import { capabilities, sampleUrl, samples, site, steps, tryApps } from '$lib/content';
-	import wordmark from '$lib/assets/deft-wordmark.svg?raw';
-	import mark from '$lib/assets/deft-mark.svg';
+	import wordmark from '$lib/assets/barebone-wordmark.svg?raw';
+	import mark from '$lib/assets/barebone-mark.svg';
 
 	const install = [
 		'Download the APK',
@@ -12,7 +12,7 @@
 	];
 
 	const buildCommands = [
-		'"deft": { "capabilities": [',
+		'"barebone": { "capabilities": [',
 		'  { "id": "contacts.read", "reason": "Show who called" }',
 		'] }'
 	].join('\n');
@@ -20,7 +20,7 @@
 	const buildNotes = [
 		'Any https site with a web app manifest installs.',
 		'Every capability needs a reason the user reads.',
-		'Deft asks for each one the first time the app uses it.'
+		'Barebone asks for each one the first time the app uses it.'
 	];
 </script>
 
@@ -36,7 +36,7 @@
 			<a
 				class="btn btn-sm btn-outline ml-2 border-line-strong font-medium"
 				href={site.downloadHref}
-				download="Deft.apk"
+				download="Barebone.apk"
 				rel="external"
 			>
 				Download
@@ -71,7 +71,7 @@
 					<a
 						class="btn btn-outline btn-lg border-line-strong font-medium"
 						href={site.downloadHref}
-						download="Deft.apk"
+						download="Barebone.apk"
 						rel="external"
 					>
 						Download APK
@@ -127,13 +127,13 @@
 						{/each}
 					</ul>
 					<div class="mt-auto pt-6">
-						<a class="btn btn-primary font-semibold" href={app.installHref} rel="external">Install in Deft</a>
+						<a class="btn btn-primary font-semibold" href={app.installHref} rel="external">Install in Barebone</a>
 					</div>
 				</div>
 			{/each}
 		</div>
 		<p class="mt-8 text-sm text-ink-muted">
-			No Deft? The link shows a preview and a download.</p>
+			No Barebone? The link shows a preview and a download.</p>
 	</section>
 
 	<section id="build" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
@@ -172,7 +172,7 @@
 	<section id="samples" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
 		<h2 class="display text-4xl">Start from one of these.</h2>
 		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
-			All ship inside Deft. Copy one, make it yours.</p>
+			All ship inside Barebone. Copy one, make it yours.</p>
 		<div class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 			{#each samples as app}
 				<a
@@ -191,7 +191,7 @@
 
 	<section id="install" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
 		<h2 class="display text-4xl">Four steps, no store.</h2>
-		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">Deft installs like its apps: from the web.</p>
+		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">Barebone installs like its apps: from the web.</p>
 		<ol class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 			{#each install as text, i}
 				<li class="rounded-box border border-line p-6">
@@ -201,7 +201,7 @@
 			{/each}
 		</ol>
 		<div class="mt-10 flex flex-wrap items-center gap-4">
-			<a class="btn btn-primary btn-lg font-semibold" href={site.downloadHref} download="Deft.apk" rel="external">
+			<a class="btn btn-primary btn-lg font-semibold" href={site.downloadHref} download="Barebone.apk" rel="external">
 				Download APK
 			</a>
 			<p class="text-sm text-ink-muted">{site.android}. Not a ROM. No root.</p>

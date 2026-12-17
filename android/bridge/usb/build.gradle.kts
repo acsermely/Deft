@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.usb"
+    namespace = "app.barebone.bridge.usb"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

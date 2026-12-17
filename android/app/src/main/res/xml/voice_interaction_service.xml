@@ -2,8 +2,8 @@
 <!-- Role.assistant. Android's assistant role needs a session service and a recognizer.
      Class names are the code package, not the application id (debug builds add .debug). -->
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:recognitionService="app.deft.assist.DeftRecognitionService"
-    android:sessionService="app.deft.assist.DeftAssistSessionService"
+    android:recognitionService="app.barebone.assist.BareboneRecognitionService"
+    android:sessionService="app.barebone.assist.BareboneAssistSessionService"
     android:supportsAssist="true"
     android:supportsLaunchVoiceAssistFromKeyguard="false"
     android:supportsLocalInteraction="false" />

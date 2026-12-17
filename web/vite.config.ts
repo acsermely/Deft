@@ -6,14 +6,14 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
 const apkCandidates = [
-	// Deft Full: the build deft.fyi offers (the play build goes to Google Play).
+	// Barebone Full: the build deft.fyi offers (the play build goes to Google Play).
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/release/app-release.apk'),
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/debug/app-debug.apk')
 ];
 
 function localApkDev(): Plugin {
 	return {
-		name: 'deft-local-apk',
+		name: 'barebone-local-apk',
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
 				if (req.url?.split('?')[0] !== '/deft.apk') return next();
@@ -26,7 +26,7 @@ function localApkDev(): Plugin {
 				}
 				res.statusCode = 200;
 				res.setHeader('content-type', 'application/vnd.android.package-archive');
-				res.setHeader('content-disposition', 'attachment; filename="Deft.apk"');
+				res.setHeader('content-disposition', 'attachment; filename="Barebone.apk"');
 				res.setHeader('content-length', String(statSync(file).size));
 				createReadStream(file).pipe(res);
 			});

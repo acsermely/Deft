@@ -2,16 +2,17 @@
 #
 #   bunx wrangler dev     → http://localhost:8787/  (index)
 #                          → http://contacts.localhost:8787/  (install this shape)
-#   bun scripts/build-samples-site.ts   (samples + /_deft/v1 runtime → build/samples-site)
+#   bun scripts/build-samples-site.ts   (samples + /_barebone/v1 runtime → build/samples-site)
 #   bunx wrangler deploy
 #
 # Custom domains on acsermely.hu (same Worker, ten sample origins plus the directory):
 #   https://app.acsermely.hu/                  directory
-#   https://<sample>.app.acsermely.hu/         one website per sample; install it in Deft by this address
+#   https://<sample>.app.acsermely.hu/         one website per sample; install it in Barebone by this address
 #
 # Do not install more than one sample from a single hostname (path prefixes
 # share one origin and one grant neighborhood).
 
+# Deployed Worker name, kept from the project's old name (renaming would create a new Worker).
 name = "deft-samples"
 main = "workers/samples.js"
 compatibility_date = "2026-09-06"

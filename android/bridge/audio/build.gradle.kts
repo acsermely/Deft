@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.audio"
+    namespace = "app.barebone.bridge.audio"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

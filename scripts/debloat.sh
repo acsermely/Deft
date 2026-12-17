@@ -30,5 +30,5 @@ done
 
 if [[ "$APPLY" -eq 0 ]]; then
   echo
-  echo "Re-run with --apply to execute. Some OEM apps will break. GMS telemetry is otherwise outside Deft."
+  echo "Re-run with --apply to execute. Some OEM apps will break. GMS telemetry is otherwise outside Barebone."
 fi

@@ -1,6 +1,6 @@
 // The new or edit contact sheet. Save creates or updates; Delete removes the open contact.
-import { call } from '/_deft/v1/bridge.js';
-import { confirm, toast } from '/_deft/v1/app.js';
+import { call } from '/_barebone/v1/bridge.js';
+import { confirm, toast } from '/_barebone/v1/app.js';
 
 const $ = (id) => document.getElementById(id);
 let editId = null;

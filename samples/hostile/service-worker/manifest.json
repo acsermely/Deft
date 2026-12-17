@@ -1,5 +1,5 @@
 {
-  "deft": 1,
+  "barebone": 1,
   "id": "service-worker",
   "name": "Hostile service worker",
   "version": "1.0.0",

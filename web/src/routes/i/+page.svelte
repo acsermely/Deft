@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import mark from '$lib/assets/deft-mark.svg';
+	import mark from '$lib/assets/barebone-mark.svg';
 	import { site } from '$lib/content';
 
 	type Capability = { id: string; reason: string };
@@ -46,11 +46,11 @@
 		const manifest = await getJson(new URL('manifest.json', folder).href);
 		if (!manifest || typeof manifest !== 'object') throw new Error('manifest.json is not an object');
 		const m = manifest as Record<string, unknown>;
-		// A W3C web app manifest; Deft reads phone capabilities from its `deft` member.
-		const deft = m.deft && typeof m.deft === 'object' ? (m.deft as Record<string, unknown>) : {};
+		// A W3C web app manifest; Barebone reads phone capabilities from its `barebone` member.
+		const barebone = m.barebone && typeof m.barebone === 'object' ? (m.barebone as Record<string, unknown>) : {};
 
-		const capabilities: Capability[] = Array.isArray(deft.capabilities)
-			? deft.capabilities
+		const capabilities: Capability[] = Array.isArray(barebone.capabilities)
+			? barebone.capabilities
 					.filter((c: unknown): c is { id: unknown; reason?: unknown } => !!c && typeof c === 'object')
 					.map((c: { id: unknown; reason?: unknown }) => ({
 						id: String(c.id ?? ''),
@@ -75,7 +75,7 @@
 		base = raw;
 		host = folder.host;
 		// No package= here: it would pin the link to the release app, and the debug build (app.barebone.debug) could not open it.
-		installHref = `intent://install?src=${encodeURIComponent(raw)}#Intent;scheme=deft;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+		installHref = `intent://install?src=${encodeURIComponent(raw)}#Intent;scheme=barebone;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
 
 		loadPreview(folder)
 			.then((result) => {
@@ -92,7 +92,7 @@
 </script>
 
 <svelte:head>
-	<title>Open in Deft · {site.title}</title>
+	<title>Open in Barebone · {site.title}</title>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
@@ -107,8 +107,8 @@
 <main class="mx-auto w-full max-w-2xl flex-1 px-5 py-20">
 	{#if !src}
 		<h1 class="display text-4xl">This link has no app in it.</h1>
-		<p class="mt-4 leading-relaxed text-ink-muted">Ask for the install link again, or go to the Deft home page.</p>
-		<a class="btn btn-ghost btn-sm mt-8 font-medium" href="/">Deft home</a>
+		<p class="mt-4 leading-relaxed text-ink-muted">Ask for the install link again, or go to the Barebone home page.</p>
+		<a class="btn btn-ghost btn-sm mt-8 font-medium" href="/">Barebone home</a>
 	{:else}
 		<p class="micro text-ink-muted">Install link</p>
 		<h1 class="display mt-4 text-4xl sm:text-5xl">
@@ -142,13 +142,13 @@
 		{/if}
 
 		<div class="mt-12 flex flex-wrap items-center gap-3">
-			<a class="btn btn-primary btn-lg font-semibold" href={installHref}>Open in Deft</a>
-			<a class="btn btn-ghost btn-lg font-medium" href={site.downloadHref} download="Deft.apk" rel="external">
-				Get Deft
+			<a class="btn btn-primary btn-lg font-semibold" href={installHref}>Open in Barebone</a>
+			<a class="btn btn-ghost btn-lg font-medium" href={site.downloadHref} download="Barebone.apk" rel="external">
+				Get Barebone
 			</a>
 			<a class="btn btn-ghost btn-lg font-medium" href={base} rel="external">Open in browser</a>
 		</div>
-		<p class="mt-8 text-sm leading-relaxed text-ink-muted">Deft runs web apps on Android with real phone powers.</p>
+		<p class="mt-8 text-sm leading-relaxed text-ink-muted">Barebone runs web apps on Android with real phone powers.</p>
 	{/if}
 </main>
 

@@ -2,9 +2,9 @@
 // Widget refresh: when the widget page is shown (load + visibilitychange). A timed background run would need the
 // `background` capability and costs a hidden page per run, so it is left out on purpose.
 // DEVICE-UNCHECKED (steps widget): confirm the widget refreshes on returning Home and the OS prompt appears in the app only.
-import '/_deft/v1/motion.js';
-import { ready, call } from '/_deft/v1/bridge.js';
-import { store } from '/_deft/v1/store.js';
+import '/_barebone/v1/motion.js';
+import { ready, call } from '/_barebone/v1/bridge.js';
+import { store } from '/_barebone/v1/store.js';
 
 const GOAL = 10000;
 const $ = (id) => document.getElementById(id);
@@ -19,11 +19,11 @@ function paint(n, note) {
   if (widget) {
     const t = n === null || n === undefined ? text : compact(n);
     $('value').textContent = t;
-    $('value').style.setProperty('--deft-glyphs', String(Math.max(3, t.length)));
+    $('value').style.setProperty('--bb-glyphs', String(Math.max(3, t.length)));
   } else {
     $('big').textContent = text;
     const bar = $('bar');
-    bar.style.setProperty('--deft-value', Math.min(100, ((n || 0) / GOAL) * 100) + '%');
+    bar.style.setProperty('--bb-value', Math.min(100, ((n || 0) / GOAL) * 100) + '%');
     bar.setAttribute('aria-valuenow', String(n || 0));
     $('note').textContent = note;
   }
@@ -44,4 +44,4 @@ async function refresh() {
 
 refresh();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-if (widget) document.body.addEventListener('click', () => { Promise.resolve(self.deft?.open?.()).catch(() => {}); });
+if (widget) document.body.addEventListener('click', () => { Promise.resolve(self.bb?.open?.()).catch(() => {}); });

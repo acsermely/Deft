@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.sms"
+    namespace = "app.barebone.bridge.sms"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

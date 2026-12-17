@@ -1,7 +1,7 @@
 // Files: browse the picked folder through the files bridge; actions on one file.
-import '/_deft/v1/motion.js';
-import { ready, call } from '/_deft/v1/bridge.js';
-import { toast } from '/_deft/v1/app.js';
+import '/_barebone/v1/motion.js';
+import { ready, call } from '/_barebone/v1/bridge.js';
+import { toast } from '/_barebone/v1/app.js';
 import { paintList } from './view.js';
 import { wireSheet } from './sheet.js';
 
@@ -14,7 +14,7 @@ let target = null;
 let shown = false;
 
 async function awaitBridge() {
-  if (!window.deftBridge) return false;
+  if (!window.barebone) return false;
   try { await ready(); return true; } catch (e) { return false; }
 }
 function parentPath(p) {
@@ -24,7 +24,7 @@ function parentPath(p) {
 }
 function paint() {
   const filled = paintList(state, act);
-  if (filled && !shown) { shown = true; deft.enter($('list')); }
+  if (filled && !shown) { shown = true; bb.enter($('list')); }
 }
 async function listDir(next) {
   err('');

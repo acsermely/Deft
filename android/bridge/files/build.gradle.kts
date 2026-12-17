@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.files"
+    namespace = "app.barebone.bridge.files"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

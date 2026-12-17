@@ -8,14 +8,14 @@ function sameDay(a, b) {
 export function renderGrid(grid, view, selected, onPick) {
   const cells = DOW.map((d) => {
     const el = document.createElement('div');
-    el.className = 'deft-caption deft-cal-dow';
+    el.className = 'bb-caption bb-cal-dow';
     el.textContent = d;
     return el;
   });
   const first = new Date(view.getFullYear(), view.getMonth(), 1);
   for (let i = 0; i < first.getDay(); i++) {
     const spacer = document.createElement('div');
-    spacer.className = 'deft-cal-spacer';
+    spacer.className = 'bb-cal-spacer';
     cells.push(spacer);
   }
   const days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
@@ -25,7 +25,7 @@ export function renderGrid(grid, view, selected, onPick) {
     const on = sameDay(d, selected);
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'deft-cal-day deft-body';
+    b.className = 'bb-cal-day bb-body';
     b.textContent = String(day);
     b.setAttribute('aria-label', d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }));
     b.setAttribute('aria-pressed', String(on));

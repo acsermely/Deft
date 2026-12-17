@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "app.deft.bridge.roles_assistant"
+    namespace = "app.barebone.bridge.roles_assistant"
     compileSdk = 35
     defaultConfig { minSdk = 30 }
     compileOptions {

@@ -1,9 +1,9 @@
 // bitchat — mesh chat on the real bitchat wire protocol (BLE-only, no Nostr).
 // lib/packet.js: binary codec + ed25519 signatures; lib/noise.js: Noise XX sessions.
 
-import { call, on } from '/_deft/v1/bridge.js';
-import { back } from '/_deft/v1/app.js';
-import { store } from '/_deft/v1/store.js';
+import { call, on } from '/_barebone/v1/bridge.js';
+import { back } from '/_barebone/v1/app.js';
+import { store } from '/_barebone/v1/store.js';
 import {
   encodePacket, encodePacketAsync, decodePacket, decompressPayload,
   signPacket, verifyPacket, T, PT, bytes, MAX_TTL,
@@ -613,17 +613,17 @@ function renderPeers() {
   const el = $('#peer-list');
   const mk = (title, sub, go) => {
     const b = document.createElement('button');
-    b.className = 'deft-cell';
+    b.className = 'bb-cell';
     const body = document.createElement('span');
-    body.className = 'deft-cell-body';
+    body.className = 'bb-cell-body';
     const t = document.createElement('span');
-    t.className = 'deft-body deft-cell-title';
+    t.className = 'bb-body bb-cell-title';
     t.textContent = title;
     const s = document.createElement('span');
-    s.className = 'deft-footnote deft-cell-sub';
+    s.className = 'bb-footnote bb-cell-sub';
     s.textContent = sub;
     body.append(t, s);
-    b.append(body, document.createElement('deft-icon'));
+    b.append(body, document.createElement('bb-icon'));
     b.addEventListener('click', go);
     el.appendChild(b);
   };
@@ -640,7 +640,7 @@ function renderPeers() {
   }
   if (!el.children.length) {
     const d = document.createElement('p');
-    d.className = 'deft-footnote';
+    d.className = 'bb-footnote';
     d.textContent = 'No peers yet. Keep localchat open on two phones in the same room.';
     el.appendChild(d);
   }

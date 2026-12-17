@@ -20,6 +20,7 @@ else
   exit 1
 fi
 
+# Deployed bucket and key, kept from the project's old name.
 BUCKET="deft-apk"
 KEY="deft.apk"
 

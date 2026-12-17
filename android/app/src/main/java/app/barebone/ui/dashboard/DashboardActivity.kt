@@ -1,0 +1,470 @@
+package app.barebone.ui.dashboard
+
+import app.barebone.flavor.FlavorFeatures
+import android.content.Intent
+import android.os.Bundle
+import android.webkit.GeolocationPermissions
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.Alignment
+import app.barebone.ui.theme.BareboneTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.barebone.BuildConfig
+import app.barebone.BareboneApp
+import app.barebone.ui.OverlayGuard
+import app.barebone.R
+import app.barebone.catalog.Capability
+import app.barebone.catalog.GrantLevel
+import app.barebone.data.GrantEntity
+import app.barebone.data.UsageLogEntity
+import app.barebone.data.WebAppEntity
+import app.barebone.permissions.OsPermissionHelper
+import app.barebone.special.SpecialReview
+import app.barebone.ui.host.WebViewHostActivity
+import app.barebone.ui.theme.AppBareboneTheme
+import app.barebone.ui.theme.LocalBareboneConfig
+import app.barebone.ui.workspace.WorkspaceLaunchActivity
+import app.barebone.agent.AgentSession
+import app.barebone.workspace.MyAppsStore
+import app.barebone.workspace.ProjectInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class DashboardActivity : ComponentActivity() {
+    private val banner = mutableStateOf<String?>(null)
+
+    private fun work(block: suspend () -> String) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val message = try {
+                block()
+            } catch (err: Exception) {
+                err.message ?: "Could not finish"
+            }
+            withContext(Dispatchers.Main) { banner.value = message }
+        }
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        OverlayGuard.protect(this)
+        enableEdgeToEdge()
+        val repo = BareboneApp.instance.repository
+        val myApps = BareboneApp.instance.myApps
+        val initialTab = tabIndex(intent.getStringExtra(EXTRA_TAB))
+        setContent {
+            AppBareboneTheme {
+                val apps by repo.observeApps().collectAsState(initial = emptyList())
+                val grants by repo.observeGrants().collectAsState(initial = emptyList())
+                val config = LocalBareboneConfig.current
+                val message by banner
+                val grantsByApp = remember(grants) { grants.groupBy { it.webAppId } }
+                val appsBySlug = remember(apps) {
+                    apps.mapNotNull { app -> app.workspaceSlug?.let { slug -> slug to app } }.toMap()
+                }
+                val scope = rememberCoroutineScope()
+                var tab by remember { mutableIntStateOf(initialTab) }
+                var uninstallTarget by remember { mutableStateOf<WebAppEntity?>(null) }
+                var removeWorkspace by remember { mutableStateOf<WebAppEntity?>(null) }
+                var deleteProject by remember { mutableStateOf<ProjectInfo?>(null) }
+                var disk by remember { mutableStateOf(emptyList<ProjectInfo>()) }
+                LaunchedEffect(apps, tab) {
+                    if (tab == TAB_WORKSPACES) {
+                        disk = withContext(Dispatchers.IO) { myApps.listProjects() }
+                    }
+                }
+                fun applyGrant(app: WebAppEntity, cap: Capability, level: GrantLevel) {
+                    scope.launch {
+                        repo.setGrant(app.id, cap, level)
+                        // Review: "Remove" on special access is audited like the other special changes.
+                        SpecialReview.dashboardAudit(cap, level)?.let {
+                            repo.log(app.id, "special", cap.id, null, it)
+                        }
+                        if (cap == Capability.LOCATION && level == GrantLevel.DENIED) {
+                            GeolocationPermissions.getInstance().clear(app.origin)
+                        }
+                    }
+                }
+
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    topBar = {
+                        TopAppBar(
+                            title = { Text("Settings") },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.background,
+                                titleContentColor = MaterialTheme.colorScheme.onBackground,
+                            ),
+                            actions = {
+                                TextButton(onClick = { finish() }) { Text("Close") }
+                            },
+                        )
+                    },
+                ) { pad ->
+                    Column(Modifier.padding(pad).fillMaxSize()) {
+                        if (message != null) {
+                            Text(
+                                message!!,
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        // 8.1: selected tab is label-coloured; the one accent is a 4 dp dot under it.
+                        ScrollableTabRow(
+                            selectedTabIndex = tab,
+                            edgePadding = 16.dp,
+                            indicator = { positions ->
+                                if (tab < positions.size) {
+                                    // The tab row hands the indicator its full width as a fixed size, so
+                                    // width() alone is ignored and the dot centres on the whole row, shifted
+                                    // right by the tab's offset. tabIndicatorOffset frees the width first.
+                                    Box(
+                                        Modifier.tabIndicatorOffset(positions[tab]).fillMaxHeight(),
+                                        contentAlignment = Alignment.BottomCenter,
+                                    ) {
+                                        Box(Modifier.padding(bottom = 4.dp).size(4.dp).background(BareboneTheme.colors.accent, CircleShape))
+                                    }
+                                }
+                            },
+                        ) {
+                            TABS.forEachIndexed { i, label ->
+                                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
+                            }
+                        }
+                        LazyColumn(
+                            Modifier.fillMaxSize().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            when (tab) {
+                                TAB_APPS -> {
+                                    val groups = DashboardAppGroups.of(apps)
+                                    if (groups.mine.isNotEmpty()) {
+                                        item(key = "h-mine") { SectionTitle("My apps") }
+                                        items(groups.mine, key = { it.id }) { app ->
+                                            InstalledAppCard(
+                                                app = app,
+                                                grants = grantsByApp[app.id].orEmpty(),
+                                                onOpen = {
+                                                    app.workspaceSlug?.let { slug ->
+                                                        startActivity(WorkspaceLaunchActivity.intent(this@DashboardActivity, slug))
+                                                    }
+                                                },
+                                                onGrant = { cap, level -> applyGrant(app, cap, level) },
+                                                onClearFolder = { scope.launch { repo.clearFilesTreeUri(app.id) } },
+                                                onUninstall = { removeWorkspace = app },
+                                                uninstallLabel = "Remove from launcher",
+                                            )
+                                        }
+                                    }
+                                    if (groups.installed.isNotEmpty()) {
+                                        item(key = "h-installed") { SectionTitle("Installed web apps") }
+                                        items(groups.installed, key = { it.id }) { app ->
+                                            InstalledAppCard(
+                                                app = app,
+                                                grants = grantsByApp[app.id].orEmpty(),
+                                                onOpen = {
+                                                    startActivity(WebViewHostActivity.intent(this@DashboardActivity, app.id))
+                                                },
+                                                onGrant = { cap, level -> applyGrant(app, cap, level) },
+                                                onClearFolder = { scope.launch { repo.clearFilesTreeUri(app.id) } },
+                                                onUninstall = { uninstallTarget = app },
+                                            )
+                                        }
+                                    }
+                                }
+                                TAB_WORKSPACES -> {
+                                    if (disk.isEmpty()) {
+                                        item {
+                                            Text(
+                                                "No local apps yet. Ask the agent to make one.",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
+                                    }
+                                    items(disk, key = { it.slug }) { proj ->
+                                        val row = appsBySlug[proj.slug]
+                                        WorkspaceCard(
+                                            proj = proj,
+                                            row = row,
+                                            grants = row?.id?.let { grantsByApp[it] }.orEmpty(),
+                                            onOpen = {
+                                                startActivity(WorkspaceLaunchActivity.intent(this@DashboardActivity, proj.slug))
+                                            },
+                                            onPin = {
+                                                scope.launch {
+                                                    withContext(Dispatchers.IO) {
+                                                        val installed = repo.ensureWorkspaceApp(proj.slug)
+                                                        repo.setPinned(installed.id, row?.pinned != true)
+                                                    }
+                                                }
+                                            },
+                                            onGrant = { cap, level ->
+                                                if (row != null) applyGrant(row, cap, level)
+                                            },
+                                            onClearFolder = row?.let { app ->
+                                                { scope.launch { repo.clearFilesTreeUri(app.id) } }
+                                            },
+                                            onRemove = { if (row != null) removeWorkspace = row },
+                                            onDelete = { deleteProject = proj },
+                                            // All files access is needed to write to Documents.
+                                            onExport = FlavorFeatures.sharedFolders?.let { folders ->
+                                                {
+                                                    if (!folders.canRead()) {
+                                                        // Same switch the agent panel's folder picker opens.
+                                                        startActivity(folders.allFilesAccessIntent(this@DashboardActivity))
+                                                    } else {
+                                                        work {
+                                                            val dest = folders.export(myApps, proj.slug)
+                                                            "Exported to Documents/barebone-export/${dest.name}"
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            onResetGrants = {
+                                                row?.let { app ->
+                                                    work {
+                                                        repo.resetGrants(app.id)
+                                                        "Permission decisions reset for ${app.name}. Reopen the app to see the asks again"
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                                TAB_CONFIG -> {
+                                    item { DashboardConfigTab(config) }
+                                }
+                                else -> {
+                                    item {
+                                        Text(
+                                            if (OsPermissionHelper.isGmsPresent(this@DashboardActivity)) {
+                                                getString(R.string.gms_honesty)
+                                            } else {
+                                                "Google Play Services was not found. OEM and baseband telemetry can still exist outside this app."
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                    item { ActivityLog(repo, apps) }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                uninstallTarget?.let { app ->
+                    ConfirmActionDialog(
+                        title = "Uninstall ${app.name}?",
+                        body = "Remove ${app.origin} from the launcher. Grants, cache, and alarms for this origin go with it.",
+                        confirm = "Uninstall",
+                        onConfirm = {
+                            val id = app.id
+                            uninstallTarget = null
+                            scope.launch { repo.uninstall(id) }
+                        },
+                        onDismiss = { uninstallTarget = null },
+                    )
+                }
+                removeWorkspace?.let { app ->
+                    ConfirmActionDialog(
+                        title = "Remove ${app.name} from launcher?",
+                        body = "The project folder stays on disk in private storage.",
+                        confirm = "Remove",
+                        onConfirm = {
+                            val id = app.id
+                            removeWorkspace = null
+                            scope.launch { repo.uninstall(id) }
+                        },
+                        onDismiss = { removeWorkspace = null },
+                    )
+                }
+                deleteProject?.let { proj ->
+                    ConfirmActionDialog(
+                        title = "Delete ${proj.name}?",
+                        body = "Permanently delete ${proj.dir.path} and unregister it from the launcher.",
+                        confirm = "Delete",
+                        onConfirm = {
+                            val slug = proj.slug
+                            val row = apps.find { it.workspaceSlug == slug }
+                            deleteProject = null
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    runCatching { AgentSession.closeWorkspace(slug, deleteSessions = true) }
+                                    runCatching { myApps.deleteProject(slug) }
+                                    if (row != null) repo.uninstall(row.id)
+                                    disk = myApps.listProjects()
+                                }
+                            }
+                        },
+                        onDismiss = { deleteProject = null },
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val EXTRA_TAB = "tab"
+        const val TAB_APPS_KEY = "apps"
+        const val TAB_WORKSPACES_KEY = "workspaces"
+        const val TAB_CONFIG_KEY = "config"
+        const val TAB_ACTIVITY_KEY = "activity"
+
+        private const val TAB_APPS = 0
+        private const val TAB_WORKSPACES = 1
+        private const val TAB_CONFIG = 2
+        private const val TAB_ACTIVITY = 3
+        private val TABS = listOf("Apps", "Workspaces", "Config", "Activity")
+
+        fun tabIndex(key: String?): Int = when (key) {
+            TAB_WORKSPACES_KEY -> TAB_WORKSPACES
+            TAB_CONFIG_KEY -> TAB_CONFIG
+            TAB_ACTIVITY_KEY -> TAB_ACTIVITY
+            else -> TAB_APPS
+        }
+
+        fun intent(context: android.content.Context, tab: String? = null): Intent =
+            Intent(context, DashboardActivity::class.java).apply {
+                if (tab != null) putExtra(EXTRA_TAB, tab)
+            }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun WorkspaceCard(
+    proj: ProjectInfo,
+    row: WebAppEntity?,
+    grants: List<GrantEntity>,
+    onOpen: () -> Unit,
+    onPin: () -> Unit,
+    onGrant: (Capability, GrantLevel) -> Unit,
+    onClearFolder: (() -> Unit)?,
+    onRemove: () -> Unit,
+    onDelete: () -> Unit,
+    onExport: (() -> Unit)?,
+    onResetGrants: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (row != null) {
+            InstalledAppCard(
+                app = row,
+                grants = grants,
+                onOpen = onOpen,
+                onGrant = onGrant,
+                onClearFolder = onClearFolder,
+                onUninstall = onRemove,
+                uninstallLabel = "Remove from launcher",
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(proj.name, style = MaterialTheme.typography.titleMedium)
+                Text(proj.slug, style = MaterialTheme.typography.bodySmall)
+                Text(proj.dir.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Not opened yet: its permissions appear here and under Apps after the first open.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = onOpen) { Text("Open") }
+            }
+        }
+        TextButton(onClick = onPin) { Text(if (row?.pinned == true) "Unpin" else "Pin") }
+        if (onExport != null) TextButton(onClick = onExport) { Text("Export folder") }
+        // Debug builds only: every capability is asked again on its next use.
+        if (BuildConfig.DEBUG && row != null) {
+            TextButton(onClick = onResetGrants) { Text(stringResource(R.string.debug_reset_grants)) }
+        }
+        TextButton(onClick = onDelete) {
+            Text("Delete project", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+}
+
+@androidx.compose.runtime.Composable
+private fun ActivityLog(
+    repo: app.barebone.data.AppRepository,
+    apps: List<WebAppEntity>,
+) {
+    val log by repo.observeLog().collectAsState(initial = emptyList())
+    val names = remember(apps) { apps.associate { it.id to it.name } }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Activity", style = MaterialTheme.typography.titleLarge)
+        Text(summarizeLog(log, names), style = MaterialTheme.typography.bodyMedium)
+        log.forEach { row -> LogRow(row, names) }
+    }
+}
+
+private fun summarizeLog(log: List<UsageLogEntity>, names: Map<String, String>): String {
+    val start = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+    val today = log.filter { it.timestamp >= start && it.outcome == "ok" }
+    if (today.isEmpty()) return "No granted bridge calls in the last 24 hours."
+    return today.groupBy { it.webAppId to it.capability }.entries.joinToString("\n") { (key, rows) ->
+        val (webAppId, cap) = key
+        val name = webAppId?.let { names[it] } ?: webAppId ?: "an app"
+        val verb = when {
+            cap.endsWith(".read") || cap == "location" -> "Read"
+            cap.endsWith(".write") || cap.endsWith(".send") -> "Changed"
+            cap.endsWith(".place") -> "Placed calls with"
+            else -> "Used"
+        }
+        "$verb ${cap.replace('.', ' ')} from $name ${rows.size} times today"
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun LogRow(row: UsageLogEntity, names: Map<String, String>) {
+    val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    val name = row.webAppId?.let { names[it] } ?: row.webAppId ?: "none"
+    val summary = when {
+        row.outcome != "ok" -> "${row.capability} was ${row.outcome.replace('_', ' ')}"
+        row.method.isNullOrBlank() -> "used ${row.capability}"
+        else -> "${row.method} (${row.capability})"
+    }
+    Text(
+        "${fmt.format(Date(row.timestamp))}  $name  $summary",
+        style = MaterialTheme.typography.bodySmall,
+    )
+}

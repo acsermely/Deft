@@ -13,10 +13,10 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <application>
         <activity
-            android:name="app.deft.ui.bluetooth.BluetoothEnableActivity"
+            android:name="app.barebone.ui.bluetooth.BluetoothEnableActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@style/Theme.Deft.Dialog"
+            android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
     </application>
 </manifest>

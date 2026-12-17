@@ -1,9 +1,9 @@
 # JS bridge: basics, errors, events
 
-App code uses `call()` from `/_deft/v1/bridge.js`:
+App code uses `call()` from `/_barebone/v1/bridge.js`:
 
 ```js
-import { ready, call, on, has, supports, capabilities } from '/_deft/v1/bridge.js';
+import { ready, call, on, has, supports, capabilities } from '/_barebone/v1/bridge.js';
 
 await ready();
 await call('contacts.list', { limit: 50 });
@@ -18,13 +18,13 @@ if (has('contacts')) { /* some contacts.* method is allowed */ }
 
 `call(method, args)` returns a Promise. The method must be granted (see `bridge-catalog.json`). The host sends the allowed method list in `ready`. Events need the matching capability (`alarms.fired` needs `alarms`).
 
-Raw `window.deftBridge` is injected by the launcher at document start. Await `ready` (do not poll). In a normal browser the object is missing. For the browser fallback of each feature, read `skill.read name=deft-design/references/recipes/web.md`.
+Raw `window.barebone` is injected by the launcher at document start. Await `ready` (do not poll). In a normal browser the object is missing. For the browser fallback of each feature, read `skill.read name=barebone-design/references/recipes/web.md`.
 
 ```
-if (!window.deftBridge) { /* Open in Deft */ }
-await deftBridge.ready
-await deftBridge.invoke('contacts.list', { limit: 50 })
-const off = deftBridge.subscribe('alarms.fired', (payload) => {})
+if (!window.barebone) { /* Open in Barebone */ }
+await barebone.ready
+await barebone.invoke('contacts.list', { limit: 50 })
+const off = barebone.subscribe('alarms.fired', (payload) => {})
 off()
 ```
 
@@ -39,7 +39,7 @@ call `android.sms.send`, `android.sms.sendMms` and `android.calls.place` directl
 
 **Standard ids:** `location`, `camera`, `microphone`.
 
-Only one web app at a time can hold the `sms` or `calls` groups; Deft must be the default SMS app / default dialer for those roles.
+Only one web app at a time can hold the `sms` or `calls` groups; Barebone must be the default SMS app / default dialer for those roles.
 OS permission dialogs still appear. GATT clients may overlap. Scan, advertise, GATT server, and bonding are one web app at a time (`in_use`).
 
 Agent tools `files.*`, `alarms.schedule`, and `notifications.post` act on **launcher config / my-app source**. In app JS, phone files are `call('files.listDir', …)`.
@@ -64,13 +64,13 @@ Names and their codes:
 - `AbortError`: `cancelled` (the user closed a picker or sheet).
 - `OperationError`: `failed` (the operation ran and failed, e.g. `as: 'json'` on invalid JSON, a write or a connect), `rate_limited`, and any other code.
 
-Outside the launcher (plain browser) `call()` rejects with `UnavailableError` / `bridge_not_ready` and the message `Open in Deft`. An HTTP error status from `net.fetch` is not an error: it resolves with `status`. `in_use` is generic (no other-app identity). `ble.state` includes `radioOwner: true` only for the locking origin. `android.ble.bonded` is the full adapter list only for the radio owner; other apps see only MACs they already connected. `android.ble.createBond` / `android.ble.removeBond` require the radio lock or a GATT claim on that MAC.
+Outside the launcher (plain browser) `call()` rejects with `UnavailableError` / `bridge_not_ready` and the message `Open in Barebone`. An HTTP error status from `net.fetch` is not an error: it resolves with `status`. `in_use` is generic (no other-app identity). `ble.state` includes `radioOwner: true` only for the locking origin. `android.ble.bonded` is the full adapter list only for the radio owner; other apps see only MACs they already connected. `android.ble.createBond` / `android.ble.removeBond` require the radio lock or a GATT claim on that MAC.
 
 ## subscribe
 
 `contacts.changed`, `alarms.fired`, `notifications.action`, `share.received`, `share.viewReceived`, `nfc.tag`, `nfc.hceCommand`, `nfc.hceDeactivated`, `usb.disconnected`, `android.bluetooth.serial.data`, `android.bluetooth.serial.connection`, `ble.scanResult`, `ble.connection`, `ble.characteristic`, `ble.mtu`, `android.ble.phy`, `ble.adapter`, `android.ble.bond`, `ble.advertise`, `ble.serverConnection`, `ble.serverService`, `ble.serverReadRequest`, `ble.serverWriteRequest`, `ble.serverSubscription`, `ble.serverExecuteWrite`, `ble.serverMtu`, `clipboard.changed`, `location.fix`, `android.role.assistant.invoked`, `android.wallpaper.touch`, `android.wallpaper.offsets`, `pip.changed`, `sensors.reading`, `speech.done`, `speech.error`, `speech.partial`, `android.tiles.clicked`, `net.found`, `net.lost`, `net.data`, `net.closed`, `background.trigger`, `foreground.stopped`, `media.action`, `push.message`, `push.endpointChanged`, `push.unregistered`. Bluetooth payloads: `skill.read name=js-bridge/connectivity`.
 `android.sms.received`, `android.sms.mmsReceived`, `android.sms.composeRequested`, `android.calls.incoming`, `android.calls.state` `{state}`, `android.calls.ended`, `android.calls.screening`, `android.notifications.posted`, `android.notifications.removed`, `android.a11y.event`, `location.geofence`, `android.nfc.payment.command`, `android.nfc.payment.deactivated`, `android.ime.start`, `android.ime.finish`.
 
-Optional: `window.__deftOnBack` returning true if you handled system back (close a sheet).
+Optional: `window.__bareboneOnBack` returning true if you handled system back (close a sheet).
 
 Examples: HTML-only app → `"capabilities": []`. GPS compass → `"capabilities": [{ "id": "location", "reason": "Show heading on the map" }]` and `navigator.geolocation`. Reminders → `alarms` plus `notifications.post`, then `alarms.schedule` / `notifications.post`.

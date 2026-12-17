@@ -3,8 +3,8 @@
 <resources>
     <!-- Shown in Android's Accessibility settings. -->
     <string name="fgs_channel">Hosting</string>
-    <string name="fgs_title">Deft is hosting web apps</string>
+    <string name="fgs_title">Barebone is hosting web apps</string>
     <string name="fgs_text">A foreground service is required so installed web apps can receive events. This is not disguised.</string>
     <!-- Shown in Android's keyboard settings and picker. -->
-    <string name="ime_label">Deft app keyboard</string>
+    <string name="ime_label">Barebone app keyboard</string>
 </resources>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Agent news (status bar): the Deft mark's send button alone, a disc with the chevron cut out. Paths from
+<!-- Agent news (status bar): the Barebone mark's send button alone, a disc with the chevron cut out. Paths from
      ic_notification.xml, moved so the disc (r 10) sits centred in the 24 box. The ordinary mark is the full dot
      grid, so a lone send button in the status bar means the agent has finished or needs you. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
