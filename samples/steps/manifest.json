@@ -12,12 +12,6 @@
         "id": "sensors",
         "reason": "Read today's step count from the phone's step counter"
       }
-    ],
-    "widget": {
-      "page": "./widget.html",
-      "sizes": [
-        "1x1"
-      ]
-    }
+    ]
   }
 }

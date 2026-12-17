@@ -1,7 +1,7 @@
 // Clock: one-shot reminders, scheduled and cancelled through the launcher's alarms bridge.
 import '/_barebone/v1/motion.js';
 import { html, render, repeat } from '/_barebone/v1/dom.js';
-import { ready, call, on } from '/_barebone/v1/bridge.js';
+import { ready, call, on, inLauncher } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,7 +11,7 @@ let rows = [];
 let shown = false;
 
 async function awaitBridge() {
-  if (!window.barebone) return false;
+  if (!inLauncher()) return false;
   try { await ready(); return true; } catch (e) { return false; }
 }
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -33,7 +33,7 @@ function reminder(r) {
 }
 function paint() {
   const list = $('list');
-  if (!window.barebone) {
+  if (!inLauncher()) {
     render($('empty'), html`<div class="bb-empty"><bb-icon name="alarm-clock" aria-hidden="true"></bb-icon><h2 class="bb-title3">Open in Barebone</h2><p class="bb-subhead">Reminders are scheduled by the launcher.</p></div>`);
     render(list, '');
     return;

@@ -1,6 +1,6 @@
 // Contacts: list with search, a detail drill-down, and the new or edit sheet.
 import '/_barebone/v1/motion.js';
-import { ready, call } from '/_barebone/v1/bridge.js';
+import { ready, call, inLauncher } from '/_barebone/v1/bridge.js';
 import { listView, paint } from './view.js';
 import { openForm, wireForm } from './form.js';
 import { showList, openDetail } from './detail.js';
@@ -15,7 +15,7 @@ let bridge = true;
 let shown = false;
 
 async function awaitBridge() {
-  if (!window.barebone) return false;
+  if (!inLauncher()) return false;
   try { await ready(); return true; } catch (e) { return false; }
 }
 function filtered() {

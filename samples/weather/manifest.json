@@ -11,17 +11,7 @@
       {
         "id": "location",
         "reason": "Find the weather where you are (rounded to about a kilometre)"
-      },
-      {
-        "id": "widgets",
-        "reason": "Show the temperature on your home screen tile"
       }
-    ],
-    "widget": {
-      "page": "./widget.html",
-      "sizes": [
-        "1x1"
-      ]
-    }
+    ]
   }
 }

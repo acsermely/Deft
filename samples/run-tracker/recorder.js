@@ -1,6 +1,6 @@
 // Run Tracker recorder: starts and stops the foreground service and the location watch, and adds
 // each accepted fix to the track. Fixes and the service stop arrive as bridge events (see main.js).
-import { call } from '/_barebone/v1/bridge.js';
+import { call, inLauncher } from '/_barebone/v1/bridge.js';
 import { load, save, metres, totalMetres } from './track.js';
 import { draw, show, log, showNotice } from './view.js';
 
@@ -10,7 +10,7 @@ const MAX_POINTS = 5000;
 export const state = { track: load(), watchId: null, running: false };
 
 // The bridge object exists only inside the launcher; outside it the app shows a hint.
-export const hasBridge = () => !!window.barebone;
+export const hasBridge = inLauncher;
 
 function persist() {
   try { save(state.track); } catch (e) { log('save FAIL ' + e.message); }

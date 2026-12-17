@@ -1,6 +1,6 @@
 // Files: browse the picked folder through the files bridge; actions on one file.
 import '/_barebone/v1/motion.js';
-import { ready, call } from '/_barebone/v1/bridge.js';
+import { ready, call, inLauncher } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
 import { paintList } from './view.js';
 import { wireSheet } from './sheet.js';
@@ -14,7 +14,7 @@ let target = null;
 let shown = false;
 
 async function awaitBridge() {
-  if (!window.barebone) return false;
+  if (!inLauncher()) return false;
   try { await ready(); return true; } catch (e) { return false; }
 }
 function parentPath(p) {
