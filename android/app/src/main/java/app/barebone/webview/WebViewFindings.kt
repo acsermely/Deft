@@ -84,21 +84,6 @@ object WebViewFindings {
   window.addEventListener('unhandledrejection', function(e) {
     console.error('[uncaught] unhandled ' + clip(e.reason));
   });
-  try {
-    // Spec 8.2: the single 'barebone' policy goes to dom.js through a one-shot handshake.
-    // Page code cannot reach it after that, and cannot create another 'barebone' policy.
-    if (window.trustedTypes && !('__bareboneTT' in window)) {
-      var barebonePolicy = trustedTypes.createPolicy('barebone', {
-        createHTML: function (s) { return String(s); }
-      });
-      Object.defineProperty(window, '__bareboneTT', {
-        configurable: false,
-        enumerable: false,
-        writable: false,
-        value: function () { var p = barebonePolicy; barebonePolicy = null; return p; }
-      });
-    }
-  } catch (e) {}
   window.addEventListener('securitypolicyviolation', function(e) {
     console.error('[csp] ' + clip((e.effectiveDirective || '') + ' ' + (e.blockedURI || '') + ' ' + (e.sourceFile || '')));
   });

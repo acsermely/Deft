@@ -23,7 +23,7 @@ import app.barebone.bridge.BareboneJsBridge
 import app.barebone.data.InstalledWebApp
 import app.barebone.webview.CspPolicy
 import app.barebone.webview.BareboneRuntimeTheme
-import app.barebone.webview.ScriptUrlPolicy
+import app.barebone.webview.LocalPagePolicies
 import app.barebone.webview.LinkRouter
 import app.barebone.webview.RemoteTheme
 import app.barebone.webview.BareboneWebViewConfig
@@ -118,8 +118,8 @@ class BackgroundSession(
         bridge = sink
         val js = runCatching { BareboneJsBridge.clientJs(context) }.getOrNull()
         // A website gets what its window gets at document start: the bridge client, the shims and the theme
-        // variables (no Trusted Types policy; the site's CSP is its own). A local app gets its script URL policy.
-        val extra = if (remotePage != null) "\n" + RemoteTheme.js(BareboneRuntimeTheme.vars) else ScriptUrlPolicy.js
+        // variables (no Trusted Types policy; the site's CSP is its own). A local app gets its Trusted Types policies.
+        val extra = if (remotePage != null) "\n" + RemoteTheme.js(BareboneRuntimeTheme.vars) else LocalPagePolicies.js
         script = js?.let {
             runCatching {
                 WebViewCompat.addDocumentStartJavaScript(view, it + extra, setOf(app.origin))

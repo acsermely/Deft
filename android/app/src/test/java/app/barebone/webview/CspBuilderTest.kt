@@ -50,4 +50,12 @@ class CspBuilderTest {
         assertTrue(ScriptUrlPolicy.js.contains("createScriptURL"))
         assertFalse(ScriptUrlPolicy.js.contains("createHTML"))
     }
+
+    @Test
+    fun everyLocalPageGetsBothPoliciesAndTheDebugHookNeither() {
+        assertTrue(LocalPagePolicies.js.contains("createPolicy('barebone'"))
+        assertTrue(LocalPagePolicies.js.contains("__bareboneTT"))
+        assertTrue(LocalPagePolicies.js.contains("createPolicy('default'"))
+        assertFalse(WebViewFindings.HOOK_JS.contains("__bareboneTT"))
+    }
 }

@@ -227,7 +227,8 @@ object AppVerifier {
         var script: ScriptHandler? = null
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             val stub = if (net != null || bridgeConfig != null) VerifyNet.stubJs(bridgeConfig ?: VerifyScript.bridgeConfigJs(emptyList(), null)) else null
-            val hook = WebViewFindings.HOOK_JS + "\n" + NO_TRANSITIONS_JS + "\n" + RAF_FALLBACK_JS + (stub?.let { "\n" + it }.orEmpty())
+            // The same Trusted Types policies as the real app's window, so html/render and worker scripts behave alike.
+            val hook = WebViewFindings.HOOK_JS + LocalPagePolicies.js + "\n" + NO_TRANSITIONS_JS + "\n" + RAF_FALLBACK_JS + (stub?.let { "\n" + it }.orEmpty())
             script = WebViewCompat.addDocumentStartJavaScript(view, hook, setOf(origin))
         }
         net?.attach(view, origin)

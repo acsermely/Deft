@@ -71,7 +71,7 @@ import app.barebone.data.canonicalOrigin
 import app.barebone.webview.BareboneNavigation
 import app.barebone.webview.BareboneWebViewConfig
 import app.barebone.webview.CspPolicy
-import app.barebone.webview.ScriptUrlPolicy
+import app.barebone.webview.LocalPagePolicies
 import app.barebone.webview.LocalOriginPathHandler
 import app.barebone.webview.MyAppDebugLog
 import app.barebone.webview.WebViewFindings
@@ -995,7 +995,7 @@ class WebViewHostActivity : ComponentActivity() {
         }
         val withHook = true
         // After the hook, so `fl` is created first.
-        val embedPolicy = ScriptUrlPolicy.js
+        val embedPolicy = LocalPagePolicies.js
         val source = (if (withHook) js + "\n" + WebViewFindings.HOOK_JS else js) + embedPolicy
         val injected = injectDocumentStart(view, source, origins)
         if (injected != null) {

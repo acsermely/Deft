@@ -41,6 +41,40 @@ object CspBuilder {
 }
 
 /**
+ * The Trusted Types policies every local-origin page gets at document start (the host's window, the agent preview,
+ * apps.verify, background runs, the keyboard, the live wallpaper and agent tools): the `barebone` HTML policy that
+ * /_barebone/v1/dom.js uses for `html`/`render`, then the `default` script URL policy. They are one snippet so no
+ * page kind can get one without the other.
+ */
+object LocalPagePolicies {
+    val js: String get() = BareboneHtmlPolicy.js + ScriptUrlPolicy.js
+}
+
+/**
+ * The single `barebone` Trusted Types policy, handed to dom.js through a one-shot handshake (`__bareboneTT`). Page
+ * code cannot reach it after that, and cannot create another `barebone` policy.
+ */
+object BareboneHtmlPolicy {
+    val js: String = """
+(function(){
+  try {
+    if (window.trustedTypes && !('__bareboneTT' in window)) {
+      var barebonePolicy = trustedTypes.createPolicy('barebone', {
+        createHTML: function (s) { return String(s); }
+      });
+      Object.defineProperty(window, '__bareboneTT', {
+        configurable: false,
+        enumerable: false,
+        writable: false,
+        value: function () { var p = barebonePolicy; barebonePolicy = null; return p; }
+      });
+    }
+  } catch (e) {}
+})();
+"""
+}
+
+/**
  * The Trusted Types `default` policy of a local-origin app, added to the host's document-start script (app origin
  * only, before any page script, so page code cannot create its own `default`). It answers only `createScriptURL`,
  * and only for a URL on the page's own origin (a service worker or worker script) or an `https:` URL (a library a

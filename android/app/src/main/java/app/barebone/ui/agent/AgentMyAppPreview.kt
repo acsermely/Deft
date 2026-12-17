@@ -783,8 +783,8 @@ private fun startUrl(installed: InstalledWebApp, revision: Int): String {
 private fun injectPreviewScripts(view: WebView, installed: InstalledWebApp) {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
     val js = runCatching { BareboneJsBridge.clientJs(view.context) }.getOrNull() ?: return
-    // Same Trusted Types default policy as the host.
-    val source = js + "\n" + WebViewFindings.HOOK_JS + app.barebone.webview.ScriptUrlPolicy.js
+    // Same Trusted Types policies as the host.
+    val source = js + "\n" + WebViewFindings.HOOK_JS + app.barebone.webview.LocalPagePolicies.js
     runCatching { WebViewCompat.addDocumentStartJavaScript(view, source, setOf(installed.origin)) }
 }
 
