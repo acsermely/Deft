@@ -21,7 +21,8 @@ User files live in the app private directory `filesDir/config/` (copied from APK
 | File | Role |
 | --- | --- |
 | `theme.toml` | The accent and appearance. Written by `theme.set`. Apps get tokens only from `/_barebone/v1/theme.css`. Do not edit the generated theme.css. |
-| `shell.toml` | `type_scale` (launcher text size, 0.8–1.4) |
+| `shell.toml` | `dock_radius`, `dock_alpha` (home dock glass), `search_center`, `wallpaper` (home window colour), `type_scale` (launcher text size, 0.8–1.4), `recents_count` (dock slots, 0 hides the dock) |
+| `home.toml` | `search_open_dp`, `search_snap` (pull down for search), `agent_open_dp`, `agent_snap` (swipe up for the agent) |
 | `agent.toml` | `model`, `fast`, `effort`, `max_tokens`, `context_window`, `web_read` — never store API keys here |
 | `limits.toml` | App quotas. `max_text_bytes` 524288–4194304, `max_binary_bytes` 2097152–209715200, `max_files` 256–1024, `max_package_bytes` 10485760–1073741824. Values outside the range are clamped. Raise one only when the user asks. |
 | `theme.name` | Current theme id |
