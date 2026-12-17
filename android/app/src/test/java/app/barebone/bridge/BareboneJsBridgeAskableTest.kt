@@ -1,5 +1,6 @@
 package app.barebone.bridge
 
+import app.barebone.TestProviders
 import app.barebone.catalog.BridgeCatalog
 import app.barebone.catalog.Capability
 import app.barebone.data.GrantEntity
@@ -9,6 +10,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BareboneJsBridgeAskableTest {
+    init {
+        TestProviders.install()
+    }
+
     private val app = "app-1"
     private val special = Capability.APPS_LIST
     private val methods = BridgeCatalog.methodsFor(special).toSet()

@@ -126,25 +126,22 @@ interface BridgeModuleProvider {
  * The bridge module groups in this build.
  *
  * The launcher's build generates `app.barebone.BridgeProviders.all` from its dependency list (app/bridge/modules.txt, see
- * app/build.gradle.kts); this finds that class by name, so core never depends on the launcher. A module's own unit tests
- * have no such class and call [install] with the providers they need.
+ * app/build.gradle.kts) and installs it first thing in Application.onCreate; a module's own unit tests call [install]
+ * with the providers they need. There is no lookup by name: R8 may rename or drop a class found only by reflection,
+ * and a build that silently fell back to core alone would refuse every module's capability.
  */
 object BridgeModules {
     @Volatile
     private var installed: List<BridgeModuleProvider>? = null
 
-    /** Replaces the provider list (unit tests of one module). Call before anything reads the catalog. */
+    /** Sets the provider list. Call before anything reads the catalog. */
     fun install(providers: List<BridgeModuleProvider>) {
         installed = providers
     }
 
+    /** Fails loudly when [install] was never called: a build with no modules is a bug, not a configuration. */
     val providers: List<BridgeModuleProvider> by lazy {
-        (
-            installed ?: runCatching {
-                @Suppress("UNCHECKED_CAST")
-                Class.forName("app.barebone.BridgeProviders").getField("all").get(null) as List<BridgeModuleProvider>
-            }.getOrDefault(listOf(CoreProvider()))
-            ).sortedBy { it.group }
+        checkNotNull(installed) { "BridgeModules.install was not called before the catalog was read" }.sortedBy { it.group }
     }
 
     fun onAppCreate(app: Application) = providers.forEach { runCatching { it.onAppCreate(app) } }

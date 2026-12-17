@@ -1,5 +1,6 @@
 package app.barebone.bridge
 
+import app.barebone.TestProviders
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.assertEquals
@@ -10,6 +11,10 @@ import org.junit.Test
 
 /** The parts of BridgeArgsTest about capabilities only the full build has. */
 class BridgeArgsFullTest {
+    init {
+        TestProviders.install()
+    }
+
     private fun obj(json: String) = kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
 
     @Test

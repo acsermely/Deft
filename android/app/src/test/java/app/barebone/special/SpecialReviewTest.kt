@@ -1,5 +1,6 @@
 package app.barebone.special
 
+import app.barebone.TestProviders
 import app.barebone.catalog.Capability
 import app.barebone.catalog.GrantLevel
 import app.barebone.catalog.Risk
@@ -12,6 +13,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpecialReviewTest {
+    init {
+        TestProviders.install()
+    }
+
     private val t0 = 1_700_000_000_000L
 
     @Test

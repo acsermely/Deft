@@ -45,6 +45,8 @@ class BareboneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Before anything reads the catalog. Called directly, not looked up by name, so R8 keeps it.
+        app.barebone.bridge.BridgeModules.install(BridgeProviders.all)
         lastNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         // Shows the home-app prompt each time Barebone is opened while it isn't the home app.
         app.barebone.ui.setup.OpenTracker.install(this)

@@ -1,5 +1,6 @@
 package app.barebone.registry
 
+import app.barebone.TestProviders
 import app.barebone.catalog.Capability
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,6 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ManifestDiffTest {
+    init {
+        TestProviders.install()
+    }
+
     private fun barebone(vararg ids: String): WebManifest.Barebone =
         WebManifest.parseBareboneText(
             ids.joinToString(",", "{\"capabilities\":[", "]}") { "{\"id\":\"$it\",\"reason\":\"r\"}" },

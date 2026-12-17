@@ -1,5 +1,6 @@
 package app.barebone.bridge
 
+import app.barebone.TestProviders
 import app.barebone.bridge.MediaSessionSpec.Action
 import app.barebone.bridge.MediaSessionSpec.State
 import kotlinx.serialization.json.JsonObject
@@ -13,6 +14,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BridgeArgsTest {
+    init {
+        TestProviders.install()
+    }
+
     @Test
     fun createRequiresAName() {
         assertNotNull(BridgeArgs.validate("contacts.create", buildJsonObject { put("phone", JsonPrimitive("+1")) }))

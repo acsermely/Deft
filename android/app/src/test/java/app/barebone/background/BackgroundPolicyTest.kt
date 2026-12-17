@@ -1,5 +1,6 @@
 package app.barebone.background
 
+import app.barebone.TestProviders
 import app.barebone.catalog.BridgeCatalog
 import app.barebone.catalog.Capability
 import kotlinx.serialization.json.JsonObject
@@ -12,6 +13,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BackgroundPolicyTest {
+    init {
+        TestProviders.install()
+    }
+
     private val none = JsonObject(emptyMap())
 
     private fun needs(method: String, args: JsonObject = none): Boolean {

@@ -1,5 +1,6 @@
 package app.barebone.registry
 
+import app.barebone.TestProviders
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -8,6 +9,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InstallGateTest {
+    init {
+        TestProviders.install()
+    }
+
     private fun manifest(extra: String) =
         """{"barebone":1,"id":"x","name":"Texter","version":"1.0.0","start_url":"./index.html"$extra}"""
 

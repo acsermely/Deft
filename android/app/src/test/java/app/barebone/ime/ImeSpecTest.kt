@@ -1,5 +1,6 @@
 package app.barebone.ime
 
+import app.barebone.TestProviders
 import app.barebone.bridge.BridgeArgs
 import app.barebone.catalog.BridgeCatalog
 import app.barebone.catalog.Capability
@@ -16,6 +17,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImeSpecTest {
+    init {
+        TestProviders.install()
+    }
+
     // android.text.InputType values, written out so the test reads like the platform.
     private val text = 0x1
     private val number = 0x2
