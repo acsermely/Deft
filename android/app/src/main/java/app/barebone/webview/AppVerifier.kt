@@ -32,6 +32,9 @@ import java.io.File
 import kotlin.coroutines.resume
 
 object AppVerifier {
+    /** The WebView profile of one app's verifications ("verify_<slug>"), apart from the app's own. */
+    fun verifyProfile(slug: String): String = BareboneWebViewConfig.profileName("verify_$slug", "")
+
     private const val PAGE_TIMEOUT_MS = 6_000L
     // After onPageFinished: wait for requests to go quiet instead of a fixed pause.
     private const val SETTLE_MIN_MS = 250L
@@ -68,7 +71,7 @@ object AppVerifier {
             val hosts = java.util.TreeSet<String>()
             val start = resolveStart(origin, startUrlRel)
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, policy, netOpen = netOpen, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, slug, dir, origin, start, policy, netOpen = netOpen, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -141,7 +144,7 @@ object AppVerifier {
         lock.withLock {
             val start = "$origin/${LocalOriginPathHandler.TEST_PAGE}"
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, policy, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, slug, dir, origin, start, policy, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -187,6 +190,7 @@ object AppVerifier {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createSession(
         appContext: Context,
+        slug: String,
         dir: File,
         origin: String,
         start: String,
@@ -215,11 +219,10 @@ object AppVerifier {
             View.MeasureSpec.makeMeasureSpec(1, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(1, View.MeasureSpec.EXACTLY),
         )
-        BareboneWebViewConfig.apply(
-            view,
-            geolocation = false,
-            profileName = BareboneWebViewConfig.profileName(null, origin),
-        )
+        // A throwaway profile, never the app's own: a verification must not read or change the storage, cookies or
+        // service workers of the real app. Deleted again by Session.destroy().
+        val profile = verifyProfile(slug)
+        BareboneWebViewConfig.apply(view, geolocation = false, profileName = profile)
         val net = netOpen?.let { open ->
             VerifyNet(open) { lastRequestAt.set(android.os.SystemClock.elapsedRealtime()) }
         }
@@ -303,7 +306,7 @@ object AppVerifier {
         // Timers are process-wide; the gate keeps them on until destroy().
         WebViewHostRuntime.ownerResumed(view, view)
         view.loadUrl(start)
-        return Session(view, script, pageDone, gone, ring, lastRequestAt, net)
+        return Session(view, script, pageDone, gone, ring, lastRequestAt, net, profile)
     }
 
     /** Returns once no request has started for [SETTLE_QUIET_MS] (min [SETTLE_MIN_MS], max [SETTLE_MAX_MS]). */
@@ -447,6 +450,7 @@ object AppVerifier {
         val ring: WebViewFindingRing,
         val lastRequestAt: java.util.concurrent.atomic.AtomicLong,
         val net: VerifyNet?,
+        private val profile: String,
     ) {
         fun destroy() {
             net?.close()
@@ -454,6 +458,7 @@ object AppVerifier {
                 // The token is released before the timer call, which may fail on a dead view.
                 runCatching { WebViewHostRuntime.ownerPaused(view, view) }
                 RenderGone.dispose(view)
+                BareboneWebViewConfig.deleteProfile(profile)
                 return
             }
             runCatching { script?.remove() }
@@ -463,6 +468,9 @@ object AppVerifier {
             view.stopLoading()
             view.loadUrl("about:blank")
             view.destroy()
+            // In use until the process ends (WebView keeps a loaded profile), so this usually clears it now and
+            // deletes it at the next start.
+            BareboneWebViewConfig.deleteProfile(profile)
         }
     }
 
