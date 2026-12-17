@@ -87,9 +87,8 @@ object BareboneWebViewConfig {
         }
     }
 
-    // DEVICE-UNCHECKED (webview): remove an app that was opened this session, reinstall it before restarting Barebone,
-    // and check it starts with no localStorage, IndexedDB or cookies; then restart and check the logcat line
-    // "deleted profile" for an app that was removed and not reinstalled.
+    // Checked on an SM-A165F: a site uninstalled while open and installed again before a restart starts with no
+    // localStorage or cookies, and the next start logs "deleted profile" for the old one.
     private fun clearProfileData(profileName: String) {
         runCatching {
             val profile = ProfileStore.getInstance().getProfile(profileName) ?: return
@@ -130,8 +129,11 @@ object BareboneWebViewConfig {
         }
     }
 
-    // DEVICE-UNCHECKED (website-sw): install a PWA with a service worker (e.g. squoosh.app), open it once, go offline,
-    // reopen it and check it still loads. Without multi-profile support the default profile blocks service workers.
+    // Without multi-profile support the default profile blocks service workers. Checked on an SM-A165F (WebView with
+    // multi-profile): squoosh.app installed as a website registers its worker, the worker controls the page, and a
+    // reload with DevTools network emulation offline still renders.
+    // DEVICE-UNCHECKED (website-sw): with the phone really offline (airplane mode), reopen an installed PWA after a
+    // force stop and check it still loads.
     private fun applyProfile(view: WebView, profileName: String?, allowServiceWorkers: Boolean = false) {
         val name = profileName?.takeIf { it.isNotBlank() } ?: return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return

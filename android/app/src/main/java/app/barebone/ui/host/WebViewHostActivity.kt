@@ -367,6 +367,12 @@ class WebViewHostActivity : ComponentActivity() {
         lifecycleScope.launch {
             BareboneApp.instance.repository.observeApps().collect { rows ->
                 originIndex = rows.associate { canonicalOrigin(it.origin) to it.id }
+                // Uninstalled while open (dashboard): its grants and storage are gone and its profile is being
+                // deleted, so the window must not stay usable in Recents.
+                if (rows.none { it.id == id } && !destroyed) {
+                    Log.i(TAG, "app uninstalled; closing its window")
+                    finishAndRemoveTask()
+                }
             }
         }
         lifecycleScope.launch {
