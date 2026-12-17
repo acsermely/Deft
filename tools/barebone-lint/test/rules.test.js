@@ -1722,3 +1722,70 @@ on('custom.event', (e) => e.anything);
   }, { catalog: shapeCatalog });
   expect(ofId(diags, "FL209")).toEqual([]);
 });
+
+// A website's W3C web app manifest: capabilities live in the `barebone` object, no id or version.
+const webManifest = (extra = {}, barebone = {}) =>
+  JSON.stringify({
+    name: "Clock", short_name: "Clock", start_url: "./", scope: "./", display: "standalone",
+    background_color: "#14120f", theme_color: "#14120f", icons: [{ src: "icon.png", sizes: "192x192" }],
+    barebone: { capabilities: [{ id: "alarms", reason: "Schedule reminders that fire later" }], ...barebone },
+    ...extra,
+  });
+
+test("a W3C manifest needs no id or version and allows the standard members", () => {
+  const diags = lint({ "manifest.json": webManifest({}, { triggers: [{ type: "boot" }], background: { page: "./bg.html" }, handles: {} }) }, { catalog });
+  for (const id of ["FL701", "FL702", "FL703", "FL705", "FL708"]) expect(ofId(diags, id)).toEqual([]);
+});
+
+test("a W3C manifest still needs a name or short_name", () => {
+  const diags = lint({ "manifest.json": webManifest({ name: undefined, short_name: undefined }) });
+  expect(ofId(diags, "FL701").map((d) => d.message)).toEqual(["manifest.json missing name"]);
+});
+
+test("a W3C manifest checks barebone.capabilities against the catalog and the reason length", () => {
+  const unknown = lint(
+    { "manifest.json": webManifest({}, { capabilities: [{ id: "telepathy", reason: "Read the user's mind" }] }) },
+    { catalog },
+  );
+  expect(ofId(unknown, "FL702")[0]).toMatchObject({ message: 'unknown capability "telepathy"' });
+  const short = lint({ "manifest.json": webManifest({}, { capabilities: [{ id: "alarms", reason: "Alarms" }] }) });
+  expect(ofId(short, "FL708")).toHaveLength(1);
+  const long = lint({ "manifest.json": webManifest({}, { capabilities: [{ id: "alarms", reason: "x".repeat(141) }] }) });
+  expect(ofId(long, "FL708")).toHaveLength(1);
+});
+
+test("a W3C manifest warns about unknown top-level and barebone members", () => {
+  const diags = lint({ "manifest.json": webManifest({ network: [] }, { dependencies: {} }) });
+  expect(ofId(diags, "FL705").map((d) => d.message).sort()).toEqual([
+    'unknown barebone field "dependencies"',
+    'unknown manifest field "network"',
+  ]);
+});
+
+test("FL202/FL203 read the capabilities of a W3C manifest", () => {
+  const cat = { capabilities: { alarms: { methods: ["alarms.list"], events: [] }, location: { methods: ["location.watchBackground"], events: [] } } };
+  const used = lint(
+    { "manifest.json": webManifest(), "main.js": "// clock\nimport { call } from '/_barebone/v1/bridge.js';\ncall('alarms.list');\n" },
+    { catalog: cat },
+  );
+  expect(ofId(used, "FL202")).toEqual([]);
+  expect(ofId(used, "FL203")).toEqual([]);
+  const geo = lint(
+    {
+      "manifest.json": webManifest({}, { capabilities: [{ id: "location", reason: "Find the weather where you are" }] }),
+      "main.js": "// weather\nnavigator.geolocation.getCurrentPosition(() => {});\n",
+    },
+    { catalog: cat },
+  );
+  expect(ofId(geo, "FL203")).toEqual([]);
+});
+
+test("a Barebone manifest may carry license and source", () => {
+  const diags = lint({
+    "manifest.json": JSON.stringify({
+      barebone: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html",
+      license: "MIT", source: "https://example.com/notes.git",
+    }),
+  });
+  expect(ofId(diags, "FL705")).toEqual([]);
+});

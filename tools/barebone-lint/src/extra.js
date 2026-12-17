@@ -663,9 +663,12 @@ function readManifest(files) {
   try {
     const data = JSON.parse(raw);
     if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    // A website's W3C manifest keeps its capabilities (and widget) in the `barebone` object (index.js isWebManifest).
+    const web = !!data.barebone && typeof data.barebone === "object" && !Array.isArray(data.barebone);
+    const src = web ? data.barebone : data;
     const caps = new Set();
-    if (Array.isArray(data.capabilities)) {
-      for (const entry of data.capabilities) {
+    if (Array.isArray(src.capabilities)) {
+      for (const entry of src.capabilities) {
         if (typeof entry === "string") caps.add(entry);
         else if (entry && typeof entry.id === "string") caps.add(entry.id);
       }
@@ -673,7 +676,7 @@ function readManifest(files) {
     return {
       profile: data.profile,
       kind: data.kind,
-      widget: data.widget != null,
+      widget: src.widget != null,
       caps,
     };
   } catch {
@@ -834,6 +837,8 @@ function flagBridge(files, manifest, catalog, out) {
     const names = [...(entry.methods || []), ...(entry.events || [])];
     if (!names.length) continue;
     const blob = Object.values(files).join("\n");
+    // `location` also gates the standard geolocation API, which is not a bridge method.
+    if (id === "location" && /\bgeolocation\b/.test(blob)) continue;
     if (!names.some((name) => blob.includes(name))) {
       out.push(issue("FL203", "warn", "manifest.json", 1, 1, `capability ${id} is declared but unused`));
     }
@@ -1000,7 +1005,9 @@ function manifestWallpaperPage(source, field = "wallpaper", key = "page") {
   } catch {
     return null;
   }
-  const page = data && data[field] && data[field][key];
+  // A website's W3C manifest nests these under its `barebone` object.
+  const holder = data && data.barebone && typeof data.barebone === "object" && !data[field] ? data.barebone : data;
+  const page = holder && holder[field] && holder[field][key];
   if (typeof page !== "string" || !/^\.?\//.test(page)) return null;
   return page.replace(/^\.?\//, "");
 }

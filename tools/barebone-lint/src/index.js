@@ -1093,6 +1093,10 @@ function scanManifest(path, source, profile, catalog, out) {
     }
     return;
   }
+  if (isWebManifest(data)) {
+    scanWebManifest(path, source, data, catalog, at, out);
+    return;
+  }
   for (const key of REQUIRED_MANIFEST) {
     if (fieldMissing(data, key)) {
       out.push(issue("FL701", "error", path, 1, 1, `manifest.json missing ${key}`));
@@ -1117,18 +1121,11 @@ function scanManifest(path, source, profile, catalog, out) {
     const pos = at(findKey(source, "version"));
     out.push(issue("FL703", "error", path, pos.line, pos.col, "version must be semver"));
   }
-  if (Array.isArray(data.capabilities)) {
-    for (const entry of data.capabilities) {
-      const reason = typeof entry === "string" ? "" : entry && typeof entry === "object" ? entry.reason : "";
-      if (typeof reason === "string" && reason.length >= 10 && reason.length <= 140) continue;
-      const pos = at(findKey(source, "capabilities"));
-      out.push(issue("FL708", "error", path, pos.line, pos.col, "capability reason must be 10–140 characters"));
-    }
-  }
+  scanCapabilities(path, source, data.capabilities, catalog, at, out);
   const knownFields = new Set([
     "barebone", "id", "name", "version", "description", "profile", "start_url", "icon",
     "capabilities", "categories", "kind", "shortcuts", "background", "handles", "wallpaper", "keyboard", "widget",
-    "tools", "passkeys",
+    "tools", "passkeys", "license", "source",
   ]);
   // Launcher shortcuts. Keep identical to BareboneManifestParser.parseShortcuts (Kotlin).
   if (data.shortcuts != null) {
@@ -1150,17 +1147,72 @@ function scanManifest(path, source, profile, catalog, out) {
     out.push(issue("FL705", "warn", path, pos.line, pos.col, `unknown manifest field "${key}"`));
   }
 
-  if (catalog != null && Array.isArray(data.capabilities)) {
-    const known = capabilitySet(catalog);
-    for (const entry of data.capabilities) {
-      const id = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.id : undefined;
-      if (typeof id === "string" && known.has(id)) continue;
-      const shown = typeof id === "string" ? id : "";
-      const index = shown ? source.indexOf(shown) : findKey(source, "capabilities");
-      const pos = at(index < 0 ? 0 : index);
-      out.push(issue("FL702", "error", path, pos.line, pos.col, `unknown capability "${shown}"`));
-    }
+}
+
+// FL708 (reason 10-140 characters) and FL702 (id in the catalog) for a capability list, in either manifest shape.
+function scanCapabilities(path, source, list, catalog, at, out) {
+  if (!Array.isArray(list)) return;
+  for (const entry of list) {
+    const reason = typeof entry === "string" ? "" : entry && typeof entry === "object" ? entry.reason : "";
+    if (typeof reason === "string" && reason.length >= 10 && reason.length <= 140) continue;
+    const pos = at(findKey(source, "capabilities"));
+    out.push(issue("FL708", "error", path, pos.line, pos.col, "capability reason must be 10–140 characters"));
   }
+  if (catalog == null) return;
+  const known = capabilitySet(catalog);
+  for (const entry of list) {
+    const id = typeof entry === "string" ? entry : entry && typeof entry === "object" ? entry.id : undefined;
+    if (typeof id === "string" && known.has(id)) continue;
+    const shown = typeof id === "string" ? id : "";
+    const index = shown ? source.indexOf(shown) : findKey(source, "capabilities");
+    const pos = at(index < 0 ? 0 : index);
+    out.push(issue("FL702", "error", path, pos.line, pos.col, `unknown capability "${shown}"`));
+  }
+}
+
+/**
+ * A website's manifest: a standard W3C web app manifest whose `barebone` member is an object (the Barebone manifest
+ * of an agent-made app has `"barebone": 1`). The launcher reads it with WebManifest.parseBarebone (Kotlin), so there is
+ * no id or version to require and every W3C member is allowed.
+ */
+export function isWebManifest(data) {
+  return !!data && typeof data === "object" && !Array.isArray(data)
+    && !!data.barebone && typeof data.barebone === "object" && !Array.isArray(data.barebone);
+}
+
+const WEB_MANIFEST_FIELDS = new Set([
+  "barebone", "name", "short_name", "description", "start_url", "scope", "id", "display", "display_override",
+  "orientation", "background_color", "theme_color", "icons", "screenshots", "shortcuts", "categories", "lang", "dir",
+  "related_applications", "prefer_related_applications", "protocol_handlers", "share_target", "file_handlers",
+  "launch_handler", "scope_extensions", "edge_side_panel", "iarc_rating_id", "note_taking", "handle_links",
+]);
+// The members the launcher reads (WebManifest.parseBarebone, WebsiteBarebone for background.page).
+const WEB_BAREBONE_FIELDS = new Set(["capabilities", "triggers", "background", "handles", "widget"]);
+
+function scanWebManifest(path, source, data, catalog, at, out) {
+  if (fieldMissing(data, "name") && fieldMissing(data, "short_name")) {
+    out.push(issue("FL701", "error", path, 1, 1, "manifest.json missing name"));
+  }
+  if (typeof data.start_url === "string" && pathHasDotDotOrRuntime(data.start_url)) {
+    const pos = at(source.indexOf(data.start_url) < 0 ? 0 : source.indexOf(data.start_url));
+    out.push(issue("FL003", "error", path, pos.line, pos.col, 'path must not contain ".." or "_barebone/"'));
+  }
+  for (const key of Object.keys(data)) {
+    if (WEB_MANIFEST_FIELDS.has(key)) continue;
+    const pos = at(findKey(source, key));
+    out.push(issue("FL705", "warn", path, pos.line, pos.col, `unknown manifest field "${key}"`));
+  }
+  const bb = data.barebone;
+  for (const key of Object.keys(bb)) {
+    if (WEB_BAREBONE_FIELDS.has(key)) continue;
+    const pos = at(findKey(source, key));
+    out.push(issue("FL705", "warn", path, pos.line, pos.col, `unknown barebone field "${key}"`));
+  }
+  if (bb.capabilities != null && !Array.isArray(bb.capabilities)) {
+    const pos = at(findKey(source, "capabilities"));
+    out.push(issue("FL708", "error", path, pos.line, pos.col, "barebone.capabilities must be an array"));
+  }
+  scanCapabilities(path, source, bb.capabilities, catalog, at, out);
 }
 
 function validShortcut(sc) {

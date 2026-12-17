@@ -8,14 +8,16 @@
  * Instrumented tests replace the debug app on the device, and after the run Gradle can
  * uninstall it, wiping its private storage (local apps, grants, config). That is why
  * they never run just because a phone is plugged in.
- * Also validates the samples' web app manifests (their `barebone` member) against the bridge catalog.
- * The hostile suite is part of the instrumented tests.
+ * Also validates the hosted sites' web app manifests (samples/* and apps/localchat; their `barebone` member) against the
+ * bridge catalog, and lints every site with barebone-lint the way the device lints an app: any lint error fails.
+ * The hostile suite is part of the instrumented tests (HostileTest writes its pages itself).
  */
 
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { run as bareboneLint } from "../tools/barebone-lint/src/index.js";
 
 const root = resolve(import.meta.dir, "..");
 const android = join(root, "android");
@@ -95,15 +97,20 @@ if (!process.argv.includes("--device")) {
   );
 }
 
+// Every hosted site: each folder under samples/, plus the apps/ sites build-samples-site.ts publishes. id -> folder.
 const samplesDir = join(root, "samples");
-const skipNames = new Set(["catalog.json", "barebone-bridge.js"]);
-const apps = existsSync(samplesDir)
-  ? readdirSync(samplesDir).filter((name) => {
-      if (skipNames.has(name) || name.startsWith(".")) return false;
-      const full = join(samplesDir, name);
-      return statSync(full).isDirectory();
-    })
-  : [];
+const sites = new Map<string, string>();
+if (existsSync(samplesDir)) {
+  for (const name of readdirSync(samplesDir)) {
+    const full = join(samplesDir, name);
+    if (!name.startsWith(".") && statSync(full).isDirectory()) sites.set(name, full);
+  }
+}
+for (const name of ["localchat"]) sites.set(name, join(root, "apps", name));
+
+// Kept in step with the launcher's install sheet: a reason is shown as is, so it must say something and fit.
+const REASON_MIN = 10;
+const REASON_MAX = 140;
 
 const catalogPath = join(root, "android/app/src/main/assets/agent/bridge-catalog.json");
 if (existsSync(catalogPath)) {
@@ -117,9 +124,8 @@ if (existsSync(catalogPath)) {
     catalog = {};
   }
   const known = new Set(Object.keys(catalog.capabilities ?? {}));
-  for (const id of apps) {
-    if (id === "hostile") continue;
-    const manifestPath = join(samplesDir, id, "manifest.json");
+  for (const [id, dir] of sites) {
+    const manifestPath = join(dir, "manifest.json");
     if (!existsSync(manifestPath)) {
       failures.push(`${id}: missing manifest.json`);
       console.log(`FAIL ${id}: missing manifest.json`);
@@ -155,9 +161,12 @@ if (existsSync(catalogPath)) {
       } else if (typeof reason !== "string" || !reason.trim()) {
         failures.push(`${id}: capability ${capId} has no reason`);
         console.log(`FAIL ${id}: capability '${capId}' needs a reason`);
+      } else if (reason.length < REASON_MIN || reason.length > REASON_MAX) {
+        failures.push(`${id}: capability ${capId} reason is ${reason.length} characters`);
+        console.log(`FAIL ${id}: capability '${capId}' reason must be ${REASON_MIN}-${REASON_MAX} characters (is ${reason.length})`);
       }
     }
-    if (!/<link[^>]+rel="manifest"/.test(readFileSync(join(samplesDir, id, "index.html"), "utf8"))) {
+    if (!/<link[^>]+rel="manifest"/.test(readFileSync(join(dir, "index.html"), "utf8"))) {
       failures.push(`${id}: index.html has no manifest link`);
       console.log(`FAIL ${id}: index.html needs <link rel="manifest">`);
     }
@@ -165,8 +174,38 @@ if (existsSync(catalogPath)) {
       console.log(`ok ${id}`);
     }
   }
+  lintSites(catalog);
 } else {
-  console.log("\n==> sample manifests skipped (no bridge-catalog.json yet)");
+  console.log("\n==> sample manifests and lint skipped (no bridge-catalog.json yet)");
+}
+
+// The same files the CLI (tools/barebone-lint/cli.js) reads: every text file under the site folder.
+function siteFiles(dir: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  const walk = (d: string, prefix: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const rel = prefix ? `${prefix}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(join(d, e.name), rel);
+      else if (/\.(html?|css|js|mjs|json|toml|md|txt|svg)$/i.test(e.name)) files[rel] = readFileSync(join(d, e.name), "utf8");
+    }
+  };
+  walk(dir, "");
+  return files;
+}
+
+function lintSites(catalog: object) {
+  console.log("\n==> sample lint");
+  for (const [id, dir] of sites) {
+    const diags = bareboneLint({ files: siteFiles(dir), catalog }) as { id: string; severity: string; path: string; line: number; col: number; message: string }[];
+    const errors = diags.filter((d) => d.severity === "error");
+    const warns = diags.filter((d) => d.severity === "warn").length;
+    if (errors.length) {
+      failures.push(`${id}: ${errors.length} lint errors`);
+      for (const d of errors) console.log(`FAIL ${id}/${d.path}:${d.line}:${d.col} ${d.id} ${d.message}`);
+    } else {
+      console.log(`ok ${id} (${warns} warnings; bun tools/barebone-lint/cli.js <folder> lists them)`);
+    }
+  }
 }
 
 function checkLintBundle(lintDir: string) {
