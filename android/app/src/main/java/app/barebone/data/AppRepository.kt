@@ -104,37 +104,40 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
 
     suspend fun websiteRow(id: String): WebAppEntity? = db.webApps().get(id)?.takeIf { it.tier == WebsiteApps.TIER }
 
+    /** One column, so a refresh racing an uninstall or another update never writes back a stale row. */
     suspend fun markWebsiteChecked(id: String, at: Long) {
-        val row = websiteRow(id) ?: return
-        db.webApps().upsert(row.copy(manifestCheckedAt = at))
+        db.webApps().setManifestCheckedAt(id, WebsiteApps.TIER, at)
     }
 
     /**
      * A refetched manifest: name, start URL, scope, colours and icon follow it; the declared capabilities become
      * [ManifestDiff.declared] of the new `barebone` member. A removed capability loses its grant row (and what it ran);
-     * a new one has none, so its first use asks.
+     * a new one has none, so its first use asks. Column updates only: a row uninstalled meanwhile is not brought
+     * back, and the other columns (pinned, last opened, ...) keep what was written since the refresh began. False
+     * when the row is gone.
      */
-    suspend fun updateWebsite(id: String, app: WebManifest.App, iconUrl: String?, at: Long) {
-        val row = websiteRow(id) ?: return
+    suspend fun updateWebsite(id: String, app: WebManifest.App, iconUrl: String?, at: Long): Boolean {
         val (caps, _) = ManifestDiff.declared(app.barebone)
-        db.webApps().upsert(
-            row.copy(
-                name = app.name,
-                startUrl = app.startUrl,
-                manifestUrl = app.manifestUrl.orEmpty(),
-                requiredCapabilitiesJson = JsonArray(caps.map { JsonPrimitive(it.id) }).toString(),
-                scope = app.scope,
-                themeColor = app.themeColor,
-                backgroundColor = app.backgroundColor,
-                display = app.display,
-                bareboneJson = app.barebone?.raw?.toString(),
-                iconUrl = iconUrl,
-                manifestCheckedAt = at,
-            ),
+        val updated = db.webApps().updateWebsiteManifest(
+            id = id,
+            tier = WebsiteApps.TIER,
+            name = app.name,
+            startUrl = app.startUrl,
+            manifestUrl = app.manifestUrl.orEmpty(),
+            requiredCapabilitiesJson = JsonArray(caps.map { JsonPrimitive(it.id) }).toString(),
+            scope = app.scope,
+            themeColor = app.themeColor,
+            backgroundColor = app.backgroundColor,
+            display = app.display,
+            bareboneJson = app.barebone?.raw?.toString(),
+            iconUrl = iconUrl,
+            at = at,
         )
+        if (updated == 0) return false
         revokeCapsNotRequired(id, caps)
         syncPeriodic(id)
         syncHandlers()
+        return true
     }
 
     /** Installed websites with their scopes, for link routing. */

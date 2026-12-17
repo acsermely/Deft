@@ -135,8 +135,12 @@ object WebsiteApps {
             val oldBarebone = WebManifest.parseBareboneText(row.bareboneJson)
             val diff = ManifestDiff.capabilities(ManifestDiff.ids(oldBarebone), ManifestDiff.ids(offer.app.barebone))
             if (offer.unknownCaps.isNotEmpty()) Log.w(TAG, "ignored capabilities this build lacks: ${offer.unknownCaps}")
-            repo.updateWebsite(appId, offer.app, offer.iconUrl ?: row.iconUrl, now)
-            offer.icon?.let { saveIcon(context, appId, it) }
+            // Uninstalled while the manifest was fetched: nothing is written back, no icon is left behind.
+            if (!repo.updateWebsite(appId, offer.app, offer.iconUrl ?: row.iconUrl, now)) return null
+            offer.icon?.let {
+                saveIcon(context, appId, it)
+                if (repo.websiteRow(appId) == null) iconFile(context, appId).delete()
+            }
             return diff.takeIf { it.added.isNotEmpty() || it.removed.isNotEmpty() }
         } finally {
             refreshing.remove(appId)

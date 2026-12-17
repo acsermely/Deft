@@ -28,6 +28,32 @@ interface WebAppDao {
 
     @Query("DELETE FROM web_apps WHERE id = :id")
     suspend fun delete(id: String)
+
+    /** Column updates of an installed website: a row deleted meanwhile stays deleted (0 rows). */
+    @Query("UPDATE web_apps SET manifestCheckedAt = :at WHERE id = :id AND tier = :tier")
+    suspend fun setManifestCheckedAt(id: String, tier: String, at: Long): Int
+
+    @Query(
+        "UPDATE web_apps SET name = :name, startUrl = :startUrl, manifestUrl = :manifestUrl, " +
+            "requiredCapabilitiesJson = :requiredCapabilitiesJson, scope = :scope, themeColor = :themeColor, " +
+            "backgroundColor = :backgroundColor, display = :display, bareboneJson = :bareboneJson, iconUrl = :iconUrl, " +
+            "manifestCheckedAt = :at WHERE id = :id AND tier = :tier",
+    )
+    suspend fun updateWebsiteManifest(
+        id: String,
+        tier: String,
+        name: String,
+        startUrl: String,
+        manifestUrl: String,
+        requiredCapabilitiesJson: String,
+        scope: String?,
+        themeColor: String?,
+        backgroundColor: String?,
+        display: String?,
+        bareboneJson: String?,
+        iconUrl: String?,
+        at: Long,
+    ): Int
 }
 
 @Dao
