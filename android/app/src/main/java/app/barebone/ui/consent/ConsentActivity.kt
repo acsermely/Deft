@@ -309,7 +309,7 @@ class ConsentActivity : ComponentActivity() {
                             TextButton(enabled = depsChecked, onClick = {
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
-                                        BareboneApp.instance.repository.refuseConsent(slug, caps, byUser = false)
+                                        BareboneApp.instance.repository.refuseConsent(slug, payload.existingAppId, caps, byUser = false)
                                     }
                                     finish()
                                 }
@@ -317,7 +317,7 @@ class ConsentActivity : ComponentActivity() {
                             TextButton(enabled = depsChecked, onClick = {
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
-                                        BareboneApp.instance.repository.refuseConsent(slug, caps, byUser = true)
+                                        BareboneApp.instance.repository.refuseConsent(slug, payload.existingAppId, caps, byUser = true)
                                     }
                                     finish()
                                 }

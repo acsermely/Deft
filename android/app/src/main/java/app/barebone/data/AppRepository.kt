@@ -607,18 +607,21 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
 
     /**
      * Point-of-use refusal of plain [capabilities]: "Not now" ([byUser] false) or "Don't ask again" ([byUser] true).
-     * Both write DENIED; only the second is the user's denial.
+     * Both write DENIED; only the second is the user's denial. A workspace app is named by [slug], an installed
+     * website by [websiteId].
      */
     suspend fun refuseConsent(
         slug: String?,
+        websiteId: String?,
         capabilities: List<Capability>,
         byUser: Boolean,
     ) {
-        val installed = when {
-            slug != null -> ensureWorkspaceApp(slug)
+        val appId = when {
+            slug != null -> ensureWorkspaceApp(slug).id
+            websiteId != null -> websiteRow(websiteId)?.id ?: return
             else -> return
         }
-        for (cap in capabilities) setGrant(installed.id, cap, GrantLevel.DENIED, byUser = byUser)
+        for (cap in capabilities) setGrant(appId, cap, GrantLevel.DENIED, byUser = byUser)
     }
 
     /**
