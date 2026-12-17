@@ -72,7 +72,8 @@ function withAssetCache(res, pathname = "") {
   if (pathname.endsWith("/manifest.json")) {
     headers.set("content-type", "application/manifest+json; charset=utf-8");
   }
-  const type = (res.headers.get("content-type") || "").toLowerCase();
+  // Read the type after the manifest rewrite, so manifest.json is never cached either.
+  const type = (headers.get("content-type") || "").toLowerCase();
   headers.set(
     "Cache-Control",
     type.includes("text/html") || type.includes("manifest+json") ? "no-store" : "public, max-age=604800",
