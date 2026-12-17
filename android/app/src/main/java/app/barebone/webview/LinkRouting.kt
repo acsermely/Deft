@@ -17,10 +17,12 @@ import app.barebone.ui.host.WebViewHostActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+// Checked on an SM-A165F through the BrowserView alias (adb am start, Barebone not the default browser): a link inside
+// an installed site's scope opens that site's app at the link's own path, cold and with the app already open.
 // DEVICE-UNCHECKED (link-routing): with Barebone as the default browser, tap a link in another app and check: a host a
-// native app claims (unverified) opens that app; a link inside an installed site's scope opens the site's Barebone app;
-// anything else opens Chrome (Custom Tab by default, full browser with open_in = "browser") and never loops back.
-// Sign-in flows that hop to another origin (OAuth) leave the app's WebView for the browser.
+// native app claims (unverified) opens that app; anything else opens Chrome (Custom Tab by default, full browser with
+// open_in = "browser") and never loops back. Sign-in flows that hop to another origin (OAuth) leave the app's WebView
+// for the browser.
 /**
  * The Android half of [LinkRouter]: looks up the link's handlers and the browsers, then opens the route. Used for
  * links Barebone receives as the default browser and for out-of-scope navigations inside an app's WebView.

@@ -32,9 +32,9 @@ object LinkClaimers {
     /**
      * The launchable apps ([packages] with their labels) that claim web links. Empty below Android 12, which has
      * no per-domain state to read.
-     * DEVICE-UNCHECKED (link-claimers): check that apps such as YouTube or Maps are listed with their domains on an
-     * Android 12+ phone, that the list is empty for a fresh profile with none, and that the button opens the app's
-     * "Open by default" page.
+     * Checked on an SM-A165F (Android 16): YouTube, WhatsApp, X and others are listed with their domains, and the
+     * button opens the app's "Open by default" page.
+     * DEVICE-UNCHECKED (link-claimers): check that the list is empty for a fresh profile with no such apps.
      */
     fun find(context: Context, packages: Map<String, String>): List<Claimer> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return emptyList()
