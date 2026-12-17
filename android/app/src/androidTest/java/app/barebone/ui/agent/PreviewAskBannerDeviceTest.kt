@@ -98,13 +98,11 @@ class PreviewAskBannerDeviceTest {
             assertNotNull(first)
             assertTrue("options shown", waitUntil { has("Yes") && has("No") && has("Skip") })
 
-            click("Skip")
-            assertTrue("note field shown", waitUntil { has("Back") && has("Send") && !has("Yes") })
+            assertTrue("note field shown", clickUntil("Skip") { has("Back") && has("Send") && !has("Yes") })
             click("Back")
             assertTrue("options back after Back", waitUntil { has("Yes") && !has("Back") })
 
-            click("Skip")
-            assertTrue("note field again", waitUntil { has("Back") })
+            assertTrue("note field again", clickUntil("Skip") { has("Back") })
             setText("header looks grey")
             click("Hide question")
             assertTrue("bubble after hiding while skipping", waitUntil { bubble() != null })
@@ -139,24 +137,27 @@ class PreviewAskBannerDeviceTest {
                 VerifyScript.Mode.PREVIEW,
             )!!
             var report: String? = null
-            val run = Thread { report = runBlocking { PreviewRun.run(slug, steps).text } }
+            // A failed assert closes the activity and cancels the run; catch that here so the
+            // cancellation does not crash the whole instrumentation process from this thread.
+            val run = Thread { report = runCatching { runBlocking { PreviewRun.run(slug, steps).text } }.getOrNull() }
             run.start()
-            assertTrue("ask shown for run", waitUntil { PreviewLink.ask.value != null })
+            assertTrue("ask shown for run", waitUntil { PreviewLink.ask.value != null && has("No") })
             click("No")
             run.join(20_000)
             assertTrue("run finished", report != null)
             assertTrue("fail reason: $report", report!!.contains("user answered \"No\", expected \"Yes\""))
+            // The first ask must be gone before the second run starts, or the wait below sees the old one.
+            assertTrue("first ask cleared", waitUntil { PreviewLink.ask.value == null })
 
             val skipSteps = VerifyScript.parseSteps(
                 Json.parseToJsonElement("""[{"ask":"Is the header ember now?","options":["Yes","No"]}]"""),
                 VerifyScript.Mode.PREVIEW,
             )!!
             var skipReport: String? = null
-            val skipRun = Thread { skipReport = runBlocking { PreviewRun.run(slug, skipSteps).text } }
+            val skipRun = Thread { skipReport = runCatching { runBlocking { PreviewRun.run(slug, skipSteps).text } }.getOrNull() }
             skipRun.start()
-            assertTrue("ask shown for skip run", waitUntil { PreviewLink.ask.value != null })
-            click("Skip")
-            assertTrue("note field", waitUntil { has("Send") })
+            assertTrue("ask shown for skip run", waitUntil { PreviewLink.ask.value != null && has("Skip") })
+            assertTrue("note field", clickUntil("Skip") { has("Send") })
             setText("nope")
             click("Send")
             skipRun.join(20_000)
@@ -225,6 +226,19 @@ class PreviewAskBannerDeviceTest {
         }
         assertTrue("set text", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args))
         Thread.sleep(300)
+    }
+
+    /**
+     * Clicks [label] until [ok] holds. On the SM-A165F a click that lands while the banner is still
+     * animating in is sometimes dropped, so one click and a wait was flaky there.
+     */
+    private fun clickUntil(label: String, ok: () -> Boolean): Boolean {
+        repeat(3) {
+            if (ok()) return true
+            if (has(label)) click(label)
+            if (waitUntil(3_000, ok)) return true
+        }
+        return ok()
     }
 
     private fun waitUntil(timeoutMs: Long = 10_000, ok: () -> Boolean): Boolean {

@@ -136,6 +136,8 @@ class BackgroundSessionDeviceTest {
 
     companion object {
         private const val HOST = "bgtest.app.barebone.internal"
-        private const val BUDGET_MS = 4_000L
+        // 4 s was flaky as the first test of a run on an SM-A165F: a cold WebView start can take
+        // most of that before the module sees the trigger.
+        private const val BUDGET_MS = 8_000L
     }
 }
