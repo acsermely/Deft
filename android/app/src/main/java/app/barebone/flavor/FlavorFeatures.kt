@@ -22,7 +22,6 @@ import app.barebone.ime.ImeSpec
 import app.barebone.special.SystemAccess
 import app.barebone.ui.home.HomeActivity
 import app.barebone.workspace.SharedFoldersImpl
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What is left of the seam between the launcher and its heavier features: the foreground hosting notification,
@@ -69,29 +68,6 @@ object FlavorFeatures {
 
     fun registerModules(service: BridgeService, modules: MutableMap<String, BridgeModule>) {
         modules["android.ime"] = ImeModule()
-    }
-
-    /**
-     * `android.ime.*` only from the keyboard page the launcher's keyboard shows, never from the app's own pages, its
-     * background runs or its wallpaper page.
-     */
-    fun methodRefusal(method: String, background: Boolean, runCapability: Capability): String? =
-        if (ImeSpec.methodAllowed(method, background && runCapability == Capability.IME)) null
-        else "Only the app's keyboard page can do this"
-
-    /** When a typing call of each app was last written to the audit log. */
-    private val imeTypingLogged = ConcurrentHashMap<String, Long>()
-
-    /**
-     * Typing is one call per key; successful key calls are logged at most once a minute per app, so the audit
-     * log does not become a record of when each key was pressed.
-     */
-    fun skipAudit(webAppId: String, method: String, outcome: String): Boolean {
-        if (outcome != "ok" || method !in ImeSpec.TYPING_METHODS) return false
-        val now = System.currentTimeMillis()
-        if (!ImeSpec.shouldLogTyping(imeTypingLogged[webAppId], now)) return true
-        imeTypingLogged[webAppId] = now
-        return false
     }
 
     /** The service calls startForeground in onCreate / onStartCommand, so it may be started as a foreground one. */

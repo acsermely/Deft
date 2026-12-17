@@ -217,7 +217,7 @@ class BridgeService : BridgeHost() {
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Use the standard web API for ${capability.id}")
         }
         // android.ime.* only from the keyboard page the launcher's keyboard shows.
-        FlavorFeatures.methodRefusal(method, background, runCapability)?.let { why ->
+        BridgeModules.methodRefusal(method, background, runCapability)?.let { why ->
             repository.log(app.id, "bridge", capability.id, method, BridgeErrors.UNSUPPORTED)
             return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, why)
         }
@@ -324,7 +324,7 @@ class BridgeService : BridgeHost() {
             is BridgeOutcome.Err -> result.code
         }
         // keyboard typing is logged at most once a minute per app.
-        if (FlavorFeatures.skipAudit(app.id, method, outcome)) return result
+        if (BridgeModules.skipAudit(app.id, method, outcome)) return result
         repository.log(app.id, source, capability.id, method, outcome, (result as? BridgeOutcome.Ok)?.metadata)
         return result
     }
