@@ -76,8 +76,5 @@ class PreviewHostSurfaceDeviceTest {
         return false
     }
 
-    private suspend fun wipeProject() {
-        if (store.hasProject(slug)) runCatching { store.deleteProject(slug) }
-        runCatching { store.projectDir(slug).deleteRecursively() }
-    }
+    private suspend fun wipeProject() = app.barebone.TestMyApps.remove(slug)
 }

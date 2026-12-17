@@ -50,8 +50,10 @@ object WebsiteApps {
                 WebManifest.parse(String(m.bytes, Charsets.UTF_8), m.url, page.url)
             }.onFailure { Log.w(TAG, "manifest not used: ${it.message}") }.getOrNull()
         }?.let { parsed ->
-            // A manifest with no usable icon still gets the page's icons.
-            if (WebManifest.bestIcon(parsed.icons) == null && scanned.icons.isNotEmpty()) parsed.copy(icons = parsed.icons + scanned.icons) else parsed
+            // A manifest with no usable icon still gets the page's icons, else the site's /favicon.ico (as a site
+            // without a manifest does), so an icon-less manifest is not left with a letter placeholder.
+            if (WebManifest.bestIcon(parsed.icons) != null) parsed
+            else parsed.copy(icons = parsed.icons + scanned.icons.ifEmpty { listOf(WebManifest.Icon("${parsed.origin}/favicon.ico")) })
         }?.let { parsed -> if (parsed.themeColor == null) parsed.copy(themeColor = scanned.themeColor) else parsed }
             ?: WebManifest.fallback(scanned)
         val (icon, iconUrl) = fetchIcon(app, allowLocalHttp)
