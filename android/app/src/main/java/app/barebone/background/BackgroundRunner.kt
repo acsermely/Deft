@@ -17,6 +17,7 @@ import app.barebone.catalog.Capability
 import app.barebone.catalog.isGranted
 import app.barebone.data.InstalledWebApp
 import app.barebone.registry.WebsiteApps
+import app.barebone.webview.BareboneWebViewConfig
 import app.barebone.webview.CspPolicy
 import app.barebone.webview.LocalOriginPathHandler
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -231,6 +232,14 @@ class BackgroundRunner(
             // Only this app's own parked page is reused; any other app's page is closed first.
             val reuse = parked[webAppId]?.also { parked.remove(webAppId); parkExpiry.remove(webAppId)?.let(main::removeCallbacks) }
             for (other in parked.keys.toList()) discardParked(other)
+            // A local app's service worker reads the same files as its page, as in its window.
+            if (assets != null) {
+                BareboneWebViewConfig.serveLocalServiceWorkers(
+                    BareboneWebViewConfig.profileName(app.originId, app.origin),
+                    LocalOriginPathHandler.hostOfOrigin(app.origin),
+                    assets,
+                )
+            }
             val session = BackgroundSession(
                 context = context.applicationContext,
                 app = app,

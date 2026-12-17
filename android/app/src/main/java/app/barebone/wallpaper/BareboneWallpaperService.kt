@@ -37,7 +37,7 @@ import app.barebone.bridge.BareboneJsBridge
 import app.barebone.catalog.Capability
 import app.barebone.data.InstalledWebApp
 import app.barebone.webview.CspPolicy
-import app.barebone.webview.ScriptUrlPolicy
+import app.barebone.webview.LocalPagePolicies
 import app.barebone.webview.BareboneWebViewConfig
 import app.barebone.webview.LocalOriginPathHandler
 import app.barebone.webview.WebViewHostRuntime
@@ -324,6 +324,12 @@ class BareboneWallpaperService : WallpaperService() {
                 geolocation = false,
                 profileName = BareboneWebViewConfig.profileName(t.app.originId, t.app.origin),
             )
+            // Its service worker reads the same files as the page, as in the app's window.
+            BareboneWebViewConfig.serveLocalServiceWorkers(
+                BareboneWebViewConfig.profileName(t.app.originId, t.app.origin),
+                LocalOriginPathHandler.hostOfOrigin(t.app.origin),
+                t.assets,
+            )
             BareboneWebViewConfig.applyPaymentRequest(view, false)
             val sink = BareboneJsBridge(t.app, t.gates.granted, scope, background = true, runCapability = Capability.WALLPAPER).also { it.gates = t.gates }
             sink.service = BridgeService.instanceOrNull()
@@ -335,7 +341,7 @@ class BareboneWallpaperService : WallpaperService() {
             script = runCatching {
                 WebViewCompat.addDocumentStartJavaScript(
                     view,
-                    js + ScriptUrlPolicy.js + WallpaperSpec.frameCapJs(gap),
+                    js + LocalPagePolicies.js + WallpaperSpec.frameCapJs(gap),
                     setOf(t.app.origin),
                 )
             }.onFailure { Log.w(TAG, "bridge script not injected for ${t.app.id}", it) }.getOrNull() ?: return false

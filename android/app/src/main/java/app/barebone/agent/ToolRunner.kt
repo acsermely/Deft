@@ -29,7 +29,7 @@ import app.barebone.bridge.BareboneJsBridge
 import app.barebone.bridge.RunContext
 import app.barebone.data.InstalledWebApp
 import app.barebone.registry.BareboneTool
-import app.barebone.webview.ScriptUrlPolicy
+import app.barebone.webview.LocalPagePolicies
 import app.barebone.webview.BareboneWebViewConfig
 import app.barebone.webview.LocalOriginPathHandler
 import app.barebone.webview.MyAppDebugLog
@@ -242,6 +242,12 @@ class ToolRunner(context: Context) {
         if (!BareboneJsBridge.webViewSupported() || BareboneWebViewConfig.isTooOld(context)) return null
         val view = WebView(context)
         BareboneWebViewConfig.apply(view, geolocation = false, profileName = BareboneWebViewConfig.profileName(app.originId, app.origin))
+        // Its service worker reads the same files as the page, as in the app's window.
+        BareboneWebViewConfig.serveLocalServiceWorkers(
+            BareboneWebViewConfig.profileName(app.originId, app.origin),
+            LocalOriginPathHandler.hostOfOrigin(app.origin),
+            assets,
+        )
         BareboneWebViewConfig.applyPaymentRequest(view, false)
         val bridge = BareboneJsBridge(app, gates.granted, scope, background = true, context = RunContext.TOOL).also { it.gates = gates }
         bridge.service = service
@@ -249,7 +255,7 @@ class ToolRunner(context: Context) {
         val js = runCatching { BareboneJsBridge.clientJs(context) }.getOrNull()
         val handler = js?.let {
             runCatching {
-                WebViewCompat.addDocumentStartJavaScript(view, it + ScriptUrlPolicy.js, setOf(app.origin))
+                WebViewCompat.addDocumentStartJavaScript(view, it + LocalPagePolicies.js, setOf(app.origin))
             }.getOrNull()
         }
         val created = Page(app, stamp, view, bridge, handler)

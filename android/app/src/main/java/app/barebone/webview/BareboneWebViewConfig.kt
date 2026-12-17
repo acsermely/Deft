@@ -30,7 +30,8 @@ object BareboneWebViewConfig {
     /**
      * [remote] is an installed website on its own origin: it uses the HTTP cache and its service workers like in a
      * browser (offline PWAs need both). Local-origin apps are served fresh from disk; their service workers work only
-     * where a host has called [serveLocalServiceWorkers] for the app's profile (the app window and the agent preview).
+     * where a host has called [serveLocalServiceWorkers] for the app's profile (the app window, the agent preview, a
+     * background run, the keyboard, the live wallpaper and an agent tool's page all do, with the same files).
      * A WebView with no profile (or without multi-profile support) gets none.
      */
     fun apply(view: WebView, geolocation: Boolean, profileName: String? = null, remote: Boolean = false) {
@@ -141,9 +142,10 @@ object BareboneWebViewConfig {
         setPendingDelete(name, false)
         runCatching {
             val profile = ProfileStore.getInstance().getOrCreateProfile(name)
-            // A local-origin app's profile is left as the last host set it ([serveLocalServiceWorkers]): a headless
-            // run or a widget of the same app must not switch off the service worker of its open window. A fresh
-            // profile has no client, so a worker script for the internal host goes to the network and fails to load.
+            // A local-origin app's profile is left as the last host set it ([serveLocalServiceWorkers]); every local
+            // page kind sets it from the app's own files when it starts, so a headless run never switches off the
+            // worker of its open window. A fresh profile has no client, so until then a worker script for the
+            // internal host goes to the network and fails to load.
             if (allowServiceWorkers) runCatching { profile.serviceWorkerController.setServiceWorkerClient(null) }
             WebViewCompat.setProfile(view, name)
         }.onFailure { Log.w(TAG, "profile $name not applied", it) }
