@@ -86,3 +86,28 @@ data class PendingEventEntity(
     val payloadJson: String,
     val timestamp: Long,
 )
+
+/**
+ * The launch history behind the home screen's recents dock: one row per app opened from home (a web app or an
+ * Android activity), newest first, trimmed to [KEEP]. Removed in 14 -> 15 with the HTML canvas and back in 15 -> 16
+ * for the native dock.
+ */
+@Entity(tableName = "recent_launches")
+data class RecentLaunchEntity(
+    @PrimaryKey val key: String,
+    val kind: String,
+    val webAppId: String?,
+    val packageName: String?,
+    val activityName: String?,
+    val label: String,
+    val launchedAt: Long,
+) {
+    companion object {
+        const val KIND_WEB = "web"
+        const val KIND_NATIVE = "native"
+        const val KEEP = 8
+
+        fun webKey(webAppId: String) = "web:$webAppId"
+        fun nativeKey(packageName: String, activityName: String) = "native:$packageName/$activityName"
+    }
+}

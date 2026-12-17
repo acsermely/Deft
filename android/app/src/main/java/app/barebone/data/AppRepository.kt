@@ -45,6 +45,8 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     fun observeApps(): Flow<List<WebAppEntity>> = db.webApps().observeAll()
     fun observeGrants(): Flow<List<GrantEntity>> = db.grants().observeAll()
     fun observeLog(): Flow<List<UsageLogEntity>> = db.usageLog().observeRecent()
+    fun observeRecents(): Flow<List<RecentLaunchEntity>> =
+        db.recentLaunches().observe(RecentLaunchEntity.KEEP)
 
     override suspend fun allApps(): List<InstalledWebApp> = db.webApps().all().map { it.toModel() }
 
@@ -794,6 +796,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
             )
         }
         db.pendingEvents().deleteForApp(id)
+        db.recentLaunches().deleteWeb(id)
         db.alarms().deleteForApp(id)
         db.grants().deleteForApp(id)
         // Review: live listeners end with the app; with no `nfc.hce` holder left its AIDs go too.
@@ -809,6 +812,41 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
         db.webApps().delete(id)
         syncRoles()
         syncHandlers()
+    }
+
+    /** The home recents dock: a web app (website or agent-made) was opened. */
+    suspend fun recordWebLaunch(app: WebAppEntity) {
+        upsertRecent(
+            RecentLaunchEntity(
+                key = RecentLaunchEntity.webKey(app.id),
+                kind = RecentLaunchEntity.KIND_WEB,
+                webAppId = app.id,
+                packageName = null,
+                activityName = null,
+                label = app.name,
+                launchedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    /** The home recents dock: an Android app was opened from home. */
+    suspend fun recordNativeLaunch(packageName: String, activityName: String, label: String) {
+        upsertRecent(
+            RecentLaunchEntity(
+                key = RecentLaunchEntity.nativeKey(packageName, activityName),
+                kind = RecentLaunchEntity.KIND_NATIVE,
+                webAppId = null,
+                packageName = packageName,
+                activityName = activityName,
+                label = label,
+                launchedAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    private suspend fun upsertRecent(row: RecentLaunchEntity) {
+        db.recentLaunches().upsert(row)
+        db.recentLaunches().trim(RecentLaunchEntity.KEEP)
     }
 
     suspend fun clearFilesTreeUri(id: String) {

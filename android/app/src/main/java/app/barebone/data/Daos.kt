@@ -157,6 +157,27 @@ interface PendingEventDao {
 }
 
 @Dao
+interface RecentLaunchDao {
+    @Query("SELECT * FROM recent_launches ORDER BY launchedAt DESC LIMIT :limit")
+    fun observe(limit: Int = 4): Flow<List<RecentLaunchEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(row: RecentLaunchEntity)
+
+    @Query(
+        """
+        DELETE FROM recent_launches WHERE `key` NOT IN (
+            SELECT `key` FROM recent_launches ORDER BY launchedAt DESC LIMIT :keep
+        )
+        """,
+    )
+    suspend fun trim(keep: Int)
+
+    @Query("DELETE FROM recent_launches WHERE webAppId = :webAppId")
+    suspend fun deleteWeb(webAppId: String)
+}
+
+@Dao
 interface AlarmDao {
     @Query("SELECT * FROM alarms WHERE webAppId = :webAppId ORDER BY triggerAt ASC")
     suspend fun forApp(webAppId: String): List<AlarmEntity>

@@ -51,7 +51,7 @@ class BareboneApp : Application() {
         // Shows the home-app prompt each time Barebone is opened while it isn't the home app.
         app.barebone.ui.setup.OpenTracker.install(this)
         database = Room.databaseBuilder(this, AppDatabase::class.java, "barebone.db")
-            .addMigrations(app.barebone.data.MIGRATION_12_13, app.barebone.data.MIGRATION_13_14, app.barebone.data.MIGRATION_14_15)
+            .addMigrations(app.barebone.data.MIGRATION_12_13, app.barebone.data.MIGRATION_13_14, app.barebone.data.MIGRATION_14_15, app.barebone.data.MIGRATION_15_16)
             .build()
         repository = AppRepository(database)
         // What the bridge modules reach from receivers, tiles and listeners: the launcher's repository, screens and service.

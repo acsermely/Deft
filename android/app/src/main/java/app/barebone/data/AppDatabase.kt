@@ -11,8 +11,9 @@ import androidx.room.RoomDatabase
         PendingEventEntity::class,
         AlarmEntity::class,
         ToolConsentEntity::class,
+        RecentLaunchEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -22,6 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pendingEvents(): PendingEventDao
     abstract fun alarms(): AlarmDao
     abstract fun toolConsent(): ToolConsentDao
+    abstract fun recentLaunches(): RecentLaunchDao
 }
 
 /** 12 -> 13: installed websites (scope, colours, display, `barebone` member, icon, last manifest check). */
@@ -59,3 +61,17 @@ val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
         db.execSQL("DROP TABLE IF EXISTS recent_launches")
     }
 }
+
+/**
+ * 15 -> 16: the launch history is back for the native home's recents dock. A new table, so nothing to carry over;
+ * the statement is the one Room generates for [RecentLaunchEntity], so the schema check passes.
+ */
+val MIGRATION_15_16 = object : androidx.room.migration.Migration(15, 16) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL(CREATE_RECENT_LAUNCHES)
+    }
+}
+
+internal const val CREATE_RECENT_LAUNCHES =
+    "CREATE TABLE IF NOT EXISTS `recent_launches` (`key` TEXT NOT NULL, `kind` TEXT NOT NULL, `webAppId` TEXT, " +
+        "`packageName` TEXT, `activityName` TEXT, `label` TEXT NOT NULL, `launchedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))"
