@@ -39,9 +39,16 @@ object GrantedPrefixes {
      * What one foreground page's bridge may do, read fresh. [granted] is what the page sees (its caps and shims):
      * exactly [of]. [askable] is what a call may reach BridgeService with: a bridge capability that is granted, never
      * decided, or DENIED without a user denial, so BridgeService grants it or asks at the point of use. [declared] is
-     * the bridge capabilities the manifest still declares; it only tells a refusal's reason apart.
+     * the bridge capabilities the manifest still declares; it only tells a refusal's reason apart. [held] is the declared
+     * ones with a granted row: [granted] also lists a declared capability that was never decided (the page may call it
+     * and BridgeService asks), but only a held one is reported as `granted` by `capabilities()`.
      */
-    data class Gates(val granted: Set<String>, val askable: Set<String>, val declared: Set<String>)
+    data class Gates(
+        val granted: Set<String>,
+        val askable: Set<String>,
+        val declared: Set<String>,
+        val held: Set<String> = granted,
+    )
 
     fun gatesOf(declared: List<Capability>, rows: List<GrantEntity>): Gates {
         val bridge = declared.filter { it.kind == CapabilityKind.BRIDGE }
@@ -50,7 +57,9 @@ object GrantedPrefixes {
             val row = byId[cap.id]
             !isUserDenial(row?.level, row?.deniedByUser == true)
         }.map { it.id }.toSet()
-        return Gates(granted = of(declared, rows), askable = askable, declared = bridge.map { it.id }.toSet())
+        val declaredIds = bridge.map { it.id }.toSet()
+        val held = rows.filter { it.capability in declaredIds && it.level != GrantLevel.DENIED.name }.map { it.capability }.toSet()
+        return Gates(granted = of(declared, rows), askable = askable, declared = declaredIds, held = held)
     }
 
     suspend fun gatesForApp(repository: AppRepository, app: InstalledWebApp): Gates {

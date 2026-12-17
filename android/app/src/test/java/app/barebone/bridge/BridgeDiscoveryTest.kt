@@ -35,6 +35,16 @@ class BridgeDiscoveryTest {
     }
 
     @Test
+    fun undecidedDeclaredCapabilityIsPromptNotGranted() {
+        val declared = listOf(app.barebone.catalog.Capability.LOCATION, app.barebone.catalog.Capability.ALARMS)
+        val rows = listOf(app.barebone.data.GrantEntity("w", "alarms", app.barebone.catalog.GrantLevel.WHILE_USING.name))
+        val gates = GrantedPrefixes.gatesOf(declared, rows)
+        assertTrue("location" in gates.granted) // the page may call it; BridgeService asks
+        assertEquals("prompt", BareboneJsBridge.grantState("location", gates.granted, gates))
+        assertEquals("granted", BareboneJsBridge.grantState("alarms", gates.granted, gates))
+    }
+
+    @Test
     fun buildListsComeFromTheCatalog() {
         assertTrue("contacts.read" in BridgeCatalog.buildCapabilities)
         assertTrue("net.fetch" in BridgeCatalog.buildMethods)

@@ -415,7 +415,8 @@ class BareboneJsBridge(
          * not ask for it.
          */
         fun grantState(id: String, granted: Set<String>, gates: GrantedPrefixes.Gates?): String = when {
-            id in granted -> "granted"
+            // A declared capability with no grant row is in [granted] (the page may call it) but the call still asks.
+            id in granted && (gates == null || id in gates.held) -> "granted"
             gates == null -> "denied"
             id in gates.askable -> "prompt"
             id in gates.declared -> "denied"
