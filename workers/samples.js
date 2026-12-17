@@ -1,6 +1,7 @@
 /**
- * One Worker, five origins: first hostname label selects a folder under samples/.
- * contacts.example.com/ → samples/contacts/
+ * One Worker, one origin per sample: the first hostname label selects a folder under samples/.
+ * contacts.app.acsermely.hu/ → samples/contacts/. Each sample is a plain website with a web app
+ * manifest (and a `deft` member); Deft installs it like any site.
  *
  * Path prefixes (/contacts/…) are only for the directory host / workers.dev preview.
  * Those share one origin — do not install more than one sample from that host.
@@ -12,6 +13,11 @@ const APPS = {
   calendar: "Calendar",
   clock: "Clock",
   "three-tps": "Three TPS — Fireball Duel",
+  gallery: "Gallery",
+  rss: "RSS Reader",
+  "run-tracker": "Run Tracker",
+  steps: "Steps",
+  weather: "Weather",
 };
 
 export default {
@@ -29,9 +35,6 @@ export default {
     const appId = appIdFromHost(url.hostname) ?? appIdFromPath(url.pathname);
     if (appId) {
       return serveApp(env, request, url, appId);
-    }
-    if (url.pathname === "/catalog.json" || url.pathname === "/catalog.json/") {
-      return serveCatalog(env, request);
     }
     if (url.pathname === "/" || url.pathname === "") {
       return directoryIndex(url);
@@ -56,7 +59,7 @@ async function serveApp(env, request, url, appId) {
   assetUrl.pathname = assetPath(appId, url.pathname);
   const assetRequest = new Request(assetUrl.toString(), request);
   const res = await env.ASSETS.fetch(assetRequest);
-  if (res.status !== 404) return withAssetCache(res);
+  if (res.status !== 404) return withAssetCache(res, assetUrl.pathname);
   if (assetUrl.pathname.endsWith("/")) {
     assetUrl.pathname += "index.html";
     return withAssetCache(await env.ASSETS.fetch(new Request(assetUrl.toString(), request)));
@@ -64,22 +67,15 @@ async function serveApp(env, request, url, appId) {
   return res;
 }
 
-async function serveCatalog(env, request) {
-  const assetUrl = new URL(request.url);
-  assetUrl.pathname = "/catalog.json";
-  const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), request));
+function withAssetCache(res, pathname = "") {
   const headers = new Headers(res.headers);
-  headers.set("content-type", "application/json; charset=utf-8");
-  headers.set("cache-control", "no-store");
-  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
-}
-
-function withAssetCache(res) {
-  const headers = new Headers(res.headers);
+  if (pathname.endsWith("/manifest.json")) {
+    headers.set("content-type", "application/manifest+json; charset=utf-8");
+  }
   const type = (res.headers.get("content-type") || "").toLowerCase();
   headers.set(
     "Cache-Control",
-    type.includes("text/html") ? "no-store" : "public, max-age=604800",
+    type.includes("text/html") || type.includes("manifest+json") ? "no-store" : "public, max-age=604800",
   );
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
@@ -123,7 +119,6 @@ function directoryIndex(url) {
 <body>
   <h1>Deft sample apps</h1>
   <p>Each sample must be its own origin (<code>scheme://host</code>). Install the <strong>subdomain</strong> URLs in the launcher, not the path previews.</p>
-  <p>Launcher Store catalog: <a href="${url.origin}/catalog.json"><code>${url.origin}/catalog.json</code></a></p>
   <p>This directory is <code>${url.origin}/</code>. Locally, use <code>http://contacts.localhost:${url.port || "8787"}/</code> and the other first labels.</p>
   <ul>
     ${rows}

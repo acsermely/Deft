@@ -1,14 +1,27 @@
 {
-  "deft": 1,
-  "id": "weather",
   "name": "Weather",
-  "version": "1.0.0",
-  "profile": "myapp",
-  "start_url": "./index.html",
-  "capabilities": [
-    { "id": "location", "reason": "Find the weather where you are (rounded to about a kilometre)" },
-    { "id": "widgets", "reason": "Show the temperature on your home screen tile" }
-  ],
-  "network": ["https://api.open-meteo.com"],
-  "widget": { "page": "./widget.html", "sizes": ["1x1"] }
+  "short_name": "Weather",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14120f",
+  "theme_color": "#14120f",
+  "deft": {
+    "capabilities": [
+      {
+        "id": "location",
+        "reason": "Find the weather where you are (rounded to about a kilometre)"
+      },
+      {
+        "id": "widgets",
+        "reason": "Show the temperature on your home screen tile"
+      }
+    ],
+    "widget": {
+      "page": "./widget.html",
+      "sizes": [
+        "1x1"
+      ]
+    }
+  }
 }

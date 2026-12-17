@@ -76,7 +76,6 @@ import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.MyAppDebugLog
 import app.deft.webview.WebViewFindings
 import app.deft.webview.WebViewHostRuntime
-import app.deft.workspace.BundledApps
 import app.deft.ui.consent.ConsentActivity
 import app.deft.registry.WebsiteApps
 import app.deft.config.parseColor
@@ -422,18 +421,13 @@ class WebViewHostActivity : ComponentActivity() {
                 .filter { !it.isolate || ToolRunner.isolateSupported() }
         }
         if (newTools.isEmpty()) return true
-        val consent = if (slug != null) {
+        if (slug == null) return true
+        startActivity(
             ConsentActivity.workspaceIntent(
                 this, slug, installed.name, installed.startUrl, installed.origin, installed.manifestUrl,
                 emptyList(), newCapsOnly = true,
-            )
-        } else {
-            val bundledId = BundledApps.idFromWebAppId(installed.id) ?: return true
-            ConsentActivity.bundledIntent(
-                this, bundledId, installed.name, installed.startUrl, installed.origin, emptyList(), newCapsOnly = true,
-            )
-        }
-        startActivity(consent)
+            ),
+        )
         finish()
         return false
     }
@@ -512,8 +506,6 @@ class WebViewHostActivity : ComponentActivity() {
         view.settings.mediaPlaybackRequiresUserGesture = false
         val servingDir = if (website) null else installed.workspaceSlug?.let { slug ->
             DeftApp.instance.myApps.projectDir(slug)
-        } ?: BundledApps.idFromWebAppId(installed.id)?.let { id ->
-            BundledApps.dir(this, id)
         }
         // A website keeps its own CSP; the launcher's policy is only for the local origins it serves.
         val policy = if (website) CspPolicy() else withContext(Dispatchers.IO) {
@@ -635,7 +627,7 @@ class WebViewHostActivity : ComponentActivity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 attachBridge()
                 applyTheme(view)
-                // Local and bundled apps are served entirely through LocalOriginPathHandler.
+                // Local apps are served entirely through LocalOriginPathHandler.
             }
         }
         val blocking = DeftWebViewConfig.blockingChrome { kind ->

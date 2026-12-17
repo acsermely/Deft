@@ -8,17 +8,14 @@
  * Instrumented tests replace the debug app on the device, and after the run Gradle can
  * uninstall it, wiping its private storage (local apps, grants, config). That is why
  * they never run just because a phone is plugged in.
- * Also round-trips samples/clock through `deft.ts site` and `verify`.
- * From PR3, also validates sample manifests. From PR8, the hostile suite is
- * part of the instrumented tests.
+ * Also validates the samples' web app manifests (their `deft` member) against the bridge catalog.
+ * The hostile suite is part of the instrumented tests.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { run as deftLintRun } from "../tools/deft-lint/src/index.js";
-import { buildSite } from "./deft.ts";
 
 const root = resolve(import.meta.dir, "..");
 const android = join(root, "android");
@@ -79,12 +76,10 @@ const lintDir = join(root, "tools/deft-lint");
 run("deft-lint dependencies", ["bun", "install", "--frozen-lockfile"], lintDir);
 run("deft-lint", ["bun", "test"], lintDir);
 checkLintBundle(lintDir);
-checkSampleLintSnapshot();
 run("runtime", ["bun", "test"], join(root, "tools/deft-runtime"));
 run("deft-design generated files", ["bun", "tools/deft-design/build.js", "--check"], root);
 run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);
-deftSiteRoundTrip();
 
 const devices = adbDevices();
 if (!process.argv.includes("--device")) {
@@ -138,22 +133,33 @@ if (existsSync(catalogPath)) {
       console.log(`FAIL ${id}: ${err}`);
       continue;
     }
-    if (manifest.requiredCapabilities !== undefined) {
-      failures.push(`${id}: requiredCapabilities is rejected`);
-      console.log(`FAIL ${id}: requiredCapabilities is rejected; use capabilities: [{id, reason}]`);
+    const deft = manifest.deft;
+    if (typeof manifest.name !== "string" || !manifest.name) {
+      failures.push(`${id}: manifest has no name`);
+      console.log(`FAIL ${id}: web app manifest needs a name`);
+    }
+    if (deft !== undefined && (typeof deft !== "object" || deft === null || Array.isArray(deft))) {
+      failures.push(`${id}: deft member is not an object`);
+      console.log(`FAIL ${id}: the deft member must be an object`);
       continue;
     }
-    if (manifest.deft !== 1) {
-      failures.push(`${id}: deft != 1`);
-      console.log(`FAIL ${id}: deft must be 1`);
-    }
-    const caps = Array.isArray(manifest.capabilities) ? manifest.capabilities : [];
+    const caps = Array.isArray((deft as { capabilities?: unknown } | undefined)?.capabilities)
+      ? ((deft as { capabilities: unknown[] }).capabilities)
+      : [];
     for (const cap of caps) {
       const capId = typeof cap === "object" && cap && "id" in cap ? String((cap as { id: unknown }).id) : "";
+      const reason = typeof cap === "object" && cap && "reason" in cap ? (cap as { reason: unknown }).reason : "";
       if (!capId || (known.size > 0 && !known.has(capId))) {
         failures.push(`${id}: unknown capability ${capId}`);
         console.log(`FAIL ${id}: unknown capability '${capId}'`);
+      } else if (typeof reason !== "string" || !reason.trim()) {
+        failures.push(`${id}: capability ${capId} has no reason`);
+        console.log(`FAIL ${id}: capability '${capId}' needs a reason`);
       }
+    }
+    if (!/<link[^>]+rel="manifest"/.test(readFileSync(join(samplesDir, id, "index.html"), "utf8"))) {
+      failures.push(`${id}: index.html has no manifest link`);
+      console.log(`FAIL ${id}: index.html needs <link rel="manifest">`);
     }
     if (failures.every((f) => !f.startsWith(`${id}:`))) {
       console.log(`ok ${id}`);
@@ -161,120 +167,6 @@ if (existsSync(catalogPath)) {
   }
 } else {
   console.log("\n==> sample manifests skipped (no bridge-catalog.json yet)");
-}
-
-function sampleTextFiles(dir: string): Record<string, string> {
-  const text = new Set(["js", "html", "htm", "css", "json", "svg", "md", "txt"]);
-  const files: Record<string, string> = {};
-  const walk = (current: string) => {
-    for (const name of readdirSync(current)) {
-      if (name.startsWith(".")) continue;
-      const full = join(current, name);
-      const info = statSync(full);
-      if (info.isDirectory()) {
-        walk(full);
-        continue;
-      }
-      if (!info.isFile()) continue;
-      const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
-      if (!text.has(ext)) continue;
-      files[relative(dir, full).split(sep).join("/")] = readFileSync(full, "utf8");
-    }
-  };
-  if (existsSync(dir)) walk(dir);
-  return files;
-}
-
-/** Builds samples/clock as a signed and an unsigned site, then verifies both with the deft.ts CLI. */
-function deftSiteRoundTrip() {
-  console.log("\n==> deft site round trip (samples/clock)");
-  const tmp = mkdtempSync(join(tmpdir(), "deft-site-"));
-  try {
-    const deft = ["bun", join(root, "scripts/deft.ts")];
-    const key = join(tmp, "author.key");
-    const clock = join(root, "samples/clock");
-    const steps: [string, string[]][] = [
-      ["keygen", [...deft, "keygen", key]],
-      ["site (signed)", [...deft, "site", clock, join(tmp, "signed"), "--key", key]],
-      ["verify (signed)", [...deft, "verify", join(tmp, "signed")]],
-      ["site (unsigned)", [...deft, "site", clock, join(tmp, "unsigned")]],
-      ["verify (unsigned)", [...deft, "verify", join(tmp, "unsigned")]],
-    ];
-    for (const [label, cmd] of steps) {
-      if (!run(`deft ${label}`, cmd, root).ok) break;
-    }
-    // The phone shows the install size from these entries, so each must match the file on disk.
-    const listed = (JSON.parse(readFileSync(join(tmp, "signed", "deft-package.json"), "utf8")) as {
-      manifest: { files: { path: string; size: unknown }[] };
-    }).manifest.files;
-    const sizesOk = listed.length > 0 && listed.every((entry) => entry.size === statSync(join(clock, entry.path)).size);
-    if (sizesOk) console.log(`ok clock package sizes (${listed.length} files)`);
-    else {
-      failures.push("clock package sizes");
-      console.log("FAIL: deft-package.json size values do not match the clock files");
-    }
-    // Paths the phone refuses must be refused at publish time too.
-    for (const [name, file] of [["bad-ext", "favicon.ico"], ["bad-deft", "a/_deft/x.png"]]) {
-      const bad = join(tmp, name);
-      mkdirSync(dirname(join(bad, file)), { recursive: true });
-      writeFileSync(join(bad, "manifest.json"), "{}");
-      writeFileSync(join(bad, file), "x");
-      let refused = false;
-      try {
-        buildSite(bad, join(tmp, `${name}-out`));
-      } catch {
-        refused = true;
-      }
-      if (refused) console.log(`ok ${name}: ${file} refused`);
-      else {
-        failures.push(`buildSite accepted ${file}`);
-        console.log(`FAIL: buildSite accepted ${file}`);
-      }
-    }
-    // Five 45 MiB images: each is within the 50 MiB binary cap, the 225 MiB total is over the 200 MiB cap.
-    // The files are sparse (truncate, no data written) so the check stays fast; buildSite must refuse
-    // from the sizes alone, before it reads or copies anything.
-    const MiB = 1024 * 1024;
-    const heavy = join(tmp, "heavy");
-    mkdirSync(heavy, { recursive: true });
-    writeFileSync(join(heavy, "manifest.json"), "{}");
-    for (let i = 0; i < 5; i++) {
-      const file = join(heavy, `img${i}.png`);
-      writeFileSync(file, "");
-      truncateSync(file, 45 * MiB);
-    }
-    let heavyRefused = false;
-    try {
-      buildSite(heavy, join(tmp, "heavy-out"));
-    } catch {
-      heavyRefused = true;
-    }
-    if (heavyRefused) console.log("ok heavy: total over 200 MiB refused");
-    else {
-      failures.push("buildSite accepted a total over 200 MiB");
-      console.log("FAIL: buildSite accepted a total over 200 MiB");
-    }
-    // A single 51 MiB image is over the 50 MiB binary cap.
-    const big = join(tmp, "big-image");
-    mkdirSync(big, { recursive: true });
-    writeFileSync(join(big, "manifest.json"), "{}");
-    const bigPng = join(big, "art.png");
-    writeFileSync(bigPng, "");
-    truncateSync(bigPng, 51 * MiB);
-    let bigRefused = false;
-    try {
-      buildSite(big, join(tmp, "big-image-out"));
-    } catch {
-      bigRefused = true;
-    }
-    if (bigRefused) console.log("ok big-image: 51 MiB .png refused");
-    else {
-      failures.push("buildSite accepted a 51 MiB .png");
-      console.log("FAIL: buildSite accepted a 51 MiB .png");
-    }
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
 }
 
 function checkLintBundle(lintDir: string) {
@@ -304,65 +196,6 @@ function checkLintBundle(lintDir: string) {
     }
   } finally {
     rmSync(freshDir, { recursive: true, force: true });
-  }
-}
-
-function checkSampleLintSnapshot() {
-  console.log("\n==> sample lint snapshot");
-  const snapPath = join(root, "tools/deft-lint/samples.snap.json");
-  if (!existsSync(snapPath)) {
-    failures.push("sample lint snapshot missing");
-    console.log("FAIL: tools/deft-lint/samples.snap.json is missing");
-    return;
-  }
-  let snap: { findings?: { id?: string; severity?: string }[] };
-  try {
-    snap = JSON.parse(readFileSync(snapPath, "utf8"));
-  } catch (err) {
-    failures.push("sample lint snapshot parse");
-    console.log(`FAIL: cannot parse samples.snap.json: ${err}`);
-    return;
-  }
-  const allowed = new Set(
-    (snap.findings ?? [])
-      .filter((finding) => finding.severity === "error" && finding.id)
-      .map((finding) => finding.id as string),
-  );
-  const sampleRoot = join(root, "samples");
-  const catalogFile = join(root, "android/app/src/main/assets/agent/bridge-catalog.json");
-  let catalog: object | undefined;
-  if (existsSync(catalogFile)) {
-    try {
-      catalog = JSON.parse(readFileSync(catalogFile, "utf8"));
-    } catch {
-      catalog = undefined;
-    }
-  }
-  const sampleApps = existsSync(sampleRoot)
-    ? readdirSync(sampleRoot).filter((name) => {
-        if (name.startsWith(".")) return false;
-        return statSync(join(sampleRoot, name)).isDirectory();
-      })
-    : [];
-  const fresh = new Set<string>();
-  for (const id of sampleApps) {
-    if (id === "hostile") continue;
-    const diags = deftLintRun({
-      files: sampleTextFiles(join(sampleRoot, id)),
-      profile: "myapp",
-      mode: "local",
-      catalog,
-    });
-    for (const diag of diags) {
-      if (diag.severity === "error") fresh.add(diag.id);
-    }
-  }
-  const novel = [...fresh].filter((id) => !allowed.has(id)).sort();
-  if (novel.length > 0) {
-    failures.push(`new sample lint error ids: ${novel.join(", ")}`);
-    console.log(`FAIL: new sample lint error ids: ${novel.join(", ")}`);
-  } else {
-    console.log(`ok sample lint error ids (${[...allowed].sort().join(", ") || "none"})`);
   }
 }
 

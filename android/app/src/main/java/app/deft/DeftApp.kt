@@ -10,7 +10,6 @@ import app.deft.data.AppDatabase
 import app.deft.data.AppRepository
 import app.deft.ui.home.NativeDrawer
 import app.deft.workspace.AgentWorkspace
-import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import app.deft.workspace.WorkspaceDirs
 import java.io.File
@@ -88,11 +87,20 @@ class DeftApp : Application() {
         runCatching { app.deft.webview.DeftWebViewConfig.deletePendingProfiles(this) }
         WorkspaceDirs.ensure(this)
         myApps = MyAppsStore(this)
-        BundledApps.sync(this, repository)
-        // Folders of features this build no longer has (CDN dependency store, asset packs, package installs and
-        // their overlays, pins and rollback copies). Deleting them frees space; nothing reads them any more.
+        // Folders of features this build no longer has (bundled samples, CDN dependency store, asset packs, package
+        // installs and their overlays, pins and rollback copies). Nothing reads them any more. The samples are hosted
+        // websites now, so the rows of the old bundled copies (`bundled:<id>`) are uninstalled with their grants.
+        // DEVICE-UNCHECKED (cleanup): update a phone that had bundled samples open and check they leave the home list
+        // and Settings, and that the app starts normally.
         Thread {
-            for (name in listOf("deps", "packs", "overlay", "keys", "rollback", "staging")) {
+            runCatching {
+                kotlinx.coroutines.runBlocking {
+                    for (row in database.webApps().all()) {
+                        if (row.id.startsWith("bundled:")) runCatching { repository.uninstall(row.id) }
+                    }
+                }
+            }
+            for (name in listOf("bundled", "deps", "packs", "overlay", "keys", "rollback", "staging")) {
                 runCatching { File(filesDir, "deft/$name").deleteRecursively() }
             }
         }.start()
@@ -105,7 +113,7 @@ class DeftApp : Application() {
             runCatching { kotlinx.coroutines.runBlocking { app.deft.special.SpecialReviewRunner.runCheck(this@DeftApp) } }
         }.start()
         // Catch up on `periodic:N` work for manifests that changed while no hook ran
-        // (bundled apps after an update, overlay edits).
+        // (after an update or an agent edit).
         Thread {
             runCatching {
                 kotlinx.coroutines.runBlocking {
@@ -115,7 +123,7 @@ class DeftApp : Application() {
         }.start()
         // Each bridge module restores what an update or a force stop dropped (geofences are proximity alerts).
         app.deft.bridge.BridgeModules.onAppStarted(this)
-        // "Open with" aliases follow the installed apps' `handles` (bundled apps after an update, overlay edits).
+        // "Open with" aliases follow the installed apps' `handles` (after an update or an agent edit).
         app.deft.ui.handlers.HandlerAliases.syncSoon(this)
         // Role components follow the special role grants.
         app.deft.roles.RoleComponents.syncSoon(this)

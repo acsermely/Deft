@@ -60,7 +60,6 @@ import app.deft.ui.theme.AppDeftTheme
 import app.deft.ui.theme.LocalDeftConfig
 import app.deft.ui.workspace.WorkspaceLaunchActivity
 import app.deft.agent.AgentSession
-import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import app.deft.workspace.ProjectInfo
 import kotlinx.coroutines.Dispatchers
@@ -210,52 +209,6 @@ class DashboardActivity : ComponentActivity() {
                                                 onUninstall = { uninstallTarget = app },
                                             )
                                         }
-                                    }
-                                    item(key = "h-bundled") { SectionTitle("Bundled samples") }
-                                    if (groups.bundled.isEmpty()) {
-                                        item {
-                                            Text(
-                                                "Bundled samples appear here after first launch. Copy one into Workspaces to edit it.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                            )
-                                        }
-                                    }
-                                    items(groups.bundled, key = { it.id }) { app ->
-                                        InstalledAppCard(
-                                            app = app,
-                                            grants = grantsByApp[app.id].orEmpty(),
-                                            onOpen = {
-                                                startActivity(WebViewHostActivity.intent(this@DashboardActivity, app.id))
-                                            },
-                                            onGrant = { cap, level -> applyGrant(app, cap, level) },
-                                            onClearFolder = {
-                                                scope.launch { repo.clearFilesTreeUri(app.id) }
-                                            },
-                                            onUninstall = { uninstallTarget = app },
-                                            extraActions = {
-                                                TextButton(
-                                                    onClick = {
-                                                        val id = BundledApps.idFromWebAppId(app.id)
-                                                            ?: return@TextButton
-                                                        val slug = runCatching {
-                                                            MyAppsStore.requireSlug(id)
-                                                        }.getOrElse { "copy-$id".take(40) }
-                                                        val dest = if (myApps.hasProject(slug)) "$slug-copy" else slug
-                                                        runCatching {
-                                                            BundledApps.copyToMyApps(
-                                                                this@DashboardActivity,
-                                                                id,
-                                                                dest,
-                                                            )
-                                                            scope.launch(Dispatchers.IO) {
-                                                                repo.ensureWorkspaceApp(dest)
-                                                                disk = myApps.listProjects()
-                                                            }
-                                                        }
-                                                    },
-                                                ) { Text("Copy to my apps") }
-                                            },
-                                        )
                                     }
                                 }
                                 TAB_WORKSPACES -> {

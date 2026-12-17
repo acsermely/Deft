@@ -29,7 +29,6 @@ import app.deft.registry.DeftTool
 import app.deft.registry.DeftToolsParser
 import app.deft.ui.consent.ConsentActivity
 import app.deft.ui.dashboard.DashboardActivity
-import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import app.deft.workspace.WorkspaceFiles
 import kotlinx.coroutines.Dispatchers
@@ -811,20 +810,7 @@ class AgentTools(
                         skipLaunch = true,
                     )
                 } else {
-                    val bundledId = BundledApps.idFromWebAppId(app.id)
-                    if (bundledId != null) {
-                        ConsentActivity.bundledIntent(
-                            context,
-                            bundledId,
-                            app.name,
-                            app.startUrl,
-                            app.origin,
-                            pending,
-                            newCapsOnly = false,
-                        )
-                    } else {
-                        DashboardActivity.intent(context, "apps")
-                    }
+                    DashboardActivity.intent(context, "apps")
                 }
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)

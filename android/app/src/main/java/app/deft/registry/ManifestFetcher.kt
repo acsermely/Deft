@@ -24,7 +24,6 @@ data class ConsentPayload(
     val catalogHash: String? = null,
     val existingAppId: String? = null,
     val allCapabilities: List<String> = emptyList(),
-    val bundledId: String? = null,
 )
 
 fun ConsentPayload.encode(): String = consentJson.encodeToString(this)

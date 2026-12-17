@@ -12,7 +12,6 @@ object WorkspaceDirs {
     // expose deft/local through a DocumentsProvider.
     fun localRoot(context: Context): File = File(context.filesDir, "deft/local").canonicalFile
 
-    fun bundledRoot(context: Context): File = File(context.filesDir, "deft/bundled").canonicalFile
 
     /** Creates the workspace folder at startup, and drops imports the process died in the middle of. */
     fun ensure(context: Context) {

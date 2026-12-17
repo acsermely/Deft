@@ -28,7 +28,6 @@ import app.deft.registry.ManifestDiff
 import app.deft.registry.WebManifest
 import app.deft.registry.WebsiteDeft
 import app.deft.registry.WebsiteApps
-import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import java.util.UUID
 
@@ -226,7 +225,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
             db.grants().delete(webAppId, row.capability)
             Capability.fromId(row.capability)?.let { afterRevoke(webAppId, it) }
         }
-        // Runs on every open of a My App or bundled app; only a change needs the rechecks.
+        // Runs on every open of a My App; only a change needs the rechecks.
         if (!removed) return
         purgeDisallowedEvents(webAppId)
         recheckForeground(webAppId)
@@ -328,66 +327,12 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         return entity.toModel()
     }
 
-    suspend fun ensureBundledApp(id: String): InstalledWebApp {
-        val ctx = DeftApp.instance
-        val dir = BundledApps.dir(ctx, id)
-        val file = java.io.File(dir, "manifest.json")
-        if (!file.isFile) throw IllegalArgumentException("missing bundled manifest for $id")
-        val raw = file.readText()
-        val parsed = runCatching { DeftManifestParser.parse(raw) }.getOrElse {
-            throw IllegalArgumentException("bundled manifest for $id must be a Deft manifest")
-        }
-        val name = parsed.name
-        val capabilities = parsed.capabilities.map { it.first }
-        val webId = BundledApps.webAppId(id)
-        val origin = BundledApps.origin(id)
-        val existing = db.webApps().get(webId)
-        val entity = WebAppEntity(
-            id = webId,
-            name = name,
-            startUrl = "$origin/",
-            origin = origin,
-            manifestUrl = "$origin/manifest.json",
-            requiredCapabilitiesJson = JsonArray(capabilities.map { JsonPrimitive(it.id) }).toString(),
-            filesAllAccess = false,
-            filesTreeUri = existing?.filesTreeUri,
-            confirmBiometric = existing?.confirmBiometric ?: false,
-            workspaceSlug = null,
-            pinned = existing?.pinned ?: false,
-            lastOpenedAt = existing?.lastOpenedAt,
-            catalogHash = existing?.catalogHash,
-            tier = BundledApps.TIER_BUNDLED,
-            originId = existing?.originId ?: BundledApps.originId(id),
-        )
-        db.webApps().upsert(entity)
-        // Review: a capability dropped from the manifest loses its grant (and what it started).
-        revokeCapsNotRequired(entity.id, capabilities)
-        syncHandlers()
-        return entity.toModel()
-    }
-
-    suspend fun applyBundledConsent(
-        bundledId: String,
-        shown: List<Capability>,
-        selected: List<Capability>,
-    ): InstalledWebApp {
-        val installed = ensureBundledApp(bundledId)
-        writeConsentGrants(installed.id, shown, selected)
-        return getApp(installed.id) ?: installed
-    }
-
     fun reasonFor(app: InstalledWebApp, cap: Capability): String = reasonFor(app.id, app.workspaceSlug, cap)
 
     /** The manifest `reason` for [cap], or its catalog description when there is none. */
     fun reasonFor(webAppId: String, workspaceSlug: String?, cap: Capability): String {
         websiteReasons[webAppId]?.let { reasons -> return reasons[cap.id]?.takeIf { it.isNotBlank() } ?: cap.description }
-        val dir = when {
-            workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
-            else -> {
-                val id = BundledApps.idFromWebAppId(webAppId) ?: return cap.description
-                BundledApps.dir(DeftApp.instance, id)
-            }
-        }
+        val dir = workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) } ?: return cap.description
         val file = java.io.File(dir, "manifest.json")
         if (!file.isFile) return cap.description
         val parsed = runCatching { DeftManifestParser.parse(file.readText()) }.getOrNull()
@@ -396,31 +341,19 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     }
 
     /**
-     * [ConsentBinding.hash] of the manifest the host serves for this app (overlay wins),
+     * [ConsentBinding.hash] of the manifest the host serves for this app 
      * or null when there is none on disk. The consent screen records it and checks it on Allow.
      */
     fun servedManifestHash(webAppId: String, workspaceSlug: String?): String? {
-        val dir = when {
-            workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
-            else -> {
-                val id = BundledApps.idFromWebAppId(webAppId) ?: return null
-                BundledApps.dir(DeftApp.instance, id)
-            }
-        }
+        val dir = workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) } ?: return null
         val file = app.deft.workspace.AppTree(dir).manifestFile()
         if (!file.isFile) return null
         return runCatching { ConsentBinding.hash(file.readBytes()) }.getOrNull()
     }
 
-    /** The merged manifest (overlay wins), the same one the host serves; null when unreadable. */
+    /** The manifest the host serves; null when unreadable. */
     private fun servedManifest(webAppId: String, workspaceSlug: String?): app.deft.registry.DeftManifest? {
-        val dir = when {
-            workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
-            else -> {
-                val id = BundledApps.idFromWebAppId(webAppId) ?: return null
-                BundledApps.dir(DeftApp.instance, id)
-            }
-        }
+        val dir = workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) } ?: return null
         val file = app.deft.workspace.AppTree(dir).manifestFile()
         if (!file.isFile) return null
         return runCatching { DeftManifestParser.parse(file.readText()) }.getOrNull()
@@ -428,7 +361,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     private fun localDir(app: InstalledWebApp): java.io.File? =
         app.workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) }
-            ?: BundledApps.idFromWebAppId(app.id)?.let { BundledApps.dir(DeftApp.instance, it) }
 
     override fun servesLocally(app: InstalledWebApp) = localDir(app) != null
 
@@ -522,10 +454,7 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         val tools = manifest?.tools.orEmpty()
         if (tools.isEmpty()) return tools
         // The consent key covers the handler code too: a script the agent rewrites after consent is asked again.
-        val dir = when {
-            workspaceSlug != null -> DeftApp.instance.myApps.projectDir(workspaceSlug)
-            else -> BundledApps.idFromWebAppId(webAppId)?.let { BundledApps.dir(DeftApp.instance, it) } ?: return emptyList()
-        }
+        val dir = workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) } ?: return emptyList()
         val files = app.deft.workspace.AppTree(dir).files()
         return tools.map { it.withCode(app.deft.registry.DeftToolCode.hash(it, files)) }
     }
@@ -747,13 +676,11 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
      */
     suspend fun refuseConsent(
         slug: String?,
-        bundledId: String?,
         capabilities: List<Capability>,
         byUser: Boolean,
     ) {
         val installed = when {
             slug != null -> ensureWorkspaceApp(slug)
-            bundledId != null -> ensureBundledApp(bundledId)
             else -> return
         }
         for (cap in capabilities) setGrant(installed.id, cap, GrantLevel.DENIED, byUser = byUser)

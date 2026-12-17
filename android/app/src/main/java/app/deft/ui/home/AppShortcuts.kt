@@ -19,18 +19,15 @@ import app.deft.data.WebAppEntity
 import app.deft.registry.DeftManifestParser
 import app.deft.registry.DeftShortcut
 import app.deft.ui.host.WebViewHostActivity
-import app.deft.workspace.BundledApps
 import app.deft.workspace.AppTree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Launcher shortcuts from the app's (merged) manifest. */
+/** Launcher shortcuts from the app's manifest. */
 object AppShortcuts {
     fun load(context: Context, app: WebAppEntity): List<DeftShortcut> {
-        val base = app.workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) }
-            ?: BundledApps.idFromWebAppId(app.id)?.let { BundledApps.dir(context, it) }
-            ?: return emptyList()
+        val base = app.workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) } ?: return emptyList()
         val manifest = AppTree(base).manifestFile()
         if (!manifest.isFile) return emptyList()
         return runCatching { DeftManifestParser.parse(manifest.readText()).shortcuts }.getOrDefault(emptyList())

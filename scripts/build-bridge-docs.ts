@@ -259,11 +259,19 @@ function methodsLine(id: string, cat: Catalog): string {
   return [head, ...shapeLines(c, cat)].join("\n");
 }
 
+function netFetchLine(cat: Catalog): string {
+  const s = cat.methods["net.fetch"];
+  const ret = s.returns === "null" ? "" : ` → \`${s.returns}\``;
+  return `- \`net.fetch\` (no capability): HTTPS reads of any public URL, no CORS limits, no cookies.\n  - \`net.fetch\` \`${fieldsText(s.args)}\`${ret}`;
+}
+
 export function groupBlock(caps: string[], cat: Catalog = catalog): string {
   return [
     "Complete shapes: any other argument fails with `invalid_args`, and payloads have no other field. `?` optional; untyped means string.",
     "",
     ...caps.map((id) => methodsLine(id, cat)),
+    // net.fetch belongs to no capability, so it is listed with the network capabilities it sits next to.
+    ...(caps.includes("net.local") && cat.methods["net.fetch"] ? [netFetchLine(cat)] : []),
   ].join("\n");
 }
 

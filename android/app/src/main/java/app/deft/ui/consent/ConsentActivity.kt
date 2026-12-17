@@ -51,7 +51,6 @@ import app.deft.ui.theme.AppDeftTheme
 import app.deft.registry.DeftTool
 import app.deft.agent.ToolRunner
 import app.deft.data.InstalledWebApp
-import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,7 +91,6 @@ class ConsentActivity : ComponentActivity() {
         val slug = intent.getStringExtra(EXTRA_WORKSPACE_SLUG)
         val newCapsOnly = intent.getBooleanExtra(EXTRA_NEW_CAPS, false)
         val skipLaunch = intent.getBooleanExtra(EXTRA_SKIP_LAUNCH, false) || pointOfUseToken != null
-        val bundledId = intent.getStringExtra(EXTRA_BUNDLED_ID) ?: payload.bundledId
         val caps = payload.capabilities.mapNotNull { Capability.fromId(it) }
         val allCaps = payload.allCapabilities.mapNotNull { Capability.fromId(it) }
             .ifEmpty { caps }
@@ -111,7 +109,7 @@ class ConsentActivity : ComponentActivity() {
         val normalCaps = caps.filter { it.risk != Risk.SPECIAL }
         val specialCaps = caps.filter { it.risk == Risk.SPECIAL }
         pendingCaps = normalCaps
-        val depsAppId = slug?.let { MyAppsStore.webAppId(it) } ?: bundledId?.let { BundledApps.webAppId(it) }
+        val depsAppId = slug?.let { MyAppsStore.webAppId(it) }
         setContent {
             AppDeftTheme {
                 val enabled = remember { mutableStateMapOf<String, Boolean>().apply { normalCaps.forEach { put(it.id, true) } } }
@@ -290,7 +288,6 @@ class ConsentActivity : ComponentActivity() {
                                     caps,
                                     selected,
                                     slug,
-                                    bundledId,
                                     payload.catalogHash,
                                     payload.existingAppId,
                                     skipLaunch,
@@ -312,7 +309,7 @@ class ConsentActivity : ComponentActivity() {
                             TextButton(enabled = depsChecked, onClick = {
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
-                                        DeftApp.instance.repository.refuseConsent(slug, bundledId, caps, byUser = false)
+                                        DeftApp.instance.repository.refuseConsent(slug, caps, byUser = false)
                                     }
                                     finish()
                                 }
@@ -320,7 +317,7 @@ class ConsentActivity : ComponentActivity() {
                             TextButton(enabled = depsChecked, onClick = {
                                 scope.launch {
                                     withContext(Dispatchers.IO) {
-                                        DeftApp.instance.repository.refuseConsent(slug, bundledId, caps, byUser = true)
+                                        DeftApp.instance.repository.refuseConsent(slug, caps, byUser = true)
                                     }
                                     finish()
                                 }
@@ -343,7 +340,6 @@ class ConsentActivity : ComponentActivity() {
         shown: List<Capability>,
         selected: List<Capability>,
         slug: String?,
-        bundledId: String?,
         catalogHash: String?,
         existingAppId: String?,
         skipLaunch: Boolean,
@@ -357,8 +353,6 @@ class ConsentActivity : ComponentActivity() {
                 DeftApp.instance.database.webApps().get(app.id)?.let { repo.recordWebLaunch(it) }
             }
             app
-        } else if (bundledId != null) {
-            repo.applyBundledConsent(bundledId, shown, selected)
         } else if (existingAppId != null && repo.websiteRow(existingAppId) != null) {
             // An installed website: only point-of-use asks come here (camera, microphone, location, `deft` capabilities).
             repo.applyWebsiteConsent(existingAppId, shown, selected)
@@ -446,7 +440,6 @@ class ConsentActivity : ComponentActivity() {
         const val EXTRA_WORKSPACE_SLUG = "workspaceSlug"
         const val EXTRA_NEW_CAPS = "newCaps"
         const val EXTRA_SKIP_LAUNCH = "skipLaunch"
-        const val EXTRA_BUNDLED_ID = "bundledId"
         const val EXTRA_ASK_TOKEN = "askToken"
         const val EXTRA_ONLY_CAPABILITIES = "onlyCapabilities"
 
@@ -456,14 +449,13 @@ class ConsentActivity : ComponentActivity() {
          * user taps Allow. Special capabilities are refused here.
          *
          * An installed website is named by [ConsentPayload.existingAppId]. Any other app that is neither workspace nor
-         * bundled gets null, so the call returns the hinted error instead of asking.
+         * website gets null, so the call returns the hinted error instead of asking.
          */
         fun pointOfUseIntent(context: Context, app: InstalledWebApp, capabilities: List<Capability>, askToken: String): Intent? {
             if (capabilities.isEmpty() || capabilities.any { it.risk == Risk.SPECIAL }) return null
             val slug = app.workspaceSlug
-            val bundled = if (slug == null && app.tier == BundledApps.TIER_BUNDLED) BundledApps.idFromWebAppId(app.id) else null
             val website = slug == null && app.tier == WebsiteApps.TIER
-            if (slug == null && bundled == null && !website) return null
+            if (slug == null && !website) return null
             val json = ConsentPayload(
                 existingAppId = if (website) app.id else null,
                 name = app.name,
@@ -472,12 +464,10 @@ class ConsentActivity : ComponentActivity() {
                 manifestUrl = app.manifestUrl,
                 http = false,
                 capabilities = capabilities.map { it.id },
-                bundledId = bundled,
             ).encode()
             return Intent(context, ConsentActivity::class.java)
                 .putExtra(EXTRA_MANIFEST_JSON, json)
                 .putExtra(EXTRA_WORKSPACE_SLUG, slug)
-                .putExtra(EXTRA_BUNDLED_ID, bundled)
                 .putExtra(EXTRA_NEW_CAPS, true)
                 .putExtra(EXTRA_SKIP_LAUNCH, true)
                 .putExtra(EXTRA_ASK_TOKEN, askToken)
@@ -508,30 +498,6 @@ class ConsentActivity : ComponentActivity() {
                 .putExtra(EXTRA_WORKSPACE_SLUG, slug)
                 .putExtra(EXTRA_NEW_CAPS, newCapsOnly)
                 .putExtra(EXTRA_SKIP_LAUNCH, skipLaunch)
-        }
-
-        fun bundledIntent(
-            context: Context,
-            bundledId: String,
-            name: String,
-            startUrl: String,
-            origin: String,
-            pending: List<Capability>,
-            newCapsOnly: Boolean,
-        ): Intent {
-            val json = ConsentPayload(
-                name = name,
-                startUrl = startUrl,
-                origin = origin,
-                manifestUrl = "$origin/manifest.json",
-                http = false,
-                capabilities = pending.map { it.id },
-                bundledId = bundledId,
-            ).encode()
-            return Intent(context, ConsentActivity::class.java)
-                .putExtra(EXTRA_MANIFEST_JSON, json)
-                .putExtra(EXTRA_BUNDLED_ID, bundledId)
-                .putExtra(EXTRA_NEW_CAPS, newCapsOnly)
         }
     }
 }

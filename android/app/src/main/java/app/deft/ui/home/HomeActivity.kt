@@ -70,7 +70,6 @@ import app.deft.ui.install.InstallActivity
 import app.deft.ui.theme.AppDeftTheme
 import app.deft.ui.theme.LocalDeftConfig
 import app.deft.ui.workspace.WorkspaceLaunchActivity
-import app.deft.workspace.BundledApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -316,30 +315,14 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    /** An app made with the agent opens through its workspace; a bundled sample asks for new capabilities first. */
+    /** An app made with the agent opens through its workspace; a website opens in its host. */
     private fun openWeb(item: Launchable.Web, scope: kotlinx.coroutines.CoroutineScope) {
-        val repo = DeftApp.instance.repository
         val slug = item.app.workspaceSlug
         if (slug != null) {
             startActivity(WorkspaceLaunchActivity.intent(this, slug))
             return
         }
-        scope.launch {
-            val bundledId = BundledApps.idFromWebAppId(item.app.id)
-            if (bundledId != null) {
-                val caps = item.app.declaredCapabilities()
-                val need = withContext(Dispatchers.IO) { repo.ungrantedCapabilities(item.app.id, caps) }
-                if (need.isNotEmpty()) {
-                    startActivity(
-                        ConsentActivity.bundledIntent(
-                            this@HomeActivity, bundledId, item.app.name, item.app.startUrl, item.app.origin, need, newCapsOnly = true,
-                        ),
-                    )
-                    return@launch
-                }
-            }
-            startActivity(WebViewHostActivity.intent(this@HomeActivity, item.app.id))
-        }
+        startActivity(WebViewHostActivity.intent(this, item.app.id))
     }
 
     private fun consumeAgentIntent(intent: Intent) {

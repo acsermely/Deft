@@ -1,14 +1,13 @@
-# One Worker for all sample PWAs. Each app is a hostname, not a path.
+# One Worker for all sample websites. Each app is a hostname, not a path.
 #
 #   bunx wrangler dev     → http://localhost:8787/  (index)
 #                          → http://contacts.localhost:8787/  (install this shape)
 #   bun scripts/build-samples-site.ts   (samples + /_deft/v1 runtime → build/samples-site)
 #   bunx wrangler deploy
 #
-# Custom domains on acsermely.hu (same Worker, eight origins):
+# Custom domains on acsermely.hu (same Worker, ten sample origins plus the directory):
 #   https://app.acsermely.hu/                  directory
-#   https://contacts.app.acsermely.hu/         installer URLs
-#   https://phone.app.acsermely.hu/            …
+#   https://<sample>.app.acsermely.hu/         one website per sample; install it in Deft by this address
 #
 # Do not install more than one sample from a single hostname (path prefixes
 # share one origin and one grant neighborhood).
@@ -39,17 +38,26 @@ custom_domain = true
 pattern = "files.app.acsermely.hu"
 custom_domain = true
 [[routes]]
-pattern = "sms.app.acsermely.hu"
-custom_domain = true
-[[routes]]
 pattern = "calendar.app.acsermely.hu"
 custom_domain = true
 [[routes]]
 pattern = "clock.app.acsermely.hu"
 custom_domain = true
 [[routes]]
-pattern = "phone.app.acsermely.hu"
+pattern = "three-tps.app.acsermely.hu"
 custom_domain = true
 [[routes]]
-pattern = "three-tps.app.acsermely.hu"
+pattern = "gallery.app.acsermely.hu"
+custom_domain = true
+[[routes]]
+pattern = "rss.app.acsermely.hu"
+custom_domain = true
+[[routes]]
+pattern = "run-tracker.app.acsermely.hu"
+custom_domain = true
+[[routes]]
+pattern = "steps.app.acsermely.hu"
+custom_domain = true
+[[routes]]
+pattern = "weather.app.acsermely.hu"
 custom_domain = true

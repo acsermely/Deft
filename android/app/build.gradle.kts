@@ -178,16 +178,6 @@ val copyDeftBridge = tasks.register<Copy>("copyDeftBridge") {
     from(rootProject.projectDir.resolve("../samples/deft-bridge.js"))
     into(layout.projectDirectory.dir("src/main/assets/bridge"))
 }
-val copyBundledApps = tasks.register<Copy>("copyBundledApps") {
-    from(rootProject.projectDir.resolve("../samples")) {
-        exclude("catalog.json")
-        exclude("deft-bridge.js")
-        exclude("hostile/**")
-        exclude("**/.*")
-    }
-    into(layout.projectDirectory.dir("src/main/assets/deft-apps"))
-}
 tasks.named("preBuild").configure {
     dependsOn(copyDeftBridge)
-    dependsOn(copyBundledApps)
 }

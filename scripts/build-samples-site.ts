@@ -1,4 +1,4 @@
-// Builds build/samples-site: the sample apps plus the /_deft/v1 runtime, for the samples Worker (wrangler.toml).
+// Builds build/samples-site: the ten sample websites (each with its manifest.json) plus the /_deft/v1 runtime, for the samples Worker (wrangler.toml).
 //   bun scripts/build-samples-site.ts && bunx wrangler deploy
 import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";

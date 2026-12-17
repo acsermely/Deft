@@ -115,6 +115,8 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
 - `wifi.control` (high): Open the Wi-Fi settings and suggest networks to join; each suggestion asks the user first.
   - `wifi.openPanel` `{}`
   - `wifi.suggest` `{ssid, passphrase?}` → `{status}`
+- `net.fetch` (no capability): HTTPS reads of any public URL, no CORS limits, no cookies.
+  - `net.fetch` `{url, method?, headers?: object, as?}` → `{status, url, headers, body}`
 <!-- /generated -->
 
 ## Behaviour

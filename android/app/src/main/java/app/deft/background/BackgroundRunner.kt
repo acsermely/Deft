@@ -19,7 +19,6 @@ import app.deft.data.InstalledWebApp
 import app.deft.registry.WebsiteApps
 import app.deft.webview.CspPolicy
 import app.deft.webview.LocalOriginPathHandler
-import app.deft.workspace.BundledApps
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -360,7 +359,6 @@ class BackgroundRunner(
         fun servingDir(app: InstalledWebApp): File? {
             val context = DeftApp.instance
             return app.workspaceSlug?.let { context.myApps.projectDir(it) }
-                ?: BundledApps.idFromWebAppId(app.id)?.let { BundledApps.dir(context, it) }
         }
 
         /** Same rule as the host (`WebViewHostActivity.grantedPrefixesOf`), also the live wallpaper's. */
