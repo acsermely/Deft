@@ -151,7 +151,6 @@ class MyAppsStore(private val context: Context) {
             name = parsed.name,
             startUrlRel = parsed.startUrl,
             capabilities = parsed.capabilities.map { it.first },
-            widget = parsed.widget,
         )
     }
 
@@ -369,6 +368,4 @@ data class ParsedManifest(
     val name: String,
     val startUrlRel: String,
     val capabilities: List<Capability>,
-    /** The declared widget page and sizes; null when the app has no widget. */
-    val widget: app.barebone.registry.BareboneWidget? = null,
 )

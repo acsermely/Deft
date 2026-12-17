@@ -88,23 +88,6 @@ class BareboneApp : Application() {
         runCatching { app.barebone.webview.BareboneWebViewConfig.deletePendingProfiles(this) }
         WorkspaceDirs.ensure(this)
         myApps = MyAppsStore(this)
-        // Folders of features this build no longer has (bundled samples, CDN dependency store, asset packs, package
-        // installs and their overlays, pins and rollback copies). Nothing reads them any more. The samples are hosted
-        // websites now, so the rows of the old bundled copies (`bundled:<id>`) are uninstalled with their grants.
-        // DEVICE-UNCHECKED (cleanup): update a phone that had bundled samples open and check they leave the home list
-        // and Settings, and that the app starts normally.
-        Thread {
-            runCatching {
-                kotlinx.coroutines.runBlocking {
-                    for (row in database.webApps().all()) {
-                        if (row.id.startsWith("bundled:")) runCatching { repository.uninstall(row.id) }
-                    }
-                }
-            }
-            for (name in listOf("bundled", "deps", "packs", "overlay", "keys", "rollback", "staging")) {
-                runCatching { File(filesDir, "barebone/$name").deleteRecursively() }
-            }
-        }.start()
         agentWorkspace = AgentWorkspace(File(filesDir, "config/agent.recents"))
         AgentSession.syncPreviewSlug()
         NativeDrawer.warm(this)

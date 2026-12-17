@@ -175,7 +175,7 @@ class AgentTools(
         ),
         spec(
             "apps.verify",
-            "Load this tab's app (or a slug from Home) in a hidden WebView, also before Apply: console errors/warnings, failed loads, notch/safe-area warnings, and a blind click smoke test (WARN smoke = control did nothing). Without steps this only proves the page loads: pass steps to drive the feature and assert results (replaces the smoke test). Bridge calls answer {} unless faked in bridge; has() is true for the manifest's capabilities; for real sensors, clipboard, NFC use apps.preview. net.fetch is answered for real (any public https URL, UNTRUSTED data) while the web setting is on, and refused otherwise. Each declared widget size is checked; WARN = clipped. Does not open Preview.",
+            "Load this tab's app (or a slug from Home) in a hidden WebView, also before Apply: console errors/warnings, failed loads, notch/safe-area warnings, and a blind click smoke test (WARN smoke = control did nothing). Without steps this only proves the page loads: pass steps to drive the feature and assert results (replaces the smoke test). Bridge calls answer {} unless faked in bridge; has() is true for the manifest's capabilities; for real sensors, clipboard, NFC use apps.preview. net.fetch is answered for real (any public https URL, UNTRUSTED data) while the web setting is on, and refused otherwise. Does not open Preview.",
             mapOf(
                 "slug" to str("Optional project slug; this tab if omitted. Required from Home."),
                 "steps" to buildJsonObject {

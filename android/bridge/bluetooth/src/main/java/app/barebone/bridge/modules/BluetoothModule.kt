@@ -618,16 +618,6 @@ class BluetoothModule(
         macs.remove(webAppId)
     }
 
-    fun radioOwner(): Pair<String, String>? {
-        val id = radioLock.ownerId ?: return null
-        val name = radioLock.ownerName ?: return id to id
-        return id to name
-    }
-
-    fun releaseIfOwner(webAppId: String) {
-        releaseApp(webAppId)
-    }
-
     override fun releaseApp(webAppId: String) {
         val released = radioLock.releaseApp(webAppId)
         if (released.heldRadio) {

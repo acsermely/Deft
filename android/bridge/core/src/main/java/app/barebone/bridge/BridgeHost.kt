@@ -23,10 +23,10 @@ abstract class BridgeHost : Service() {
     /** A scope that lives as long as the service. */
     abstract val hostScope: CoroutineScope
 
-    /** True when the app has a page bridge connected right now (a home-widget frame does not count). */
+    /** True when the app has a page bridge connected right now (a window, preview, background run or service page). */
     abstract fun isLive(webAppId: String): Boolean
 
-    /** True when the app has any bridge, page or widget frame. */
+    /** True when the app has any bridge connected (today the same set as [isLive]; modules use it for sockets and discovery). */
     abstract fun hasSink(webAppId: String): Boolean
 
     /** Delivers [event] to the app's open pages, or queues it for the next open. */

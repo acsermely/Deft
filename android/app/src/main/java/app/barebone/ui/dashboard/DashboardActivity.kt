@@ -229,14 +229,6 @@ class DashboardActivity : ComponentActivity() {
                                             onOpen = {
                                                 startActivity(WorkspaceLaunchActivity.intent(this@DashboardActivity, proj.slug))
                                             },
-                                            onPin = {
-                                                scope.launch {
-                                                    withContext(Dispatchers.IO) {
-                                                        val installed = repo.ensureWorkspaceApp(proj.slug)
-                                                        repo.setPinned(installed.id, row?.pinned != true)
-                                                    }
-                                                }
-                                            },
                                             onGrant = { cap, level ->
                                                 if (row != null) applyGrant(row, cap, level)
                                             },
@@ -375,7 +367,6 @@ private fun WorkspaceCard(
     row: WebAppEntity?,
     grants: List<GrantEntity>,
     onOpen: () -> Unit,
-    onPin: () -> Unit,
     onGrant: (Capability, GrantLevel) -> Unit,
     onClearFolder: (() -> Unit)?,
     onRemove: () -> Unit,
@@ -406,7 +397,6 @@ private fun WorkspaceCard(
                 TextButton(onClick = onOpen) { Text("Open") }
             }
         }
-        TextButton(onClick = onPin) { Text(if (row?.pinned == true) "Unpin" else "Pin") }
         if (onExport != null) TextButton(onClick = onExport) { Text("Export folder") }
         // Debug builds only: every capability is asked again on its next use.
         if (BuildConfig.DEBUG && row != null) {
