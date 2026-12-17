@@ -172,7 +172,7 @@
 	<section id="samples" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
 		<h2 class="display text-4xl">Start from one of these.</h2>
 		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
-			All ship inside Barebone. Copy one, make it yours.</p>
+			Each is a website. Open one on your phone to install it in Barebone, or copy its folder and make it yours.</p>
 		<div class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 			{#each samples as app}
 				<a

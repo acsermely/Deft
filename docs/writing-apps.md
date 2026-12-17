@@ -102,7 +102,7 @@ To work on the files from a computer: `bun scripts/barebone-link.ts pull <id> <f
 
 ### Checking it
 
-The linter runs the same checks the phone runs when the agent applies a change, on apps with a Barebone manifest:
+The linter runs the same checks the phone runs when the agent applies a change. It reads both a Barebone manifest and a website's web app manifest (capabilities from its `barebone` member):
 
 ```bash
 bun tools/barebone-lint/cli.js <app-folder>

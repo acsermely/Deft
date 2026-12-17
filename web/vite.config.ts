@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
 const apkCandidates = [
-	// Barebone Full: the build deft.fyi offers (the play build goes to Google Play).
+	// The one Barebone build deft.fyi offers: the release APK if built, else the debug one.
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/release/app-release.apk'),
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/debug/app-debug.apk')
 ];
