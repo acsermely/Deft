@@ -62,6 +62,9 @@ val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
     }
 }
 
+// DEVICE-UNCHECKED (room 15-16): the statement matches Room's generated one for RecentLaunchEntity. Check: install
+// over a build with database version 15 (apps installed), open home, and the apps, grants and a new dock entry are
+// there with no Room schema crash in logcat.
 /**
  * 15 -> 16: the launch history is back for the native home's recents dock. A new table, so nothing to carry over;
  * the statement is the one Room generates for [RecentLaunchEntity], so the schema check passes.
