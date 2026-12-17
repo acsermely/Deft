@@ -133,6 +133,9 @@ class NfcModule(
         sessions.clear()
     }
 
+    /** The bridge service is going away: no tag connection outlives it. */
+    override fun onDestroy() = closeAll()
+
     private suspend fun withSession(request: BridgeRequest, block: suspend (Session) -> BridgeOutcome): BridgeOutcome {
         val tagId = jsonArg(request.args, "tagId")
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "tagId from an nfc.tag event required")
