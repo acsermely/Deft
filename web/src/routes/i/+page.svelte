@@ -41,9 +41,30 @@
 		return response.json();
 	}
 
+	// The manifest the page links with <link rel="manifest">, resolved against the page (or its <base href>).
+	// Reading the page cross-origin needs the site to send CORS headers on its HTML too, which few do, so this is
+	// only the fallback when there is no manifest.json next to the page.
+	async function linkedManifest(page: string): Promise<{ manifest: unknown; url: string }> {
+		const response = await fetch(page);
+		if (!response.ok) throw new Error(`${page} returned ${response.status}`);
+		const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+		const href = doc.querySelector('link[rel~="manifest" i][href]')?.getAttribute('href');
+		if (!href) throw new Error('no <link rel="manifest">');
+		const baseHref = doc.querySelector('base[href]')?.getAttribute('href');
+		const url = new URL(href, baseHref ? new URL(baseHref, response.url || page) : response.url || page).href;
+		return { manifest: await getJson(url), url };
+	}
+
 	// Any failure here keeps the host-only view.
-	async function loadPreview(folder: URL): Promise<Preview> {
-		const manifest = await getJson(new URL('manifest.json', folder).href);
+	async function loadPreview(folder: URL, page: string): Promise<Preview> {
+		let found: { manifest: unknown; url: string };
+		try {
+			const url = new URL('manifest.json', folder).href;
+			found = { manifest: await getJson(url), url };
+		} catch {
+			found = await linkedManifest(page);
+		}
+		const manifest = found.manifest;
 		if (!manifest || typeof manifest !== 'object') throw new Error('manifest.json is not an object');
 		const m = manifest as Record<string, unknown>;
 		// A W3C web app manifest; Barebone reads phone capabilities from its `barebone` member.
@@ -59,7 +80,8 @@
 			: [];
 		const icons = Array.isArray(m.icons) ? m.icons : [];
 		const icon = icons.find((i: unknown) => !!i && typeof i === 'object' && typeof (i as { src?: unknown }).src === 'string');
-		const iconUrl = icon ? new URL((icon as { src: string }).src, folder).href : '';
+		// Manifest URLs resolve against the manifest's own address.
+		const iconUrl = icon ? new URL((icon as { src: string }).src, found.url).href : '';
 		const name = typeof m.name === 'string' ? m.name : typeof m.short_name === 'string' ? m.short_name : 'Untitled app';
 
 		return { name, iconUrl, capabilities };
@@ -77,7 +99,7 @@
 		// No package= here: it would pin the link to the release app, and the debug build (app.barebone.debug) could not open it.
 		installHref = `intent://install?src=${encodeURIComponent(raw)}#Intent;scheme=barebone;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
 
-		loadPreview(folder)
+		loadPreview(folder, raw)
 			.then((result) => {
 				if (!cancelled) preview = result;
 			})

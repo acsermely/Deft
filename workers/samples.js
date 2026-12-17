@@ -1,6 +1,6 @@
 /**
  * One Worker, one origin per sample: the first hostname label selects a folder under samples/.
- * contacts.app.acsermely.hu/ → samples/contacts/. Each sample is a plain website with a web app
+ * contacts.app.acsermely.hu/ → samples/contacts/ (localchat.app.acsermely.hu/ → apps/localchat/). Each sample is a plain website with a web app
  * manifest (and a `barebone` member); Barebone installs it like any site.
  *
  * Path prefixes (/contacts/…) are only for the directory host / workers.dev preview.
@@ -18,6 +18,7 @@ const APPS = {
   "run-tracker": "Run Tracker",
   steps: "Steps",
   weather: "Weather",
+  localchat: "localchat", // apps/localchat, the landing page's "try" app
 };
 
 export default {
@@ -71,6 +72,8 @@ function withAssetCache(res, pathname = "") {
   const headers = new Headers(res.headers);
   if (pathname.endsWith("/manifest.json")) {
     headers.set("content-type", "application/manifest+json; charset=utf-8");
+    // deft.fyi/i reads the manifest from the browser to preview an install link, so it must be readable cross-origin.
+    headers.set("Access-Control-Allow-Origin", "*");
   }
   // Read the type after the manifest rewrite, so manifest.json is never cached either.
   const type = (headers.get("content-type") || "").toLowerCase();

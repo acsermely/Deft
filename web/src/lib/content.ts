@@ -53,6 +53,6 @@ export const tryApps = [
 		name: 'localchat',
 		line: 'Chat with nearby phones over Bluetooth, no internet needed.',
 		asks: ['Bluetooth (scan and advertise)', 'Run in the background', 'Notifications'],
-		installHref: 'https://deft.fyi/i#src=https%3A%2F%2Fdeft.fyi%2Fapps%2Flocalchat%2F'
+		installHref: 'https://deft.fyi/i#src=https%3A%2F%2Flocalchat.app.acsermely.hu%2F'
 	}
 ];

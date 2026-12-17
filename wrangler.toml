@@ -5,7 +5,7 @@
 #   bun scripts/build-samples-site.ts   (samples + /_barebone/v1 runtime → build/samples-site)
 #   bunx wrangler deploy
 #
-# Custom domains on acsermely.hu (same Worker, ten sample origins plus the directory):
+# Custom domains on acsermely.hu (same Worker, one origin per sample, localchat, plus the directory):
 #   https://app.acsermely.hu/                  directory
 #   https://<sample>.app.acsermely.hu/         one website per sample; install it in Barebone by this address
 #
@@ -61,4 +61,7 @@ pattern = "steps.app.acsermely.hu"
 custom_domain = true
 [[routes]]
 pattern = "weather.app.acsermely.hu"
+custom_domain = true
+[[routes]]
+pattern = "localchat.app.acsermely.hu"
 custom_domain = true
