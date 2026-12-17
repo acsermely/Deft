@@ -348,10 +348,7 @@ class ConsentActivity : ComponentActivity() {
         val repo = DeftApp.instance.repository
         val installed = if (slug != null) {
             val app = repo.applyWorkspaceConsent(slug, shown, selected)
-            if (!skipLaunch) {
-                repo.touchWorkspaceOpened(app.id)
-                DeftApp.instance.database.webApps().get(app.id)?.let { repo.recordWebLaunch(it) }
-            }
+            if (!skipLaunch) repo.touchWorkspaceOpened(app.id)
             app
         } else if (existingAppId != null && repo.websiteRow(existingAppId) != null) {
             // An installed website: only point-of-use asks come here (camera, microphone, location, `deft` capabilities).

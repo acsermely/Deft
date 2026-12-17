@@ -86,23 +86,3 @@ data class PendingEventEntity(
     val payloadJson: String,
     val timestamp: Long,
 )
-
-@Entity(tableName = "recent_launches")
-data class RecentLaunchEntity(
-    @PrimaryKey val key: String,
-    val kind: String,
-    val webAppId: String?,
-    val packageName: String?,
-    val activityName: String?,
-    val label: String,
-    val launchedAt: Long,
-) {
-    companion object {
-        const val KIND_WEB = "web"
-        const val KIND_NATIVE = "native"
-        const val KEEP = 8
-
-        fun webKey(webAppId: String) = "web:$webAppId"
-        fun nativeKey(packageName: String, activityName: String) = "native:$packageName/$activityName"
-    }
-}

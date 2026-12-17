@@ -1023,7 +1023,6 @@ class AgentTools(
                 origin = row?.origin ?: app.deft.workspace.MyAppsStore.origin(slug),
                 policy = policy,
                 netOpen = netOpen,
-                widget = parsed.widget,
                 // has() answers like for the app with its declared capabilities granted.
                 bridgeConfig = VerifyScript.bridgeConfigJs(grantedMethods(parsed.capabilities.map { it.id }), mocks),
                 steps = steps,

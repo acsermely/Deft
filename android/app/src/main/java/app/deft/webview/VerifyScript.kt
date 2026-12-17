@@ -139,7 +139,7 @@ object VerifyScript {
     }
 
     /** Methods the page can invoke that have no catalog shape (answered by the host before the bridge). */
-    private val UNSHAPED_METHODS = setOf(app.deft.bridge.HapticSpec.METHOD, app.deft.bridge.DeftJsBridge.WIDGET_OPEN)
+    private val UNSHAPED_METHODS = setOf(app.deft.bridge.HapticSpec.METHOD)
 
     /**
      * A mock fakes a bridge reply, so it must name a bridge method, and an object result (or each object of a list

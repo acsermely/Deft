@@ -147,11 +147,7 @@ class WorkspaceLaunchActivity : ComponentActivity() {
         BridgeService.start(this)
         lifecycleScope.launch {
             val repo = DeftApp.instance.repository
-            withContext(Dispatchers.IO) {
-                repo.touchWorkspaceOpened(id)
-                val entity = DeftApp.instance.database.webApps().get(id)
-                if (entity != null) repo.recordWebLaunch(entity)
-            }
+            withContext(Dispatchers.IO) { repo.touchWorkspaceOpened(id) }
             startActivity(WebViewHostActivity.intent(this@WorkspaceLaunchActivity, id))
             finish()
         }

@@ -45,8 +45,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
     fun observeApps(): Flow<List<WebAppEntity>> = db.webApps().observeAll()
     fun observeGrants(): Flow<List<GrantEntity>> = db.grants().observeAll()
     fun observeLog(): Flow<List<UsageLogEntity>> = db.usageLog().observeRecent()
-    fun observeRecents(): Flow<List<RecentLaunchEntity>> =
-        db.recentLaunches().observe(RecentLaunchEntity.KEEP)
 
     override suspend fun allApps(): List<InstalledWebApp> = db.webApps().all().map { it.toModel() }
 
@@ -57,44 +55,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         val want = canonicalOrigin(origin)
         if (want.isEmpty()) return null
         return allApps().firstOrNull { canonicalOrigin(it.origin) == want }
-    }
-
-    suspend fun install(
-        name: String,
-        startUrl: String,
-        origin: String,
-        manifestUrl: String,
-        capabilities: List<Capability>,
-        grants: Map<Capability, GrantLevel>,
-        confirmBiometric: Boolean = false,
-        catalogHash: String? = null,
-        existingId: String? = null,
-    ): InstalledWebApp {
-        val prior = existingId?.let { db.webApps().get(it) } ?: urlAppByOrigin(origin)
-        val id = prior?.id ?: UUID.randomUUID().toString()
-        val entity = WebAppEntity(
-            id = id,
-            name = name,
-            startUrl = startUrl,
-            origin = origin,
-            manifestUrl = manifestUrl,
-            requiredCapabilitiesJson = JsonArray(capabilities.map { JsonPrimitive(it.id) }).toString(),
-            filesAllAccess = false,
-            filesTreeUri = prior?.filesTreeUri,
-            confirmBiometric = confirmBiometric,
-            workspaceSlug = prior?.workspaceSlug,
-            pinned = prior?.pinned ?: false,
-            lastOpenedAt = prior?.lastOpenedAt,
-            catalogHash = catalogHash ?: prior?.catalogHash,
-            tier = prior?.tier ?: "local",
-            originId = prior?.originId,
-        )
-        db.webApps().upsert(entity)
-        writeGrants(id, grants)
-        revokeCapsNotRequired(id, capabilities)
-        syncPeriodic(id)
-        syncHandlers()
-        return entity.toModel()
     }
 
     /**
@@ -189,31 +149,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         return db.webApps().all().firstOrNull {
             it.workspaceSlug == null && canonicalOrigin(it.origin) == want
         }
-    }
-
-    suspend fun refreshUrlApp(
-        id: String,
-        name: String,
-        startUrl: String,
-        origin: String,
-        manifestUrl: String,
-        capabilities: List<Capability>,
-        catalogHash: String?,
-    ) {
-        val prior = db.webApps().get(id) ?: return
-        db.webApps().upsert(
-            prior.copy(
-                name = name,
-                startUrl = startUrl,
-                origin = origin,
-                manifestUrl = manifestUrl,
-                requiredCapabilitiesJson = JsonArray(capabilities.map { JsonPrimitive(it.id) }).toString(),
-                catalogHash = catalogHash ?: prior.catalogHash,
-            ),
-        )
-        revokeCapsNotRequired(id, capabilities)
-        syncPeriodic(id)
-        syncHandlers()
     }
 
     private suspend fun revokeCapsNotRequired(webAppId: String, required: List<Capability>) {
@@ -876,7 +811,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
             )
         }
         db.pendingEvents().deleteForApp(id)
-        db.recentLaunches().deleteWeb(id)
         db.alarms().deleteForApp(id)
         db.grants().deleteForApp(id)
         // Review: live listeners end with the app; with no `nfc.hce` holder left its AIDs go too.
@@ -906,39 +840,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         runCatching {
             DeftApp.instance.contentResolver.releasePersistableUriPermission(uri, flags)
         }
-    }
-
-    suspend fun recordWebLaunch(app: WebAppEntity) {
-        upsertRecent(
-            RecentLaunchEntity(
-                key = RecentLaunchEntity.webKey(app.id),
-                kind = RecentLaunchEntity.KIND_WEB,
-                webAppId = app.id,
-                packageName = null,
-                activityName = null,
-                label = app.name,
-                launchedAt = System.currentTimeMillis(),
-            ),
-        )
-    }
-
-    suspend fun recordNativeLaunch(packageName: String, activityName: String, label: String) {
-        upsertRecent(
-            RecentLaunchEntity(
-                key = RecentLaunchEntity.nativeKey(packageName, activityName),
-                kind = RecentLaunchEntity.KIND_NATIVE,
-                webAppId = null,
-                packageName = packageName,
-                activityName = activityName,
-                label = label,
-                launchedAt = System.currentTimeMillis(),
-            ),
-        )
-    }
-
-    private suspend fun upsertRecent(row: RecentLaunchEntity) {
-        db.recentLaunches().upsert(row)
-        db.recentLaunches().trim(RecentLaunchEntity.KEEP)
     }
 
     suspend fun setFilesAllAccess(id: String, all: Boolean) {

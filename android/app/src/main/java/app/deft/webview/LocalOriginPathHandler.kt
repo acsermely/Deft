@@ -86,7 +86,7 @@ class LocalOriginPathHandler(
             }
             if (mime == "text/html") {
                 val text = file.readText()
-                val html = withFontPreload(withWidgetElements(text))
+                val html = withFontPreload(text)
                 if (html !== text) {
                     return WebResourceResponse(mime, encoding, 200, "OK", headers(mime), ByteArrayInputStream(html.toByteArray()))
                 }
@@ -96,8 +96,6 @@ class LocalOriginPathHandler(
             notFound()
         }
     }
-
-    private fun withWidgetElements(html: String): String = injectWidgetElements(html)
 
     /**
      * Preloads the one font every design-system page needs (Geist text) so first paint does not
@@ -211,24 +209,6 @@ class LocalOriginPathHandler(
                 .setHttpAllowed(false)
                 .addPathHandler("/", LocalOriginPathHandler(dir, policy, webAppId))
                 .build()
-
-        private val ELEMENTS_REF = Regex("/_deft/v1/elements\\.js|deft-runtime/v1/elements\\.js|/_deft/v1/motion\\.js")
-        private const val ELEMENTS_TAG = "<script type=\"module\" src=\"/_deft/v1/elements.js\"></script>"
-
-        /**
-         * A page with `<deft-widget` that never loads elements.js would show a blank, dead element; add the
-         * runtime script (same origin, allowed by script-src 'self'). Returns [html] itself when unchanged.
-         */
-        internal fun injectWidgetElements(html: String): String {
-            if (!html.contains("<deft-widget", ignoreCase = true) || ELEMENTS_REF.containsMatchIn(html)) return html
-            val head = HEAD_TAG.findAll(html).firstOrNull()
-            val close = Regex("</head\\s*>", RegexOption.IGNORE_CASE).find(html)
-            if (close != null) return html.substring(0, close.range.first) + ELEMENTS_TAG + html.substring(close.range.first)
-            val body = Regex("<body\\b[^>]*>", RegexOption.IGNORE_CASE).find(html)
-            if (body != null) return html.substring(0, body.range.last + 1) + ELEMENTS_TAG + html.substring(body.range.last + 1)
-            if (head != null) return html.substring(0, head.range.last + 1) + ELEMENTS_TAG + html.substring(head.range.last + 1)
-            return ELEMENTS_TAG + html
-        }
 
         private val HEAD_TAG = Regex("<head\\b[^>]*>", RegexOption.IGNORE_CASE)
 

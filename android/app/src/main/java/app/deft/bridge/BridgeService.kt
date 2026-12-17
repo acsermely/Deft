@@ -142,19 +142,15 @@ class BridgeService : BridgeHost() {
         }
     }
 
-    /**
-     * True when the app has a page bridge connected right now (its WebView is open). A home-widget frame does not
-     * count: events, pushes, background runs and tile clicks must reach the app itself, not a frame that drops them.
-     */
-    override fun isLive(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId && !it.isWidget }
+    /** True when the app has a page bridge connected right now (its WebView is open). */
+    override fun isLive(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId }
 
-    /** True when the app has any bridge, page or widget frame: its sockets and discovery may run. */
+    /** True when the app has any bridge: its sockets and discovery may run. */
     override fun hasSink(webAppId: String): Boolean = sinks.any { it.webAppId == webAppId }
 
     fun registerSink(sink: BridgeEventSink) {
         if (!sinks.contains(sink)) sinks.add(sink)
-        // A widget frame never takes the app's queued events: they wait for the app's own page.
-        if (!sink.isWidget) scope.launch { flushPending(sink) }
+        scope.launch { flushPending(sink) }
     }
 
     fun unregisterSink(sink: BridgeEventSink) {
@@ -182,18 +178,14 @@ class BridgeService : BridgeHost() {
     /** Closes the app's sockets and stops its discovery (also on revoke and uninstall). */
     fun releaseNetwork(webAppId: String) = releaseApp(webAppId, "net")
 
-    /** A home-widget frame calls with `background = true` and [RunContext.WIDGET]: the app's grants, `needs_foreground` rules, no run grant. */
-    private fun isWidgetContext(context: RunContext) = context == RunContext.WIDGET
-
     /**
-     * An agent-tool run ([RunContext.TOOL], the agent screen is in front). Like a widget frame it needs no run grant and
+     * An agent-tool run ([RunContext.TOOL], the agent screen is in front). It needs no run grant and
      * never asks for access, but confirm-each actions still show their dialog (see [BackgroundPolicy.needsForegroundForTool]).
      */
     private fun isToolContext(context: RunContext) = context == RunContext.TOOL
 
     private fun sourceOf(background: Boolean, runCapability: Capability, context: RunContext): String = when {
         !background -> "bridge"
-        context == RunContext.WIDGET -> "widget"
         context == RunContext.TOOL -> "agent_tool"
         runCapability == Capability.BACKGROUND -> "background"
         else -> runCapability.id
@@ -270,7 +262,7 @@ class BridgeService : BridgeHost() {
         // The live wallpaper's page follows the same rules, with `android.wallpaper` as its kill switch.
         val source = sourceOf(background, runCapability, context)
         if (background) {
-            if (!isWidgetContext(context) && !isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
+            if (!isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
                 repository.log(app.id, source, capability.id, method, BridgeErrors.NOT_GRANTED)
                 logGrantRefusal(app.id, runCapability.id, BridgeErrors.NOT_GRANTED)
                 return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${runCapability.id} is revoked")
@@ -353,7 +345,7 @@ class BridgeService : BridgeHost() {
         val source = sourceOf(background, runCapability, context)
         val declared = repository.declaredCapabilities(app.id)
         val capId = NET_FETCH
-        if (background && !isWidgetContext(context) && !isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
+        if (background && !isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
             repository.log(app.id, source, capId, method, BridgeErrors.NOT_GRANTED)
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${runCapability.id} is revoked")
         }
@@ -376,14 +368,13 @@ class BridgeService : BridgeHost() {
 
 
     override suspend fun emit(webAppId: String, event: String, payloadJson: String) {
-        val pages = sinks.filter { it.webAppId == webAppId && !it.isWidget }
-        val widgets = widgetTargets(webAppId, event)
-        if (pages.isEmpty() && widgets.isEmpty()) {
-            // Not delivered to anyone (a widget frame that does not listen does not count): the app's page gets it later.
+        val pages = sinks.filter { it.webAppId == webAppId }
+        if (pages.isEmpty()) {
+            // Not delivered to anyone: the app's page gets it later.
             repository.enqueueEvent(webAppId, event, payloadJson)
         } else {
             withContext(Dispatchers.Main) {
-                (pages + widgets).forEach { it.dispatchEvent(event, payloadJson) }
+                pages.forEach { it.dispatchEvent(event, payloadJson) }
             }
         }
     }
@@ -393,20 +384,12 @@ class BridgeService : BridgeHost() {
      * the launcher must not store, such as another app's screen). False when no page is open.
      */
     override suspend fun emitLive(webAppId: String, event: String, payloadJson: String): Boolean {
-        val live = sinks.filter { it.webAppId == webAppId && !it.isWidget } + widgetTargets(webAppId, event)
+        val live = sinks.filter { it.webAppId == webAppId }
         if (live.isEmpty()) return false
         withContext(Dispatchers.Main) {
             live.forEach { it.dispatchEvent(event, payloadJson) }
         }
         return true
-    }
-
-    /** The widget frames of [webAppId] that get a live copy of [event]: a passive event, subscribed to, still granted. */
-    private suspend fun widgetTargets(webAppId: String, event: String): List<BridgeEventSink> {
-        val frames = sinks.filter { it.webAppId == webAppId && it.isWidget && it.listensFor(event) }
-        if (frames.isEmpty() || !WidgetEvents.allowed(event)) return emptyList()
-        val granted = repository.grantedCapabilities(webAppId).toSet()
-        return if (BridgeCatalog.eventAllowed(event, granted)) frames else emptyList()
     }
 
     private suspend fun flushPending(sink: BridgeEventSink) {

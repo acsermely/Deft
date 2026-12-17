@@ -41,14 +41,8 @@ class DeftJsBridge(
      * for the live wallpaper's page (same `needs_foreground` rules).
      */
     private val runCapability: Capability = Capability.BACKGROUND,
-    /** Widget frame or agent tool run: set only by the code that builds the bridge (see [RunContext]). */
+    /** Agent tool run: set only by the code that builds the bridge (see [RunContext]). */
     private val context: RunContext = RunContext.RUN,
-    /**
-     * This bridge serves one `<deft-widget>` frame of the home canvas. It runs with [background] semantics
-     * (`needs_foreground` for anything that shows a screen or asks), needs no run grant, answers only a sub-frame
-     * (see [onWebMessage]) and is fed by the canvas router, never by its own listener.
-     */
-    private val widget: Boolean = false,
 ) : BridgeEventSink {
     /**
      * The gates a foreground call is checked against (see [GrantedPrefixes.Gates]). Null keeps the strict set
@@ -100,11 +94,11 @@ class DeftJsBridge(
     }
 
     /**
-     * One page-to-native message. A normal bridge answers only its main frame; a [widget] bridge only a sub-frame.
-     * Both answer only [lockedOrigin], and reply only to [replyProxy], the frame that sent the message.
+     * One page-to-native message. The bridge answers only its main frame and only [lockedOrigin], and replies only to
+     * [replyProxy], the frame that sent the message.
      */
     internal fun onWebMessage(raw: String?, sourceOrigin: String, isMainFrame: Boolean, replyProxy: JavaScriptReplyProxy) {
-        if (detached || isMainFrame == widget) return
+        if (detached || !isMainFrame) return
         val origin = canonicalOrigin(sourceOrigin)
         if (origin != lockedOrigin) return
         reply = replyProxy
@@ -162,17 +156,6 @@ class DeftJsBridge(
     /** The page the haptic call vibrates; set while attached. */
     @Volatile private var hapticView: WebView? = null
 
-    /** A [widget] bridge has no listener of its own; the canvas router feeds [onWebMessage]. */
-    fun attachRouted(webView: WebView) {
-        hapticView = webView
-    }
-
-    /**
-     * `deft.open()`: called on the main thread with the optional same-origin path; returns null when the app was
-     * opened, else a message. Set by the canvas router, which knows the visibility and rate limit.
-     */
-    @Volatile var onOpen: ((String?) -> String?)? = null
-
     fun attach(webView: WebView) {
         hapticView = webView
         WebViewCompat.addWebMessageListener(
@@ -220,14 +203,8 @@ class DeftJsBridge(
     /** Whether the page listens for [event] now; events it does not listen for are not queued by the caller. */
     fun hasSubscriber(event: String): Boolean = !detached && reply != null && !subscribers[event].isNullOrEmpty()
 
-    override val isWidget: Boolean get() = widget
-
-    override fun listensFor(event: String): Boolean = !detached && reply != null && !subscribers[event].isNullOrEmpty()
-
     override fun dispatchEvent(event: String, payloadJson: String) {
         if (detached) return
-        // A widget frame only gets events it subscribed to; nothing piles up for a frame that is not listening.
-        if (widget && subscribers[event].isNullOrEmpty()) return
         if (reply == null || subscribers[event].isNullOrEmpty()) {
             synchronized(pendingEvents) { pendingEvents.addLast(event to payloadJson) }
             return
@@ -249,17 +226,6 @@ class DeftJsBridge(
                 complete(id, ok = false, code = BridgeErrors.INVALID_ARGS, message = "args must be a JSON object")
                 return
             }
-        }
-        if (method == WIDGET_OPEN) {
-            val open = onOpen
-            if (!widget || open == null) {
-                complete(id, ok = false, code = BridgeErrors.UNSUPPORTED, message = "Only a home widget can open its app")
-                return
-            }
-            val path = (args["path"] as? JsonPrimitive)?.contentOrNull
-            val err = withContext(Dispatchers.Main) { open(path) }
-            if (err == null) complete(id, ok = true) else complete(id, ok = false, code = BridgeErrors.INVALID_ARGS, message = err)
-            return
         }
         if (method == HapticSpec.METHOD && !background) {
             playHaptic(id, args)
@@ -411,9 +377,7 @@ class DeftJsBridge(
     /** Granted capability ids, so the page's platform shims can gate standard APIs (vibrate). */
     private fun capsArray(): JsonArray = JsonArray(grantedPrefixes.sorted().map { JsonPrimitive(it) })
 
-    /** [BridgeCatalog.buildMethods] plus the page-only `deft.open` of a widget frame. */
-    private fun buildMethodNames(): List<String> =
-        if (widget) (BridgeCatalog.buildMethods + WIDGET_OPEN).sorted() else BridgeCatalog.buildMethods
+    private fun buildMethodNames(): List<String> = BridgeCatalog.buildMethods
 
     /** Capability id to grant state for `deftBridge.capabilities()` (see [grantState]). */
     private fun statesObject(): JsonObject = buildJsonObject {
@@ -422,8 +386,7 @@ class DeftJsBridge(
 
     /** Methods the page sees as granted now. Apps may use this for feature detection, so it stays strict. */
     private fun allowedArray(): JsonArray = JsonArray(
-        methodsJson(grantedPrefixes) + JsonPrimitive(HapticSpec.METHOD) + JsonPrimitive(NetFetchSpec.METHOD) +
-            (if (widget) listOf(JsonPrimitive(WIDGET_OPEN)) else emptyList()),
+        methodsJson(grantedPrefixes) + JsonPrimitive(HapticSpec.METHOD) + JsonPrimitive(NetFetchSpec.METHOD),
     )
 
     /** Methods a foreground call may send so BridgeService can ask at the point of use. Empty for a background run. */
@@ -462,8 +425,6 @@ class DeftJsBridge(
         private const val HAPTIC_GAP_MS = 40L
         const val PORT_NAME = "jsBridge"
 
-        /** The one method only a home-widget frame may call; no grant, always its own app. */
-        const val WIDGET_OPEN = "widget.open"
         const val PROTOCOL = 1
         /** The protocol client, copied from samples/deft-bridge.js at build time. */
         const val CLIENT_ASSET = "bridge/deft-bridge.js"

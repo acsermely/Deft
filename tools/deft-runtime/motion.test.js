@@ -129,20 +129,12 @@ describe("budgets", () => {
     });
   }
 
-  test("elements.js defines deft-widget: an iframe of the widget index entry, capped at 6, placeholder otherwise", () => {
-    const src = readFileSync(join(DIR, "elements.js"), "utf8");
-    expect(src).toContain("customElements.define('deft-widget',DeftWidget)");
-    expect(src).toContain("/_deft/v1/widgets.json");
-    expect(src).toContain("WIDGET_CAP=6");
-    expect(src).toContain("sandbox','allow-scripts allow-same-origin'");
-  });
-
   test("motion.js starts the sheets and elements and publishes deft.haptic and deft.toast, and no old fl alias", () => {
     const src = readFileSync(join(DIR, "motion.js"), "utf8");
     expect(src).toContain("./elements.js");
     expect(src).toContain("initSheets");
     expect(src).toContain("self.deft=Object.assign(self.deft||{},");
-    expect(src).toContain("{haptic,toast,dialog,confirm,prompt,enter:replay,open}");
+    expect(src).toContain("{haptic,toast,dialog,confirm,prompt,enter:replay}");
     expect(src).not.toContain("self.fl=");
     expect(src).toContain("haptics.play");
     expect(src).toContain("__deftMotion");

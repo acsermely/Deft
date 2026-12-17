@@ -34,6 +34,20 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class HostileTest {
+    /** An installed app row that declares [caps] and has no grant rows (the shape a website install leaves). */
+    private suspend fun rawApp(name: String, origin: String, caps: List<Capability>): app.deft.data.InstalledWebApp {
+        val row = app.deft.data.WebAppEntity(
+            id = java.util.UUID.randomUUID().toString(),
+            name = name,
+            startUrl = "$origin/",
+            origin = origin,
+            manifestUrl = "$origin/manifest.json",
+            requiredCapabilitiesJson = kotlinx.serialization.json.JsonArray(caps.map { kotlinx.serialization.json.JsonPrimitive(it.id) }).toString(),
+        )
+        DeftApp.instance.database.webApps().upsert(row)
+        return DeftApp.instance.repository.getApp(row.id)!!
+    }
+
     @Test
     fun inlineScriptDoesNotRunUnderCsp() {
         val probe = loadPage(
@@ -211,15 +225,8 @@ class HostileTest {
                 assertTrue(repo.ungrantedCapabilities(app.id, shown).isEmpty())
                 assertTrue(repo.capabilitiesNeedingConsent(app.id, shown).isEmpty())
 
-                // Install with an explicit grant map.
-                val urlApp = repo.install(
-                    name = "hostile-special-url",
-                    startUrl = "https://hostile-special.app.deft.internal/",
-                    origin = "https://hostile-special.app.deft.internal",
-                    manifestUrl = "https://hostile-special.app.deft.internal/manifest.json",
-                    capabilities = listOf(Capability.APPS_LIST),
-                    grants = mapOf(Capability.APPS_LIST to GrantLevel.WHILE_USING),
-                ).also { ids += it.id }
+                // A plain row that declares it, with no grant rows: install never grants special access.
+                val urlApp = rawApp("hostile-special-url", "https://hostile-special.app.deft.internal", listOf(Capability.APPS_LIST)).also { ids += it.id }
                 assertEquals(GrantLevel.DENIED, repo.grantLevel(urlApp.id, Capability.APPS_LIST))
                 // The ordinary dashboard toggle cannot grant it either.
                 repo.setGrant(urlApp.id, Capability.APPS_LIST, GrantLevel.WHILE_USING)
@@ -252,15 +259,8 @@ class HostileTest {
         val ids = mutableListOf<String>()
         try {
             runBlocking {
-                val asks = repo.install(
-                    name = "hostile-denial",
-                    startUrl = "https://hostile-denial.app.deft.internal/",
-                    origin = "https://hostile-denial.app.deft.internal",
-                    manifestUrl = "https://hostile-denial.app.deft.internal/manifest.json",
-                    capabilities = listOf(Capability.APPS_LIST),
-                    grants = emptyMap(),
-                ).also { ids += it.id }
-                // The install placeholder is "asks later": DENIED, but not a denial by the user.
+                val asks = rawApp("hostile-denial", "https://hostile-denial.app.deft.internal", listOf(Capability.APPS_LIST)).also { ids += it.id }
+                // With no row it reads DENIED, but not as a denial by the user.
                 assertEquals(GrantLevel.DENIED, repo.grantLevel(asks.id, Capability.APPS_LIST))
                 assertFalse(repo.specialDeniedByUser(asks.id, Capability.APPS_LIST))
                 // A bridge-side or dashboard write cannot grant it.
@@ -296,22 +296,8 @@ class HostileTest {
         val ids = mutableListOf<String>()
         try {
             runBlocking {
-                val a = repo.install(
-                    name = "hostile-usage-a",
-                    startUrl = "https://hostile-usage-a.app.deft.internal/",
-                    origin = "https://hostile-usage-a.app.deft.internal",
-                    manifestUrl = "https://hostile-usage-a.app.deft.internal/manifest.json",
-                    capabilities = listOf(Capability.ROLE_BROWSER),
-                    grants = mapOf(Capability.ROLE_BROWSER to GrantLevel.WHILE_USING),
-                ).also { ids += it.id }
-                val b = repo.install(
-                    name = "hostile-usage-b",
-                    startUrl = "https://hostile-usage-b.app.deft.internal/",
-                    origin = "https://hostile-usage-b.app.deft.internal",
-                    manifestUrl = "https://hostile-usage-b.app.deft.internal/manifest.json",
-                    capabilities = listOf(Capability.ROLE_BROWSER),
-                    grants = mapOf(Capability.ROLE_BROWSER to GrantLevel.WHILE_USING),
-                ).also { ids += it.id }
+                val a = rawApp("hostile-usage-a", "https://hostile-usage-a.app.deft.internal", listOf(Capability.ROLE_BROWSER)).also { ids += it.id }
+                val b = rawApp("hostile-usage-b", "https://hostile-usage-b.app.deft.internal", listOf(Capability.ROLE_BROWSER)).also { ids += it.id }
                 assertNull(repo.specialHolder("role-browser"))
                 assertEquals(SpecialGrantResult.Granted, repo.grantSpecial(a.id, Capability.ROLE_BROWSER))
                 val refused = repo.grantSpecial(b.id, Capability.ROLE_BROWSER)

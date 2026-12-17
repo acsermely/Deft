@@ -5,15 +5,9 @@ import android.content.Context
 import android.content.Intent
 import kotlinx.coroutines.CoroutineScope
 
-/** Where a bridge call's events go: one open page (or home-widget frame) of one web app. */
+/** Where a bridge call's events go: one open page of one web app. */
 interface BridgeEventSink {
     val webAppId: String
-
-    /** A home-widget frame. It never counts as the app being open, never consumes queued events. */
-    val isWidget: Boolean get() = false
-
-    /** Whether the sink listens for [event] now. Only a widget sink is asked; a page's queue-or-deliver logic is its own. */
-    fun listensFor(event: String): Boolean = true
 
     fun dispatchEvent(event: String, payloadJson: String)
 }

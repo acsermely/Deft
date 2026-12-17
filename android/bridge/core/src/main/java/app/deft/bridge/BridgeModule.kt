@@ -25,15 +25,11 @@ data class BridgeRequest(
 
 /**
  * Who a background-flagged call serves, decided by the native host (a bridge is built with it; no page can pass it).
- * It is deliberately not a [app.deft.catalog.Capability]: a widget frame or an agent tool run needs no run
- * grant, and an app that holds any capability gains nothing from this value.
+ * It is deliberately not a [app.deft.catalog.Capability]: an agent tool run needs no run grant, and an app that holds any capability gains nothing from this value.
  */
 enum class RunContext {
     /** The app on screen, or a background run or wallpaper page under the grant in [BridgeRequest.runCapability]. */
     RUN,
-
-    /** One `<deft-widget>` frame of the home canvas. */
-    WIDGET,
 
     /** An agent tool run (the agent screen is in front, confirm-each actions still ask). */
     TOOL,

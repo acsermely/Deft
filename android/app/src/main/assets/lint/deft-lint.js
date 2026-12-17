@@ -622,22 +622,11 @@ You tried to parse Less with the standard CSS parser; try again with the postcss
   deft-number, deft-number[value] { display: inline-flex; font-family: var(--deft-font-numeric); font-weight: var(--deft-font-numeric-weight); font-variant-numeric: tabular-nums; }
   .deft-toast[data-tone=error]::before { content: "!"; color: var(--deft-error); font-weight: 700; margin-inline-end: .5em; }
 
-  /* Widgets: <deft-widget app size> spans its size in .deft-widgets (4 columns, rows of 7 pads). Frames fill it; the placeholder is quiet. */
-  .deft-widgets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: calc(var(--deft-pad) * 7); gap: var(--deft-pad); }
-  deft-widget { --deft-w: 1; --deft-h: 1; position: relative; display: block; min-inline-size: 0; min-block-size: calc(var(--deft-h) * var(--deft-pad) * 7); overflow: hidden; border-radius: var(--deft-radius-lg); background: var(--deft-bg-grouped); grid-column: span var(--deft-w); grid-row: span var(--deft-h); }
-  /* Outside .deft-widgets (a canvas that forgot the wrapper) it still takes its cells: w of the parent's 4 columns, h rows of 7 pads. */
-  deft-widget:not(.deft-widgets > *) { inline-size: calc((100% - 3 * var(--deft-pad)) / 4 * var(--deft-w) + (var(--deft-w) - 1) * var(--deft-pad)); block-size: calc(var(--deft-h) * var(--deft-pad) * 7 + (var(--deft-h) - 1) * var(--deft-pad)); }
-  deft-widget[size="2x1"] { --deft-w: 2; } deft-widget[size="2x2"] { --deft-w: 2; --deft-h: 2; }
-  deft-widget[size="4x1"] { --deft-w: 4; } deft-widget[size="4x2"] { --deft-w: 4; --deft-h: 2; }
-  /* A widget page's body: transparent, so the host's deft-widget card (--deft-bg-grouped) shows through the frame. */
-  .deft-widget-body, .deft-in-widget, .deft-in-widget body { background: transparent; }
+  /* A widget page's body: transparent, so the card it sits on shows through. */
+  .deft-widget-body { background: transparent; }
   /* Widget page: label top, value bottom. vw is the tile; a Doto glyph is ~0.7em wide. */
   .deft-widget-body .deft-page { background: transparent; padding: var(--deft-space-s); justify-content: space-between; }
   .deft-widget-body .deft-tile-value { font-size: min(3.25rem, calc((100vw - 2 * var(--deft-space-s)) / (var(--deft-glyphs, 3) * 0.7))); }
-  deft-widget > iframe { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; }
-  .deft-widget-quiet { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: var(--deft-space-xs); text-align: center; font-size: var(--deft-type-footnote-size); color: var(--deft-label-2); }
-  .deft-widget-setup { align-content: center; gap: var(--deft-space-xs); text-decoration: none; cursor: pointer; background: var(--deft-fill); color: var(--deft-label); }
-  .deft-widget-setup > b { font-weight: 600; color: var(--deft-accent); }
 
   /* Accessibility fallbacks (3.3). deft.components wins over deft.theme. */
   @media (prefers-reduced-transparency: reduce) {

@@ -117,7 +117,7 @@ object WebViewHostRuntime {
     }
 
     /**
-     * A launcher WebView outside the hosts (home canvas, agent preview, verifier, lint page) is
+     * A launcher WebView outside the hosts (agent preview, verifier, lint page) is
      * on screen or working. [token] identifies it (repeat calls are no-ops); [view] is its
      * WebView. Timers are process-wide, so none are paused until it calls [ownerPaused]. The
      * owner resumes and pauses its own view. Main thread.
@@ -162,7 +162,7 @@ object WebViewHostRuntime {
  * Pure counter so inverted activity-lifecycle order cannot pause timers while a host is visible.
  * Background runs keep the process-wide timers running while no host is resumed.
  * While any app keeps running with a foreground service, nothing is paused.
- * Launcher WebViews outside the hosts ("owners": home canvas, agent preview, verifier, lint)
+ * Launcher WebViews outside the hosts ("owners": agent preview, verifier, lint)
  * keep the timers running while resumed, like background runs.
  */
 class WebViewHostPauseGate {

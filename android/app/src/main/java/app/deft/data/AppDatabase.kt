@@ -9,11 +9,10 @@ import androidx.room.RoomDatabase
         GrantEntity::class,
         UsageLogEntity::class,
         PendingEventEntity::class,
-        RecentLaunchEntity::class,
         AlarmEntity::class,
         ToolConsentEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -21,7 +20,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun grants(): GrantDao
     abstract fun usageLog(): UsageLogDao
     abstract fun pendingEvents(): PendingEventDao
-    abstract fun recentLaunches(): RecentLaunchDao
     abstract fun alarms(): AlarmDao
     abstract fun toolConsent(): ToolConsentDao
 }
@@ -52,5 +50,12 @@ val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
         )
         db.execSQL("DROP TABLE IF EXISTS network_consent")
         db.execSQL("DROP TABLE IF EXISTS network_log")
+    }
+}
+
+/** 14 -> 15: the launch history (`recent_launches`) fed only the old HTML home canvas. */
+val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS recent_launches")
     }
 }

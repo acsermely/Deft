@@ -41,7 +41,6 @@ object AppVerifier {
     private const val SMOKE_MAX_MS = 2_600L
     // While the page's net.fetch calls are in flight the settle window is longer (still bounded).
     private const val NET_SETTLE_MAX_MS = 8_000L
-    private const val MAX_WIDGET_SIZES = 5
     private const val PROBE_TIMEOUT_MS = 2_000L
     private val lock = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
@@ -53,17 +52,11 @@ object AppVerifier {
         startUrlRel: String,
         origin: String = MyAppsStore.origin(slug),
         policy: CspPolicy = CspPolicy(),
-        /** Findings the caller already knows (W1: canvas `deft-widget` checks); listed with the page's own. */
-        extra: List<WebViewFinding> = emptyList(),
         /**
          * apps.verify only: whether the page's `net.fetch` reaches the web for real through [VerifyNet] (true) or
-         * is refused there (false). Null (canvas verify) keeps the bridge unattached.
+         * is refused there (false). Null keeps the bridge unattached.
          */
         netOpen: Boolean? = null,
-        /** apps.verify only: the manifest widget, checked at each declared size. */
-        widget: DeftWidget? = null,
-        /** canvas.verify only: answers first, like the device's canvas host (widgets.json, placed widget apps). */
-        intercept: ((android.net.Uri) -> WebResourceResponse?)? = null,
         /** apps.verify only: [VerifyScript.bridgeConfigJs] for the stub bridge (granted `allowed`, the agent's mocks). */
         bridgeConfig: String? = null,
         /** apps.verify only: scripted steps, run instead of the blind smoke test (its clicks would change state). */
@@ -76,7 +69,7 @@ object AppVerifier {
             val hosts = java.util.TreeSet<String>()
             val start = resolveStart(origin, startUrlRel)
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, policy, netOpen = netOpen, intercept = intercept, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, dir, origin, start, policy, netOpen = netOpen, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -92,7 +85,6 @@ object AppVerifier {
                     probe(session)
                 }
                 val tProbed = android.os.SystemClock.elapsedRealtime()
-                val widgetUp = if (finished && !session.gone.isCompleted) widgetStartFindings(session) else emptyList()
                 val live = finished && !session.gone.isCompleted
                 val smoke = if (live && steps == null) smoke(session) else emptyList()
                 val script = when {
@@ -109,7 +101,6 @@ object AppVerifier {
                     "verify $slug: create+load=${tLoaded - t0}ms settle=${tSettled - tLoaded}ms probe=${tProbed - tSettled}ms smoke=${tDone - tProbed}ms total=${tDone - t0}ms",
                 )
                 val (snapshot, overflow) = session.ring.snapshot()
-                val widgetFindings = widget?.let { widgetFindings(context, dir, origin, policy, it, netOpen, hosts, bridgeConfig) }.orEmpty()
                 hosts += session.net?.hosts.orEmpty()
                 // Console lines and fetched data are page-authored: apps.verify output always says so.
                 val netNote = if (netOpen == null && script == null) emptyList() else listOf(
@@ -123,7 +114,7 @@ object AppVerifier {
                 )
                 WebViewFindings.format(
                     slug = slug,
-                    findings = netNote + snapshot + layoutFindings(narrow) + layoutFindings(wide) + smoke + stepFail + widgetUp + extra + widgetFindings,
+                    findings = netNote + snapshot + layoutFindings(narrow) + layoutFindings(wide) + smoke + stepFail,
                     url = start,
                     finished = finished,
                     probeRaw = narrow,
@@ -194,44 +185,6 @@ object AppVerifier {
             }
         }
 
-    /** W1/W4: the widget page at each declared size (at most [MAX_WIDGET_SIZES]); content larger than the frame is a WARN. */
-    private suspend fun widgetFindings(
-        context: Context,
-        dir: File,
-        origin: String,
-        policy: CspPolicy,
-        widget: DeftWidget,
-        netOpen: Boolean?,
-        hosts: MutableSet<String>,
-        bridgeConfig: String?,
-    ): List<WebViewFinding> {
-        val out = ArrayList<WebViewFinding>()
-        val metrics = context.resources.displayMetrics
-        val density = metrics.density
-        // Home is portrait-locked: its canvas is as wide as the short side, whatever way the agent's screen is turned.
-        val widthDp = (minOf(metrics.widthPixels, metrics.heightPixels) / density).toInt()
-        val pad = WidgetFit.padOf(runCatching { context.assets.open("deft-runtime/v1/tokens.css").bufferedReader().use { it.readText() } }.getOrNull())
-        for (size in widget.sizes.take(MAX_WIDGET_SIZES)) {
-            val frame = WidgetFit.framePx(size, widthDp, pad) ?: continue
-            val start = resolveStart(origin, "${widget.page}?size=$size")
-            val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, policy, frame = (frame.first * density).toInt().coerceAtLeast(1) to (frame.second * density).toInt().coerceAtLeast(1), netOpen = netOpen, bridgeConfig = bridgeConfig)
-            }
-            try {
-                val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
-                if (finished) settle(session)
-                if (!session.gone.isCompleted) {
-                    val raw = withContext(Dispatchers.Main) { evalString(session.view, WidgetFit.PROBE_JS) }
-                    out += WidgetFit.findings(size, frame, raw)
-                }
-            } finally {
-                session.net?.let { hosts += it.hosts }
-                withContext(NonCancellable + Dispatchers.Main) { session.destroy() }
-            }
-        }
-        return out
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     private fun createSession(
         appContext: Context,
@@ -239,9 +192,7 @@ object AppVerifier {
         origin: String,
         start: String,
         policy: CspPolicy,
-        frame: Pair<Int, Int>? = null,
         netOpen: Boolean? = null,
-        intercept: ((android.net.Uri) -> WebResourceResponse?)? = null,
         bridgeConfig: String? = null,
     ): Session {
         if (!dir.isDirectory) throw IllegalArgumentException("app folder missing: ${dir.path}")
@@ -260,11 +211,10 @@ object AppVerifier {
         val gone = CompletableDeferred<Unit>()
         val view = WebView(themed)
         view.onResume()
-        val (frameW, frameH) = frame ?: (1 to 1)
-        view.layout(0, 0, frameW, frameH)
+        view.layout(0, 0, 1, 1)
         view.measure(
-            View.MeasureSpec.makeMeasureSpec(frameW, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(frameH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1, View.MeasureSpec.EXACTLY),
         )
         DeftWebViewConfig.apply(
             view,
@@ -310,7 +260,7 @@ object AppVerifier {
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 lastRequestAt.set(android.os.SystemClock.elapsedRealtime())
-                val response = intercept?.invoke(request.url) ?: loader.shouldInterceptRequest(request.url)
+                val response = loader.shouldInterceptRequest(request.url)
                 WebViewFindings.fromIntercept(request.isForMainFrame, request.url.toString(), response?.statusCode)
                     ?.let { add(it) }
                 return response
@@ -428,32 +378,6 @@ object AppVerifier {
 
     private suspend fun readCalls(session: Session): String =
         withTimeoutOrNull(1_000) { withContext(Dispatchers.Main) { evalString(session.view, VerifyScript.POLL_JS) } }.orEmpty()
-
-    /** WARN when the page has `deft-widget` elements but the custom element never upgraded them. */
-    private suspend fun widgetStartFindings(session: Session): List<WebViewFinding> {
-        val raw = withContext(Dispatchers.Main) { evalString(session.view, WIDGET_UP_JS) }
-        if (raw == "dead") {
-            return listOf(WebViewFindings.finding("WARN", "widget", "deft-widget did not start: load /_deft/v1/elements.js"))
-        }
-        val bad = withContext(Dispatchers.Main) { evalString(session.view, WIDGET_UNAVAILABLE_JS) }
-        return bad.split(',').filter { it.isNotBlank() }.map {
-            WebViewFindings.finding("WARN", "widget", "deft-widget app=\"$it\" renders \"Widget unavailable\" (index fetch blocked by CSP, app not registered, or no widget declared)")
-        }
-    }
-
-    /**
-     * App attributes of `deft-widget`s that show the quiet placeholder rather than a frame or the setup tap.
-     */
-    private const val WIDGET_UNAVAILABLE_JS =
-        "(function(){var o=[];document.querySelectorAll('deft-widget').forEach(function(w){" +
-            "var q=w.querySelector('.deft-widget-quiet');" +
-            "if(q&&!q.classList.contains('deft-widget-setup')||(!q&&/Widget unavailable/.test(w.textContent||'')))" +
-            "o.push(String(w.getAttribute('app')||'').replace(/[^a-zA-Z0-9:._-]/g,''))});return o.join(',')})()"
-
-    private const val WIDGET_UP_JS =
-        "(function(){var n=document.querySelectorAll('deft-widget');if(!n.length)return '';" +
-            "if(!customElements.get(n[0].localName))return 'dead';" +
-            "for(var i=0;i<n.length;i++)if(n[i].childElementCount>0)return 'ok';return 'dead'})()"
 
     private suspend fun evalString(view: WebView, js: String): String =
         suspendCancellableCoroutine { cont ->
