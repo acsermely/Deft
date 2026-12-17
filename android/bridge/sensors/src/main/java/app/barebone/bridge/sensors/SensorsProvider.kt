@@ -33,6 +33,9 @@ class SensorsProvider : BridgeModuleProvider {
         StepStore.get(app).start()
     }
 
+    // Step batching follows whether the home screen is in front (StepStore).
+    override fun homeVisible(context: Context, visible: Boolean) = StepStore.get(context).setHomeVisible(visible)
+
     override fun leftScreen(webAppId: String, context: Context) = SensorsModule.stopFor(webAppId)
 
     override suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) {

@@ -103,6 +103,9 @@ interface BridgeModuleProvider {
 
     // ---- lifecycle ----
 
+    /** The launcher's home screen came to the front ([visible] true) or left it. */
+    fun homeVisible(context: Context, visible: Boolean) {}
+
     /** The app's screen (or the agent's Preview of it) came to the front. */
     fun onScreen(webAppId: String) {}
 
@@ -148,6 +151,7 @@ object BridgeModules {
     fun onAppStarted(context: Context) = providers.forEach { runCatching { it.onAppStarted(context) } }
     fun onServiceStart(host: BridgeHost) = providers.forEach { runCatching { it.onServiceStart(host) } }
     suspend fun onBoot(context: Context) = providers.forEach { runCatching { it.onBoot(context) } }
+    fun homeVisible(context: Context, visible: Boolean) = providers.forEach { runCatching { it.homeVisible(context, visible) } }
     fun onScreen(webAppId: String) = providers.forEach { runCatching { it.onScreen(webAppId) } }
     fun leftScreen(webAppId: String, context: Context) = providers.forEach { runCatching { it.leftScreen(webAppId, context) } }
     suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) =

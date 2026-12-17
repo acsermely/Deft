@@ -61,24 +61,20 @@ import app.barebone.BareboneApp
 import app.barebone.agent.AgentKeyStore
 import app.barebone.agent.AgentSession
 import app.barebone.bridge.BridgeService
-import app.barebone.data.declaredCapabilities
 import app.barebone.ui.agent.HomeAgentOverlay
-import app.barebone.ui.consent.ConsentActivity
 import app.barebone.ui.dashboard.DashboardActivity
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.install.InstallActivity
 import app.barebone.ui.theme.AppBareboneTheme
 import app.barebone.ui.theme.LocalBareboneConfig
 import app.barebone.ui.workspace.WorkspaceLaunchActivity
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
- * The home screen: one native list of every app (installed websites and samples, apps made with the agent, Android
- * apps) with a search field, the bridge's widget cards, and the ways out (agent, dashboard, "Add website", Android
- * settings). Colours come from the launcher theme (theme.toml through [AppBareboneTheme]); there is nothing else to set up.
+ * The home screen: one native list of every app (installed websites, apps made with the agent, Android apps) with a
+ * search field, the widget cards apps post with `widgets.update`, and the ways out (agent, dashboard, "Add website",
+ * Android settings). Colours come from the launcher theme (theme.toml through [AppBareboneTheme]); there is nothing else to set up.
  */
 class HomeActivity : ComponentActivity() {
     private val homeReset = MutableStateFlow(0)
@@ -96,12 +92,12 @@ class HomeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        app.barebone.bridge.StepStore.get(this).setHomeVisible(true)
+        app.barebone.bridge.BridgeModules.homeVisible(this, true)
     }
 
     override fun onPause() {
         super.onPause()
-        app.barebone.bridge.StepStore.get(this).setHomeVisible(false)
+        app.barebone.bridge.BridgeModules.homeVisible(this, false)
     }
 
     override fun onStop() {
@@ -211,7 +207,7 @@ class HomeActivity : ComponentActivity() {
         fun open(item: Launchable) {
             focus.clearFocus(true)
             when (item) {
-                is Launchable.Web -> openWeb(item, scope)
+                is Launchable.Web -> openWeb(item)
                 is Launchable.Native -> startActivity(
                     Intent(Intent.ACTION_MAIN)
                         .addCategory(Intent.CATEGORY_LAUNCHER)
@@ -327,7 +323,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** An app made with the agent opens through its workspace; a website opens in its host. */
-    private fun openWeb(item: Launchable.Web, scope: kotlinx.coroutines.CoroutineScope) {
+    private fun openWeb(item: Launchable.Web) {
         val slug = item.app.workspaceSlug
         if (slug != null) {
             startActivity(WorkspaceLaunchActivity.intent(this, slug))
