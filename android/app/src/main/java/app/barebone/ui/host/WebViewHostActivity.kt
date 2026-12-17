@@ -564,7 +564,8 @@ class WebViewHostActivity : ComponentActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
-                if (website) return websiteNavigation(installed, url, request.isForMainFrame)
+                // The current row: a manifest refresh may have changed the scope since this client was made.
+                if (website) return websiteNavigation(app ?: installed, url, request.isForMainFrame)
                 // Https frames (a map, a payment form and its 3-D Secure step) are governed by the CSP.
                 if (BareboneNavigation.allowSubframe(url, request.isForMainFrame)) return false
                 when (val decision = BareboneNavigation.decide(url, installed.origin)) {
@@ -758,7 +759,8 @@ class WebViewHostActivity : ComponentActivity() {
         }
         view.setBackgroundColor(parseColor(websiteBackground.orEmpty(), colors.background).toArgb())
         val vars = BareboneRuntimeTheme.vars
-        view.evaluateJavascript(RemoteTheme.js(vars), null)
+        // Only into the site's own document: a sign-in page on another origin the window shows gets nothing.
+        if (originMatches(view.url.orEmpty(), installed.origin)) view.evaluateJavascript(RemoteTheme.js(vars), null)
         // The next document gets the new variables at its start too.
         if (vars != injectedVars) registerDocumentStartScript(view, installed)
     }
