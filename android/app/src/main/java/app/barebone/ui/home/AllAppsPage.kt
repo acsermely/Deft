@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -24,20 +22,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.barebone.data.WebAppEntity
 
-/**
- * The second home page (swipe left): every app in [HomeList] sections (web apps, apps made with the agent, Android
- * apps), with Add website, the dashboard and Android settings in its header.
- */
 @Composable
 fun AllAppsPage(
-    sections: List<HomeList.Section>,
+    webApps: List<WebAppEntity>,
+    nativeApps: List<NativeApp>,
     onOpen: (Launchable) -> Unit,
     onDashboard: () -> Unit,
     onSettings: () -> Unit,
-    onAddWebsite: () -> Unit,
     modifier: Modifier = Modifier,
-    listState: LazyListState = rememberLazyListState(),
 ) {
     Column(
         modifier
@@ -57,12 +51,11 @@ fun AllAppsPage(
                 modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onAddWebsite) { Text("Add website") }
                 TextButton(onClick = onDashboard) { Text("Dashboard") }
                 IconButton(onClick = onSettings) {
                     Icon(
                         Icons.Outlined.Settings,
-                        contentDescription = "Android settings",
+                        contentDescription = "Settings",
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -70,34 +63,36 @@ fun AllAppsPage(
         }
         LazyColumn(
             Modifier.fillMaxSize(),
-            state = listState,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (sections.none { it.title != HomeList.ANDROID }) {
-                item(key = "no-web") {
+            if (webApps.isEmpty()) {
+                item {
                     Text(
                         "No web apps yet",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
+            } else {
+                items(webApps, key = { it.id }) { app ->
+                    val item = Launchable.Web(app)
+                    AppListRow(item) { onOpen(item) }
+                }
             }
-            for (section in sections) {
-                item(key = "h:" + section.title) { SectionTitle(section.title) }
-                items(section.items, key = { it.key }) { item -> AppListRow(item) { onOpen(item) } }
+            item {
+                Text(
+                    "Native",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
+                )
+            }
+            items(nativeApps, key = { it.packageName + it.activityName }) { app ->
+                val item = Launchable.Native(app)
+                AppListRow(item) { onOpen(item) }
             }
         }
     }
-}
-
-@Composable
-internal fun SectionTitle(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp, start = 4.dp),
-    )
 }

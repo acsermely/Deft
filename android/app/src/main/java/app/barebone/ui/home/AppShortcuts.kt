@@ -24,7 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Launcher shortcuts from the app's manifest. */
+/** Launcher shortcuts from the app's (merged) manifest. */
 object AppShortcuts {
     fun load(context: Context, app: WebAppEntity): List<BareboneShortcut> {
         val base = app.workspaceSlug?.let { BareboneApp.instance.myApps.projectDir(it) } ?: return emptyList()

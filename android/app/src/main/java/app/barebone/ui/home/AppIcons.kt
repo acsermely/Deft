@@ -106,7 +106,6 @@ fun AppListRow(item: Launchable, onOpen: () -> Unit) {
     }
 }
 
-/** One slot of the home recents dock: icon over a one-line label; an empty slot keeps its width. */
 @Composable
 fun DockSlot(item: Launchable?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val (click, menu) = rememberShortcutClick(item, onOpen = onOpen)

@@ -24,9 +24,7 @@ import androidx.compose.ui.unit.dp
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.widgets.WidgetStore
 
-/**
- * Web app widget cards (bridge `widgets.update`) above the home list. Nothing is drawn when no app has one.
- */
+/** Web app widget cards above the dock. Nothing is drawn when no app has one. */
 @Composable
 fun WidgetRow(modifier: Modifier = Modifier) {
     val context = LocalContext.current

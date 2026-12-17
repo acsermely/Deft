@@ -52,11 +52,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 
-/**
- * The pull-down search sheet over home: a search field (centred on wide screens with shell.toml `search_center`) and
- * the matching apps. [progress] is the pull from 0 to 1; past home.toml `search_snap` the keyboard comes up. Tapping
- * the empty area closes it; dragging it moves the sheet with the finger.
- */
 @Composable
 fun AppSearchOverlay(
     progress: () -> Float,
@@ -213,5 +208,13 @@ private fun Modifier.searchEmptyGesture(
         } else {
             onDismiss()
         }
+    }
+}
+
+fun filterLaunchables(query: String, web: List<Launchable.Web>, native: List<Launchable.Native>): List<Launchable> {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return emptyList()
+    return (web + native).filter { item ->
+        item.label.lowercase().contains(q) || (item.subtitle?.lowercase()?.contains(q) == true)
     }
 }

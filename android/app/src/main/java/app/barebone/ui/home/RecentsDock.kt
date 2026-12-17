@@ -27,7 +27,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import app.barebone.ui.theme.LocalBareboneConfig
 
-/** The glass recents dock at the bottom of the home page: the last apps opened from home, `recents_count` slots. */
 @Composable
 fun RecentsDock(
     items: List<Launchable>,
@@ -36,8 +35,8 @@ fun RecentsDock(
 ) {
     val config = LocalBareboneConfig.current
     val shell = config.shell
-    // Nothing opened yet (or recents_count = 0): no empty glass bar. The home chrome measures its own height, so the
-    // list's bottom clearance ([ChromeClearance]) shrinks with it.
+    // Nothing opened yet (or recents turned off): no empty glass bar. The home chrome measures its own height, so the
+    // canvas clearance shrinks with it.
     if (items.isEmpty() || shell.recentsCount <= 0) return
     val slots = List(shell.recentsCount) { index -> items.getOrNull(index) }
     val shape = RoundedCornerShape(shell.dockRadius.dp)
@@ -60,7 +59,6 @@ fun RecentsDock(
     }
 }
 
-/** The agent bar under the dock: "Build something..." opens the agent panel, the mic opens it listening. */
 @Composable
 fun HarnessBar(
     onAsk: () -> Unit,
@@ -119,14 +117,14 @@ private fun Modifier.harnessChrome(shape: Shape, fill: Color, stroke: Color): Mo
         .border(1.dp, stroke, shape)
 
 /**
- * Glass fill for the dock and the agent bar. Mid and high tier keep the user's translucency (`dock_alpha`), so the
- * home list reads through as it scrolls under them. Low tier and Reduce transparency use the opaque 92% material.
- * Content is never glass. No backdrop blur: it costs a render pass per frame on low-end phones for little gain.
+ * Glass fill for the dock and the harness bar (8.4, 3.3). Mid and high tier keep the user's translucency so the
+ * wallpaper reads through. Low tier and Reduce transparency use the opaque 92% material. Content is never glass.
+ * Backdrop blur is not applied: the canvas it would sample is the WebView the A16 audit keeps unblurred.
  */
 private fun glassFill(surface: Color, dockAlpha: Float, opaque: Boolean): Color =
     surface.copy(alpha = if (opaque) 0.92f else dockAlpha.coerceIn(0.2f, 1f))
 
-/** Glass container: the translucent fill plus the 0.5 dp rim highlight from the material tokens. */
+/** Glass container: the translucent fill plus the 0.5 dp rim highlight from the material tokens (3.3). */
 private fun Modifier.glassDock(shape: Shape, fill: Color): Modifier =
     clip(shape)
         .background(fill)
