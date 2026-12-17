@@ -57,10 +57,10 @@ object AppVerifier {
         /** Findings the caller already knows (W1: canvas `deft-widget` checks); listed with the page's own. */
         extra: List<WebViewFinding> = emptyList(),
         /**
-         * apps.verify only: the origins the page's `net.fetch` may reach, answered for real through
-         * [VerifyNet]. Null (canvas verify) keeps the bridge unattached, as before.
+         * apps.verify only: whether the page's `net.fetch` reaches the web for real through [VerifyNet] (true) or
+         * is refused there (false). Null (canvas verify) keeps the bridge unattached.
          */
-        netOrigins: Collection<String>? = null,
+        netOpen: Boolean? = null,
         /** apps.verify only: the manifest widget, checked at each declared size. */
         widget: DeftWidget? = null,
         /** canvas.verify only: answers first, like the device's canvas host (widgets.json, placed widget apps). */
@@ -77,7 +77,7 @@ object AppVerifier {
             val hosts = java.util.TreeSet<String>()
             val start = resolveStart(origin, startUrlRel)
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, overlay, policy, netOrigins = netOrigins, intercept = intercept, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, dir, origin, start, overlay, policy, netOpen = netOpen, intercept = intercept, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -110,10 +110,10 @@ object AppVerifier {
                     "verify $slug: create+load=${tLoaded - t0}ms settle=${tSettled - tLoaded}ms probe=${tProbed - tSettled}ms smoke=${tDone - tProbed}ms total=${tDone - t0}ms",
                 )
                 val (snapshot, overflow) = session.ring.snapshot()
-                val widgetFindings = widget?.let { widgetFindings(context, dir, origin, overlay, policy, it, netOrigins, hosts, bridgeConfig) }.orEmpty()
+                val widgetFindings = widget?.let { widgetFindings(context, dir, origin, overlay, policy, it, netOpen, hosts, bridgeConfig) }.orEmpty()
                 hosts += session.net?.hosts.orEmpty()
                 // Console lines and fetched data are page-authored: apps.verify output always says so.
-                val netNote = if (netOrigins == null && script == null) emptyList() else listOf(
+                val netNote = if (netOpen == null && script == null) emptyList() else listOf(
                     WebViewFindings.finding(
                         "INFO",
                         "net",
@@ -204,7 +204,7 @@ object AppVerifier {
         overlay: File?,
         policy: CspPolicy,
         widget: DeftWidget,
-        netOrigins: Collection<String>?,
+        netOpen: Boolean?,
         hosts: MutableSet<String>,
         bridgeConfig: String?,
     ): List<WebViewFinding> {
@@ -218,7 +218,7 @@ object AppVerifier {
             val frame = WidgetFit.framePx(size, widthDp, pad) ?: continue
             val start = resolveStart(origin, "${widget.page}?size=$size")
             val session = withContext(Dispatchers.Main) {
-                createSession(context.applicationContext, dir, origin, start, overlay, policy, frame = (frame.first * density).toInt().coerceAtLeast(1) to (frame.second * density).toInt().coerceAtLeast(1), netOrigins = netOrigins, bridgeConfig = bridgeConfig)
+                createSession(context.applicationContext, dir, origin, start, overlay, policy, frame = (frame.first * density).toInt().coerceAtLeast(1) to (frame.second * density).toInt().coerceAtLeast(1), netOpen = netOpen, bridgeConfig = bridgeConfig)
             }
             try {
                 val finished = withTimeoutOrNull(PAGE_TIMEOUT_MS) { session.pageDone.await() } != null
@@ -244,7 +244,7 @@ object AppVerifier {
         overlay: File?,
         policy: CspPolicy,
         frame: Pair<Int, Int>? = null,
-        netOrigins: Collection<String>? = null,
+        netOpen: Boolean? = null,
         intercept: ((android.net.Uri) -> WebResourceResponse?)? = null,
         bridgeConfig: String? = null,
     ): Session {
@@ -277,8 +277,8 @@ object AppVerifier {
             geolocation = false,
             profileName = DeftWebViewConfig.profileName(null, origin),
         )
-        val net = netOrigins?.let { listed ->
-            VerifyNet(listed) { lastRequestAt.set(android.os.SystemClock.elapsedRealtime()) }
+        val net = netOpen?.let { open ->
+            VerifyNet(open) { lastRequestAt.set(android.os.SystemClock.elapsedRealtime()) }
         }
         var script: ScriptHandler? = null
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {

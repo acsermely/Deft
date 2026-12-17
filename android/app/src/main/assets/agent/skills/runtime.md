@@ -70,4 +70,4 @@ test('round trip', async () => {
 `assert(v, msg)`, `assert.equal` (deep, typed arrays too), `assert.notEqual`, `assert.bytes` (bytes or hex), `assert.throws(fn)`, `await assert.rejects(p)`. Only `*.test.js` files import it; app pages never do.
 
 ## CDN libraries
-My-apps may import libraries from CDN URLs declared in `manifest.dependencies`. Read `skill.read name=cdn` first: there are rules about which URLs work.
+My-apps may import libraries straight from https CDN URLs. Read `skill.read name=cdn` first: there are rules about which URLs work.

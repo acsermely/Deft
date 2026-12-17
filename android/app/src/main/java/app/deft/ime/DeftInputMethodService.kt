@@ -29,7 +29,7 @@ import app.deft.bridge.DeftJsBridge
 import app.deft.catalog.Capability
 import app.deft.data.InstalledWebApp
 import app.deft.webview.CspPolicy
-import app.deft.webview.EmbedScriptPolicy
+import app.deft.webview.ScriptUrlPolicy
 import app.deft.webview.DeftWebViewConfig
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.WebViewHostRuntime
@@ -375,7 +375,7 @@ class DeftInputMethodService : InputMethodService() {
         val js = runCatching { DeftJsBridge.clientJs(this) }.getOrNull()
         val handler = js?.let {
             runCatching {
-                WebViewCompat.addDocumentStartJavaScript(view, it + EmbedScriptPolicy.js(t.policy.embedOrigins), setOf(t.app.origin))
+                WebViewCompat.addDocumentStartJavaScript(view, it + ScriptUrlPolicy.js, setOf(t.app.origin))
             }.onFailure { e -> Log.w(TAG, "bridge script not injected for ${t.app.id}", e) }.getOrNull()
         }
         if (handler == null) {

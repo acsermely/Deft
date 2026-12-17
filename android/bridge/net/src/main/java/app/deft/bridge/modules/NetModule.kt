@@ -5,7 +5,6 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import app.deft.bridge.BridgeErrors
-import app.deft.data.NetworkKinds
 import app.deft.bridge.BridgeModule
 import app.deft.bridge.BridgeOutcome
 import app.deft.bridge.BridgeRequest
@@ -80,11 +79,6 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         if (request.method != "net.close" && request.method != "net.discoverStop") {
             HostSurfaces.forRequest(request)
                 ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
-            // The dashboard's "Block network" switch stops every new socket and discovery.
-            if (service.repository.networkBlocked(webAppId)) {
-                logBlockedTarget(request)
-                return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, NetworkKinds.BLOCKED_MESSAGE)
-            }
         }
         return when (request.method) {
             "net.discover" -> discover(request)
@@ -241,11 +235,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         if (countFor(webAppId) >= NetSpec.MAX_SOCKETS_PER_APP) return tooManySockets()
         val addresses = lookup(host)
             ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Could not find $host")
-        checkAddresses(webAppId, addresses)?.let {
-            logTarget(webAppId, host, port, NetworkKinds.KIND_TCP, allowed = false)
-            return it
-        }
-        logTarget(webAppId, host, port, NetworkKinds.KIND_TCP, allowed = true)
+        checkAddresses(webAppId, addresses)?.let { return it }
         // Connect to the checked addresses themselves; the name is never looked up again.
         val socket = withContext(Dispatchers.IO) { connectFirst(addresses, port, timeout) }
             ?: return BridgeOutcome.Err(BridgeErrors.FAILED, "Could not connect to $host:$port")
@@ -314,11 +304,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "data must be 1 byte to 64 KiB")
         val addresses = lookup(host)
             ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Could not find $host")
-        checkAddresses(webAppId, addresses)?.let {
-            logTarget(webAppId, host, port, NetworkKinds.KIND_UDP, allowed = false)
-            return it
-        }
-        logTarget(webAppId, host, port, NetworkKinds.KIND_UDP, allowed = true)
+        checkAddresses(webAppId, addresses)?.let { return it }
         return withContext(Dispatchers.IO) {
             runCatching {
                 val socket = DatagramSocket()
@@ -393,23 +379,6 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
         handles.remove(handle.id)
         handle.close()
         return BridgeOutcome.Ok()
-    }
-
-    // ---- network log (host and port only, never the data) ----
-
-    private fun logTarget(webAppId: String, host: String, port: Int, kind: String, allowed: Boolean) {
-        service.repository.logSocket(webAppId, host, port, kind, allowed)
-    }
-
-    private fun logBlockedTarget(request: BridgeRequest) {
-        val kind = when (request.method) {
-            "net.tcpConnect" -> NetworkKinds.KIND_TCP
-            "net.udpSend" -> NetworkKinds.KIND_UDP
-            else -> return
-        }
-        val host = NetSpec.host(jsonArg(request.args, "host")) ?: return
-        val port = NetSpec.port(jsonArg(request.args, "port")) ?: return
-        logTarget(request.webAppId, host, port, kind, allowed = false)
     }
 
     /** Resolves a host name or IP literal. Blocking DNS runs off the main thread. */

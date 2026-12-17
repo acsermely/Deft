@@ -11,10 +11,9 @@ import androidx.room.RoomDatabase
         PendingEventEntity::class,
         RecentLaunchEntity::class,
         AlarmEntity::class,
-        NetworkConsentEntity::class,
-        NetworkLogEntity::class,
+        ToolConsentEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,8 +23,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pendingEvents(): PendingEventDao
     abstract fun recentLaunches(): RecentLaunchDao
     abstract fun alarms(): AlarmDao
-    abstract fun networkConsent(): NetworkConsentDao
-    abstract fun networkLog(): NetworkLogDao
+    abstract fun toolConsent(): ToolConsentDao
 }
 
 /** 12 -> 13: installed websites (scope, colours, display, `deft` member, icon, last manifest check). */
@@ -35,5 +33,24 @@ val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
             db.execSQL("ALTER TABLE web_apps ADD COLUMN $col TEXT")
         }
         db.execSQL("ALTER TABLE web_apps ADD COLUMN manifestCheckedAt INTEGER")
+    }
+}
+
+/**
+ * 13 -> 14: network declarations, embeds, user servers, the "Block network" switch and the network log are gone.
+ * The agent-tool consent rows that shared `network_consent` move to `tool_consent`; everything else there is dropped.
+ */
+val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS tool_consent (webAppId TEXT NOT NULL, `key` TEXT NOT NULL, source TEXT NOT NULL, " +
+                "PRIMARY KEY(webAppId, `key`, source))",
+        )
+        db.execSQL(
+            "INSERT OR REPLACE INTO tool_consent (webAppId, `key`, source) " +
+                "SELECT webAppId, origin, source FROM network_consent WHERE source IN ('tool', 'tools-off')",
+        )
+        db.execSQL("DROP TABLE IF EXISTS network_consent")
+        db.execSQL("DROP TABLE IF EXISTS network_log")
     }
 }

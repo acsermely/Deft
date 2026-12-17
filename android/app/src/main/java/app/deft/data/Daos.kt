@@ -68,34 +68,18 @@ interface GrantDao {
 }
 
 @Dao
-interface NetworkConsentDao {
-    /** Consent-screen rows only (manifest origins and markers); user servers are separate. */
-    @Query("SELECT origin FROM network_consent WHERE webAppId = :webAppId AND source = 'manifest'")
-    suspend fun forApp(webAppId: String): List<String>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(rows: List<NetworkConsentEntity>)
-
-    /** Every row of the app, user servers included (uninstall). */
-    @Query("DELETE FROM network_consent WHERE webAppId = :webAppId")
-    suspend fun deleteForApp(webAppId: String)
-
-    @Query("DELETE FROM network_consent WHERE webAppId = :webAppId AND source = 'manifest'")
-    suspend fun deleteManifestRows(webAppId: String)
-
-    /** Servers the user typed on the dashboard, oldest first. */
-    @Query("SELECT origin FROM network_consent WHERE webAppId = :webAppId AND source = 'user' ORDER BY rowid")
-    suspend fun userFor(webAppId: String): List<String>
-
-    @Query("DELETE FROM network_consent WHERE webAppId = :webAppId AND origin = :origin AND source = 'user'")
-    suspend fun deleteUser(webAppId: String, origin: String)
-
-    /** Embed decisions ([EmbedConsent.SOURCE_APPROVED] / [EmbedConsent.SOURCE_REFUSED]). */
-    @Query("SELECT origin FROM network_consent WHERE webAppId = :webAppId AND source = :source ORDER BY rowid")
+interface ToolConsentDao {
+    @Query("SELECT `key` FROM tool_consent WHERE webAppId = :webAppId AND source = :source ORDER BY rowid")
     suspend fun bySource(webAppId: String, source: String): List<String>
 
-    @Query("DELETE FROM network_consent WHERE webAppId = :webAppId AND source = :source")
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(rows: List<ToolConsentEntity>)
+
+    @Query("DELETE FROM tool_consent WHERE webAppId = :webAppId AND source = :source")
     suspend fun deleteSource(webAppId: String, source: String)
+
+    @Query("DELETE FROM tool_consent WHERE webAppId = :webAppId")
+    suspend fun deleteForApp(webAppId: String)
 }
 
 @Dao

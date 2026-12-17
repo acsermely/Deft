@@ -47,9 +47,6 @@ data class DeftManifest(
     val profile: String,
     val startUrl: String,
     val capabilities: List<Pair<Capability, String>>,
-    val network: List<String>,
-    /** Third-party origins for `web.embed` ([DeftManifestParser.validEmbedOrigin]). */
-    val embeds: List<String> = emptyList(),
     val dependencies: List<DeftDependency> = emptyList(),
     val shortcuts: List<DeftShortcut> = emptyList(),
     /** The module the host may run when the app is closed; null when not declared. */
@@ -122,8 +119,7 @@ object DeftManifestParser {
 
     /**
      * A public https origin: a dotted hostname with non-empty labels, optional port. No IP
-     * literals, no localhost, no `*.deft.internal` app origins. Kept identical to deft-lint FL704
-     * (`validNetworkOrigin` in tools/deft-lint/src/index.js).
+     * literals, no localhost, no `*.deft.internal` app origins. Used for the manifest `links`.
      */
     fun validNetworkOrigin(value: String): Boolean {
         if (!origin.matches(value)) return false
@@ -133,38 +129,6 @@ object DeftManifestParser {
         if (host == "deft.internal" || host.endsWith(".deft.internal")) return false
         if (Regex("^\\d{1,3}(\\.\\d{1,3}){3}$").matches(host)) return false
         return true
-    }
-
-    const val MAX_EMBEDS = 16
-
-    /**
-     * A manifest `embeds` entry. Same rule as [validNetworkOrigin], plus `*.` allowed as
-     * the whole leftmost label (`*.paypal.com`) with at least two labels after it that are not a
-     * public suffix ([EmbedSuffixes]: no `*.github.io`, `*.co.uk`). Kept identical to deft-lint
-     * FL712 (`validEmbedOrigin` in tools/deft-lint/src/index.js).
-     */
-    fun validEmbedOrigin(value: String): Boolean {
-        val rest = value.removePrefix("https://")
-        if (rest == value) return false
-        val wildcard = rest.startsWith("*.")
-        val plain = if (wildcard) "https://" + rest.removePrefix("*.") else value
-        if (plain.contains('*') || !validNetworkOrigin(plain)) return false
-        if (wildcard && EmbedSuffixes.publicSuffix(plain.removePrefix("https://").substringBefore(':'))) return false
-        return true
-    }
-
-    /** `embeds`, an array of at most [MAX_EMBEDS] origins; duplicates are kept once. */
-    fun parseEmbeds(element: kotlinx.serialization.json.JsonElement?): List<String> {
-        if (element == null || element is kotlinx.serialization.json.JsonNull) return emptyList()
-        val list = element as? kotlinx.serialization.json.JsonArray
-            ?: throw IllegalArgumentException("embeds must be an array of https origins")
-        if (list.size > MAX_EMBEDS) throw IllegalArgumentException("at most $MAX_EMBEDS embeds")
-        return list.map { el ->
-            val value = (el as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
-                ?: throw IllegalArgumentException("embeds must be an array of https origins")
-            if (!validEmbedOrigin(value)) throw IllegalArgumentException("invalid embed origin '$value'")
-            value
-        }.distinct()
     }
 
     fun parse(raw: String): DeftManifest {
@@ -204,11 +168,6 @@ object DeftManifestParser {
                 caps += cap to reason
             }
         }
-        val network = root["network"]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList()
-        for (n in network) {
-            if (!validNetworkOrigin(n)) throw IllegalArgumentException("invalid network origin '$n'")
-        }
-        val embeds = parseEmbeds(root["embeds"])
         val dependencies = parseDependencies(root["dependencies"])
         val shortcuts = parseShortcuts(root["shortcuts"])
         val background = parseBackground(root["background"])
@@ -227,8 +186,6 @@ object DeftManifestParser {
             profile = profile,
             startUrl = startUrl,
             capabilities = caps,
-            network = network,
-            embeds = embeds,
             dependencies = dependencies,
             shortcuts = shortcuts,
             background = background,

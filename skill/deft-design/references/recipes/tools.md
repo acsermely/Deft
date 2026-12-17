@@ -13,7 +13,6 @@ Manifest, with the two handler forms (use one per tool):
   "profile": "myapp",
   "start_url": "./index.html",
   "capabilities": [],
-  "network": [],
   "tools": [
     {
       "name": "<pure_tool>",
@@ -41,7 +40,7 @@ Manifest, with the two handler forms (use one per tool):
 
 ## Page handler that reads a feed
 
-`tools.js`. A page handler gets the bridge, so `net.fetch` works. The origin must be in the manifest `network` (the user allows it on the consent sheet), exactly as for a widget. No capability is needed for `net.fetch`.
+`tools.js`. A page handler gets the bridge, so `net.fetch` works. It needs no capability and reads any public https URL, exactly as for a widget.
 
 ```js
 // Page tool handler: an ES module. Returns a short object; the agent never sees a stack trace.
@@ -59,7 +58,7 @@ export async function lookup(params) {
 }
 ```
 
-Keep the origin literal in the code, the same as in `network`. Never put a key in the handler.
+Keep the URL literal in the code. Never put a key in the handler.
 
 ## Isolate handler
 

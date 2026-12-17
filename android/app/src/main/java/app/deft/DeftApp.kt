@@ -50,7 +50,7 @@ class DeftApp : Application() {
         // Shows the home-app prompt each time Deft is opened while it isn't the home app.
         app.deft.ui.setup.OpenTracker.install(this)
         database = Room.databaseBuilder(this, AppDatabase::class.java, "deft.db")
-            .addMigrations(app.deft.data.MIGRATION_12_13)
+            .addMigrations(app.deft.data.MIGRATION_12_13, app.deft.data.MIGRATION_13_14)
             .fallbackToDestructiveMigration()
             .build()
         repository = AppRepository(database)

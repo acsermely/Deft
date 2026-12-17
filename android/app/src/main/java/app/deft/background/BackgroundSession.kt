@@ -23,7 +23,7 @@ import app.deft.bridge.DeftJsBridge
 import app.deft.data.InstalledWebApp
 import app.deft.webview.CspPolicy
 import app.deft.webview.DeftRuntimeTheme
-import app.deft.webview.EmbedScriptPolicy
+import app.deft.webview.ScriptUrlPolicy
 import app.deft.webview.LinkRouter
 import app.deft.webview.RemoteTheme
 import app.deft.webview.DeftWebViewConfig
@@ -118,8 +118,8 @@ class BackgroundSession(
         bridge = sink
         val js = runCatching { DeftJsBridge.clientJs(context) }.getOrNull()
         // A website gets what its window gets at document start: the bridge client, the shims and the theme
-        // variables (no Trusted Types policy; the site's CSP is its own). A local app gets its embed policy.
-        val extra = if (remotePage != null) "\n" + RemoteTheme.js(DeftRuntimeTheme.vars) else EmbedScriptPolicy.js(policy.embedOrigins)
+        // variables (no Trusted Types policy; the site's CSP is its own). A local app gets its script URL policy.
+        val extra = if (remotePage != null) "\n" + RemoteTheme.js(DeftRuntimeTheme.vars) else ScriptUrlPolicy.js
         script = js?.let {
             runCatching {
                 WebViewCompat.addDocumentStartJavaScript(view, it + extra, setOf(app.origin))

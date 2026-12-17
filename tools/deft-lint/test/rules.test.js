@@ -14,7 +14,6 @@ function lint(files, extra = {}) {
   return run({
     files,
     profile: extra.profile ?? "myapp",
-    mode: extra.mode ?? "local",
     catalog: extra.catalog,
     limits: extra.limits,
   });
@@ -479,7 +478,7 @@ test("FL721 errors when a role and its content fail 4.5:1", () => {
   };
   const diags = lint(
     { "palette.json": JSON.stringify(bad, null, 2) },
-    { profile: "theme", mode: "publish" },
+    { profile: "theme" },
   );
   const hits = ofId(diags, "FL721");
   expect(hits).toHaveLength(1);
@@ -487,14 +486,11 @@ test("FL721 errors when a role and its content fail 4.5:1", () => {
   expect(hits[0].message).toContain("primary / primary-content");
   expect(hits[0].message).toContain("< 4.5");
 
-  const local = lint({ "palette.json": JSON.stringify(bad) }, { profile: "theme", mode: "local" });
-  expect(ofId(local, "FL721")[0].severity).toBe("warn");
-
   const good = {
     modes: ["light"],
     light: { primary: "#1a1b26", "primary-content": "#ffffff" },
   };
-  expect(ofId(lint({ "palette.json": JSON.stringify(good) }, { profile: "theme", mode: "publish" }), "FL721")).toHaveLength(0);
+  expect(ofId(lint({ "palette.json": JSON.stringify(good) }, { profile: "theme" }), "FL721")).toHaveLength(0);
 });
 
 test("a small valid app produces no diagnostics", () => {
@@ -508,7 +504,6 @@ test("a small valid app produces no diagnostics", () => {
         profile: "myapp",
         start_url: "./index.html",
         capabilities: [{ id: "alarms", reason: "Schedule reminders" }],
-        network: [],
       }),
       "index.html": "<script type=\"module\" src=\"./main.js\"></script>\n<div class=\"app\"></div>\n",
       "main.js": "// Notes screen.\ndocument.body.textContent = 'ok';\n",
@@ -526,64 +521,24 @@ test("FL001 flags a bare or remote import specifier", () => {
   expect(hits[0]).toMatchObject({ severity: "error", message: "bare or remote import specifier" });
 });
 
-const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
-const THREE_SRI = "sha256-PmkKx9GAsKrfCJG+o57sZD4p4tPnXJmxholRhmX2m6Y=";
-
-function depManifest(deps, extra = {}) {
-  return JSON.stringify({
-    deft: 1, id: "game", name: "Game", version: "1.0.0", start_url: "./index.html", dependencies: deps, ...extra,
-  });
-}
-
-test("FL001 allows declared CDN URLs and aliases", () => {
+test("FL001 allows an https import and a fetch to any https origin", () => {
   const diags = lint({
-    "manifest.json": depManifest({ [THREE_URL]: { integrity: THREE_SRI, as: "three" }, "https://esm.sh/b@2.0.0": null }),
-    "main.js": `// Game.\nimport * as A from '${THREE_URL}';\nimport * as B from 'three';\nconst m = await import('${THREE_URL}');\n`,
+    "main.js": [
+      "// Feed.",
+      "import * as three from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';",
+      "const left = await import('https://esm.sh/left-pad@1.3.0');",
+      "const feed = await fetch('https://api.example.org/feed');",
+      "export { three, left, feed };",
+      "",
+    ].join("\n"),
   });
+  expect(diags.filter((d) => d.severity === "error")).toEqual([]);
   expect(ofId(diags, "FL001")).toEqual([]);
-  expect(ofId(diags, "FL705")).toEqual([]);
-  expect(ofId(diags, "FL711")).toEqual([]);
 });
 
-test("FL205 does not treat declared CDN dependencies as network", () => {
-  const diags = lint({
-    "manifest.json": depManifest({ [THREE_URL]: THREE_SRI }),
-    "main.js": `// Game.\nconst THREE = await import('${THREE_URL}');\n`,
-    "index.html": `<script type="module" src="${THREE_URL}"></script>`,
-  });
-  const hits = ofId(diags, "FL205");
-  expect(hits).toHaveLength(1);
-  expect(hits[0].path).toBe("index.html");
-});
-
-test("FL001 flags undeclared CDN URLs with a fix", () => {
-  const diags = lint({
-    "manifest.json": depManifest({ [THREE_URL]: THREE_SRI }),
-    "main.js": "// Game.\nimport 'three';\nimport 'https://unpkg.com/left-pad@1.3.0/index.js';\n",
-  });
-  const hits = ofId(diags, "FL001");
-  expect(hits).toHaveLength(2);
-  expect(hits[1].message).toContain("add the exact URL with its hash");
-});
-
-test("FL710 flags invalid dependency entries", () => {
-  const diags = lint({
-    "manifest.json": depManifest({
-      "http://cdn.example.com/x@1.0.0/x.js": null,
-      "https://cdn.example.com/x@1.0.0/x.js?module": null,
-      "https://cdn.example.com/x@1.0.0/x.css": null,
-      "https://cdn.example.com/y@1.0.0/y.js": "md5-abc",
-      "https://cdn.example.com/z@1.0.0/z.js": { integrity: null, as: "Bad Name" },
-    }),
-  });
-  expect(ofId(diags, "FL710")).toHaveLength(5);
-});
-
-test("FL710 requires hashes to publish and FL711 warns on unversioned URLs", () => {
-  const unpinned = depManifest({ "https://cdn.example.com/lib.js": null });
-  expect(ofId(lint({ "manifest.json": unpinned }, { mode: "publish" }), "FL710")[0].message).toContain("needs a hash to publish");
-  expect(ofId(lint({ "manifest.json": unpinned }), "FL710")).toEqual([]);
-  expect(ofId(lint({ "manifest.json": unpinned }), "FL711")).toHaveLength(1);
+test("FL001 rejects an http or protocol-relative import", () => {
+  const diags = lint({ "main.js": "// Feed.\nimport 'http://cdn.example.com/x.js';\nimport '//cdn.example.com/y.js';\n" });
+  expect(ofId(diags, "FL001").map((d) => d.message)).toEqual(["remote import must be https", "remote import must be https"]);
 });
 
 test("FL002 flags a relative import without .js", () => {
@@ -666,13 +621,6 @@ test("FL110 flags window.open", () => {
   expect(ofId(diags, "FL110")[0]).toMatchObject({ severity: "error", message: "window.open is not allowed" });
 });
 
-test("FL112 flags a line over 400 characters in publish mode", () => {
-  const line = "a".repeat(401);
-  const files = { "main.js": `// app\n${line}\n` };
-  expect(ofId(lint(files, { mode: "publish" }), "FL112")).toHaveLength(1);
-  expect(ofId(lint(files), "FL112")).toHaveLength(0);
-});
-
 test("FL113 flags access to __deft host internals", () => {
   const diags = lint({ "main.js": "window.__deftPort = true;\n" });
   expect(ofId(diags, "FL113")[0]).toMatchObject({ severity: "error", message: "access to host internal __deft*" });
@@ -702,21 +650,18 @@ test("FL201 flags an unknown bridge method", () => {
   });
 });
 
-test("FL202 accepts net.fetch with manifest network, net.user or net.open, and flags it otherwise", () => {
+test("FL202 needs no capability for net.fetch", () => {
   const catalog = { capabilities: { "net.user": { methods: ["net.fetch"], events: [] } } };
-  const run = (extra) => lint(
+  const diags = lint(
     {
       "manifest.json": JSON.stringify({
-        deft: 1, id: "feed", name: "Feed", version: "1.0.0", start_url: "./index.html", capabilities: [], ...extra,
+        deft: 1, id: "feed", name: "Feed", version: "1.0.0", start_url: "./index.html", capabilities: [],
       }),
       "main.js": "deftBridge.invoke('net.fetch', { url: 'https://example.com/feed' });\n",
     },
     { catalog },
   );
-  expect(ofId(run({ network: ["https://example.com"] }), "FL202")).toEqual([]);
-  expect(ofId(run({ capabilities: [{ id: "net.user", reason: "Read the feeds the user adds" }] }), "FL202")).toEqual([]);
-  expect(ofId(run({ capabilities: [{ id: "net.open", reason: "Read any feed the user adds" }] }), "FL202")).toEqual([]);
-  expect(ofId(run({}), "FL202")[0]).toMatchObject({ message: "capability net.user is used but not declared" });
+  expect(ofId(diags, "FL202")).toEqual([]);
 });
 
 test("FL202 flags a capability that is used but not declared", () => {
@@ -750,31 +695,6 @@ test("FL203 warns when a declared capability is unused", () => {
     severity: "warn",
     message: "capability alarms is declared but unused",
   });
-});
-
-test("FL205 flags a network URL whose origin is not declared", () => {
-  const main = "// notes\nconst u = 'https://evil.example/a';\nconst ns = 'http://www.w3.org/2000/svg';\n";
-  const bad = lint({
-    "manifest.json": JSON.stringify({
-      deft: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html", network: [],
-    }),
-    "main.js": main,
-  });
-  expect(ofId(bad, "FL205")).toHaveLength(1);
-  expect(ofId(bad, "FL205")[0].message).toBe("network origin https://evil.example is not in manifest.network");
-  const good = lint({
-    "manifest.json": JSON.stringify({
-      deft: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html",
-      network: ["https://evil.example"],
-    }),
-    "main.js": main,
-  });
-  expect(ofId(good, "FL205")).toHaveLength(0);
-});
-
-test("FL206 notes a network URL that is not a literal", () => {
-  const diags = lint({ "main.js": "fetch(endpoint);\n" });
-  expect(ofId(diags, "FL206")[0]).toMatchObject({ severity: "info", message: "network URL is not statically known" });
 });
 
 test("FL207 flags a non-literal call() method name", () => {
@@ -969,14 +889,11 @@ test("FL603 flags app CSS that comes before base.css and theme.css", () => {
   });
 });
 
-test("FL604 flags @import and a remote url()", () => {
+test("FL604 flags @import", () => {
   const diags = lint({
     "app.css": "/* screen */\n@import \"./x.css\";\n.a { background: url(https://cdn.example/a.png); }\n",
   });
-  expect(ofId(diags, "FL604").map((d) => d.message)).toEqual([
-    "@import is not allowed",
-    "remote url() is not allowed",
-  ]);
+  expect(ofId(diags, "FL604").map((d) => d.message)).toEqual(["@import is not allowed"]);
 });
 
 test("FL605 warns on fixed positioning without a safe-area inset", () => {
@@ -1060,41 +977,6 @@ test("FL703 flags a missing or non-semver version", () => {
   expect(ofId(bad, "FL703")[0]).toMatchObject({ severity: "error", message: "version must be semver" });
 });
 
-test("FL704 flags an invalid network entry", () => {
-  const diags = lint({
-    "manifest.json": JSON.stringify({
-      deft: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html",
-      network: ["https://example.com/cdn"],
-    }),
-  });
-  expect(ofId(diags, "FL704")[0]).toMatchObject({
-    severity: "error",
-    message: 'invalid network entry "https://example.com/cdn"',
-  });
-});
-
-test("FL704 rejects IP literals, localhost, app origins and undotted hosts", () => {
-  const bad = [
-    "https://127.0.0.1", "https://10.0.0.5:8443", "https://localhost", "https://api.localhost",
-    "https://x.app.deft.internal", "https://router", "https://a..b.com", "https://.example.com",
-  ];
-  for (const entry of bad) {
-    const diags = lint({
-      "manifest.json": JSON.stringify({
-        deft: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html", network: [entry],
-      }),
-    });
-    expect(ofId(diags, "FL704").length).toBe(1);
-  }
-  const ok = lint({
-    "manifest.json": JSON.stringify({
-      deft: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html",
-      network: ["https://api.example.com", "https://feeds.example.org:8443"],
-    }),
-  });
-  expect(ofId(ok, "FL704").length).toBe(0);
-});
-
 test("FL708 checks launcher shortcuts", () => {
   const base = { deft: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html" };
   const good = lint({ "manifest.json": JSON.stringify({ ...base, shortcuts: [{ id: "new", name: "New note", url: "./#new" }] }) });
@@ -1113,22 +995,6 @@ test("FL705 warns on an unknown manifest field", () => {
     }),
   });
   expect(ofId(diags, "FL705")[0]).toMatchObject({ severity: "warn", message: 'unknown manifest field "extra"' });
-});
-
-test("FL707 flags a publish package without license or source", () => {
-  const diags = lint(
-    {
-      "manifest.json": JSON.stringify({
-        deft: 1, id: "notes", name: "Notes", version: "1.0.0", start_url: "./index.html",
-      }),
-    },
-    { mode: "publish" },
-  );
-  expect(ofId(diags, "FL707").map((d) => d.message)).toEqual([
-    "publish requires a LICENSE file",
-    "publish requires manifest license",
-    "publish requires manifest source",
-  ]);
 });
 
 test("FL708 flags a capability reason outside 10–140 characters", () => {
@@ -1168,14 +1034,13 @@ test("FL722 flags code files in a theme package", () => {
   });
 });
 
-// WebAssembly needs the wasm capability; a .wasm file must be in the package or a hash-pinned dependency.
-const wasmManifest = (caps, deps = {}) =>
+// WebAssembly needs the wasm capability; a .wasm file in the app counts as a use.
+const wasmManifest = (caps) =>
   JSON.stringify({
     deft: 1, id: "wasm-app", name: "Wasm", version: "1.0.0", start_url: "./index.html",
-    capabilities: caps, dependencies: deps,
+    capabilities: caps,
   });
 const WASM_CAP = [{ id: "wasm", reason: "Run the add module shipped in this app" }];
-const WASM_SRI = "sha384-" + "A".repeat(64);
 
 test("FL700 allows a .wasm file", () => {
   const diags = lint({ "manifest.json": wasmManifest(WASM_CAP), "add.wasm": "" });
@@ -1205,180 +1070,11 @@ test("FL202 ignores WebAssembly in comments", () => {
   expect(ofId(diags, "FL202")).toEqual([]);
 });
 
-test("FL202 and FL710 check a .wasm dependency: declared and hash-pinned", () => {
-  const url = "https://cdn.example.com/sqlite@1.0.0/sql-wasm.wasm";
-  const unpinned = lint({ "manifest.json": wasmManifest(WASM_CAP, { [url]: null }) });
-  expect(ofId(unpinned, "FL710")[0]).toMatchObject({
-    severity: "error", message: `WebAssembly dependency ${url} must be hash-pinned`,
-  });
-  const pinnedUndeclared = lint({ "manifest.json": wasmManifest([], { [url]: WASM_SRI }) });
-  expect(ofId(pinnedUndeclared, "FL202")[0]).toMatchObject({ path: "manifest.json", severity: "error" });
-  const ok = lint({ "manifest.json": wasmManifest(WASM_CAP, { [url]: WASM_SRI }) });
-  expect(ofId(ok, "FL202")).toEqual([]);
-  expect(ofId(ok, "FL710")).toEqual([]);
-});
-
-test("FL710 accepts a pinned .wasm dependency loaded from /_deft/deps and rejects an unpinned remote one", () => {
-  const url = "https://cdn.example.com/add@1.0.0/add.wasm";
-  const served = "/_deft/deps/cdn.example.com/add@1.0.0/add.wasm";
-  const network = (deps) => JSON.stringify({
-    deft: 1, id: "wasm-app", name: "Wasm", version: "1.0.0", start_url: "./index.html",
-    capabilities: WASM_CAP, dependencies: deps, network: ["https://cdn.example.com"],
-  });
-  const ok = lint({
-    "manifest.json": wasmManifest(WASM_CAP, { [url]: WASM_SRI }),
-    "main.js": `const r = await fetch("${served}");\nawait WebAssembly.instantiate(await r.arrayBuffer());\n`,
-  });
-  expect(ofId(ok, "FL710")).toEqual([]);
-  expect(ofId(ok, "FL202")).toEqual([]);
-
-  // A remote .wasm in code is not pinned, even when its origin is in manifest.network.
-  const remote = lint({
-    "manifest.json": network({}),
-    "main.js": `WebAssembly.instantiateStreaming(fetch("https://cdn.example.com/other.wasm?v=2"));\n`,
-  });
-  expect(ofId(remote, "FL710")[0]).toMatchObject({
-    severity: "error", path: "main.js", line: 1,
-    message: "WebAssembly from https://cdn.example.com/other.wasm must be a hash-pinned dependency in manifest.json",
-  });
-
-  // The pinned URL itself in code: the page must load the served copy.
-  const direct = lint({
-    "manifest.json": wasmManifest(WASM_CAP, { [url]: WASM_SRI }),
-    "main.js": `WebAssembly.instantiateStreaming(fetch("${url}"));\n`,
-  });
-  expect(ofId(direct, "FL710")[0]).toMatchObject({ severity: "warn", message: `load the pinned WebAssembly dependency from ${served}, not from ${url}` });
-
-  // An unpinned dependency stays an error in the manifest, and its URL in code too.
-  const unpinned = lint({
-    "manifest.json": wasmManifest(WASM_CAP, { [url]: null }),
-    "main.js": `fetch("${url}");\n`,
-  });
-  expect(ofId(unpinned, "FL710").map((d) => d.path).sort()).toEqual(["main.js", "manifest.json"]);
-  expect(ofId(unpinned, "FL710").every((d) => d.severity === "error")).toBe(true);
-});
-
-// Manifest assetPacks; packs count against the package cap.
-const packManifest = (packs, caps = []) =>
-  JSON.stringify({ deft: 1, id: "maps", name: "Maps", version: "1.0.0", start_url: "./index.html", capabilities: caps, assetPacks: packs });
-const PACK = { name: "europe", url: "https://cdn.example.com/maps@1.0.0/europe.zip", sha256: "a".repeat(64), size: 1000 };
-
-test("FL723 accepts a valid asset pack and rejects bad fields", () => {
-  expect(ofId(lint({ "manifest.json": packManifest([PACK]) }), "FL723")).toEqual([]);
-  const bad = lint({
-    "manifest.json": packManifest([
-      { ...PACK, name: "Europe" },
-      { ...PACK, name: "b", url: "https://cdn.example.com/b.tar" },
-      { ...PACK, name: "c", sha256: "A".repeat(64) },
-      { ...PACK, name: "d", size: 0 },
-      { ...PACK, name: "d" },
-    ]),
-  });
-  expect(ofId(bad, "FL723").map((d) => d.message)).toEqual([
-    "asset pack name must be 1-32 chars [a-z0-9-]",
-    "asset pack b url must be an https .zip URL without query or fragment",
-    "asset pack c sha256 must be 64 lowercase hex characters",
-    "asset pack d size must be 1 to 2147483648 bytes",
-    "asset pack d is listed twice",
-  ]);
-  expect(ofId(lint({ "manifest.json": packManifest({}) }), "FL723")[0].message).toBe("assetPacks must be an array of {name, url, sha256, size}");
-});
-
-test("FL723 counts packs against the package cap and points at storage.large", () => {
-  const big = { ...PACK, size: 200 * 1024 * 1024 };
-  const over = lint({ "manifest.json": packManifest([big]) }, { limits: { packageBytes: 25 * 1024 * 1024 } });
-  expect(ofId(over, "FL723")[0].message).toMatch(/over the 26214400 byte cap; declare storage.large for more$/);
-  const large = [{ id: "storage.large", reason: "Keep offline maps for the whole region" }];
-  const granted = lint({ "manifest.json": packManifest([big], large) }, { limits: { packageBytes: 1024 * 1024 * 1024 } });
-  expect(ofId(granted, "FL723")).toEqual([]);
-});
-
-// Manifest embeds for web.embed; FL205 accepts approved-list origins only with the capability.
-const embedManifest = (embeds, caps = [{ id: "web.embed", reason: "Show the Stripe card form for checkout" }], extra = {}) =>
-  JSON.stringify({
-    deft: 1, id: "pay", name: "Pay", version: "1.0.0", start_url: "./index.html",
-    capabilities: caps, network: [], embeds, ...extra,
-  });
-
-test("FL712 accepts valid embeds and FL705 knows the field", () => {
-  const diags = lint({ "manifest.json": embedManifest(["https://js.stripe.com", "https://*.js.stripe.com", "https://pay.example.com:8443"]) });
-  expect(ofId(diags, "FL712")).toHaveLength(0);
-  expect(ofId(diags, "FL705")).toHaveLength(0);
-});
-
-test("FL712 rejects bad embed origins", () => {
-  const bad = [
-    "http://js.stripe.com", "https://js.stripe.com/", "https://js.stripe.com/v3", "https://*.com", "https://*",
-    "*", "https://a.*.example.com", "https://*.*.example.com", "https://*example.com", "https://192.168.1.1",
-    "https://localhost", "https://*.localhost", "https://a.app.deft.internal", "https://*.deft.internal",
-    "https://JS.STRIPE.COM", "wss://js.stripe.com", "", 7,
-  ];
-  for (const entry of bad) {
-    const diags = lint({ "manifest.json": embedManifest([entry]) });
-    expect(ofId(diags, "FL712").length).toBe(1);
-    expect(ofId(diags, "FL712")[0].severity).toBe("error");
-  }
-});
-
-test("FL712 rejects a wildcard over a public suffix", () => {
-  const bad = [
-    "https://*.github.io", "https://*.co.uk", "https://*.com.au", "https://*.co.jp", "https://*.gov.uk",
-    "https://*.herokuapp.com", "https://*.s3.amazonaws.com", "https://*.amazonaws.com", "https://*.web.app",
-    "https://*.pages.dev:8443",
-  ];
-  for (const entry of bad) {
-    expect(ofId(lint({ "manifest.json": embedManifest([entry]) }), "FL712").length).toBe(1);
-  }
-  const ok = [
-    "https://*.myname.github.io", "https://*.shop.co.uk", "https://*.example.com", "https://*.ad.nl",
-    "https://github.io", "https://co.uk", "https://*.co.com", "https://*.paypal.com",
-  ];
-  expect(ofId(lint({ "manifest.json": embedManifest(ok) }), "FL712")).toHaveLength(0);
-});
-
-test("FL712 limits embeds to 16 and requires an array", () => {
-  const many = Array.from({ length: 17 }, (_, i) => `https://s${i}.example.com`);
-  expect(ofId(lint({ "manifest.json": embedManifest(many) }), "FL712").map((d) => d.message)).toEqual(["at most 16 embeds"]);
-  expect(ofId(lint({ "manifest.json": embedManifest(many.slice(0, 16)) }), "FL712")).toHaveLength(0);
-  expect(ofId(lint({ "manifest.json": embedManifest("https://js.stripe.com") }), "FL712")[0].message)
-    .toBe("embeds must be an array of https origins");
-});
-
-test("FL712 requires web.embed when embeds are listed", () => {
-  const missing = lint({ "manifest.json": embedManifest(["https://js.stripe.com"], []) });
-  expect(ofId(missing, "FL712").map((d) => d.message)).toEqual(["embeds need the web.embed capability"]);
-  expect(ofId(lint({ "manifest.json": embedManifest([], []) }), "FL712")).toHaveLength(0);
-});
-
-test("FL205 accepts embed origins only with web.embed declared", () => {
-  const js = 'const s = document.createElement("script");\ns.src = "https://js.stripe.com/v3/";\nfetch("https://m.js.stripe.com/x");\n';
-  const good = lint({ "manifest.json": embedManifest(["https://js.stripe.com", "https://*.js.stripe.com"]), "main.js": js });
-  expect(ofId(good, "FL205")).toHaveLength(0);
-  // Without the capability the embeds do not count.
-  const noCap = lint({ "manifest.json": embedManifest(["https://js.stripe.com", "https://*.js.stripe.com"], []), "main.js": js });
-  expect(ofId(noCap, "FL205")).toHaveLength(2);
-  // A wildcard does not cover the bare domain, a lookalike, or a different port.
-  const other = 'fetch("https://js.stripe.com.evil.example/x");\nfetch("https://evilstripe.com/x");\nfetch("https://js.stripe.com:444/x");\n';
-  const strict = lint({ "manifest.json": embedManifest(["https://js.stripe.com", "https://*.stripe.com"]), "main.js": other });
-  expect(ofId(strict, "FL205")).toHaveLength(3);
-});
-
-test("FL205 is skipped when the app declares net.open", () => {
-  const js = 'fetch("https://api.example.com/x");\n';
-  const open = lint({
-    "manifest.json": embedManifest([], [{ id: "net.open", reason: "Read any feed the user adds" }]),
-    "main.js": js,
-  });
-  expect(ofId(open, "FL205")).toHaveLength(0);
-  const closed = lint({ "manifest.json": embedManifest([], []), "main.js": js });
-  expect(ofId(closed, "FL205")).toHaveLength(1);
-});
-
 // Manifest background {module, triggers}; needs the background capability.
 const bgManifest = (background, caps = [{ id: "background", reason: "Reply to messages while the app is closed" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "bg", name: "Bg", version: "1.0.0", start_url: "./index.html",
-    capabilities: caps, network: [], background, ...extra,
+    capabilities: caps, background, ...extra,
   });
 
 test("FL713 accepts a valid background and FL705 knows the field", () => {
@@ -1416,7 +1112,7 @@ test("FL713 requires the background capability", () => {
 const handlesManifest = (handles, caps = [{ id: "share.receive", reason: "Open pictures other apps send here" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "hh", name: "Hh", version: "1.0.0", start_url: "./index.html",
-    capabilities: caps, network: [], handles, ...extra,
+    capabilities: caps, handles, ...extra,
   });
 
 test("FL714 accepts valid handles and FL705 knows the field", () => {
@@ -1453,7 +1149,7 @@ test("FL714 requires share.receive for mimeTypes and warns about inert schemes a
 const wpManifest = (wallpaper, caps = [{ id: "android.wallpaper", reason: "Draw a clock as your home screen wallpaper" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "wp", name: "Wp", version: "1.0.0", start_url: "./index.html",
-    capabilities: caps, network: [], wallpaper, ...extra,
+    capabilities: caps, wallpaper, ...extra,
   });
 
 test("FL715 accepts a valid wallpaper and FL705 knows the field", () => {
@@ -1495,7 +1191,7 @@ test("FL303 treats the manifest wallpaper page as an entry point", () => {
 const kbManifest = (keyboard, caps = [{ id: "android.ime", reason: "Type with a simple keyboard in any app" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "kb", name: "Kb", version: "1.0.0", start_url: "./index.html",
-    capabilities: caps, network: [], keyboard, ...extra,
+    capabilities: caps, keyboard, ...extra,
   });
 
 test("FL716 accepts a valid keyboard and FL705 knows the field", () => {
@@ -1749,7 +1445,7 @@ test("FL633 stays quiet when wired, delegated, in a form, or linted without JS",
 const widgetManifest = (widget, extra = {}) =>
   JSON.stringify({
     deft: 1, id: "wg", name: "Wg", version: "1.0.0", start_url: "./index.html",
-    capabilities: [], network: [], widget, ...extra,
+    capabilities: [], widget, ...extra,
   });
 
 test("FL717 accepts a valid widget and FL705 knows the field", () => {
@@ -1784,7 +1480,7 @@ test("FL717 checks the widget and FL303 treats the widget page as an entry point
 
 // W5: manifest `tools` (FL718) and their handler files.
 const toolsManifest = (tools, extra = {}) =>
-  JSON.stringify({ deft: 1, id: "tool-app", name: "Tool app", version: "1.0.0", start_url: "./index.html", capabilities: [], network: [], tools, ...extra });
+  JSON.stringify({ deft: 1, id: "tool-app", name: "Tool app", version: "1.0.0", start_url: "./index.html", capabilities: [], tools, ...extra });
 const okTool = (over = {}) => ({
   name: "convert",
   description: "Convert a length between units.",
@@ -1930,7 +1626,7 @@ test("FL636 warns on blur over 8px and on backdrop-filter in widget CSS, not on 
 const passkeysManifest = (passkeys, caps = [{ id: "passkeys", reason: "Sign in to your account with a passkey" }], extra = {}) =>
   JSON.stringify({
     deft: 1, id: "pk", name: "Pk", version: "1.0.0", start_url: "./index.html",
-    capabilities: caps, network: [], ...(passkeys === undefined ? {} : { passkeys }), ...extra,
+    capabilities: caps, ...(passkeys === undefined ? {} : { passkeys }), ...extra,
   });
 
 test("FL719 accepts valid passkeys and FL705 knows the field", () => {

@@ -25,21 +25,18 @@ object AgentWeb {
     fun allowCall(now: Long): Boolean = limiter.tryAcquire("agent-web", now)
 
     /**
-     * web.fetch waits for the user's yes (the Apply card) while the setting is off; the Apply turns the setting on.
-     * So do net.test and apps.verify when they would fetch from a **pending** app's origins ([pendingApp]: no applied
-     * row yet, so the user never consented to its manifest's sites): a model-written manifest must not be a way
-     * around the web setting. An applied app's consented origins, and a pending app that lists no origin
-     * ([hasOrigins] false), run at once. Every other call runs at once.
+     * web.fetch and net.test wait for the user's yes (the Apply card) while the setting is off; the Apply turns the
+     * setting on. Every other call runs at once. apps.verify never asks: its page's `net.fetch` is answered for real
+     * only while the setting is on, and refused in the sandbox otherwise, so a model-written page cannot read the
+     * web behind the setting's back.
      */
-    fun needsConsent(name: String, enabled: Boolean, pendingApp: Boolean = false, hasOrigins: Boolean = true): Boolean = when (name) {
-        "web.fetch" -> !enabled
-        "net.test" -> !enabled && pendingApp
-        "apps.verify" -> !enabled && pendingApp && hasOrigins
+    fun needsConsent(name: String, enabled: Boolean): Boolean = when (name) {
+        "web.fetch", "net.test" -> !enabled
         else -> false
     }
 
     /** The tools whose Apply card turns the web setting on. */
-    fun turnsOnWeb(name: String): Boolean = name == "web.fetch" || name == "net.test" || name == "apps.verify"
+    fun turnsOnWeb(name: String): Boolean = name == "web.fetch" || name == "net.test"
 
     /** Writes agent.toml with the setting changed and every other key kept. */
     fun writeSetting(store: ConfigStore, agent: AgentConfig, enabled: Boolean) {

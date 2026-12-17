@@ -82,7 +82,6 @@ class InstallActivity : ComponentActivity() {
         val fingerprint: String?,
         val installedVersion: String?,
         val caps: List<Cap>,
-        val network: List<String>,
         val fileCount: Int,
         val totalBytes: Long,
     )
@@ -284,10 +283,6 @@ class InstallActivity : ComponentActivity() {
                 }
             }
         }
-        Text(
-            if (o.network.isEmpty()) "No network access" else "Network: " + o.network.joinToString(", "),
-            style = MaterialTheme.typography.bodyMedium,
-        )
         Text("Installing grants nothing. Deft asks before the app gets any permission.", style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { finish() }) { Text("Cancel") }
@@ -427,7 +422,6 @@ class InstallActivity : ComponentActivity() {
                 fingerprint = verified.publicKey?.let { fingerprint(it) },
                 installedVersion = if (prepared.update) myApps.acceptedVersion(prepared.slug) else null,
                 caps = caps,
-                network = parsed.network,
                 fileCount = verified.entries.size,
                 totalBytes = verified.totalBytes,
             )

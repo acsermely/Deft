@@ -29,7 +29,7 @@ import app.deft.bridge.DeftJsBridge
 import app.deft.bridge.RunContext
 import app.deft.data.InstalledWebApp
 import app.deft.registry.DeftTool
-import app.deft.webview.EmbedScriptPolicy
+import app.deft.webview.ScriptUrlPolicy
 import app.deft.webview.DeftWebViewConfig
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.MyAppDebugLog
@@ -253,7 +253,7 @@ class ToolRunner(context: Context) {
         val js = runCatching { DeftJsBridge.clientJs(context) }.getOrNull()
         val handler = js?.let {
             runCatching {
-                WebViewCompat.addDocumentStartJavaScript(view, it + EmbedScriptPolicy.js(policy.embedOrigins), setOf(app.origin))
+                WebViewCompat.addDocumentStartJavaScript(view, it + ScriptUrlPolicy.js, setOf(app.origin))
             }.getOrNull()
         }
         val created = Page(app, stamp, view, bridge, handler)

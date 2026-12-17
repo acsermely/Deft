@@ -48,11 +48,9 @@ import app.deft.registry.encode
 import app.deft.ui.OverlayGuard
 import app.deft.ui.host.WebViewHostActivity
 import app.deft.ui.theme.AppDeftTheme
-import app.deft.registry.DeftDependency
 import app.deft.registry.DeftTool
 import app.deft.agent.ToolRunner
 import app.deft.data.InstalledWebApp
-import app.deft.workspace.AppDeps
 import app.deft.workspace.BundledApps
 import app.deft.workspace.MyAppsStore
 import kotlinx.coroutines.Dispatchers
@@ -121,17 +119,9 @@ class ConsentActivity : ComponentActivity() {
                 // Capability id -> "This replaces <App> as your <group> app." for exclusive groups held elsewhere.
                 var replaces by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
                 var error by remember { mutableStateOf<String?>(null) }
-                var deps by remember { mutableStateOf<List<DeftDependency>>(emptyList()) }
-                // Asset packs not downloaded yet, listed with their size.
-                var packs by remember { mutableStateOf<List<app.deft.registry.DeftAssetPack>>(emptyList()) }
                 var depsChecked by remember { mutableStateOf(false) }
-                var origins by remember { mutableStateOf<List<String>>(emptyList()) }
-                // Embed origins, approved one by one (ticked by default, untick to refuse).
-                var embeds by remember { mutableStateOf<List<String>>(emptyList()) }
-                val embedTicked = remember { mutableStateMapOf<String, Boolean>() }
                 // Agent tools the app declares, listed by name and description; allowing the install allows them.
                 var tools by remember { mutableStateOf<List<DeftTool>>(emptyList()) }
-                var downloading by remember { mutableStateOf(false) }
                 // The websites a `passkeys` row is for, shown under that row.
                 var passkeySites by remember { mutableStateOf<List<String>>(emptyList()) }
                 val scope = rememberCoroutineScope()
@@ -147,32 +137,11 @@ class ConsentActivity : ComponentActivity() {
                             runCatching { DeftApp.instance.repository.passkeyRpIdsFor(depsAppId, slug) }.getOrDefault(emptyList())
                         }
                     }
-                    // A point-of-use ask has no libraries, network or embed origins to settle: only its capability.
+                    // A point-of-use ask has no tools to settle: only its capability.
                     if (pointOfUseToken != null) {
                         depsChecked = true
                         return@LaunchedEffect
                     }
-                    deps = depsAppId?.let { id ->
-                        withContext(Dispatchers.IO) { runCatching { AppDeps.missing(this@ConsentActivity, id, slug) }.getOrDefault(emptyList()) }
-                    }.orEmpty()
-                    packs = depsAppId?.let { id ->
-                        withContext(Dispatchers.IO) {
-                            runCatching { app.deft.workspace.AssetPacks.pendingFor(this@ConsentActivity, id, slug) }.getOrDefault(emptyList())
-                        }
-                    }.orEmpty()
-                    origins = depsAppId?.let { id ->
-                        withContext(Dispatchers.IO) {
-                            runCatching { DeftApp.instance.repository.unconsentedNetwork(id, slug) }
-                                .getOrDefault(emptyList())
-                        }
-                    }.orEmpty()
-                    embeds = depsAppId?.let { id ->
-                        withContext(Dispatchers.IO) {
-                            runCatching { DeftApp.instance.repository.unconsentedEmbeds(id, slug) }
-                                .getOrDefault(emptyList())
-                        }
-                    }.orEmpty()
-                    embeds.forEach { embedTicked.putIfAbsent(it, true) }
                     tools = depsAppId?.let { id ->
                         withContext(Dispatchers.IO) {
                             runCatching { DeftApp.instance.repository.unconsentedTools(id, slug) }
@@ -197,16 +166,13 @@ class ConsentActivity : ComponentActivity() {
                         }.toMap()
                     }
                     depsChecked = true
-                    // Nothing left to ask: an app opened only for libraries or origins already settled.
-                    if (caps.isEmpty() && deps.isEmpty() && packs.isEmpty() && origins.isEmpty() && embeds.isEmpty() && tools.isEmpty() && depsAppId != null) {
+                    // Nothing left to ask: an app opened only for tools already settled.
+                    if (caps.isEmpty() && tools.isEmpty() && depsAppId != null) {
                         if (skipLaunch) setResult(RESULT_OK) else startActivity(WebViewHostActivity.intent(this@ConsentActivity, depsAppId))
                         finish()
                     }
                 }
-                val fetches = deps.isNotEmpty() || packs.isNotEmpty()
-                val onlyDeps = caps.isEmpty() && fetches
-                val onlyNetwork = caps.isEmpty() && !fetches && (origins.isNotEmpty() || embeds.isNotEmpty())
-                val onlyTools = caps.isEmpty() && !fetches && origins.isEmpty() && embeds.isEmpty() && tools.isNotEmpty()
+                val onlyTools = caps.isEmpty() && tools.isNotEmpty()
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { pad ->
                     Column(
                         Modifier
@@ -218,9 +184,7 @@ class ConsentActivity : ComponentActivity() {
                     ) {
                         Text(
                             when {
-                                onlyDeps -> "Download libraries for $name"
                                 onlyTools -> "Allow agent tools for $name"
-                                onlyNetwork -> "Allow network access for $name"
                                 newCapsOnly -> "Allow new access for $name"
                                 // A my-app's files are already on the phone (installed from a site or made here), so this only asks for access.
                                 slug != null -> "Allow access for $name"
@@ -282,61 +246,6 @@ class ConsentActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        if (deps.isNotEmpty()) {
-                            Text("Libraries", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Downloaded once, checked against their hash, then served from this phone. " +
-                                    "The app never contacts these sites itself, and library code runs with this app's permissions.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            deps.forEach { dep ->
-                                Column {
-                                    Text(dep.host, style = MaterialTheme.typography.titleSmall)
-                                    Text(dep.path, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                        if (packs.isNotEmpty()) {
-                            Text("Asset packs", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Data this app needs, downloaded once (${ConsentText.bytes(packs.sumOf { it.size })} in all), " +
-                                    "checked against its hash and kept on this phone. It counts toward the app's storage.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            packs.forEach { pack ->
-                                Column {
-                                    Text("${pack.name} (${ConsentText.bytes(pack.size)})", style = MaterialTheme.typography.titleSmall)
-                                    Text(pack.url.removePrefix("https://").substringBefore('/'), style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                        if (origins.isNotEmpty()) {
-                            Text("Network", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "This app wants to connect to these sites. It can send them anything it can read, " +
-                                    "including data from the capabilities above.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            origins.forEach { Text(it, style = MaterialTheme.typography.titleSmall) }
-                        }
-                        if (embeds.isNotEmpty()) {
-                            Text("Code from other sites", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "This app wants to run code from these sites, for example a payment form. " +
-                                    "That code runs inside the app with every permission you give it, and can see " +
-                                    "and send anything the app can. Untick any site you do not trust.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            embeds.forEach { site ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = embedTicked[site] == true,
-                                        onCheckedChange = { embedTicked[site] = it },
-                                    )
-                                    Text(site, style = MaterialTheme.typography.titleSmall)
-                                }
-                            }
-                        }
                         if (tools.isNotEmpty()) {
                             Text("Tools the agent can call: ${tools.joinToString { it.name }}", style = MaterialTheme.typography.titleMedium)
                             Text(
@@ -361,12 +270,8 @@ class ConsentActivity : ComponentActivity() {
                             }
                         }
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        if (downloading) Text("Downloading libraries…", style = MaterialTheme.typography.bodySmall)
-                        Button(enabled = depsChecked && !downloading, onClick = {
+                        Button(enabled = depsChecked, onClick = {
                             val selected = normalCaps.filter { enabled[it.id] == true }
-                            val shownOrigins = origins
-                            val shownEmbeds = embeds
-                            val tickedEmbeds = embeds.filter { embedTicked[it] == true }
                             // An isolate tool is only allowed where the device can run it; the rest stay unallowed.
                             val shownTools = tools.filter { !it.isolate || ToolRunner.isolateSupported() }
                             if (selected.isEmpty() && normalCaps.isNotEmpty() && !newCapsOnly) {
@@ -376,40 +281,6 @@ class ConsentActivity : ComponentActivity() {
                             scope.launch {
                                 // Checked before anything is downloaded or written.
                                 if (!manifestStillShown(depsAppId, slug)) return@launch
-                                if (deps.isNotEmpty() && depsAppId != null) {
-                                    downloading = true
-                                    error = null
-                                    val failed = withContext(Dispatchers.IO) {
-                                        runCatching { AppDeps.downloadMissing(this@ConsentActivity, depsAppId, slug) }
-                                            .exceptionOrNull()
-                                    }
-                                    downloading = false
-                                    if (failed != null) {
-                                        error = "Download failed: ${failed.message ?: "the library could not be verified"}. Nothing was changed."
-                                        return@launch
-                                    }
-                                    if (skipLaunch) DeftApp.instance.myApps.bumpPreview()
-                                }
-                                if (packs.isNotEmpty() && depsAppId != null) {
-                                    downloading = true
-                                    error = null
-                                    // storage.large counts when the app holds it or the user ticked it here.
-                                    val large = app.deft.catalog.Capability.STORAGE_LARGE in selected || withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            DeftApp.instance.repository.grantLevel(depsAppId, app.deft.catalog.Capability.STORAGE_LARGE).isGranted() &&
-                                                app.deft.catalog.Capability.STORAGE_LARGE in allCaps
-                                        }.getOrDefault(false)
-                                    }
-                                    val failed = withContext(Dispatchers.IO) {
-                                        runCatching { app.deft.workspace.AssetPacks.downloadFor(this@ConsentActivity, depsAppId, slug, large) }
-                                            .exceptionOrNull()
-                                    }
-                                    downloading = false
-                                    if (failed != null) {
-                                        error = "Download failed: ${failed.message ?: "the asset pack could not be verified"}. Nothing was changed."
-                                        return@launch
-                                    }
-                                }
                                 approve(
                                     name,
                                     startUrl,
@@ -423,21 +294,13 @@ class ConsentActivity : ComponentActivity() {
                                     payload.catalogHash,
                                     payload.existingAppId,
                                     skipLaunch,
-                                    shownOrigins,
-                                    shownEmbeds,
-                                    tickedEmbeds,
                                     shownTools,
                                 )
                             }
                         }) {
                             Text(
                                 when {
-                                    onlyDeps -> "Download and open"
                                     onlyTools -> "Allow"
-                                    onlyNetwork -> "Allow and open"
-                                    fetches && newCapsOnly -> "Allow and download"
-                                    fetches && slug != null -> "Allow and download"
-                                    fetches -> "Allow, download and install"
                                     newCapsOnly -> "Allow"
                                     slug != null -> if (skipLaunch) "Allow" else "Allow and open"
                                     else -> "Allow and install"
@@ -484,9 +347,6 @@ class ConsentActivity : ComponentActivity() {
         catalogHash: String?,
         existingAppId: String?,
         skipLaunch: Boolean,
-        shownOrigins: List<String>,
-        shownEmbeds: List<String>,
-        tickedEmbeds: List<String>,
         shownTools: List<DeftTool>,
     ) {
         val repo = DeftApp.instance.repository
@@ -507,8 +367,6 @@ class ConsentActivity : ComponentActivity() {
             return
         }
         if (pointOfUseToken == null) {
-            repo.recordNetworkConsent(installed.id, slug, shownOrigins)
-            repo.recordEmbedConsent(installed.id, slug, shownEmbeds, tickedEmbeds)
             repo.recordToolConsent(installed.id, slug, shownTools)
         }
         pendingInstallId = installed.id

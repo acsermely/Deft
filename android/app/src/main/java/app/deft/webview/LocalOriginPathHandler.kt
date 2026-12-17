@@ -163,7 +163,7 @@ class LocalOriginPathHandler(
     private fun serveDep(rest: String): WebResourceResponse {
         val store = depStore ?: return notFound()
         // A pinned `.wasm` dependency only for an app whose CSP allows WebAssembly (wasm declared and granted).
-        val served = DepStore.serve(store, dependencies(), rest, wasmAllowed = CspFlag.WASM in policy.flags) ?: return notFound()
+        val served = DepStore.serve(store, dependencies(), rest, wasmAllowed = policy.wasm) ?: return notFound()
         return WebResourceResponse(served.mime, "utf-8", 200, "OK", headers(served.mime), served.file.inputStream())
     }
 

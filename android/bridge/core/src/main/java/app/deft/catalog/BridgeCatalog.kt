@@ -23,8 +23,8 @@ object BridgeCatalog {
 
     /**
      * Which capability owns each method: the merge of the module catalogs of the build ([BridgeModuleProvider.catalog]),
-     * so a module that is not in the build owns no method. `net.fetch` is listed under `net.user` for the docs but
-     * has no grant of its own (BridgeService.invokeFetch checks the origin policy), so it maps to no capability.
+     * so a module that is not in the build owns no method. `net.fetch` needs no grant (any app may read any
+     * public https URL; BridgeService.invokeFetch checks the address), so it maps to no capability.
      */
     private val methodToCap: Map<String, Capability> by lazy {
         buildMap {

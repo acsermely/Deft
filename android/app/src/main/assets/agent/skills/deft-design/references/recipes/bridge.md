@@ -12,8 +12,7 @@
   "start_url": "./index.html",
   "capabilities": [
     { "id": "sensors", "reason": "Count the steps you walk today" }
-  ],
-  "network": []
+  ]
 }
 ```
 

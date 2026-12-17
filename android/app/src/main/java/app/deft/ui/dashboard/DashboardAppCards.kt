@@ -113,20 +113,6 @@ fun InstalledAppCard(
                         )
                     }
                 }
-                NetworkSection(appId = app.id)
-                if (Capability.NETWORK_USER in caps) {
-                    ServersSection(
-                        appId = app.id,
-                        granted = (byCap[Capability.NETWORK_USER.id] ?: GrantLevel.DENIED.name) != GrantLevel.DENIED.name,
-                    )
-                }
-                if (Capability.WEB_EMBED in caps) {
-                    EmbedsSection(
-                        appId = app.id,
-                        slug = app.workspaceSlug,
-                        granted = (byCap[Capability.WEB_EMBED.id] ?: GrantLevel.DENIED.name) != GrantLevel.DENIED.name,
-                    )
-                }
                 if (Capability.BACKGROUND in caps) {
                     BackgroundSection(
                         appId = app.id,
@@ -185,67 +171,6 @@ private fun GrantRow(
     }
 }
 
-/**
- * Servers the user lets this app reach (`net.user`), for example a home server.
- * Same address rule as manifest origins; they count as consented origins in the app's CSP.
- */
-@Composable
-private fun ServersSection(appId: String, granted: Boolean) {
-    val repo = DeftApp.instance.repository
-    val scope = rememberCoroutineScope()
-    var servers by remember(appId) { mutableStateOf<List<String>>(emptyList()) }
-    var input by remember(appId) { mutableStateOf("") }
-    var error by remember(appId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(appId) { servers = repo.userServers(appId) }
-    Text("Servers", style = MaterialTheme.typography.titleSmall)
-    Text(
-        if (granted) {
-            "This app can connect to these servers. Changes apply when you go back to the app."
-        } else {
-            "Allow \"${Capability.NETWORK_USER.title}\" above to let the app use these servers."
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    servers.forEach { origin ->
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(origin, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = {
-                scope.launch {
-                    repo.removeUserServer(appId, origin)
-                    servers = repo.userServers(appId)
-                }
-            }) { Text("Remove") }
-        }
-    }
-    OutlinedTextField(
-        value = input,
-        onValueChange = {
-            input = it.take(260)
-            error = null
-        },
-        label = { Text("https://my-server.example.com") },
-        singleLine = true,
-        isError = error != null,
-        supportingText = error?.let { message -> { Text(message) } },
-        modifier = Modifier.fillMaxWidth(),
-    )
-    TextButton(
-        enabled = input.isNotBlank(),
-        onClick = {
-            scope.launch {
-                val problem = repo.addUserServer(appId, input)
-                error = problem
-                if (problem == null) input = ""
-                servers = repo.userServers(appId)
-            }
-        },
-    ) { Text("Add server") }
-}
 
 /**
  * The agent tools the app declares, with one switch "Let the agent use this app's tools". Off takes effect at the
@@ -292,58 +217,6 @@ private fun AgentToolsSection(appId: String, slug: String) {
     }
 }
 
-/**
- * The sites listed in the manifest `embeds`, each allowed or not on its own. Only
- * allowed sites (and only while "Code from other sites" is allowed) reach the app's CSP.
- */
-@Composable
-private fun EmbedsSection(appId: String, slug: String?, granted: Boolean) {
-    val repo = DeftApp.instance.repository
-    val scope = rememberCoroutineScope()
-    var sites by remember(appId) { mutableStateOf<List<Pair<String, Boolean>>>(emptyList()) }
-    LaunchedEffect(appId) { sites = repo.embedChoices(appId, slug) }
-    Text("Code from other sites", style = MaterialTheme.typography.titleSmall)
-    Text(
-        if (granted) {
-            "Code from the allowed sites runs inside this app with all of its permissions. " +
-                "Changes apply when you go back to the app."
-        } else {
-            "Allow \"${Capability.WEB_EMBED.title}\" above to let the app load code from these sites."
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (sites.isEmpty()) {
-        Text("The app lists no sites.", style = MaterialTheme.typography.bodySmall)
-    }
-    sites.forEach { (site, allowed) ->
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(site, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    if (allowed) "Allowed" else "Not allowed",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            val toggle: () -> Unit = {
-                scope.launch {
-                    repo.setEmbedApproved(appId, slug, site, !allowed)
-                    sites = repo.embedChoices(appId, slug)
-                }
-            }
-            if (allowed) {
-                TextButton(onClick = toggle) { Text("Remove") }
-            } else {
-                Button(onClick = toggle) { Text("Allow") }
-            }
-        }
-    }
-}
 
 /**
  * "Always" choices from the "Open with" picker that name this app. "Ask again" clears

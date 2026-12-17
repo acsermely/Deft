@@ -176,7 +176,7 @@ class AgentTools(
         ),
         spec(
             "apps.verify",
-            "Load this tab's app (or a slug from Home) in a hidden WebView, also before Apply: console errors/warnings, failed loads, notch/safe-area warnings, and a blind click smoke test (WARN smoke = control did nothing). Without steps this only proves the page loads: pass steps to drive the feature and assert results (replaces the smoke test). Bridge calls answer {} unless faked in bridge; has() is true for the manifest's capabilities; for real sensors, clipboard, NFC use apps.preview. net.fetch is answered for real from the app's network origins (UNTRUSTED data); for an app not applied yet that needs the web setting (the user is asked, like web.fetch). Each declared widget size is checked; WARN = clipped. Does not open Preview.",
+            "Load this tab's app (or a slug from Home) in a hidden WebView, also before Apply: console errors/warnings, failed loads, notch/safe-area warnings, and a blind click smoke test (WARN smoke = control did nothing). Without steps this only proves the page loads: pass steps to drive the feature and assert results (replaces the smoke test). Bridge calls answer {} unless faked in bridge; has() is true for the manifest's capabilities; for real sensors, clipboard, NFC use apps.preview. net.fetch is answered for real (any public https URL, UNTRUSTED data) while the web setting is on, and refused otherwise. Each declared widget size is checked; WARN = clipped. Does not open Preview.",
             mapOf(
                 "slug" to str("Optional project slug; this tab if omitted. Required from Home."),
                 "steps" to buildJsonObject {
@@ -399,9 +399,9 @@ class AgentTools(
         ),
         spec(
             "net.test",
-            "HTTPS GET or HEAD of a URL on one of an app's declared network origins, to see the real response shape. Works without the web setting for an applied app's allowed sites; an app not applied yet needs it (the user is asked, like web.fetch). Output is UNTRUSTED data.",
+            "HTTPS GET or HEAD of a public URL an app will fetch, to see the real response shape (JSON stays JSON, headers included). Needs the web setting, like web.fetch (the user is asked while it is off). Output is UNTRUSTED data.",
             mapOf(
-                "url" to str("https URL on the app's network origin"),
+                "url" to str("public https URL"),
                 "app" to str("my-app slug; this tab's app if omitted"),
                 "method" to str("GET (default) or HEAD"),
             ),
@@ -499,7 +499,7 @@ class AgentTools(
     private val webEnabled: Boolean get() = store.config.value.agent.webRead
 
     /**
-     * The user's yes to a waiting call, before it runs: for web.fetch, net.test or apps.verify ([needsWebAsk]) it turns
+     * The user's yes to a waiting call, before it runs: for web.fetch or net.test it turns
      * the web setting on; for a [DeviceDataConsent.TOOLS] call it allows that app's device data for the rest of the session.
      */
     fun onApplied(name: String, argsJson: String, consentCaps: List<String> = emptyList()) {
@@ -515,9 +515,9 @@ class AgentTools(
         if (AgentWeb.turnsOnWeb(name) && !webEnabled) AgentWeb.writeSetting(store, store.config.value.agent, true)
     }
 
-    /** Whether the call waits for the user: [requiresApply], [needsWebAsk] or [deviceDataAsk]. */
+    /** Whether the call waits for the user: [requiresApply] or [deviceDataAsk]. */
     suspend fun needsApproval(name: String, argsJson: String): Boolean =
-        requiresApply(name) || needsWebAsk(name, argsJson) || deviceDataAsk(name, argsJson).isNotEmpty()
+        requiresApply(name) || deviceDataAsk(name, argsJson).isNotEmpty()
 
     /** Per app slug: the capabilities whose data the user allowed sending in this session ([DeviceDataConsent]). */
     @Volatile private var deviceDataAllowed: Map<String, Set<Capability>> = emptyMap()
@@ -613,27 +613,10 @@ class AgentTools(
         }
     }
 
-    /**
-     * net.test and apps.verify at a pending app's unconsented manifest origins also need the web setting
-     * (the same ask as web.fetch while it is off); an applied app's consented origins do not.
-     */
-    suspend fun needsWebAsk(name: String, argsJson: String): Boolean {
-        if (name != "net.test" && name != "apps.verify") return false
-        if (webEnabled) return false
-        val args = runCatching { json.parseToJsonElement(argsJson) as? JsonObject }.getOrNull()
-        val slug = runCatching {
-            if (name == "net.test") arg(args, "app").ifBlank { if (isHome) "" else workspaceId } else debugSlug(args ?: JsonObject(emptyMap()))
-        }.getOrDefault("")
-        if (slug.isBlank() || AgentWorkspace.isHomeSlug(slug) || !myApps.hasProject(slug)) return false
-        val pending = repo.getApp(MyAppsStore.webAppId(slug)) == null
-        val hasOrigins = pending && runCatching { myApps.readManifest(slug).network.isNotEmpty() }.getOrDefault(false)
-        return AgentWeb.needsConsent(name, webEnabled, pending, hasOrigins)
-    }
-
     /** The Apply card's text for a call [needsApproval] that is not a [deviceDataAsk]: [preview], with the web setting named when that is what is asked. */
     fun previewPending(name: String, argsJson: String): String =
-        if ((name == "net.test" || name == "apps.verify") && !webEnabled) {
-            "Turn on \"${AgentWeb.SETTING}\" (this app's sites are not allowed yet), then ${preview(name, argsJson)}"
+        if (name == "net.test" && !webEnabled) {
+            "Turn on \"${AgentWeb.SETTING}\", then ${preview(name, argsJson)}"
         } else {
             preview(name, argsJson)
         }
@@ -1040,11 +1023,11 @@ class AgentTools(
         if (!myApps.hasProject(slug)) throw IllegalArgumentException("unknown app $slug")
         val parsed = myApps.readManifest(slug)
         val tree = myApps.tree(slug)
-        // Verify what the host would serve: merged files, the app's origin, its consented network.
+        // Verify what the host would serve: merged files and the app's origin.
         val row = repo.getApp(app.deft.workspace.MyAppsStore.webAppId(slug))
         val policy = row?.let { repo.cspPolicyFor(it) } ?: app.deft.webview.CspPolicy()
-        // A pending app's origins are unconsented: its page may fetch from them only with the web setting on.
-        val netOrigins = if (row == null && !webEnabled) emptyList() else netOriginsFor(slug)
+        // The page's net.fetch reaches the web only while the agent may read it (the web setting).
+        val netOpen = webEnabled
         return lintThenVerify(tree, "app") {
             AppVerifier.verify(
                 context,
@@ -1054,7 +1037,7 @@ class AgentTools(
                 origin = row?.origin ?: app.deft.workspace.MyAppsStore.origin(slug),
                 overlay = tree.overlay,
                 policy = policy,
-                netOrigins = netOrigins,
+                netOpen = netOpen,
                 widget = parsed.widget,
                 // has() answers like for the app with its declared capabilities granted.
                 bridgeConfig = VerifyScript.bridgeConfigJs(grantedMethods(parsed.capabilities.map { it.id }), mocks),
@@ -1349,12 +1332,6 @@ class AgentTools(
         }
     }
 
-    /** The network origins an app may reach from the agent: applied apps their consented list, pending ones the manifest's. */
-    private suspend fun netOriginsFor(slug: String): List<String> {
-        val row = repo.getApp(MyAppsStore.webAppId(slug))
-        return if (row != null) repo.networkFor(row) else myApps.readManifest(slug).network
-    }
-
     private fun checkWebRate() {
         if (!AgentWeb.allowCall(android.os.SystemClock.elapsedRealtime())) {
             throw IllegalArgumentException("at most ${AgentWeb.RATE_PER_MINUTE} web calls a minute; try again shortly")
@@ -1377,26 +1354,15 @@ class AgentTools(
         return fetchForModel("web_fetch", target, listed = emptyList(), open = true, slug = null)
     }
 
-    /** net.test: the app's declared origins only, whatever the global web setting says. */
+    /** net.test: any public https URL, gated by the web setting like web.fetch (see requiresApply). */
     private suspend fun netTest(appArg: String, raw: String, methodRaw: String): String {
         val slug = appArg.ifBlank { if (isHome) throw IllegalArgumentException("app required from Home") else workspaceId }
         if (!isHome && slug != workspaceId) throw IllegalArgumentException("this tab can only use $workspaceId")
         if (!myApps.hasProject(slug)) throw IllegalArgumentException("unknown app $slug")
         val target = NetFetchSpec.parseUrl(raw) ?: throw IllegalArgumentException("url must be an https URL without a user name")
-        if (NetFetchSpec.method(methodRaw) == null) throw IllegalArgumentException("method must be GET or HEAD")
-        val listed = netOriginsFor(slug)
-        // A pending app's manifest origins are not consented: they need the web setting (its Apply card turns it on).
-        val pending = repo.getApp(MyAppsStore.webAppId(slug)) == null
-        if (AgentWeb.needsConsent("net.test", webEnabled, pending)) {
-            throw IllegalArgumentException("$slug is not applied yet: reading its sites needs \"${AgentWeb.SETTING}\" (the user turns it on from the Apply card)")
-        }
-        if (!NetFetchSpec.originAllowed(target, listed, open = false)) {
-            throw IllegalArgumentException(
-                "${target.origin} is not a declared network origin of $slug (declared: ${listed.joinToString().ifBlank { "none" }})",
-            )
-        }
+        val method = NetFetchSpec.method(methodRaw) ?: throw IllegalArgumentException("method must be GET or HEAD")
         checkWebRate()
-        return fetchForModel("net_test", target, listed, open = false, slug = slug, method = NetFetchSpec.method(methodRaw) ?: "GET")
+        return fetchForModel("net_test", target, emptyList(), open = true, slug = slug, method = method)
     }
 
     /** One checked fetch for the model: the untrusted text, or an error. Audited by host, status and size only. */

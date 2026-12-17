@@ -50,8 +50,7 @@ class MyAppsStore(private val context: Context) {
               "version": "0.1.0",
               "profile": "myapp",
               "start_url": "./index.html",
-              "capabilities": [],
-              "network": []
+              "capabilities": []
             }
             """.trimIndent() + "\n",
         )
@@ -196,7 +195,6 @@ class MyAppsStore(private val context: Context) {
             name = parsed.name,
             startUrlRel = parsed.startUrl,
             capabilities = parsed.capabilities.map { it.first },
-            network = parsed.network,
             widget = parsed.widget,
         )
     }
@@ -718,8 +716,6 @@ data class ParsedManifest(
     val name: String,
     val startUrlRel: String,
     val capabilities: List<Capability>,
-    /** Declared `network` origins (the manifest's, before any consent). */
-    val network: List<String> = emptyList(),
     /** The declared widget page and sizes; null when the app has no widget. */
     val widget: app.deft.registry.DeftWidget? = null,
 )

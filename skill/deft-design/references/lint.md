@@ -16,7 +16,7 @@ Severity: E error, W warning, I info.
 | FL601 | E | Viewport must not disable zoom. |
 | FL602 | E | Page needs `<script type="module" src="./main.js">`. |
 | FL603 | E | Link `base.css`, `tokens.css`, `components.css`, `theme.css`, then app CSS. |
-| FL604 | E | No `@import`, no remote `url()`. |
+| FL604 | E | No `@import`. |
 | FL605 | W | `fixed`/`sticky` needs a safe-area inset (`env(safe-area-inset-*)`). |
 | FL606 | W | No `!important`. |
 | FL607 | W | No `100vh`; use `100dvh` or the layout classes. |
@@ -48,7 +48,7 @@ Severity: E error, W warning, I info.
 
 ## Widget pages (FL63x)
 
-Checked for a package with a manifest `widget` page, which is meant to sit on a home screen next to others. Heuristics on the source; suppress with a reason, as with any rule.
+Checked for an app with a manifest `widget` page, which is meant to sit on a home screen next to others. Heuristics on the source; suppress with a reason, as with any rule.
 
 | ID | Sev | Meaning and fix |
 |---|---|---|
@@ -61,7 +61,7 @@ Checked for a package with a manifest `widget` page, which is meant to sit on a 
 
 | ID | Sev | Meaning and fix |
 |---|---|---|
-| FL001 | E | Bad module import (message says why). |
+| FL001 | E | Bad module import: a bare specifier, or an `http:` or protocol-relative URL. An `https:` URL (static or `import()`) loads from any origin. |
 | FL002 | E | Relative import needs the `.js` extension. |
 | FL005 | E | Unknown `/_deft/v1/` module. |
 | FL007 | E | Dynamic `import()` needs a string literal. |
@@ -76,15 +76,12 @@ Checked for a package with a manifest `widget` page, which is meant to sit on a 
 | FL108 | E | Unsupported element or `meta http-equiv`. |
 | FL109 | E | `SharedWorker` (Android WebView has none). Service workers are allowed. |
 | FL110 | E | `window.open`. |
-| FL112 | E | Line over 400 characters (publish mode). |
 | FL113 | E | Access to host internals (`__deft*`). |
 | FL114 | E | SVG contains script, foreignObject, an `on*` attribute or an external href. |
 | FL200 | W | Direct `deftBridge`; use `call()` from `/_deft/v1/bridge.js`. Mapping and when to switch: `references/recipes/bridge.md`. |
 | FL201 | E | Unknown bridge method or event. |
-| FL202 | E | Capability used but not declared in the manifest. |
+| FL202 | E | Capability used but not declared in the manifest. `net.fetch` needs no capability. A `.wasm` file or `WebAssembly` use needs `wasm`. |
 | FL203 | W | Capability declared but unused. |
-| FL205 | E | Network origin missing from `manifest.network`. |
-| FL206 | I | Network URL not statically known. |
 | FL207 | E | `call()` method name must be a literal. |
 | FL208 | E | `call()` passes an argument the method does not take (shapes in the js-bridge docs); the bridge would reject it with `invalid_args`. |
 | FL209 | E | An event handler reads a field the event payload does not have (e.g. `ev.state` on `ble.serverSubscription`). |
@@ -107,7 +104,7 @@ Checked for a package with a manifest `widget` page, which is meant to sit on a 
 | FL509 | E | CSS syntax error (unclosed block, unclosed comment and similar). |
 | FL510 | W | End tag with no matching open element (`</span>` with no `<span>` open, `</br>`). |
 
-## Manifest and package (FL7xx)
+## Manifest and app (FL7xx)
 
 | ID | Sev | Meaning and fix |
 |---|---|---|
@@ -117,14 +114,9 @@ Checked for a package with a manifest `widget` page, which is meant to sit on a 
 | FL701 | E | `manifest.json` invalid or missing `deft`, `id`, `name`, `start_url`. |
 | FL702 | E | Unknown capability id. A capability only Deft Full has (SMS, calls, accessibility, and so on) is a W when linting for the Google Play build, which will not install the app. |
 | FL703 | E | `version` missing or not semver. |
-| FL704 | E | `network` must be an array of https origins. |
-| FL705 | W | Unknown manifest field. |
-| FL707 | E | Publish needs LICENSE, `license` and `source`. |
+| FL705 | W | Unknown manifest field. `network`, `embeds`, `dependencies`, `license` and `source` are not used by the lint any more. |
 | FL708 | E | Capability `reason` must be 10 to 140 characters; shortcuts: at most 8 `{id, name, url}`. |
-| FL709 | E | File or package over the size limit. |
-| FL710 | E | Bad `dependencies` entry (https file URL, hash). |
-| FL711 | W | Dependency URL has no version. |
-| FL712 | E | Bad `embeds`. |
+| FL709 | E | File or app over the size limit. |
 | FL713 | E | Bad `background`. |
 | FL714 | E/W | Bad `handles`. |
 | FL715 | E | Bad `android.wallpaper`. |

@@ -17,9 +17,9 @@ Declare each capability the app calls, with a plain-language `reason` of 10-140 
 "capabilities": [ { "id": "sensors", "reason": "Show your step count and the light level" } ]
 ```
 
-No phone features: `"capabilities": []`. Manifest-only ids with no methods: `wasm` `storage.large` `web.embed`.
+No phone features: `"capabilities": []`. Manifest-only ids with no methods: `wasm` `storage.large`.
 
-`net.fetch` (HTTPS reads of a feed or API) needs no capability: list its origin in manifest `network` and the user allows it on the consent sheet. Declare `net.user` only for servers the user adds; `net.open` (any HTTPS origin, high risk) only when an app truly needs many origins.
+`net.fetch` (HTTPS reads of a feed or API, no CORS limits, no cookies) needs no capability and reaches any public https URL. Plain `fetch()` to any https origin works too.
 
 ## Capability to file
 
@@ -28,7 +28,7 @@ No phone features: `"capabilities": []`. Manifest-only ids with no methods: `was
 - `js-bridge/calendar-alerts` (calendar, reminders, notifications, tiles, widgets): `alarms` `calendar.read` `calendar.write` `notifications.post` `android.tiles` `widgets`
 - `js-bridge/intents` (open links, start other apps, receive shares): `android.intents.open` `android.intents.start` `share.receive`
 - `js-bridge/device` (sensors, camera, mic, screen, torch, volume, speech, keystore, clipboard): `camera` `microphone` `haptics` `media.drm` `midi` `audio.control` `clipboard.watch` `clipboard.read` `display` `dnd` `keystore` `payments.request` `pip` `sensors` `speech.tts` `speech.recognize` `system.stats` `device.id` `torch`
-- `js-bridge/connectivity` (NFC, USB, Bluetooth, Wi-Fi, local network, internet): `android.bluetooth.serial` `ble.central` `ble.peripheral` `net.local` `net.sockets` `net.open` `net.user` `nfc.read` `nfc.write` `nfc.tech` `nfc.hce` `android.nfc.payment` `usb` `wifi.scan` `wifi.control`
+- `js-bridge/connectivity` (NFC, USB, Bluetooth, Wi-Fi, local network, internet): `android.bluetooth.serial` `ble.central` `ble.peripheral` `net.local` `net.sockets` `nfc.read` `nfc.write` `nfc.tech` `nfc.hce` `android.nfc.payment` `usb` `wifi.scan` `wifi.control`
 - `js-bridge/system` (installed apps, usage stats, accounts, sign-in, passkeys, push): `android.accounts.read` `android.accounts.own` `apps.list` `apps.launch` `auth.session` `passkeys` `push` `android.usage.read`
 - `js-bridge/special` (notification listener, accessibility, default roles, device admin, call screening): `android.a11y` `android.admin` `android.notifications.listen` `android.role.assistant` `android.role.browser` `android.calls.screen`
 - `js-bridge/background` (background runs, keep running, media controls, GPS in the background, geofences, wallpaper, keyboard): `background` `foreground` `media.session` `android.ime` `location` `location.background` `android.wallpaper`

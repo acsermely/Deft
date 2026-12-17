@@ -54,21 +54,13 @@ interface HostRepository {
     suspend fun alarmsForApp(webAppId: String): List<AlarmEntity>
     suspend fun pendingAlarms(): List<AlarmEntity>
 
-    // Network policy.
-    suspend fun networkBlocked(webAppId: String): Boolean
+    /** Sockets to servers on the internet (not only the local network) are allowed for the app. */
     suspend fun internetSocketsAllowed(webAppId: String): Boolean
-    suspend fun networkFor(app: InstalledWebApp): List<String>
 
     fun passkeyRpIdsFor(app: InstalledWebApp): List<String>
 
     /** The folder the user picked for the app (`files.pickTree`); null forgets it. */
     suspend fun setFilesTreeUri(id: String, uri: String?)
-
-    /** One row of the app's network log: [url] reached (or refused) by [kind] (`net.fetch`). */
-    fun logNetwork(webAppId: String, url: String, kind: String, allowed: Boolean)
-
-    /** One row of the app's network log for a socket target (`tcp`, `udp`). */
-    fun logSocket(webAppId: String, host: String, port: Int, kind: String, allowed: Boolean)
 
     /** The launcher serves [app] from local files (an agent-made or bundled app), not from its https origin. */
     fun servesLocally(app: InstalledWebApp): Boolean

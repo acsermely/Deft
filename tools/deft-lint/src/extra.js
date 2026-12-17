@@ -88,16 +88,7 @@ function isDocument(source) {
   return /<!doctype\s+html/i.test(source) || /<html[\s>]/i.test(source) || /<head[\s>]/i.test(source);
 }
 
-/* CDN URLs and `as` aliases from manifest.dependencies; imports of these are allowed. */
-let declaredUrls = new Set();
-let declaredAliases = new Set();
-
-export function setDependencies(deps) {
-  declaredUrls = new Set(deps.urls);
-  declaredAliases = new Set(deps.aliases);
-}
-
-export function afterJs(path, source, tokens, at, out, mode) {
+export function afterJs(path, source, tokens, at, out) {
   checkJs(path, source, out);
   designIcons(path, source, out);
   designTokens(path, source, out);
@@ -219,14 +210,6 @@ export function afterJs(path, source, tokens, at, out, mode) {
           out.push(issue("FL504", "info", path, pos.line, pos.col, "leftover console.log"));
         }
       }
-      if ((t.value === "fetch" || t.value === "EventSource" || t.value === "WebSocket") && call) {
-        const arg = tokens[i + 2];
-        const literal = arg && arg.type === "string" && !arg.tmpl;
-        if (!literal) {
-          const pos = at(t.index);
-          out.push(issue("FL206", "info", path, pos.line, pos.col, "network URL is not statically known"));
-        }
-      }
       noteBridgeCall(path, tokens, i, at, out);
     }
     if (t.type === "punct" && t.value === "=") {
@@ -261,7 +244,6 @@ export function afterJs(path, source, tokens, at, out, mode) {
   if (header && !header.text.startsWith("//") && !header.text.startsWith("/*")) {
     out.push(issue("FL503", "warn", path, header.line, 1, "missing header comment"));
   }
-  if (mode === "publish") flagLongLines(path, source, out);
 }
 
 function classifyModule(path, tokens, i, at, out) {
@@ -295,14 +277,12 @@ function classifyModule(path, tokens, i, at, out) {
     }
     return;
   }
-  if (declaredUrls.has(value) || declaredAliases.has(value)) return;
-  if (tokens[i].value === "import" || value) {
-    const remote = /^https?:\/\//i.test(value);
-    const message = remote
-      ? "remote import not in manifest dependencies; add the exact URL with its hash (or null to pin on first download)"
-      : "bare or remote import specifier";
-    out.push(issue("FL001", "error", path, pos.line, pos.col, message));
-  }
+  // An https module URL loads from any origin (the app CSP allows https: scripts).
+  if (/^https:\/\//i.test(value)) return;
+  const message = /^(http:|\/\/)/i.test(value)
+    ? "remote import must be https"
+    : "bare or remote import specifier";
+  out.push(issue("FL001", "error", path, pos.line, pos.col, message));
 }
 
 function fromString(tokens, i) {
@@ -343,17 +323,7 @@ function noteBridgeCall(path, tokens, i, at, out) {
   }
 }
 
-function flagLongLines(path, source, out) {
-  const lines = source.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i].length > 400) {
-      out.push(issue("FL112", "error", path, i + 1, 1, "line is longer than 400 characters"));
-      return;
-    }
-  }
-}
-
-export function afterHtml(path, source, out, mode) {
+export function afterHtml(path, source, out) {
   checkHtml(path, source, out);
   const at = indexAt(source);
   const comments = source.replace(/<!--[\s\S]*?-->/g, " ");
@@ -441,7 +411,6 @@ export function afterHtml(path, source, out, mode) {
   let svg;
   while ((svg = svgRe.exec(comments))) scanSvg(path, svg[0], out);
   if (isDocument(source)) scanDocument(path, source, out);
-  if (mode === "publish") flagLongLines(path, source, out);
   const header = firstLine(source);
   if (isDocument(source) && header && !source.slice(0, 400).includes("<!--")) {
     out.push(issue("FL503", "warn", path, 1, 1, "missing header comment"));
@@ -532,7 +501,7 @@ function scanDocument(path, source, out) {
   }
 }
 
-export function afterCss(path, source, out, mode) {
+export function afterCss(path, source, out) {
   checkCss(path, source, out);
   const at = indexAt(source);
   designCss(path, source, out);
@@ -541,11 +510,6 @@ export function afterCss(path, source, out, mode) {
   if (importAt >= 0) {
     const pos = at(importAt);
     out.push(issue("FL604", "error", path, pos.line, pos.col, "@import is not allowed"));
-  }
-  const remote = /url\(\s*["']?(https?:|\/\/)/i.exec(stripped);
-  if (remote) {
-    const pos = at(remote.index);
-    out.push(issue("FL604", "error", path, pos.line, pos.col, "remote url() is not allowed"));
   }
   const important = /!important/i.exec(stripped);
   if (important) {
@@ -565,7 +529,6 @@ export function afterCss(path, source, out, mode) {
   flagWide(path, stripped, at, out, /(?<![\w-])width\s*:\s*[^;{}]*?(\d+(?:\.\d+)?)px/gi);
   flagWide(path, stripped, at, out, /(?<![\w-])min-width\s*:\s*[^;{}]*?(\d+(?:\.\d+)?)px/gi);
   flagFixed(path, stripped, at, out);
-  if (mode === "publish") flagLongLines(path, source, out);
   const header = firstLine(source);
   if (header && !header.text.startsWith("/*") && !header.text.startsWith("//")) {
     out.push(issue("FL503", "warn", path, header.line, 1, "missing header comment"));
@@ -641,7 +604,7 @@ function quota(limits, key, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-export function scanProject(files, profile, mode, catalog, out, limits) {
+export function scanProject(files, profile, catalog, out, limits) {
   const textLimit = quota(limits, "textBytes", TEXT_LIMIT);
   const fileLimit = quota(limits, "maxFiles", 256);
   const packageLimit = quota(limits, "packageBytes", PACKAGE_LIMIT);
@@ -657,20 +620,16 @@ export function scanProject(files, profile, mode, catalog, out, limits) {
     if (path.toLowerCase().endsWith(".svg")) scanSvg(path, source, out);
   }
   if (Object.keys(files).length > fileLimit) {
-    out.push(issue("FL700", "error", "manifest.json", 1, 1, "package has more than " + fileLimit + " files"));
+    out.push(issue("FL700", "error", "manifest.json", 1, 1, "app has more than " + fileLimit + " files"));
   }
   if (bytes > packageLimit) {
-    out.push(issue("FL709", "error", "manifest.json", 1, 1, "package exceeds " + packageLimit + " bytes"));
+    out.push(issue("FL709", "error", "manifest.json", 1, 1, "app exceeds " + packageLimit + " bytes"));
   }
   const manifest = readManifest(files);
   if (manifest && manifest.widget) flagWidget(files, out);
-  if (mode === "publish") flagPublish(files, manifest, out);
   if (profile === "theme" || (manifest && manifest.kind === "theme")) flagThemeFiles(files, out);
-  flagNetwork(files, manifest, out);
   flagBridge(files, manifest, catalog, out);
   flagWasm(files, manifest, out);
-  flagRemoteWasm(files, manifest, out);
-  flagAssetPacks(manifest, bytes, packageLimit, out);
   flagToolFiles(files, manifest, out);
   flagIds(files, out);
   flagReachable(files, out);
@@ -691,7 +650,6 @@ function flagPath(path, out) {
     }
   }
   const base = parts[parts.length - 1] || path;
-  if (base.toLowerCase() === "license" || base.toLowerCase() === "copying") return;
   const dot = base.lastIndexOf(".");
   const ext = dot < 0 ? "" : base.slice(dot + 1).toLowerCase();
   if (!ALLOWED_EXT.has(ext)) {
@@ -713,44 +671,13 @@ function readManifest(files) {
       }
     }
     return {
-      dependencies: data.dependencies && typeof data.dependencies === "object" && !Array.isArray(data.dependencies)
-        ? Object.keys(data.dependencies)
-        : [],
-      // Raw manifest assetPacks, checked by flagAssetPacks.
-      assetPacks: data.assetPacks,
-      // Dependency URLs whose bytes are pinned by an SRI hash.
-      pinned: data.dependencies && typeof data.dependencies === "object" && !Array.isArray(data.dependencies)
-        ? Object.entries(data.dependencies)
-          .filter(([, spec]) => {
-            const integrity = spec && typeof spec === "object" ? spec.integrity : spec;
-            return typeof integrity === "string" && /^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(integrity);
-          })
-          .map(([url]) => url)
-        : [],
       profile: data.profile,
       kind: data.kind,
-      license: data.license,
-      source: data.source,
-      network: Array.isArray(data.network) ? data.network.filter((item) => typeof item === "string") : [],
-      embeds: Array.isArray(data.embeds) ? data.embeds.filter((item) => typeof item === "string") : [],
       widget: data.widget != null,
       caps,
     };
   } catch {
     return null;
-  }
-}
-
-function flagPublish(files, manifest, out) {
-  const names = Object.keys(files).map((path) => path.split("/").pop().toLowerCase());
-  if (!names.includes("license") && !names.includes("copying")) {
-    out.push(issue("FL707", "error", "manifest.json", 1, 1, "publish requires a LICENSE file"));
-  }
-  if (!manifest || typeof manifest.license !== "string" || !manifest.license.trim()) {
-    out.push(issue("FL707", "error", "manifest.json", 1, 1, "publish requires manifest license"));
-  }
-  if (!manifest || typeof manifest.source !== "string" || !/^https:\/\//i.test(manifest.source)) {
-    out.push(issue("FL707", "error", "manifest.json", 1, 1, "publish requires manifest source"));
   }
 }
 
@@ -862,49 +789,6 @@ function definitionBody(text, name) {
   return text.slice(def.index);
 }
 
-/** An origin matches an `embeds` entry exactly, or `*.` matches any subdomain (as in CSP). */
-function embedMatches(entry, origin) {
-  const o = origin.toLowerCase();
-  if (!/^https:\/\/[a-z0-9.-]+(?::\d{1,5})?$/.test(o)) return false;
-  if (!entry.startsWith("https://*.")) return entry === o;
-  const tail = entry.slice("https://*".length);
-  return o.startsWith("https://") && o.length > "https://".length + tail.length && o.endsWith(tail);
-}
-
-function flagNetwork(files, manifest, out) {
-  // net.open lets the app reach any host, so no literal URL needs a manifest.network entry.
-  if (manifest && manifest.caps.has("net.open")) return;
-  const allowed = new Set((manifest ? manifest.network : []).map((item) => item.toLowerCase().replace(/\/$/, "")));
-  // Embeds count only with web.embed declared, as on the device (FL712 reports the missing capability).
-  const embeds = manifest && manifest.caps.has("web.embed") ? manifest.embeds : [];
-  for (const path of Object.keys(files)) {
-    const source = files[path];
-    if (typeof source !== "string") continue;
-    const text = path.endsWith(".js") || path.endsWith(".css") ? stripComments(source) : source;
-    const re = path.endsWith(".css")
-      ? /url\(\s*["']?(https?:\/\/[^"')\s]+)/gi
-      : path.endsWith(".html") || path.endsWith(".htm")
-        ? /\b(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)/gi
-        : /["'`](https?:\/\/[^"'`\s]+)/g;
-    let m;
-    while ((m = re.exec(text))) {
-      const url = m[1];
-      if (/^https?:\/\/(?:www\.)?w3\.org\b/i.test(url)) continue;
-      const origin = (url.match(/^https?:\/\/[^/]+/i) || [])[0];
-      if (!origin) continue;
-      if (allowed.has(origin.toLowerCase())) continue;
-      if (embeds.some((entry) => embedMatches(entry, origin))) continue;
-      // The embeds list itself is checked by FL712, not here.
-      if (path === "manifest.json" && manifest && manifest.embeds.includes(url)) continue;
-      // Declared CDN dependencies are served locally through the import map, not fetched.
-      if (declaredUrls.has(url) && (path.endsWith(".js") || path === "manifest.json")) continue;
-      const at = indexAt(source);
-      const pos = at(m.index);
-      out.push(issue("FL205", "error", path, pos.line, pos.col, `network origin ${origin} is not in manifest.network`));
-    }
-  }
-}
-
 function flagBridge(files, manifest, catalog, out) {
   if (!catalog) return;
   const maps = catalogMaps(catalog);
@@ -934,10 +818,8 @@ function flagBridge(files, manifest, catalog, out) {
         continue;
       }
       used.add(cap);
-      // net.fetch has no capability of its own: manifest `network` origins, net.user or net.open allow it.
-      const netFetch = literal === "net.fetch" &&
-        (declared.has("net.user") || declared.has("net.open") || (manifest && manifest.network.length > 0));
-      if (!declared.has(cap) && !netFetch) {
+      // net.fetch needs no capability at all (the catalog's net.user only adds user-typed servers, which is not a lint matter).
+      if (!declared.has(cap) && literal !== "net.fetch") {
         const at = indexAt(source);
         const pos = at(m.index);
         out.push(issue("FL202", "error", path, pos.line, pos.col, `capability ${cap} is used but not declared`));
@@ -960,8 +842,7 @@ function flagBridge(files, manifest, catalog, out) {
 
 /**
  * WebAssembly runs only when the app declares `wasm` (CSP 'wasm-unsafe-eval'). A `.wasm`
- * file in the package, a `.wasm` dependency (hash rule in index.js FL710) or a `WebAssembly` use in
- * a script needs that declaration. Declared apps pass; nothing else is allowed through.
+ * file in the app or a `WebAssembly` use in a script needs that declaration. Declared apps pass.
  */
 function flagWasm(files, manifest, out) {
   const declared = !!manifest && manifest.caps.has("wasm");
@@ -980,90 +861,8 @@ function flagWasm(files, manifest, out) {
       uses.push({ path, line: pos.line, col: pos.col });
     }
   }
-  if (manifest) {
-    for (const url of manifest.dependencies) {
-      if (/\.wasm$/i.test(url)) uses.push({ path: "manifest.json", line: 1, col: 1 });
-    }
-  }
   for (const use of uses) {
     out.push(issue("FL202", "error", use.path, use.line, use.col, "capability wasm is used but not declared"));
-  }
-}
-
-const PACK_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const PACK_URL = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::[0-9]{1,5})?\/[A-Za-z0-9@._~+/-]+\.zip$/;
-const PACK_SHA = /^[0-9a-f]{64}$/;
-const MAX_ASSET_PACKS = 8;
-const LARGE_PACKAGE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
-
-/**
- * Manifest `assetPacks: [{name, url, sha256, size}]`, the same rules as the
- * launcher's parser (DeftManifestParser.parseAssetPacks). Packs count against the package cap:
- * the app's files plus every pack must fit, so a big pack needs `storage.large`.
- */
-function flagAssetPacks(manifest, appBytes, packageLimit, out) {
-  if (!manifest || manifest.assetPacks == null) return;
-  const packs = manifest.assetPacks;
-  const bad = (message) => out.push(issue("FL723", "error", "manifest.json", 1, 1, message));
-  if (!Array.isArray(packs)) {
-    bad("assetPacks must be an array of {name, url, sha256, size}");
-    return;
-  }
-  if (packs.length > MAX_ASSET_PACKS) bad(`at most ${MAX_ASSET_PACKS} asset packs`);
-  const seen = new Set();
-  let total = 0;
-  for (const pack of packs) {
-    if (!pack || typeof pack !== "object" || Array.isArray(pack)) {
-      bad("each asset pack must be {name, url, sha256, size}");
-      continue;
-    }
-    const name = typeof pack.name === "string" ? pack.name : "";
-    if (!PACK_NAME.test(name)) bad("asset pack name must be 1-32 chars [a-z0-9-]");
-    else if (seen.has(name)) bad(`asset pack ${name} is listed twice`);
-    seen.add(name);
-    const url = typeof pack.url === "string" ? pack.url : "";
-    if (url.length > 2048 || !PACK_URL.test(url) || url.includes("..") || url.indexOf("//", 8) >= 0) {
-      bad(`asset pack ${name} url must be an https .zip URL without query or fragment`);
-    }
-    if (typeof pack.sha256 !== "string" || !PACK_SHA.test(pack.sha256)) {
-      bad(`asset pack ${name} sha256 must be 64 lowercase hex characters`);
-    }
-    if (!Number.isInteger(pack.size) || pack.size < 1 || pack.size > LARGE_PACKAGE_MAX_BYTES) {
-      bad(`asset pack ${name} size must be 1 to ${LARGE_PACKAGE_MAX_BYTES} bytes`);
-    } else {
-      total += pack.size;
-    }
-  }
-  if (total + appBytes > packageLimit) {
-    const hint = manifest.caps.has("storage.large") ? "" : "; declare storage.large for more";
-    bad(`asset packs and app files are ${total + appBytes} bytes, over the ${packageLimit} byte cap${hint}`);
-  }
-}
-
-/**
- * A `.wasm` from another origin runs only as a hash-pinned dependency, fetched by the
- * launcher and served same-origin under /_deft/deps/<host>/<path>. A remote `.wasm` URL in a
- * script or page is an error, even when its origin is in `network`: those bytes are not pinned.
- * A pinned dependency's own URL gets a warning, because the page must load the served copy.
- */
-function flagRemoteWasm(files, manifest, out) {
-  const pinned = new Set(manifest ? manifest.pinned : []);
-  for (const path of Object.keys(files)) {
-    if (!/\.(m?js|html?)$/i.test(path) || typeof files[path] !== "string") continue;
-    const source = files[path];
-    const text = /\.m?js$/i.test(path) ? stripComments(source) : source;
-    const re = /["'`](https?:\/\/[^"'`\s?#]+\.wasm)(?:[?#][^"'`\s]*)?["'`]/gi;
-    let m;
-    while ((m = re.exec(text))) {
-      const url = m[1];
-      const pos = indexAt(source)(m.index);
-      if (pinned.has(url)) {
-        const served = "/_deft/deps/" + url.replace(/^https:\/\//i, "");
-        out.push(issue("FL710", "warn", path, pos.line, pos.col, `load the pinned WebAssembly dependency from ${served}, not from ${url}`));
-      } else {
-        out.push(issue("FL710", "error", path, pos.line, pos.col, `WebAssembly from ${url} must be a hash-pinned dependency in manifest.json`));
-      }
-    }
   }
 }
 

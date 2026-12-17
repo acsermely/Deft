@@ -281,7 +281,7 @@ private fun PreviewWebView(
         )
     }
 
-    // The preview gets the same CSP as the host (consented origins and network grants only).
+    // The preview gets the same CSP as the host (the wasm grant is the only switch).
     var network by remember(installed.id) { mutableStateOf<app.deft.webview.CspPolicy?>(null) }
     LaunchedEffect(installed.id, revision) {
         network = withContext(Dispatchers.IO) {
@@ -773,7 +773,7 @@ private fun createPreviewWebView(
     )
     settings.mediaPlaybackRequiresUserGesture = false
     setOnTouchListener { v, event -> app.deft.bridge.UserGesture.track(v, event, installed.id) }
-    // Same merged tree and connect-src as the host.
+    // Same merged tree and CSP as the host.
     val tree = DeftApp.instance.myApps.tree(slug)
     val loader = LocalOriginPathHandler.loader(
         tree.base,
@@ -787,13 +787,12 @@ private fun createPreviewWebView(
         app.deft.webview.DeftWebViewConfig.profileName(installed.originId, installed.origin),
         LocalOriginPathHandler.hostOfOrigin(installed.origin),
         loader,
-        blocked = app.deft.webview.CspFlag.BLOCKED in network.flags,
     )
-    webViewClient = previewClient(installed, slug, loader, embedsActive = network.embedOrigins.isNotEmpty(), onGone = onGone) {
+    webViewClient = previewClient(installed, slug, loader, onGone = onGone) {
         applyDeftTheme(tokens())
     }
     webChromeClient = previewChrome(context, installed, slug, scope)
-    injectPreviewScripts(this, installed, network.embedOrigins)
+    injectPreviewScripts(this, installed)
     if (DeftJsBridge.webViewSupported()) {
         runCatching { bridge.attach(this) }
     }
@@ -813,11 +812,11 @@ private fun startUrl(installed: InstalledWebApp, revision: Int): String {
     return if (start.contains('?')) "$start&r=$revision" else "$start?r=$revision"
 }
 
-private fun injectPreviewScripts(view: WebView, installed: InstalledWebApp, embedOrigins: List<String>) {
+private fun injectPreviewScripts(view: WebView, installed: InstalledWebApp) {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
     val js = runCatching { DeftJsBridge.clientJs(view.context) }.getOrNull() ?: return
-    // Same Trusted Types default policy as the host for approved embed origins.
-    val source = js + "\n" + WebViewFindings.HOOK_JS + app.deft.webview.EmbedScriptPolicy.js(embedOrigins)
+    // Same Trusted Types default policy as the host.
+    val source = js + "\n" + WebViewFindings.HOOK_JS + app.deft.webview.ScriptUrlPolicy.js
     runCatching { WebViewCompat.addDocumentStartJavaScript(view, source, setOf(installed.origin)) }
 }
 
@@ -825,7 +824,6 @@ private fun previewClient(
     installed: InstalledWebApp,
     slug: String,
     loader: WebViewAssetLoader,
-    embedsActive: Boolean,
     onGone: (WebView) -> Unit,
     onPage: WebView.() -> Unit,
 ) = object : WebViewClient() {
@@ -849,7 +847,7 @@ private fun previewClient(
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         val url = request.url.toString()
-        if (app.deft.webview.DeftNavigation.allowSubframe(url, request.isForMainFrame, embedsActive)) return false
+        if (app.deft.webview.DeftNavigation.allowSubframe(url, request.isForMainFrame)) return false
         return canonicalOrigin(url) != canonicalOrigin(installed.origin)
     }
 

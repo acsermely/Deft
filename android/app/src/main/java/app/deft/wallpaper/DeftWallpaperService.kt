@@ -37,7 +37,7 @@ import app.deft.bridge.DeftJsBridge
 import app.deft.catalog.Capability
 import app.deft.data.InstalledWebApp
 import app.deft.webview.CspPolicy
-import app.deft.webview.EmbedScriptPolicy
+import app.deft.webview.ScriptUrlPolicy
 import app.deft.webview.DeftWebViewConfig
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.WebViewHostRuntime
@@ -339,7 +339,7 @@ class DeftWallpaperService : WallpaperService() {
             script = runCatching {
                 WebViewCompat.addDocumentStartJavaScript(
                     view,
-                    js + EmbedScriptPolicy.js(t.policy.embedOrigins) + WallpaperSpec.frameCapJs(gap),
+                    js + ScriptUrlPolicy.js + WallpaperSpec.frameCapJs(gap),
                     setOf(t.app.origin),
                 )
             }.onFailure { Log.w(TAG, "bridge script not injected for ${t.app.id}", it) }.getOrNull() ?: return false

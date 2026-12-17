@@ -20,25 +20,18 @@ class AgentWebTest {
     }
 
     @Test
-    fun netTestAndVerifyNeedTheSettingOnlyForPendingApps() {
-        // An applied app's consented origins need no extra yes.
-        assertFalse(AgentWeb.needsConsent("net.test", enabled = false, pendingApp = false))
-        assertFalse(AgentWeb.needsConsent("apps.verify", enabled = false, pendingApp = false))
-        // A pending app's manifest origins are unconsented: the same ask as web.fetch while the setting is off.
-        assertTrue(AgentWeb.needsConsent("net.test", enabled = false, pendingApp = true))
-        assertTrue(AgentWeb.needsConsent("apps.verify", enabled = false, pendingApp = true, hasOrigins = true))
-        assertFalse(AgentWeb.needsConsent("net.test", enabled = true, pendingApp = true))
-        assertFalse(AgentWeb.needsConsent("apps.verify", enabled = true, pendingApp = true))
-        // Nothing to fetch, nothing to ask.
-        assertFalse(AgentWeb.needsConsent("apps.verify", enabled = false, pendingApp = true, hasOrigins = false))
-        assertFalse(AgentWeb.needsConsent("files.read", enabled = false, pendingApp = true))
+    fun netTestNeedsTheSettingLikeWebFetch() {
+        assertTrue(AgentWeb.needsConsent("net.test", enabled = false))
+        assertFalse(AgentWeb.needsConsent("net.test", enabled = true))
+        assertFalse(AgentWeb.needsConsent("apps.verify", enabled = false))
+        assertFalse(AgentWeb.needsConsent("files.read", enabled = false))
     }
 
     @Test
-    fun theApplyCardOfNetTestAndVerifyTurnsTheSettingOn() {
+    fun theApplyCardOfWebFetchAndNetTestTurnsTheSettingOn() {
         assertTrue(AgentWeb.turnsOnWeb("web.fetch"))
         assertTrue(AgentWeb.turnsOnWeb("net.test"))
-        assertTrue(AgentWeb.turnsOnWeb("apps.verify"))
+        assertFalse(AgentWeb.turnsOnWeb("apps.verify"))
         assertFalse(AgentWeb.turnsOnWeb("files.read"))
     }
 

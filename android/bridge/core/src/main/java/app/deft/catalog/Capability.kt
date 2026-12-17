@@ -524,24 +524,7 @@ enum class Capability(
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.HIGH,
     ),
-    // Network grants only widen the app's CSP (CspBuilder); there is no bridge method.
-    NETWORK_OPEN(
-        id = "net.open",
-        kind = CapabilityKind.STANDARD,
-        title = "Any website",
-        description = "Connect to any website or server on the internet, and show pictures and videos from it.",
-        defaultGrant = GrantLevel.WHILE_USING,
-        risk = Risk.HIGH,
-    ),
-    NETWORK_USER(
-        id = "net.user",
-        kind = CapabilityKind.STANDARD,
-        title = "Servers you add",
-        description = "Connect to servers you add yourself in Settings, such as your own home server.",
-        defaultGrant = GrantLevel.WHILE_USING,
-        risk = Risk.MEDIUM,
-    ),
-    // The app may compile the .wasm files it ships (CspFlag.WASM); there is no bridge method.
+    // The app may compile the .wasm files it ships (CspPolicy.wasm); there is no bridge method.
     WASM(
         id = "wasm",
         kind = CapabilityKind.STANDARD,
@@ -549,17 +532,6 @@ enum class Capability(
         description = "Run compiled code (WebAssembly) shipped inside the app.",
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.MEDIUM,
-    ),
-    // Approved manifest `embeds` origins join script/frame/connect/img-src (CspBuilder);
-    // each origin is approved on its own on the consent screen and the dashboard. No bridge method.
-    WEB_EMBED(
-        id = "web.embed",
-        kind = CapabilityKind.STANDARD,
-        title = "Code from other sites",
-        description = "Load code and embedded pages from the sites listed below, such as a payment form. " +
-            "That code runs inside this app with all of its permissions.",
-        defaultGrant = GrantLevel.WHILE_USING,
-        risk = Risk.HIGH,
     ),
     // A larger package cap and 200 MiB binaries (DeftPaths.largeCaps). No bridge method.
     STORAGE_LARGE(
@@ -579,12 +551,12 @@ enum class Capability(
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.HIGH,
     ),
-    // Sockets to servers on the internet. Needs this grant and net.open, both declared.
+    // Sockets to servers on the internet, not only the local network.
     NET_SOCKETS(
         id = "net.sockets",
         kind = CapabilityKind.STANDARD,
         title = "Internet connections",
-        description = "Open direct TCP or UDP connections to servers on the internet, not only web pages. Also needs Any website.",
+        description = "Open direct TCP or UDP connections to servers on the internet, not only web pages.",
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.HIGH,
     ),

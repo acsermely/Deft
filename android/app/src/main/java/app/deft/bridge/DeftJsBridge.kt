@@ -266,7 +266,7 @@ class DeftJsBridge(
             return
         }
         val cap = BridgeCatalog.capabilityFor(method)
-        // net.fetch has no grant of its own: BridgeService checks the origin policy on every call.
+        // net.fetch has no grant of its own: BridgeService checks the target (public https) on every call.
         val ungated = method == NetFetchSpec.METHOD
         // The page's own caps stay strict. A foreground call may reach BridgeService when its capability is askable
         // (granted, never decided, or not a user denial): BridgeService grants it or asks at the point of use.

@@ -27,13 +27,12 @@ object DeftNavigation {
     }
 
     /**
-     * In an app with approved embed origins, an `https:` navigation inside a frame
-     * (a payment form, its 3-D Secure challenge) is left to the CSP: the app document's
-     * `frame-src` lists only approved origins, and frames nested deeper follow their own site's
-     * policy. Top-level navigations never pass here and keep [decide].
+     * An `https:` navigation inside a frame (an embedded map, a payment form and its 3-D Secure challenge) is left
+     * to the CSP, which allows `https:` frames; frames nested deeper follow their own site's policy. Top-level
+     * navigations never pass here and keep [decide].
      */
-    fun allowSubframe(url: String, isForMainFrame: Boolean, embedsActive: Boolean): Boolean =
-        !isForMainFrame && embedsActive && url.startsWith("https://", ignoreCase = true)
+    fun allowSubframe(url: String, isForMainFrame: Boolean): Boolean =
+        !isForMainFrame && url.startsWith("https://", ignoreCase = true)
 
     /** Launcher-served app origins never resolve on the network, so they must not open in a browser. */
     private fun isAppHost(host: String?): Boolean =

@@ -34,16 +34,23 @@ data class WebAppEntity(
 )
 
 /**
- * Network origins the user allowed (see [NetworkConsent]): on the consent screen
- * ([NetworkConsent.SOURCE_MANIFEST]) or typed on the dashboard ([NetworkConsent.SOURCE_USER]),
- * and embed origins approved or refused one by one ([EmbedConsent]).
+ * Agent-tool consent rows ([AppRepository.unconsentedTools]): one row per consented tool
+ * (`name@fingerprint`, source [ToolConsent.SOURCE_TOOL]), and one [ToolConsent.SOURCE_OFF] row while the
+ * dashboard switch "Let the agent use this app's tools" is off.
  */
-@Entity(tableName = "network_consent", primaryKeys = ["webAppId", "origin", "source"])
-data class NetworkConsentEntity(
+@Entity(tableName = "tool_consent", primaryKeys = ["webAppId", "key", "source"])
+data class ToolConsentEntity(
     val webAppId: String,
-    val origin: String,
-    @ColumnInfo(defaultValue = "manifest") val source: String = NetworkConsent.SOURCE_MANIFEST,
+    val key: String,
+    val source: String,
 )
+
+/** Source names of the [ToolConsentEntity] rows. */
+object ToolConsent {
+    const val SOURCE_TOOL = "tool"
+    const val SOURCE_OFF = "tools-off"
+    const val OFF_MARK = "off"
+}
 
 @Entity(tableName = "grants", primaryKeys = ["webAppId", "capability"])
 data class GrantEntity(

@@ -14,7 +14,6 @@ object CoreCatalog {
             "midi" to ModuleCatalog.Cap(listOf(), listOf()),
             "wasm" to ModuleCatalog.Cap(listOf(), listOf()),
             "storage.large" to ModuleCatalog.Cap(listOf(), listOf()),
-            "web.embed" to ModuleCatalog.Cap(listOf(), listOf()),
         ),
         methods = mapOf(),
         events = mapOf(),

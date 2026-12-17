@@ -70,19 +70,14 @@ import app.deft.data.originMatches
 import app.deft.data.canonicalOrigin
 import app.deft.webview.DeftNavigation
 import app.deft.webview.DeftWebViewConfig
-import app.deft.webview.CspFlag
 import app.deft.webview.CspPolicy
-import app.deft.data.NetworkLog
-import app.deft.data.NetworkLogWriter
-import app.deft.workspace.AssetPacks
-import app.deft.webview.EmbedScriptPolicy
+import app.deft.webview.ScriptUrlPolicy
 import app.deft.webview.LocalOriginPathHandler
 import app.deft.webview.MyAppDebugLog
 import app.deft.webview.WebViewFindings
 import app.deft.webview.WebViewHostRuntime
 import app.deft.workspace.OverlayStore
 import app.deft.workspace.BundledApps
-import app.deft.workspace.DepStore
 import app.deft.ui.consent.ConsentActivity
 import app.deft.registry.WebsiteApps
 import app.deft.config.parseColor
@@ -91,7 +86,6 @@ import app.deft.webview.RemoteTheme
 import app.deft.webview.LinkRouting
 import app.deft.webview.LinkRouter
 import androidx.compose.ui.graphics.toArgb
-import app.deft.workspace.AppDeps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
@@ -418,30 +412,17 @@ class WebViewHostActivity : ComponentActivity() {
     }.getOrDefault(0L)
 
     /**
-     * Missing libraries and newly declared network origins are confirmed
-     * on the consent screen, which reopens this app afterwards. Returns false when this activity
-     * handed over to it.
+     * Newly declared (or changed) agent tools are confirmed on the consent screen, which reopens this app
+     * afterwards. Returns false when this activity handed over to it.
      */
     private suspend fun ensureDependencies(installed: InstalledWebApp): Boolean {
         val slug = installed.workspaceSlug
-        val missing = withContext(Dispatchers.IO) { AppDeps.missing(this@WebViewHostActivity, installed.id, slug) }
-        // Declared asset packs not downloaded yet are confirmed (with their size) on the same screen.
-        val packs = withContext(Dispatchers.IO) {
-            runCatching { AssetPacks.pendingFor(this@WebViewHostActivity, installed.id, slug) }.getOrDefault(emptyList())
-        }
-        val newOrigins = withContext(Dispatchers.IO) {
-            DeftApp.instance.repository.unconsentedNetwork(installed.id, slug)
-        }
-        // Newly declared embed origins are approved (or refused) on the same screen.
-        val newEmbeds = withContext(Dispatchers.IO) {
-            DeftApp.instance.repository.unconsentedEmbeds(installed.id, slug)
-        }
         // Newly declared (or changed) agent tools are listed on the same screen; one this device cannot run does not ask.
         val newTools = withContext(Dispatchers.IO) {
             runCatching { DeftApp.instance.repository.unconsentedTools(installed.id, slug) }.getOrDefault(emptyList())
                 .filter { !it.isolate || ToolRunner.isolateSupported() }
         }
-        if (missing.isEmpty() && packs.isEmpty() && newOrigins.isEmpty() && newEmbeds.isEmpty() && newTools.isEmpty()) return true
+        if (newTools.isEmpty()) return true
         val consent = if (slug != null) {
             ConsentActivity.workspaceIntent(
                 this, slug, installed.name, installed.startUrl, installed.origin, installed.manifestUrl,
@@ -546,8 +527,6 @@ class WebViewHostActivity : ComponentActivity() {
                     LocalOriginPathHandler.hostOfOrigin(installed.origin),
                     policy = p,
                     overlay = OverlayStore.dir(this, installed.id),
-                    depStore = DepStore.root(this),
-                    packsRoot = AssetPacks.root(this, installed.id),
                     webAppId = installed.id,
                 )
             }
@@ -567,7 +546,7 @@ class WebViewHostActivity : ComponentActivity() {
         jsBridge = bridge
         bridge.attach(view)
         val debugSlug = installed.workspaceSlug
-        registerDocumentStartScript(view, installed, policy.embedOrigins)
+        registerDocumentStartScript(view, installed)
 
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -583,25 +562,15 @@ class WebViewHostActivity : ComponentActivity() {
                     }
                     return response
                 }
-                // Every remote request the CSP let through is logged (origin and host only).
-                // With "Block network" on the CSP has no remote origin; anything still arriving here is refused.
-                val blocked = servedPolicy?.flags?.contains(CspFlag.BLOCKED) == true
-                val url = request.url
-                val kind = NetworkLog.kindOf(request.isForMainFrame, request.requestHeaders?.get("Accept"), url.path)
-                val row = NetworkLog.entry(installed.id, url.toString(), kind, allowed = !blocked, at = System.currentTimeMillis())
-                NetworkLogWriter.record(row)
-                if (blocked && row != null) {
-                    return WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
-                }
+                // Anything else is a remote https request the CSP let through.
                 return null
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
                 if (website) return websiteNavigation(installed, url, request.isForMainFrame)
-                // Frames of approved embeds (payment form, 3-D Secure) are governed by the CSP.
-                val embedsActive = servedPolicy?.embedOrigins?.isNotEmpty() == true
-                if (DeftNavigation.allowSubframe(url, request.isForMainFrame, embedsActive)) return false
+                // Https frames (a map, a payment form and its 3-D Secure step) are governed by the CSP.
+                if (DeftNavigation.allowSubframe(url, request.isForMainFrame)) return false
                 when (val decision = DeftNavigation.decide(url, installed.origin)) {
                     DeftNavigation.Decision.Stay -> return false
                     DeftNavigation.Decision.Drop -> return true
@@ -693,12 +662,6 @@ class WebViewHostActivity : ComponentActivity() {
                 // Debug builds only: some phones hide WebView console output from logcat, so the page's logs also go to DeftConsole.
                 if (BuildConfig.DEBUG && consoleMessage != null) {
                     Log.i("DeftConsole", "${installed.id} ${consoleMessage.messageLevel()} ${consoleMessage.message().orEmpty().take(500)}")
-                }
-                // Requests the CSP stopped never reach shouldInterceptRequest; their console line is the record.
-                if (!website && consoleMessage?.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                    NetworkLogWriter.record(
-                        NetworkLog.fromCspConsole(installed.id, consoleMessage.message().orEmpty(), System.currentTimeMillis()),
-                    )
                 }
                 val slug = debugSlug ?: return false
                 val finding = consoleMessage?.let { WebViewFindings.fromConsole(it) } ?: return false
@@ -801,7 +764,7 @@ class WebViewHostActivity : ComponentActivity() {
         val vars = DeftRuntimeTheme.vars
         view.evaluateJavascript(RemoteTheme.js(vars), null)
         // The next document gets the new variables at its start too.
-        if (vars != injectedVars) registerDocumentStartScript(view, installed, emptyList())
+        if (vars != injectedVars) registerDocumentStartScript(view, installed)
     }
 
     /** The theme variables in the current document-start script of a website. */
@@ -971,7 +934,7 @@ class WebViewHostActivity : ComponentActivity() {
     }
 
     /**
-     * A network grant or server changed on the dashboard while the app was open.
+     * The `wasm` grant changed on the dashboard while the app was open.
      * A CSP belongs to a loaded document, so serve the new one and reload; a narrower policy
      * must not wait for the next launch. True when it reloaded the page.
      */
@@ -985,10 +948,6 @@ class WebViewHostActivity : ComponentActivity() {
         servedPolicy = policy
         localAssets = build(policy)
         serveServiceWorkers(installed)
-        // The Trusted Types default policy carries the approved embed list.
-        if (policy.embedOrigins != served.embedOrigins) {
-            webView?.let { registerDocumentStartScript(it, installed, policy.embedOrigins) }
-        }
         webView?.reload()
         return true
     }
@@ -1000,7 +959,6 @@ class WebViewHostActivity : ComponentActivity() {
             DeftWebViewConfig.profileName(installed.originId, installed.origin),
             LocalOriginPathHandler.hostOfOrigin(installed.origin),
             assets,
-            blocked = servedPolicy?.flags?.contains(CspFlag.BLOCKED) == true,
         )
     }
 
@@ -1017,7 +975,7 @@ class WebViewHostActivity : ComponentActivity() {
         }
     }
 
-    private fun registerDocumentStartScript(view: WebView, installed: InstalledWebApp, embedOrigins: List<String>) {
+    private fun registerDocumentStartScript(view: WebView, installed: InstalledWebApp) {
         if (destroyed) return
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             Log.w(TAG, "DOCUMENT_START_SCRIPT unsupported; JS bridge waits for pageFinished")
@@ -1040,8 +998,8 @@ class WebViewHostActivity : ComponentActivity() {
             return
         }
         val withHook = true
-        // After the hook, so `fl` is created first; empty without approved embeds.
-        val embedPolicy = EmbedScriptPolicy.js(embedOrigins)
+        // After the hook, so `fl` is created first.
+        val embedPolicy = ScriptUrlPolicy.js
         val source = (if (withHook) js + "\n" + WebViewFindings.HOOK_JS else js) + embedPolicy
         val injected = injectDocumentStart(view, source, origins)
         if (injected != null) {

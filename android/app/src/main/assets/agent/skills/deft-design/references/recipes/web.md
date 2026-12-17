@@ -8,7 +8,7 @@ Use when the app should also work in a desktop or phone browser, or when the use
 - Branch once at startup on `inLauncher()`, or per feature on `has(prefix)`, both from `/_deft/v1/bridge.js`.
 - Never call a bridge method without a guard or a `catch`. Outside Deft `call()` rejects with `bridge_not_ready`, and `on()` returns a no-op.
 - A capability-only app (a live wallpaper, a background watcher) has no useful browser version. Show an honest "Open in Deft" screen that says what the app needs. Never show a broken UI with empty lists.
-- A browser runs the site with no bridge and no `network` limit. Deft still enforces `network` and grants, so keep the same origins in both.
+- A browser runs the site with no bridge. Deft adds the bridge and its grants; plain `fetch()` and CDN imports work the same in both.
 
 ```js
 import { inLauncher, has, call } from '/_deft/v1/bridge.js';

@@ -19,8 +19,7 @@ class DeftManifestTest {
               "start_url": "./index.html",
               "capabilities": [
                 { "id": "files.read", "reason": "Open notes the user picked" }
-              ],
-              "network": []
+              ]
             }
             """.trimIndent(),
         )
@@ -112,7 +111,7 @@ class DeftManifestTest {
     }
 
     @Test
-    fun networkOriginsMatchLintFl704() {
+    fun linkOriginsArePublicHttpsOrigins() {
         val bad = listOf(
             "https://127.0.0.1", "https://10.0.0.5:8443", "https://localhost", "https://api.localhost",
             "https://x.app.deft.internal", "https://router", "https://a..b.com", "https://.example.com",
@@ -134,77 +133,6 @@ class DeftManifestTest {
             kotlinx.serialization.json.Json.parseToJsonElement("""[{"id":"new","name":"New note","url":"./#new"}]"""),
         )
         assertEquals("New note", parsed.single().name)
-    }
-
-    private fun withEmbeds(embeds: String, profile: String = "myapp") =
-        """{"deft":1,"id":"pay","name":"Pay","profile":"$profile","embeds":$embeds}"""
-
-    @Test
-    fun parsesEmbeds() {
-        val parsed = DeftManifestParser.parse(
-            withEmbeds("""["https://js.stripe.com","https://*.paypal.com","https://js.stripe.com","https://a.example.com:8443"]"""),
-        )
-        assertEquals(listOf("https://js.stripe.com", "https://*.paypal.com", "https://a.example.com:8443"), parsed.embeds)
-        assertEquals(emptyList<String>(), DeftManifestParser.parse("""{"deft":1,"id":"pay","name":"Pay"}""").embeds)
-    }
-
-    @Test
-    fun embedOriginRule() {
-        val ok = listOf("https://js.stripe.com", "https://*.js.stripe.com", "https://*.paypal.com", "https://pay.example.com:8443")
-        val bad = listOf(
-            "http://js.stripe.com",
-            "https://js.stripe.com/",
-            "https://js.stripe.com/v3",
-            "https://*.com",
-            "https://*",
-            "*",
-            "https://a.*.example.com",
-            "https://*.*.example.com",
-            "https://*example.com",
-            "https://192.168.1.1",
-            "https://*.1.1.1.1",
-            "https://localhost",
-            "https://*.localhost",
-            "https://a.app.deft.internal",
-            "https://*.deft.internal",
-            "https://JS.STRIPE.COM",
-            "https://js..stripe.com",
-            "wss://js.stripe.com",
-            "",
-        )
-        for (o in ok) assertTrue(o, DeftManifestParser.validEmbedOrigin(o))
-        for (o in bad) assertFalse(o, DeftManifestParser.validEmbedOrigin(o))
-    }
-
-    @Test
-    fun wildcardEmbedOverAPublicSuffixIsRefused() {
-        val bad = listOf(
-            "https://*.github.io", "https://*.co.uk", "https://*.com.au", "https://*.co.jp", "https://*.gov.uk",
-            "https://*.herokuapp.com", "https://*.s3.amazonaws.com", "https://*.amazonaws.com", "https://*.web.app",
-            "https://*.pages.dev:8443",
-        )
-        for (o in bad) assertFalse(o, DeftManifestParser.validEmbedOrigin(o))
-        val ok = listOf(
-            "https://*.myname.github.io", "https://*.shop.co.uk", "https://*.example.com", "https://*.ad.nl",
-            "https://github.io", "https://co.uk", "https://*.co.com", "https://*.paypal.com",
-        )
-        for (o in ok) assertTrue(o, DeftManifestParser.validEmbedOrigin(o))
-        assertTrue(EmbedSuffixes.publicSuffix("org.uk"))
-        assertFalse(EmbedSuffixes.publicSuffix("example.uk"))
-    }
-
-    @Test
-    fun rejectsBadEmbeds() {
-        fun error(raw: String) = runCatching { DeftManifestParser.parse(raw) }.exceptionOrNull()?.message.orEmpty()
-        assertTrue(error(withEmbeds("""["http://js.stripe.com"]""")).contains("invalid embed origin"))
-        assertTrue(error(withEmbeds("""["https://10.0.0.1"]""")).contains("invalid embed origin"))
-        assertTrue(error(withEmbeds("\"https://js.stripe.com\"")).contains("embeds must be an array"))
-        assertTrue(error(withEmbeds("[1]")).contains("embeds must be an array"))
-        val seventeen = (1..17).joinToString(",", "[", "]") { "\"https://s$it.example.com\"" }
-        assertTrue(error(withEmbeds(seventeen)).contains("at most 16"))
-        val sixteen = (1..16).joinToString(",", "[", "]") { "\"https://s$it.example.com\"" }
-        assertEquals(16, DeftManifestParser.parse(withEmbeds(sixteen)).embeds.size)
-        assertTrue(error(withEmbeds("""["https://js.stripe.com"]""", profile = "canvas")).contains("profile must be myapp"))
     }
 
     private fun withBackground(background: String, profile: String = "myapp") =

@@ -22,12 +22,10 @@ Use when the user wants a value on the home screen that changes: a feed, a count
 
 ```json
 { "deft": 1, "id": "<slug>", "name": "<Name>", "version": "0.1.0", "profile": "myapp", "start_url": "./index.html",
-  "capabilities": [{ "id": "widgets", "reason": "Shows the latest value on the home screen" }],
-  "network": ["https://<feed-host>"] }
+  "capabilities": [{ "id": "widgets", "reason": "Shows the latest value on the home screen" }] }
 ```
 
-- **`network`** lists the feed's origin (`https://host`, no path). `net.fetch` needs **no capability**: the listed origin is the whole permission. The user allows it on the consent sheet; until then `net.fetch` gives `not_granted`.
-- **Do not declare `net.user`** for a feed. It only adds servers the user types. `net.open` (any https origin, high risk) is not needed for a feed.
+- **No network declaration.** `net.fetch` needs no capability and reads any public https URL. Plain `fetch()` works too when the feed allows CORS.
 - **`capabilities`**: `widgets` for the card, plus phone data (`sensors`, `system.stats`) when used, each with a `reason` of 10 to 140 characters. The consent screen asks for them.
 
 ## 4. Fetch on view (web data)

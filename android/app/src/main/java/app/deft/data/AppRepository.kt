@@ -3,7 +3,6 @@ package app.deft.data
 import app.deft.workspace.DepStore
 import app.deft.workspace.OverlayStore
 import app.deft.webview.LocalOriginPathHandler
-import app.deft.webview.CspFlag
 import app.deft.webview.CspPolicy
 import androidx.room.withTransaction
 import app.deft.workspace.OriginIds
@@ -281,18 +280,17 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     /**
      * What a widget of [app] still needs the user to settle before it can run (a widget cannot ask): capability ids
-     * with no grant row yet, unconsented network origins and missing libraries, read from the served manifest
+     * with no grant row yet and missing libraries, read from the served manifest
      * (not the row, which may predate a manifest edit). Empty means ready. Grants nothing.
      */
     suspend fun widgetSetupNeeds(row: InstalledWebApp): List<String> {
         val manifest = servedManifest(row.id, row.workspaceSlug) ?: return emptyList()
         // SPECIAL caps cannot be granted by the launch consent flow (dashboard sheet only), so they never count as setup.
         val caps = ungrantedCapabilities(row.id, manifest.capabilities.map { it.first }).filter { it.risk != Risk.SPECIAL }.map { it.id }
-        val origins = runCatching { unconsentedNetwork(row.id, row.workspaceSlug) }.getOrDefault(emptyList())
         val deps = runCatching {
             app.deft.workspace.AppDeps.missing(DeftApp.instance, row.id, row.workspaceSlug).map { it.url }
         }.getOrDefault(emptyList())
-        return caps + origins + deps
+        return caps + deps
     }
 
     /** Ids of the SPECIAL capabilities the served manifest of [row] declares: a widget cannot use them (dashboard sheet only). */
@@ -413,9 +411,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         return parsed.capabilities.firstOrNull { it.first == cap }?.second ?: cap.description
     }
 
-    private fun manifestNetwork(webAppId: String, workspaceSlug: String?): List<String> =
-        servedManifest(webAppId, workspaceSlug)?.network ?: emptyList()
-
     /**
      * [ConsentBinding.hash] of the manifest the host serves for this app (overlay wins),
      * or null when there is none on disk. The consent screen records it and checks it on Allow.
@@ -446,13 +441,6 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         if (!file.isFile) return null
         return runCatching { DeftManifestParser.parse(file.readText()) }.getOrNull()
     }
-
-    /** The manifest `background` the host serves, or null (URL apps have none). */
-    override fun logNetwork(webAppId: String, url: String, kind: String, allowed: Boolean) =
-        NetworkLogWriter.record(NetworkLog.entry(webAppId, url, kind, allowed, System.currentTimeMillis()))
-
-    override fun logSocket(webAppId: String, host: String, port: Int, kind: String, allowed: Boolean) =
-        NetworkLogWriter.record(NetworkLog.socketEntry(webAppId, host, port, kind, allowed, System.currentTimeMillis()))
 
     private fun localDir(app: InstalledWebApp): java.io.File? =
         app.workspaceSlug?.let { DeftApp.instance.myApps.projectDir(it) }
@@ -543,83 +531,9 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         )
 
     /**
-     * Manifest `embeds`, but only when the manifest also declares `web.embed`;
-     * without it there is nothing to ask about or serve.
-     */
-    private fun manifestEmbeds(webAppId: String, workspaceSlug: String?): List<String> {
-        val parsed = servedManifest(webAppId, workspaceSlug) ?: return emptyList()
-        if (parsed.capabilities.none { it.first == Capability.WEB_EMBED }) return emptyList()
-        return parsed.embeds
-    }
-
-    private suspend fun resolveEmbeds(webAppId: String, workspaceSlug: String?): EmbedConsent.Resolution {
-        val dao = db.networkConsent()
-        val resolution = EmbedConsent.resolve(
-            manifestEmbeds(webAppId, workspaceSlug),
-            dao.bySource(webAppId, EmbedConsent.SOURCE_APPROVED),
-            dao.bySource(webAppId, EmbedConsent.SOURCE_REFUSED),
-        )
-        resolution.rewrite?.let { storeEmbeds(webAppId, it) }
-        return resolution
-    }
-
-    private suspend fun storeEmbeds(webAppId: String, sets: Pair<List<String>, List<String>>) {
-        db.withTransaction {
-            val dao = db.networkConsent()
-            dao.deleteSource(webAppId, EmbedConsent.SOURCE_APPROVED)
-            dao.deleteSource(webAppId, EmbedConsent.SOURCE_REFUSED)
-            dao.insertAll(
-                sets.first.map { NetworkConsentEntity(webAppId, it, EmbedConsent.SOURCE_APPROVED) } +
-                    sets.second.map { NetworkConsentEntity(webAppId, it, EmbedConsent.SOURCE_REFUSED) },
-            )
-        }
-    }
-
-    /** Declared embed origins nobody decided on yet; non-empty means the consent screen must run. */
-    suspend fun unconsentedEmbeds(webAppId: String, workspaceSlug: String?): List<String> =
-        resolveEmbeds(webAppId, workspaceSlug).pending
-
-    /** Called when the user taps Allow on a consent screen that listed [shown] with [ticked] left ticked. */
-    suspend fun recordEmbedConsent(webAppId: String, workspaceSlug: String?, shown: List<String>, ticked: List<String>) {
-        val dao = db.networkConsent()
-        storeEmbeds(
-            webAppId,
-            EmbedConsent.afterConsent(
-                manifestEmbeds(webAppId, workspaceSlug),
-                dao.bySource(webAppId, EmbedConsent.SOURCE_APPROVED),
-                dao.bySource(webAppId, EmbedConsent.SOURCE_REFUSED),
-                shown,
-                ticked,
-            ),
-        )
-    }
-
-    /** Every declared embed origin with whether the user approved it (dashboard). */
-    suspend fun embedChoices(webAppId: String, workspaceSlug: String?): List<Pair<String, Boolean>> {
-        val declared = manifestEmbeds(webAppId, workspaceSlug)
-        val approved = resolveEmbeds(webAppId, workspaceSlug).approved.toSet()
-        return declared.distinct().map { it to (it in approved) }
-    }
-
-    /** The dashboard switch for one declared embed origin. */
-    suspend fun setEmbedApproved(webAppId: String, workspaceSlug: String?, origin: String, allow: Boolean) {
-        val dao = db.networkConsent()
-        storeEmbeds(
-            webAppId,
-            EmbedConsent.toggle(
-                manifestEmbeds(webAppId, workspaceSlug),
-                dao.bySource(webAppId, EmbedConsent.SOURCE_APPROVED),
-                dao.bySource(webAppId, EmbedConsent.SOURCE_REFUSED),
-                origin,
-                allow,
-            ),
-        )
-    }
-
-    /**
-     * The tools the user consented to are rows `name@fingerprint` in `network_consent` under
-     * [AgentToolConsent.SOURCE_TOOL] (no schema change), so an edited tool is asked again. One row under
-     * [AgentToolConsent.SOURCE_OFF] means the dashboard switch is off: the agent sees none of the app's tools.
+     * The tools the user consented to are `tool_consent` rows `name@fingerprint` under [ToolConsent.SOURCE_TOOL],
+     * so an edited tool is asked again. One row under [ToolConsent.SOURCE_OFF] means the dashboard switch is off:
+     * the agent sees none of the app's tools.
      */
     private fun declaredTools(webAppId: String, workspaceSlug: String?): List<app.deft.registry.DeftTool> {
         val manifest = servedManifest(webAppId, workspaceSlug)
@@ -636,170 +550,64 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
 
     /** Declared tools the user has not consented to yet (new or changed); non-empty means the consent screen must run. */
     suspend fun unconsentedTools(webAppId: String, workspaceSlug: String?): List<app.deft.registry.DeftTool> {
-        val consented = db.networkConsent().bySource(webAppId, AgentToolConsent.SOURCE_TOOL).toSet()
+        val consented = db.toolConsent().bySource(webAppId, ToolConsent.SOURCE_TOOL).toSet()
         return declaredTools(webAppId, workspaceSlug).filter { it.consentKey() !in consented }
     }
 
     /** Called when the user taps Allow on a consent screen that listed [shown]; consent for tools no longer declared is dropped. */
     suspend fun recordToolConsent(webAppId: String, workspaceSlug: String?, shown: List<app.deft.registry.DeftTool>) {
-        val dao = db.networkConsent()
-        val before = dao.bySource(webAppId, AgentToolConsent.SOURCE_TOOL).toSet()
+        val dao = db.toolConsent()
+        val before = dao.bySource(webAppId, ToolConsent.SOURCE_TOOL).toSet()
         val shownKeys = shown.map { it.consentKey() }.toSet()
         val keep = declaredTools(webAppId, workspaceSlug).map { it.consentKey() }.filter { it in before || it in shownKeys }
         db.withTransaction {
-            dao.deleteSource(webAppId, AgentToolConsent.SOURCE_TOOL)
-            dao.insertAll(keep.map { NetworkConsentEntity(webAppId, it, AgentToolConsent.SOURCE_TOOL) })
+            dao.deleteSource(webAppId, ToolConsent.SOURCE_TOOL)
+            dao.insertAll(keep.map { ToolConsentEntity(webAppId, it, ToolConsent.SOURCE_TOOL) })
             // Allowing tools on the consent screen also turns the switch back on.
-            if (shown.isNotEmpty()) dao.deleteSource(webAppId, AgentToolConsent.SOURCE_OFF)
+            if (shown.isNotEmpty()) dao.deleteSource(webAppId, ToolConsent.SOURCE_OFF)
         }
     }
 
     /** The dashboard switch "Let the agent use this app's tools". */
     suspend fun toolsEnabled(webAppId: String): Boolean =
-        db.networkConsent().bySource(webAppId, AgentToolConsent.SOURCE_OFF).isEmpty()
+        db.toolConsent().bySource(webAppId, ToolConsent.SOURCE_OFF).isEmpty()
 
     suspend fun setToolsEnabled(webAppId: String, enabled: Boolean) {
-        val dao = db.networkConsent()
+        val dao = db.toolConsent()
         db.withTransaction {
-            dao.deleteSource(webAppId, AgentToolConsent.SOURCE_OFF)
-            if (!enabled) dao.insertAll(listOf(NetworkConsentEntity(webAppId, AgentToolConsent.OFF_MARK, AgentToolConsent.SOURCE_OFF)))
+            dao.deleteSource(webAppId, ToolConsent.SOURCE_OFF)
+            if (!enabled) dao.insertAll(listOf(ToolConsentEntity(webAppId, ToolConsent.OFF_MARK, ToolConsent.SOURCE_OFF)))
         }
     }
 
     /** Tools declared by the app's served manifest and consented to, as the agent may call them; empty while the switch is off. */
     suspend fun agentToolsFor(app: InstalledWebApp): List<app.deft.registry.DeftTool> {
         if (app.workspaceSlug == null || !toolsEnabled(app.id)) return emptyList()
-        val consented = db.networkConsent().bySource(app.id, AgentToolConsent.SOURCE_TOOL).toSet()
+        val consented = db.toolConsent().bySource(app.id, ToolConsent.SOURCE_TOOL).toSet()
         return declaredTools(app.id, app.workspaceSlug).filter { it.consentKey() in consented }
     }
 
     /** Every declared tool with whether the user consented, for the dashboard. */
     suspend fun toolChoices(webAppId: String, workspaceSlug: String?): List<Pair<app.deft.registry.DeftTool, Boolean>> {
-        val consented = db.networkConsent().bySource(webAppId, AgentToolConsent.SOURCE_TOOL).toSet()
+        val consented = db.toolConsent().bySource(webAppId, ToolConsent.SOURCE_TOOL).toSet()
         return declaredTools(webAppId, workspaceSlug).map { it to (it.consentKey() in consented) }
     }
 
-    /** Approved embed origins, only while `web.embed` is declared **and** granted. */
-    private suspend fun embedsFor(app: InstalledWebApp): List<String> {
-        if (!declaredAndGranted(app.id, Capability.WEB_EMBED)) return emptyList()
-        return resolveEmbeds(app.id, app.workspaceSlug).approved
-    }
-
-    private suspend fun resolveNetwork(webAppId: String, workspaceSlug: String?): NetworkConsent.Resolution {
-        val resolution = NetworkConsent.resolve(
-            manifestNetwork(webAppId, workspaceSlug),
-            db.networkConsent().forApp(webAppId),
-        )
-        resolution.rewrite?.let { storeNetworkConsent(webAppId, it) }
-        return resolution
-    }
-
-    private suspend fun storeNetworkConsent(webAppId: String, rows: List<String>) {
-        db.withTransaction {
-            // Only consent-screen rows; servers the user typed are kept.
-            db.networkConsent().deleteManifestRows(webAppId)
-            db.networkConsent().insertAll(rows.map { NetworkConsentEntity(webAppId, it, NetworkConsent.SOURCE_MANIFEST) })
-        }
-    }
-
     /**
-     * `connect-src` origins: declared in the manifest **and** allowed on the consent screen, then servers the user added when `net.user` is declared and granted.
+     * Everything the app's CSP is built from. Agent-made apps may reach any https origin, like a website, so the
+     * only switch left is `wasm`, counted when the app declares it **and** the user granted it.
      */
-    override suspend fun networkFor(app: InstalledWebApp): List<String> {
-        val consented = resolveNetwork(app.id, app.workspaceSlug).served
-        val userGranted = declaredAndGranted(app.id, Capability.NETWORK_USER)
-        val user = if (userGranted) db.networkConsent().userFor(app.id) else emptyList()
-        return NetworkConsent.served(consented, user, userGranted)
-    }
+    suspend fun cspPolicyFor(app: InstalledWebApp): CspPolicy =
+        CspPolicy(wasm = declaredAndGranted(app.id, Capability.WASM))
 
-    /**
-     * Everything the app's CSP is built from. `net.open` counts only when the
-     * app declares it **and** the user granted it.
-     */
-    suspend fun cspPolicyFor(app: InstalledWebApp): CspPolicy {
-        val open = declaredAndGranted(app.id, Capability.NETWORK_OPEN)
-        // 'wasm-unsafe-eval' only for an app that declares and holds the grant.
-        val wasm = declaredAndGranted(app.id, Capability.WASM)
-        // The dashboard's "Block network" switch drops every remote origin.
-        if (networkBlocked(app.id)) {
-            return CspPolicy(flags = buildSet {
-                add(CspFlag.BLOCKED)
-                if (wasm) add(CspFlag.WASM)
-            })
-        }
-        return CspPolicy(
-            connectOrigins = networkFor(app),
-            flags = buildSet {
-                if (open) add(CspFlag.OPEN_NETWORK)
-                if (wasm) add(CspFlag.WASM)
-            },
-            // Approved embed origins only with web.embed declared and granted.
-            embedOrigins = embedsFor(app),
-        )
-    }
-
-    /**
-     * Sockets to servers outside the local network need `net.sockets` **and**
-     * `net.open`, each declared and granted, the same rule as [cspPolicyFor].
-     */
+    /** Sockets to servers outside the local network need `net.sockets`, declared and granted. */
     override suspend fun internetSocketsAllowed(webAppId: String): Boolean =
-        declaredAndGranted(webAppId, Capability.NET_SOCKETS) && declaredAndGranted(webAppId, Capability.NETWORK_OPEN)
+        declaredAndGranted(webAppId, Capability.NET_SOCKETS)
 
     /** Reads the current row, so a stale [InstalledWebApp] cannot keep a capability alive. */
     private suspend fun declaredAndGranted(webAppId: String, cap: Capability): Boolean {
         val row = getApp(webAppId) ?: return false
         return cap in row.requiredCapabilities && grantLevel(webAppId, cap).isGranted()
-    }
-
-    /** The per-app network log. */
-    val networkLog: NetworkLogStore by lazy { NetworkLogStore(db.networkLog()) }
-
-    /** The dashboard's "Block network" switch; on means no remote request and no `net.*` call. */
-    override suspend fun networkBlocked(webAppId: String): Boolean =
-        db.networkConsent().bySource(webAppId, NetworkLog.SOURCE_BLOCK).isNotEmpty()
-
-    suspend fun setNetworkBlocked(webAppId: String, blocked: Boolean) {
-        val dao = db.networkConsent()
-        db.withTransaction {
-            dao.deleteSource(webAppId, NetworkLog.SOURCE_BLOCK)
-            if (blocked) dao.insertAll(listOf(NetworkConsentEntity(webAppId, NetworkLog.BLOCK_MARK, NetworkLog.SOURCE_BLOCK)))
-        }
-    }
-
-    /** Servers the user added for this app on the dashboard. */
-    suspend fun userServers(webAppId: String): List<String> = db.networkConsent().userFor(webAppId)
-
-    /** Adds a server; returns a plain error for the dashboard, or null when added. */
-    suspend fun addUserServer(webAppId: String, input: String): String? {
-        val origin = NetworkConsent.userOrigin(input)
-            ?: return "Use an address like https://example.com or https://example.com:8443"
-        val current = db.networkConsent().userFor(webAppId)
-        if (origin in current) return null
-        if (current.size >= NetworkConsent.MAX_USER_SERVERS) {
-            return "You can add up to ${NetworkConsent.MAX_USER_SERVERS} servers"
-        }
-        db.networkConsent().insertAll(listOf(NetworkConsentEntity(webAppId, origin, NetworkConsent.SOURCE_USER)))
-        return null
-    }
-
-    suspend fun removeUserServer(webAppId: String, origin: String) {
-        db.networkConsent().deleteUser(webAppId, origin)
-    }
-
-    /** Declared origins the user has not allowed yet; non-empty means the consent screen must run. */
-    suspend fun unconsentedNetwork(webAppId: String, workspaceSlug: String?): List<String> =
-        resolveNetwork(webAppId, workspaceSlug).pending
-
-    /** Called when the user taps Allow on a consent screen that listed [shown]. */
-    suspend fun recordNetworkConsent(webAppId: String, workspaceSlug: String?, shown: List<String>) {
-        storeNetworkConsent(
-            webAppId,
-            NetworkConsent.afterConsent(
-                manifestNetwork(webAppId, workspaceSlug),
-                db.networkConsent().forApp(webAppId),
-                shown,
-            ),
-        )
     }
 
     suspend fun applyWorkspaceConsent(
@@ -1162,13 +970,12 @@ class AppRepository(private val db: AppDatabase) : app.deft.bridge.HostRepositor
         db.recentLaunches().deleteWeb(id)
         db.alarms().deleteForApp(id)
         db.grants().deleteForApp(id)
-        db.networkLog().deleteForApp(id)
         // The app's downloaded asset packs go with it.
         runCatching { app.deft.workspace.AssetPacks.root(ctx, id).deleteRecursively() }
         // Review: live listeners end with the app; with no `nfc.hce` holder left its AIDs go too.
         runCatching { app.deft.bridge.RevokeStops.recheck(id) }
         app.deft.bridge.BridgeModules.onUninstall(ctx, id)
-        db.networkConsent().deleteForApp(id)
+        db.toolConsent().deleteForApp(id)
         runCatching { app.deft.bridge.OriginNotifications.removeAll(ctx, id) }
         runCatching { app.deft.widgets.WidgetStore.get(ctx).remove(id) }
         runCatching { app.deft.share.ShareInbox.forFilesDir(ctx.filesDir).sweep(System.currentTimeMillis(), id) }

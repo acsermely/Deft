@@ -76,8 +76,9 @@ class BackgroundSessionDeviceTest {
         val calls = mutableListOf<String>()
         instrumentation.runOnMainSync {
             val session = BackgroundSession(
-                context.applicationContext, app(), LocalOriginPathHandler.loader(dir, HOST), CspPolicy(),
-                setOf(Capability.BACKGROUND.id), null, BUDGET_MS, null,
+                context.applicationContext, app(), LocalOriginPathHandler.loader(dir, HOST),
+                policy = CspPolicy(), grantedPrefixes = setOf(Capability.BACKGROUND.id), service = null,
+                budgetMs = BUDGET_MS, debugSlug = null,
             ) { _, result -> calls += result }
             assertTrue(session.start(BackgroundTrigger("manual", "{}", 0)))
             session.end(BackgroundRunner.OUTCOME_CANCELLED)

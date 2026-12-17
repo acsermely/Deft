@@ -3,7 +3,7 @@ import '/_deft/v1/motion.js';
 import { ready, call, inLauncher } from '/_deft/v1/bridge.js';
 import { store } from '/_deft/v1/store.js';
 
-// Placeholders: the feed URL (https; its origin must be in manifest network) and the label. Key-free feed only.
+// Placeholders: the feed URL (any public https URL; net.fetch needs no capability) and the label. Key-free feed only.
 const FEED = 'https://feed.example.com/v1/value.json';
 const LABEL = 'Example value';
 const MAX_AGE_MS = 15 * 60 * 1000;

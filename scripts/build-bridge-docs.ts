@@ -294,7 +294,7 @@ Declare each capability the app calls, with a plain-language \`reason\` of 10-14
 
 No phone features: \`"capabilities": []\`. Manifest-only ids with no methods: ${noMethod}.
 
-\`net.fetch\` (HTTPS reads of a feed or API) needs no capability: list its origin in manifest \`network\` and the user allows it on the consent sheet. Declare \`net.user\` only for servers the user adds; \`net.open\` (any HTTPS origin, high risk) only when an app truly needs many origins.
+\`net.fetch\` (HTTPS reads of a feed or API, no CORS limits, no cookies) needs no capability and reaches any public https URL. Plain \`fetch()\` to any https origin works too.
 
 ## Capability to file
 
@@ -428,7 +428,8 @@ export function outputs(names = moduleNames()): { files: Record<string, string>;
   const listed = new Set(Object.values(cat.capabilities).flatMap((c) => c.methods));
   const listedEvents = new Set(Object.values(cat.capabilities).flatMap((c) => c.events));
   const problems: string[] = [];
-  for (const m of Object.keys(cat.methods)) if (!listed.has(m)) problems.push(`methods.${m}: no capability lists it`);
+  // net.fetch needs no capability (any app may fetch any public https URL), so no capability lists it.
+  for (const m of Object.keys(cat.methods)) if (!listed.has(m) && m !== "net.fetch") problems.push(`methods.${m}: no capability lists it`);
   for (const e of Object.keys(cat.events)) if (!listedEvents.has(e)) problems.push(`events.${e}: no capability lists it`);
   for (const c of Object.values(cat.capabilities)) {
     for (const m of c.methods) if (!cat.methods[m]) throw new Error(`method ${m} has no shape in its module's catalog.json`);

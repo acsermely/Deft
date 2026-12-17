@@ -4,7 +4,7 @@
  */
 
 import { designHandlers } from "./design.js";
-import { afterCss, afterHtml, afterJs, normalizeModulePath, reservedPath, scanProject, setDependencies } from "./extra.js";
+import { afterCss, afterHtml, afterJs, normalizeModulePath, reservedPath, scanProject } from "./extra.js";
 import { flagShapes } from "./shapes.js";
 
 const REQUIRED_MANIFEST = ["deft", "id", "name", "start_url"];
@@ -15,6 +15,7 @@ const REGEX_AFTER = new Set([
 ]);
 
 /**
+ * The `mode` input is accepted for compatibility and ignored: there is one behaviour now (apps made on the device).
  * @param {{ files?: Record<string, string>, profile?: string, mode?: string, catalog?: object }} input
  * @returns {{ id: string, severity: string, path: string, line: number, col: number, message: string }[]}
  */
@@ -22,10 +23,8 @@ export function run(input) {
   const files = input && input.files && typeof input.files === "object" ? input.files : {};
   const profile = input ? input.profile : undefined;
   const catalog = input ? input.catalog : undefined;
-  const mode = input && typeof input.mode === "string" ? input.mode : "";
   const out = [];
   const allows = [];
-  setDependencies(dependencyNames(files["manifest.json"]));
 
   for (const path of Object.keys(files)) {
     if (pathHasDotDotOrRuntime(path)) {
@@ -34,15 +33,15 @@ export function run(input) {
     const source = files[path];
     if (typeof source !== "string") continue;
     const base = basename(path).toLowerCase();
-    if (base.endsWith(".js")) scanJs(path, source, out, allows, mode);
-    else if (base.endsWith(".html") || base.endsWith(".htm")) scanHtml(path, source, out, mode);
-    else if (base.endsWith(".css")) scanCss(path, source, out, allows, mode);
-    else if (base === "manifest.json") scanManifest(path, source, profile, catalog, out, mode);
-    if (base === "palette.json") scanPalette(path, source, mode, out);
+    if (base.endsWith(".js")) scanJs(path, source, out, allows);
+    else if (base.endsWith(".html") || base.endsWith(".htm")) scanHtml(path, source, out);
+    else if (base.endsWith(".css")) scanCss(path, source, out, allows);
+    else if (base === "manifest.json") scanManifest(path, source, profile, catalog, out);
+    if (base === "palette.json") scanPalette(path, source, out);
   }
 
   designHandlers(files, out);
-  scanProject(files, profile, mode, catalog, out, input && input.limits);
+  scanProject(files, profile, catalog, out, input && input.limits);
   flagShapes(files, catalog, out, (source) => tokenizeJs(source, []), locator);
   applyAllows(out, allows);
   out.sort(compareDiag);
@@ -202,7 +201,7 @@ function scanBtnModifiers(path, text, valueStart, out, at) {
 
 /* ------------------------------ JavaScript ------------------------------ */
 
-function scanJs(path, source, out, allows, mode) {
+function scanJs(path, source, out, allows) {
   const at = locator(source);
   const comments = [];
   const tokens = tokenizeJs(source, comments);
@@ -282,7 +281,7 @@ function scanJs(path, source, out, allows, mode) {
       }
     }
   }
-  afterJs(path, source, tokens, at, out, mode);
+  afterJs(path, source, tokens, at, out);
 }
 
 function importSpecifier(tokens, i) {
@@ -507,7 +506,7 @@ function maybeRegex(tokens) {
 
 /* -------------------------------- HTML --------------------------------- */
 
-function scanHtml(path, source, out, mode) {
+function scanHtml(path, source, out) {
   const at = locator(source);
   const n = source.length;
   let i = 0;
@@ -608,12 +607,12 @@ function scanHtml(path, source, out, mode) {
       }
     }
   }
-  afterHtml(path, source, out, mode);
+  afterHtml(path, source, out);
 }
 
 /* --------------------------------- CSS --------------------------------- */
 
-function scanCss(path, source, out, allows, mode) {
+function scanCss(path, source, out, allows) {
   const at = locator(source);
   const n = source.length;
   let i = 0;
@@ -716,7 +715,7 @@ function scanCss(path, source, out, allows, mode) {
     }
     i++;
   }
-  afterCss(path, source, out, mode);
+  afterCss(path, source, out);
 }
 
 function scanColorSpan(source, from, to, reportColor) {
@@ -946,7 +945,7 @@ function outlineNone(raw) {
 
 /* ----------------------------- palette.json ---------------------------- */
 
-function scanPalette(path, source, mode, out) {
+function scanPalette(path, source, out) {
   let data;
   try {
     data = JSON.parse(source);
@@ -958,7 +957,7 @@ function scanPalette(path, source, mode, out) {
     out.push(issue("FL720", "error", path, 1, 1, "palette.json must be an object"));
     return;
   }
-  const severity = mode === "local" ? "warn" : "error";
+  const severity = "error";
   const at = locator(source);
   const modes = Array.isArray(data.modes) ? data.modes.filter((name) => typeof name === "string") : [];
   const names = modes.length ? modes : ["light", "dark"].filter((name) => data[name] && typeof data[name] === "object");
@@ -1079,66 +1078,7 @@ function oklchToLinear(L, C, Hdeg) {
 
 /* ------------------------------ Manifest ------------------------------- */
 
-function dependencyNames(source) {
-  const none = { urls: [], aliases: [] };
-  if (typeof source !== "string") return none;
-  try {
-    const deps = JSON.parse(source).dependencies;
-    if (!deps || typeof deps !== "object" || Array.isArray(deps)) return none;
-    const aliases = Object.values(deps)
-      .map((spec) => (spec && typeof spec === "object" ? spec.as : undefined))
-      .filter((name) => typeof name === "string");
-    return { urls: Object.keys(deps), aliases };
-  } catch {
-    return none;
-  }
-}
-
-const DEP_URL = /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::[0-9]{1,5})?\/[A-Za-z0-9@._~+/-]+$/;
-const DEP_ALIAS = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
-const SRI = /^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
-const HAS_VERSION = /@v?\d+\.\d+|\/v?\d+\.\d+(\.\d+)?\//;
-
-function scanDependencies(path, source, data, mode, at, out) {
-  if (data.dependencies == null) return;
-  const pos = at(findKey(source, "dependencies"));
-  const deps = data.dependencies;
-  if (typeof deps !== "object" || Array.isArray(deps)) {
-    out.push(issue("FL710", "error", path, pos.line, pos.col, "dependencies must be an object of https URL -> SRI hash"));
-    return;
-  }
-  for (const [url, spec] of Object.entries(deps)) {
-    const where = at(findKey(source, url));
-    if (url.length > 2048 || !DEP_URL.test(url) || url.includes("..") || url.indexOf("//", 8) >= 0) {
-      out.push(issue("FL710", "error", path, where.line, where.col, `dependency "${url}" must be an https file URL without query or fragment`));
-      continue;
-    }
-    const last = url.slice(url.lastIndexOf("/") + 1);
-    if (/\.[a-z]+$/i.test(last) && !/\.(m?js|json|wasm)$/i.test(last)) {
-      out.push(issue("FL710", "error", path, where.line, where.col, `dependency ${url} must be a JavaScript module (.js, .mjs), .json or .wasm`));
-      continue;
-    }
-    const long = spec && typeof spec === "object";
-    const integrity = long ? spec.integrity : spec;
-    // A WebAssembly dependency is served only once its bytes are pinned by hash.
-    if (/\.wasm$/i.test(last) && integrity == null) {
-      out.push(issue("FL710", "error", path, where.line, where.col, `WebAssembly dependency ${url} must be hash-pinned`));
-    }
-    if (integrity != null && (typeof integrity !== "string" || !SRI.test(integrity))) {
-      out.push(issue("FL710", "error", path, where.line, where.col, `dependency ${url} hash must be sha256-, sha384- or sha512-<base64>`));
-    } else if (integrity == null && mode === "publish") {
-      out.push(issue("FL710", "error", path, where.line, where.col, `dependency ${url} needs a hash to publish`));
-    }
-    if (long && spec.as != null && (typeof spec.as !== "string" || !DEP_ALIAS.test(spec.as))) {
-      out.push(issue("FL710", "error", path, where.line, where.col, `dependency alias "${spec.as}" must be a bare package name`));
-    }
-    if (!HAS_VERSION.test(url)) {
-      out.push(issue("FL711", "warn", path, where.line, where.col, `dependency ${url} has no version in its URL; pin one (name@1.2.3)`));
-    }
-  }
-}
-
-function scanManifest(path, source, profile, catalog, out, mode) {
+function scanManifest(path, source, profile, catalog, out) {
   let data;
   try {
     data = JSON.parse(source);
@@ -1163,7 +1103,6 @@ function scanManifest(path, source, profile, catalog, out, mode) {
     out.push(issue("FL003", "error", path, pos.line, pos.col, 'path must not contain ".." or "_deft/"'));
   }
 
-  scanEmbeds(path, source, data, at, out);
   scanBackground(path, source, data, at, out);
   scanHandles(path, source, data, at, out);
   scanPasskeys(path, source, data, at, out);
@@ -1172,25 +1111,11 @@ function scanManifest(path, source, profile, catalog, out, mode) {
   scanWidget(path, source, data, at, out);
   scanTools(path, source, data, at, out);
 
-  scanDependencies(path, source, data, mode, at, out);
-
   if (fieldMissing(data, "version")) {
     out.push(issue("FL703", "error", path, 1, 1, "manifest.json missing version"));
   } else if (typeof data.version !== "string" || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(data.version)) {
     const pos = at(findKey(source, "version"));
     out.push(issue("FL703", "error", path, pos.line, pos.col, "version must be semver"));
-  }
-  if (Array.isArray(data.network)) {
-    for (const entry of data.network) {
-      if (validNetworkOrigin(entry)) continue;
-      const shown = typeof entry === "string" ? entry : "";
-      const index = shown ? source.indexOf(shown) : findKey(source, "network");
-      const pos = at(index < 0 ? 0 : index);
-      out.push(issue("FL704", "error", path, pos.line, pos.col, `invalid network entry "${shown}"`));
-    }
-  } else if (data.network != null) {
-    const pos = at(findKey(source, "network"));
-    out.push(issue("FL704", "error", path, pos.line, pos.col, "network must be an array of https origins"));
   }
   if (Array.isArray(data.capabilities)) {
     for (const entry of data.capabilities) {
@@ -1202,9 +1127,8 @@ function scanManifest(path, source, profile, catalog, out, mode) {
   }
   const knownFields = new Set([
     "deft", "id", "name", "version", "description", "profile", "start_url", "icon",
-    "license", "source", "authors", "capabilities", "network", "categories",
-    "forked_from", "min_host", "large", "kind", "dependencies", "shortcuts", "embeds", "background",
-    "handles", "wallpaper", "keyboard", "widget", "tools", "passkeys",
+    "capabilities", "categories", "kind", "shortcuts", "background", "handles", "wallpaper", "keyboard", "widget",
+    "tools", "passkeys",
   ]);
   // Launcher shortcuts. Keep identical to DeftManifestParser.parseShortcuts (Kotlin).
   if (data.shortcuts != null) {
@@ -1518,7 +1442,7 @@ function scanHandles(path, source, data, at, out) {
   const rules = [
     ["mimeTypes", validHandleMime, "type/subtype or type/*, lowercase, not */*"],
     ["schemes", validHandleScheme, "web+name (lowercase letters) or mailto"],
-    ["links", (v) => validNetworkOrigin(v) && v === v.toLowerCase(), "an https origin like https://example.com"],
+    ["links", (v) => validHttpsOrigin(v) && v === v.toLowerCase(), "an https origin like https://example.com"],
   ];
   for (const [key, valid, what] of rules) {
     const list = h[key];
@@ -1599,74 +1523,11 @@ function scanPasskeys(path, source, data, at, out) {
   }
 }
 
-// Manifest `embeds` (third-party scripts and frames for `web.embed`).
-// Keep identical to DeftManifestParser.parseEmbeds / validEmbedOrigin (Kotlin).
-const MAX_EMBEDS = 16;
-
-function scanEmbeds(path, source, data, at, out) {
-  if (data.embeds == null) return;
-  const pos = at(findKey(source, "embeds"));
-  if (!Array.isArray(data.embeds)) {
-    out.push(issue("FL712", "error", path, pos.line, pos.col, "embeds must be an array of https origins"));
-    return;
-  }
-  if (data.embeds.length > MAX_EMBEDS) {
-    out.push(issue("FL712", "error", path, pos.line, pos.col, `at most ${MAX_EMBEDS} embeds`));
-  }
-  for (const entry of data.embeds) {
-    if (validEmbedOrigin(entry)) continue;
-    const shown = typeof entry === "string" ? entry : "";
-    const index = shown ? source.indexOf(JSON.stringify(shown)) : -1;
-    const where = index < 0 ? pos : at(index);
-    out.push(issue("FL712", "error", path, where.line, where.col,
-      `invalid embed "${shown}": https://host[:port], "*." only as the leftmost label and not over a public suffix (*.github.io, *.co.uk), no IPs or localhost`));
-  }
-  const declared = Array.isArray(data.capabilities) && data.capabilities.some((entry) =>
-    (typeof entry === "string" ? entry : entry && entry.id) === "web.embed");
-  if (data.embeds.length > 0 && !declared) {
-    out.push(issue("FL712", "error", path, pos.line, pos.col, "embeds need the web.embed capability"));
-  }
-}
-
-function validEmbedOrigin(value) {
-  if (typeof value !== "string" || !value.startsWith("https://")) return false;
-  const rest = value.slice("https://".length);
-  const wildcard = rest.startsWith("*.");
-  const plain = wildcard ? "https://" + rest.slice(2) : value;
-  if (plain.includes("*")) return false;
-  // Lowercase only, as in Kotlin (the network rule above forgives case; embeds do not).
-  if (plain !== plain.toLowerCase()) return false;
-  if (!validNetworkOrigin(plain)) return false;
-  if (wildcard && publicSuffix(plain.slice("https://".length).replace(/:\d+$/, ""))) return false;
-  return true;
-}
-
-// A wildcard embed must not cover a whole public suffix (*.github.io, *.co.uk). Compact rule, not
-// the full Public Suffix List: a generic second level under a two-letter TLD, or a shared-hosting
-// suffix. Keep identical to EmbedSuffixes (Kotlin).
-const CC_SECOND_LEVELS = new Set([
-  "ac", "co", "com", "edu", "go", "gob", "gouv", "gov", "lg", "ltd", "mil",
-  "ne", "net", "nhs", "nic", "nom", "or", "org", "plc", "sch",
-]);
-const SHARED_HOSTING = new Set([
-  "amazonaws.com", "appspot.com", "azurestaticapps.net", "azurewebsites.net", "blogspot.com",
-  "cloudfront.net", "deno.dev", "firebaseapp.com", "fly.dev", "github.io", "gitlab.io",
-  "glitch.me", "herokuapp.com", "myshopify.com", "netlify.app", "ngrok-free.app", "ngrok.io",
-  "onrender.com", "pages.dev", "r2.dev", "repl.co", "replit.app", "s3.amazonaws.com",
-  "surge.sh", "vercel.app", "web.app", "wixsite.com", "wordpress.com", "workers.dev",
-]);
-
-function publicSuffix(host) {
-  if (SHARED_HOSTING.has(host)) return true;
-  const labels = host.split(".");
-  return labels.length === 2 && labels[1].length === 2 && CC_SECOND_LEVELS.has(labels[0]);
-}
-
-function validNetworkOrigin(value) {
+// An https origin with no path: the shape of handles.links. Keep identical to DeftManifestParser.validNetworkOrigin (Kotlin).
+function validHttpsOrigin(value) {
   if (typeof value !== "string") return false;
   if (!/^https:\/\/[a-z0-9.-]+(?::[0-9]{1,5})?$/i.test(value)) return false;
   const host = value.slice("https://".length).replace(/:\d+$/, "").toLowerCase();
-  // Keep identical to DeftManifestParser.validNetworkOrigin (Kotlin).
   if (!host.includes(".") || host.split(".").some((label) => label === "")) return false;
   if (host === "localhost" || host.endsWith(".localhost")) return false;
   if (host === "deft.internal" || host.endsWith(".deft.internal")) return false;

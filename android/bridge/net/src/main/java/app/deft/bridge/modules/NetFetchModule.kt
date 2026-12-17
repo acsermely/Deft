@@ -10,11 +10,10 @@ import app.deft.bridge.CallRate
 import app.deft.bridge.NetFetchSpec
 import app.deft.catalog.Capability
 import app.deft.catalog.isGranted
-import app.deft.data.NetworkKinds
 
 /**
- * `net.fetch`: a native GET/HEAD with no CORS rules, for feeds and public endpoints the web
- * page cannot read. Policy lives in [NetFetchSpec]; the checked client is [NetFetchClient],
+ * `net.fetch`: a native GET/HEAD with no CORS rules and no cookies, for feeds and public endpoints the web
+ * page cannot read. It needs no capability: any public https URL may be read. Policy lives in [NetFetchSpec]; the checked client is [NetFetchClient],
  * which the agent's web tools share.
  */
 class NetFetchModule(private val service: BridgeHost) : BridgeModule {
@@ -31,22 +30,10 @@ class NetFetchModule(private val service: BridgeHost) : BridgeModule {
             is NetFetchClient.Parsed.Ok -> parsed.args
         }
         val repo = service.repository
-        val app = repo.getApp(request.webAppId) ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "Unknown app")
-        // The dashboard's "Block network" switch, and the per-app network log.
-        if (repo.networkBlocked(app.id)) {
-            log(app.id, args.target.origin, allowed = false)
-            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, NetworkKinds.BLOCKED_MESSAGE)
-        }
-        val listed = repo.networkFor(app)
-        val open = holds(request.webAppId, Capability.NETWORK_OPEN)
+        repo.getApp(request.webAppId) ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "Unknown app")
+        // Any public https URL: no per-app origin list. The LAN needs net.local.
         val local = holds(request.webAppId, Capability.NET_LOCAL)
-        val outcome = NetFetchClient.fetch(args.target, args.method, args.mode, args.headers, listed, open, local)
-        log(app.id, args.target.origin, allowed = (outcome as? BridgeOutcome.Err)?.code != BridgeErrors.NOT_GRANTED)
-        return outcome
-    }
-
-    private fun log(webAppId: String, origin: String, allowed: Boolean) {
-        service.repository.logNetwork(webAppId, origin, NetworkKinds.KIND_NET_FETCH, allowed)
+        return NetFetchClient.fetch(args.target, args.method, args.mode, args.headers, emptyList(), open = true, local = local)
     }
 
     private suspend fun holds(webAppId: String, cap: Capability): Boolean {

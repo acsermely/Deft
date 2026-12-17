@@ -338,9 +338,9 @@ class BridgeService : BridgeHost() {
     }
 
     /**
-     * `net.fetch` has no grant of its own: the origin policy (manifest and user servers, or
-     * `net.open`) is the gate, checked inside [NetFetchModule]. A background run still needs
-     * its run grant. Every call is audited with host, status and size only.
+     * `net.fetch` has no grant of its own: any public https URL may be read (no cookies, public addresses only,
+     * checked inside [NetFetchModule]). A background run still needs its run grant. Every call is audited with
+     * host, status and size only, under the method name.
      */
     private suspend fun invokeFetch(
         app: InstalledWebApp,
@@ -352,8 +352,7 @@ class BridgeService : BridgeHost() {
         val method = NET_FETCH
         val source = sourceOf(background, runCapability, context)
         val declared = repository.declaredCapabilities(app.id)
-        val open = Capability.NETWORK_OPEN in declared && repository.grantLevel(app.id, Capability.NETWORK_OPEN).isGranted()
-        val capId = (if (open) Capability.NETWORK_OPEN else Capability.NETWORK_USER).id
+        val capId = NET_FETCH
         if (background && !isWidgetContext(context) && !isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
             repository.log(app.id, source, capId, method, BridgeErrors.NOT_GRANTED)
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${runCapability.id} is revoked")

@@ -25,14 +25,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The verify sandbox's `net.fetch`: the page's call is answered by the real [NetFetchClient], under
- * the app's own listed origins only (no net.open). The page reaches it through a WebView
+ * The verify sandbox's `net.fetch`: the page's call is answered by the real [NetFetchClient] for any
+ * public https URL when [open] (the agent's web setting is on), and refused otherwise. The page reaches it through a WebView
  * message port that only the app's origin may use ([WebViewCompat.addWebMessageListener]); every
  * other bridge method stays a stub or answers from the agent's mocks ([stubJs]). Fetched content is
  * untrusted, so the verify output says so.
  */
 class VerifyNet(
-    private val listed: Collection<String>,
+    private val open: Boolean,
     private val onActivity: () -> Unit,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -84,8 +84,8 @@ class VerifyNet(
                             parsed.args.method,
                             parsed.args.mode,
                             parsed.args.headers,
-                            listed,
-                            open = false,
+                            emptyList(),
+                            open = open,
                             local = false,
                         )
                     }
