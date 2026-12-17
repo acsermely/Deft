@@ -196,6 +196,17 @@ class HomeActivity : ComponentActivity() {
         }
 
         val sections = remember(apps, nativeApps, query) { HomeList.sections(apps, nativeApps, query) }
+        // A section that appears above the first visible row (the web apps load after the Android apps, or the first
+        // site is installed) would otherwise be inserted off screen: the list keeps its keyed first row in place. So
+        // when the first section changes while the list is at the top, go back to the top. Read without observing,
+        // in composition, so the position is the one from before the new rows were laid out.
+        val firstSection = sections.firstOrNull()?.title
+        val wasAtTop = remember(firstSection) {
+            androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+                listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            }
+        }
+        LaunchedEffect(firstSection) { if (wasAtTop) listState.scrollToItem(0) }
 
         fun open(item: Launchable) {
             focus.clearFocus(true)
