@@ -1,4 +1,4 @@
-// Copies the Deft runtime (/_deft/v1) into a folder and writes the static theme.css that goes with it.
+// Copies the Deft runtime (/_deft/v1) into a folder (CLI at the end) and writes the static theme.css that goes with it.
 // The launcher publishes theme.css at runtime; a web host has no launcher, so this one is generated from design/tokens.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,4 +48,15 @@ export function writeWebRuntime(dest: string): void {
   mkdirSync(dest, { recursive: true });
   cpSync(runtime, dest, { recursive: true });
   writeFileSync(join(dest, "theme.css"), themeCss());
+}
+
+// `bun scripts/web-runtime.ts <site-folder>` adds <site-folder>/_deft/v1, so an app folder can be hosted as a website.
+if (import.meta.main) {
+  const site = process.argv[2];
+  if (!site) {
+    console.error("usage: bun scripts/web-runtime.ts <site-folder>");
+    process.exit(1);
+  }
+  writeWebRuntime(join(site, "_deft/v1"));
+  console.log(`wrote ${join(site, "_deft/v1")}`);
 }

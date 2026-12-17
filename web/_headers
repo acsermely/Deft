@@ -4,5 +4,3 @@
 /apps/*/manifest.json
   Access-Control-Allow-Origin: *
 
-/apps/*/deft-package.json
-  Access-Control-Allow-Origin: *

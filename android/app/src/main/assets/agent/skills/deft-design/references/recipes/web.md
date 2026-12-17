@@ -36,8 +36,6 @@ The family names are the `js-bridge/<file>` files (`skill.read name=js-bridge`).
 
 ## Only inside Deft
 
-- Dependency `as` aliases: a bare import (`import * as THREE from 'three'`) resolves only through Deft's import map. Import the full CDN URL in app code so it works in both (see `skill.read name=cdn`). Libraries whose addons import bare `'three'` need the alias, so such an app works fully only inside Deft.
-- Asset packs under `/_deft/packs/`: a site has no such path. Ship the files in the site folder, or hide the feature in a browser.
 - Widgets, tools and background runs: Deft only.
 
 ## Wide screens
@@ -60,6 +58,7 @@ A single-column screen stays a centred measure. A list-detail screen puts `panes
 The agent cannot publish a site or run these steps. Explain them and let the user do them:
 
 1. Get the app's folder onto a computer: with a debug build of Deft, `bun scripts/deft-link.ts pull <id> <folder>` copies it from the phone.
-2. On the computer, in a Deft checkout: `bun scripts/deft.ts site <folder> build/<slug>-site [--key secrets/author.key]`. `--key` signs the site; keep the key, because signed updates must use it.
-3. Host the output folder at the root of its own origin, such as `https://notes.example.com/`. Any static host works. Check it with `bun scripts/deft.ts verify https://notes.example.com/`.
-4. Send `https://deft.fyi/i#src=https%3A%2F%2Fnotes.example.com%2F` (the site URL, URL-encoded, after `#`). With Deft on the phone, the link opens the install sheet. Without it, deft.fyi shows a preview with a Get Deft button.
+2. Give the folder a web app manifest: `name`, `start_url`, `display: "standalone"`, icons, and a `deft` member that lists the capabilities with their reasons (`"deft": { "capabilities": [ { "id": "sensors", "reason": "..." } ] }`). Link it from every page with `<link rel="manifest" href="manifest.json">`.
+3. In a Deft checkout, `bun scripts/web-runtime.ts <folder>` adds the `/_deft/v1/` runtime the pages import.
+4. Host the folder at the root of its own https origin, such as `https://notes.example.com/`. Any static host works.
+5. Send the site address, or `https://deft.fyi/i#src=https%3A%2F%2Fnotes.example.com%2F` (the address URL-encoded after `#src=`). With Deft on the phone the link opens the install sheet; without it deft.fyi shows a preview with a Get Deft button.

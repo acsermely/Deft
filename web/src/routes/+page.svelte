@@ -12,15 +12,15 @@
 	];
 
 	const buildCommands = [
-		'bun scripts/deft.ts keygen author.key',
-		'bun scripts/deft.ts site my-app site --key author.key',
-		'bun scripts/deft.ts verify https://my-app.example.com/'
+		'"deft": { "capabilities": [',
+		'  { "id": "contacts.read", "reason": "Show who called" }',
+		'] }'
 	].join('\n');
 
 	const buildNotes = [
+		'Any https site with a web app manifest installs.',
 		'Every capability needs a reason the user reads.',
-		'Updates must match the signing key.',
-		'Lint runs on the phone before install.'
+		'Deft asks for each one the first time the app uses it.'
 	];
 </script>
 
