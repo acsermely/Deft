@@ -1,11 +1,16 @@
 package app.barebone.bridge
 
+import app.barebone.TestProviders
 import app.barebone.catalog.BridgeCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BridgeDiscoveryTest {
+    init {
+        TestProviders.install()
+    }
+
     @Test
     fun everyErrorCodeHasOneOfTheNeutralNames() {
         val names = setOf(
@@ -42,6 +47,17 @@ class BridgeDiscoveryTest {
         assertTrue("location" in gates.granted) // the page may call it; BridgeService asks
         assertEquals("prompt", BareboneJsBridge.grantState("location", gates.granted, gates))
         assertEquals("granted", BareboneJsBridge.grantState("alarms", gates.granted, gates))
+    }
+
+    @Test
+    fun backgroundPagesReportOnlyHeldCapabilitiesAsGranted() {
+        val declared = listOf(app.barebone.catalog.Capability.LOCATION, app.barebone.catalog.Capability.ALARMS)
+        val rows = listOf(app.barebone.data.GrantEntity("w", "alarms", app.barebone.catalog.GrantLevel.WHILE_USING.name))
+        val gates = GrantedPrefixes.gatesOf(declared, rows)
+        // Undecided: a background page never asks, so it is not granted and not prompt.
+        assertEquals("denied", BareboneJsBridge.grantState("location", gates.granted, gates, background = true))
+        assertEquals("granted", BareboneJsBridge.grantState("alarms", gates.granted, gates, background = true))
+        assertEquals("undeclared", BareboneJsBridge.grantState("contacts.read", gates.granted, gates, background = true))
     }
 
     @Test

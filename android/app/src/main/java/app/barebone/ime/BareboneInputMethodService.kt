@@ -342,14 +342,14 @@ class BareboneInputMethodService : InputMethodService() {
         val page = repo.keyboardFor(app)?.page ?: return null
         val dir = BackgroundRunner.servingDir(app) ?: return null
         val policy = repo.cspPolicyFor(app)
-        val prefixes = BackgroundRunner.grantedPrefixesOf(repo, app)
+        val gates = BackgroundRunner.gatesOf(repo, app)
         val context = BareboneApp.instance
         val assets = LocalOriginPathHandler.loader(
             dir,
             LocalOriginPathHandler.hostOfOrigin(app.origin),
             policy = policy,
         )
-        return Target(app, page, assets, policy, prefixes)
+        return Target(app, page, assets, policy, gates)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -364,7 +364,7 @@ class BareboneInputMethodService : InputMethodService() {
             profileName = BareboneWebViewConfig.profileName(t.app.originId, t.app.origin),
         )
         BareboneWebViewConfig.applyPaymentRequest(view, false)
-        val sink = BareboneJsBridge(t.app, t.prefixes, scope, background = true, runCapability = Capability.IME)
+        val sink = BareboneJsBridge(t.app, t.gates.granted, scope, background = true, runCapability = Capability.IME).also { it.gates = t.gates }
         sink.service = BridgeService.instanceOrNull()
         sink.onSubscribe = { event -> if (event == ImeSpec.START_EVENT && webSession) pendingStart?.let { sendStart(it) } }
         sink.attach(view)
@@ -445,7 +445,7 @@ class BareboneInputMethodService : InputMethodService() {
         val page: String,
         val assets: WebViewAssetLoader,
         val policy: CspPolicy,
-        val prefixes: Set<String>,
+        val gates: app.barebone.bridge.GrantedPrefixes.Gates,
     )
 
     companion object {

@@ -201,7 +201,7 @@ class ToolRunner(context: Context) {
         }
         val repo = BareboneApp.instance.repository
         val policy = repo.cspPolicyFor(app)
-        val prefixes = BackgroundRunner.grantedPrefixesOf(repo, app)
+        val gates = BackgroundRunner.gatesOf(repo, app)
         val assets = LocalOriginPathHandler.loader(
             dir,
             LocalOriginPathHandler.hostOfOrigin(app.origin),
@@ -210,7 +210,7 @@ class ToolRunner(context: Context) {
         val service = awaitService()
         val fresh = withContext(Dispatchers.Main) {
             destroyPage()
-            createPage(app, stamp, assets, policy, prefixes, service)
+            createPage(app, stamp, assets, policy, gates, service)
         } ?: throw ToolFailure("this device's WebView cannot run app tools")
         val ok = withTimeoutOrNull(CustomTools.CALL_TIMEOUT_MS) { fresh.ready.await() }
         if (ok == null) {
@@ -236,14 +236,14 @@ class ToolRunner(context: Context) {
         stamp: Long,
         assets: WebViewAssetLoader,
         policy: app.barebone.webview.CspPolicy,
-        prefixes: Set<String>,
+        gates: app.barebone.bridge.GrantedPrefixes.Gates,
         service: BridgeService?,
     ): Page? {
         if (!BareboneJsBridge.webViewSupported() || BareboneWebViewConfig.isTooOld(context)) return null
         val view = WebView(context)
         BareboneWebViewConfig.apply(view, geolocation = false, profileName = BareboneWebViewConfig.profileName(app.originId, app.origin))
         BareboneWebViewConfig.applyPaymentRequest(view, false)
-        val bridge = BareboneJsBridge(app, prefixes, scope, background = true, context = RunContext.TOOL)
+        val bridge = BareboneJsBridge(app, gates.granted, scope, background = true, context = RunContext.TOOL).also { it.gates = gates }
         bridge.service = service
         bridge.attach(view)
         val js = runCatching { BareboneJsBridge.clientJs(context) }.getOrNull()

@@ -46,7 +46,8 @@ class BareboneJsBridge(
 ) : BridgeEventSink {
     /**
      * The gates a foreground call is checked against (see [GrantedPrefixes.Gates]). Null keeps the strict set
-     * [grantedPrefixes] for every call, as a background run does.
+     * [grantedPrefixes] for every call. A [background] page always checks [grantedPrefixes]; its gates only say what
+     * `capabilities()` reports (held or not).
      */
     var gates: GrantedPrefixes.Gates? = null
 
@@ -381,7 +382,7 @@ class BareboneJsBridge(
 
     /** Capability id to grant state for `barebone.capabilities()` (see [grantState]). */
     private fun statesObject(): JsonObject = buildJsonObject {
-        for (id in BridgeCatalog.buildCapabilities) put(id, grantState(id, grantedPrefixes, if (background) null else gates))
+        for (id in BridgeCatalog.buildCapabilities) put(id, grantState(id, grantedPrefixes, gates, background))
     }
 
     /** Methods the page sees as granted now. Apps may use this for feature detection, so it stays strict. */
@@ -410,15 +411,15 @@ class BareboneJsBridge(
 
     companion object {
         /**
-         * `granted`: calls go through. `prompt`: declared and not refused by the user, so a call may ask. `denied`:
-         * declared but refused, or (with no [gates], a background run) not granted. `undeclared`: the manifest does
-         * not ask for it.
+         * `granted`: a grant is held, so calls go through. `prompt`: declared and not refused by the user, so a call
+         * may ask. `denied`: declared but refused, or (a [background] page, which never asks) not held. `undeclared`:
+         * the manifest does not ask for it. With no [gates] (not read yet) nothing is reported as held.
          */
-        fun grantState(id: String, granted: Set<String>, gates: GrantedPrefixes.Gates?): String = when {
-            // A declared capability with no grant row is in [granted] (the page may call it) but the call still asks.
-            id in granted && (gates == null || id in gates.held) -> "granted"
+        fun grantState(id: String, granted: Set<String>, gates: GrantedPrefixes.Gates?, background: Boolean = false): String = when {
             gates == null -> "denied"
-            id in gates.askable -> "prompt"
+            // A declared capability with no grant row is in [granted] (the page may call it) but the call still asks.
+            id in granted && id in gates.held -> "granted"
+            !background && id in gates.askable -> "prompt"
             id in gates.declared -> "denied"
             else -> "undeclared"
         }

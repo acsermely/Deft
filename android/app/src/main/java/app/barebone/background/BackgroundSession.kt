@@ -65,7 +65,7 @@ class BackgroundSession(
     /** An installed website: the absolute URL of the page the run loads. Null for a local-origin app. */
     private val remotePage: String? = null,
     private val policy: CspPolicy,
-    private val grantedPrefixes: Set<String>,
+    private val gates: app.barebone.bridge.GrantedPrefixes.Gates,
     private val service: BridgeService?,
     private val budgetMs: Long,
     /** Workspace apps: console errors go to the app's debug log, as in the host. */
@@ -112,7 +112,7 @@ class BackgroundSession(
             )
             BareboneWebViewConfig.applyPaymentRequest(view, false)
         }
-        val sink = BareboneJsBridge(app, grantedPrefixes, scope, background = true)
+        val sink = BareboneJsBridge(app, gates.granted, scope, background = true).also { it.gates = gates }
         sink.service = service
         sink.attach(view)
         bridge = sink

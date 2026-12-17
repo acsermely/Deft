@@ -206,7 +206,7 @@ class BackgroundRunner(
         val app = repository.getApp(webAppId) ?: return OUTCOME_NOT_DECLARED
         refusal(app, trigger.name)?.let { return it }
         val context = BareboneApp.instance
-        val prefixes = grantedPrefixesOf(app)
+        val gates = gatesOf(repository, app)
         // An installed website runs from its real origin: the page its `barebone` member names (else its start URL),
         // with the same document-start injection as its window and no launcher CSP or local files.
         val website = app.tier == WebsiteApps.TIER
@@ -237,7 +237,7 @@ class BackgroundRunner(
                 assets = assets,
                 remotePage = remotePage,
                 policy = policy,
-                grantedPrefixes = prefixes,
+                gates = gates,
                 service = service,
                 budgetMs = budgetMs,
                 debugSlug = app.workspaceSlug,
@@ -338,7 +338,6 @@ class BackgroundRunner(
         }
     }
 
-    private suspend fun grantedPrefixesOf(app: InstalledWebApp): Set<String> = grantedPrefixesOf(repository, app)
 
     companion object {
         private const val TAG = "BackgroundRunner"
@@ -361,9 +360,12 @@ class BackgroundRunner(
             return app.workspaceSlug?.let { context.myApps.projectDir(it) }
         }
 
-        /** Same rule as the host (`WebViewHostActivity.grantedPrefixesOf`), also the live wallpaper's. */
-        suspend fun grantedPrefixesOf(repository: app.barebone.data.AppRepository, app: InstalledWebApp): Set<String> =
-            GrantedPrefixes.forApp(repository, app)
+        /**
+         * Same rule as the host, also the keyboard's, the live wallpaper's and an agent tool's page: what the page may
+         * call is `granted`, what `capabilities()` reports as held is `held`.
+         */
+        suspend fun gatesOf(repository: app.barebone.data.AppRepository, app: InstalledWebApp): GrantedPrefixes.Gates =
+            GrantedPrefixes.gatesForApp(repository, app)
 
         /** Audit `method` of every run row. */
         const val AUDIT_METHOD = "background.run"
