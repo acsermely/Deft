@@ -170,4 +170,13 @@ Link the stylesheets in this order, before your own:
 <link rel="stylesheet" href="./app.css" />
 ```
 
+Preload the modules your page loads, so they arrive in parallel instead of one level at a time. Every page that imports `motion.js` needs its chain too:
+
+```html
+<link rel="modulepreload" href="/_barebone/v1/motion.js" />
+<link rel="modulepreload" href="/_barebone/v1/app.js" />
+<link rel="modulepreload" href="/_barebone/v1/elements.js" />
+<link rel="modulepreload" href="/_barebone/v1/sheet.js" />
+```
+
 How to build screens with it (templates, components, colour, motion) is in [skill/barebone-design/SKILL.md](../skill/barebone-design/SKILL.md).

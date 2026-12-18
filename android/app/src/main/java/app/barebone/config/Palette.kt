@@ -189,8 +189,7 @@ object Palette {
     }
 
     fun publish(r: Resolved) {
-        BareboneRuntimeTheme.sheet = css(r)
-        BareboneRuntimeTheme.vars = vars(r)
+        BareboneRuntimeTheme.publish(css(r), vars(r))
     }
 
     /** The Material You accent from the wallpaper (Android 12+), as hex; null when unavailable. */

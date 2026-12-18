@@ -15,6 +15,7 @@ Every app page links the runtime in this order. Lint (FL603) rejects any other o
 ```
 
 - The page wraps everything in `<div class="bb-app">`. Scrolling content goes in `<main class="bb-scroll">`.
+- Preload the modules the page loads, in the `<head>` after the stylesheets. Without them each import level waits for the one above it (main.js, then motion.js, then app.js and its siblings). Every template and sample preloads the motion chain: `<link rel="modulepreload" href="/_barebone/v1/motion.js" />`, `app.js`, `elements.js`, `sheet.js`. Add every other module you import, directly or through another module (for example `dom.js`, `core.js`, `bridge.js`, `store.js`, and your own `./view.js`). Preload only what the page uses; lint does not check preloads (FL603 reads stylesheets only).
 - `main.js` is a `//` header comment, then `import '/_barebone/v1/motion.js';` (FL503 wants the comment first). The import enables enter stagger, haptics, sheets, `<bb-number>`, `<bb-icon>` and `bb.toast`. Keep your own code below it under 80 lines (FL502); split into modules beyond that (example in `references/recipes/persistence.md`).
 - `manifest.json`: example in `references/recipes/bridge.md`. Templates are single pages: copy them to `index.html`.
 - `<html lang>` and `<meta viewport ... viewport-fit=cover>` are required.

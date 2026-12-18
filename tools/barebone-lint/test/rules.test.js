@@ -1250,6 +1250,21 @@ test("FL603 requires base, tokens, components, theme in that order", () => {
   expect(ofId(missingTokens, "FL603")).toHaveLength(1);
 });
 
+test("FL603 ignores modulepreload links between the runtime stylesheets", () => {
+  // Preloads are not stylesheets, so they must not count as app CSS or break the runtime order.
+  const diags = lint({ "index.html": ["<!doctype html><html lang=\"en\"><head>",
+    "<meta name=\"viewport\" content=\"width=device-width, viewport-fit=cover\">",
+    "<link rel=\"stylesheet\" href=\"/_barebone/v1/base.css\">",
+    "<link rel=\"stylesheet\" href=\"/_barebone/v1/tokens.css\">",
+    "<link rel=\"stylesheet\" href=\"/_barebone/v1/components.css\">",
+    "<link rel=\"stylesheet\" href=\"/_barebone/v1/theme.css\">",
+    "<link rel=\"modulepreload\" href=\"/_barebone/v1/motion.js\">",
+    "<link rel=\"modulepreload\" href=\"./app.js\">",
+    "<link rel=\"stylesheet\" href=\"./app.css\">",
+    "<script type=\"module\" src=\"./main.js\"></script></head></html>"].join("") });
+  expect(ofId(diags, "FL603")).toHaveLength(0);
+});
+
 test("FL616 warns on accent tokens outside the allowed selectors", () => {
   const diags = lint({
     "app.css": "@layer bb.components {\n  .bb-btn[data-primary] { background: var(--bb-accent); color: var(--bb-on-accent); }\n  .note { color: var(--bb-accent); }\n  .bb-tabbar > [aria-current]::after { background: var(--bb-accent); }\n}\n",

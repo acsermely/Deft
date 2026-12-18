@@ -30,7 +30,7 @@ Read other references only when the index below says you need them. Do not read 
 5. A tool the agent can call? `references/recipes/tools.md` with `templates/tool-app/`.
 6. Should it also work in a browser, wide screens, or sharing the app? `references/recipes/web.md`.
 
-Page skeleton: link order `base.css`, `tokens.css`, `components.css`, `theme.css`, then `./app.css` (FL603). Wrap in `<div class="bb-app">`, scroll in `<main class="bb-scroll">`. `main.js` starts with a `//` comment, then `import '/_barebone/v1/motion.js';`.
+Page skeleton: link order `base.css`, `tokens.css`, `components.css`, `theme.css`, then `./app.css` (FL603). Wrap in `<div class="bb-app">`, scroll in `<main class="bb-scroll">`. `main.js` starts with a `//` comment, then `import '/_barebone/v1/motion.js';`. Add `modulepreload` links for the modules `main.js` loads (`references/structure.md` section 2) so they fetch in parallel.
 
 ## Accent map
 

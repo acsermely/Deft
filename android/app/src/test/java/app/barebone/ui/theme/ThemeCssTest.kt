@@ -14,8 +14,26 @@ class ThemeCssTest {
     fun chromeInjectionDoesNotOverwriteThemeSheet() {
         Palette.publish(resolved)
         val published = BareboneRuntimeTheme.css()
-        themeCssJs(Palette.colors(resolved))
+        themeCssJs(Palette.colors(resolved), BareboneRuntimeTheme.version)
         assertEquals(published, BareboneRuntimeTheme.css())
+    }
+
+    @Test
+    fun versionMovesOnlyWhenThePaletteChanges() {
+        Palette.publish(resolved)
+        val before = BareboneRuntimeTheme.version
+        Palette.publish(resolved)
+        assertEquals(before, BareboneRuntimeTheme.version)
+        val other = Palette.resolve(ThemeSettings("oklch(0.6 0.2 250)", "dark"), null, true)
+        Palette.publish(other)
+        assertEquals(before + 1, BareboneRuntimeTheme.version)
+    }
+
+    @Test
+    fun injectedScriptUsesTheVersionNotATimestamp() {
+        val js = themeCssJs(Palette.colors(resolved), 7)
+        assertTrue(js.contains("var v = '7';"))
+        assertTrue(!js.contains("Date.now"))
     }
 
     @Test

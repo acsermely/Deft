@@ -66,6 +66,8 @@ class MyAppsStore(private val context: Context) {
               <link rel="stylesheet" href="/_barebone/v1/tokens.css" />
               <link rel="stylesheet" href="/_barebone/v1/components.css" />
               <link rel="stylesheet" href="/_barebone/v1/theme.css" />
+              <link rel="modulepreload" href="/_barebone/v1/dom.js" />
+              <link rel="modulepreload" href="/_barebone/v1/core.js" />
               <link rel="stylesheet" href="./app.css" />
               <script type="module" src="./main.js"></script>
             </head>

@@ -683,6 +683,8 @@ class WebViewHostActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                // A new document: its theme link is the page's own, so the palette is injected again once it loads.
+                themeInjected = -1
                 applyTheme(view)
             }
 
@@ -809,6 +811,11 @@ class WebViewHostActivity : ComponentActivity() {
         val installed = app
         val colors = BareboneApp.instance.configStore.config.value.colors
         if (installed == null || !isWebsite(installed)) {
+            // Once per document and palette version: the template's own theme.css link already loads the current
+            // theme, so a repeat call (page start, page finish, config change with the same palette) does nothing.
+            val version = BareboneRuntimeTheme.version
+            if (version == themeInjected) return
+            themeInjected = version
             view.applyBareboneTheme(colors)
             return
         }
@@ -819,6 +826,9 @@ class WebViewHostActivity : ComponentActivity() {
         // The next document gets the new variables at its start too.
         if (vars != injectedVars) registerDocumentStartScript(view, installed)
     }
+
+    /** The [BareboneRuntimeTheme.version] last pushed into the current document of a local app; -1 for none yet. */
+    private var themeInjected = -1
 
     /** The theme variables in the current document-start script of a website. */
     private var injectedVars: List<Pair<String, String>>? = null
