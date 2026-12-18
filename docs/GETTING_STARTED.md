@@ -34,6 +34,8 @@ cd android && ./gradlew :app:assembleDebug
 
 If the terminal build picks the wrong JDK, set `org.gradle.java.home=/path/to/jdk-21` in `~/.gradle/gradle.properties`.
 
+The APK includes a baseline profile (`android/app/src/main/baseline-prof.txt`), which the installed app uses to start faster, so a sideloaded build needs no extra step.
+
 ## 3. Something to run on
 
 **Emulator.** Tools → Device Manager → Create Device → a Pixel with an API 35 image. NFC, Bluetooth, SMS and real calls do not work on a typical emulator; the launcher UI, contacts, files, calendar and geolocation do.

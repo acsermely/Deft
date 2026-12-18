@@ -167,6 +167,10 @@ dependencies {
     // biometric pulls fragment 1.2.5; activity-result APIs need 1.3+ (lint InvalidFragmentVersionForActivityResult).
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.security:security-crypto:1.0.0")
+    // Sideloaded installs get no Play cloud profiles, so the APK carries its own baseline profile
+    // (src/main/baseline-prof.txt, merged with the libraries' profiles) and this library installs it
+    // on first launch, ahead of the first cold start, instead of waiting for background JIT.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:core:1.6.1")

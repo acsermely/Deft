@@ -1,0 +1,29 @@
+# App baseline profile, merged by AGP into assets/dexopt/baseline.prof and installed by profileinstaller.
+# Why: a sideloaded APK gets no Play cloud profile, so without this the first cold start of home (and the
+# first web app opened) runs interpreted/JIT until the background compiler catches up. Measured on a phone:
+# a fully AOT-compiled build cold-starts home in 547 ms vs 628 ms JIT-only.
+# Scope: start-up only. Home, theme, config, data, the web app host and webview, and the bridge service
+# entry point. Not the agent and not the individual bridge modules: those load on demand and would only
+# bloat the profile.
+# Hand-written wildcard rules. A macrobenchmark BaselineProfileRule could replace this later with a
+# generated profile measured on a device.
+
+# Classes (needed so that the wildcard method rules below resolve to the app's own types)
+Lapp/barebone/BareboneApp;
+Lapp/barebone/ui/home/**;
+Lapp/barebone/ui/theme/**;
+Lapp/barebone/config/**;
+Lapp/barebone/data/**;
+Lapp/barebone/ui/host/**;
+Lapp/barebone/webview/**;
+Lapp/barebone/bridge/BridgeService;
+
+# Methods
+HSPLapp/barebone/BareboneApp;->**(**)**
+HSPLapp/barebone/ui/home/**;->**(**)**
+HSPLapp/barebone/ui/theme/**;->**(**)**
+HSPLapp/barebone/config/**;->**(**)**
+HSPLapp/barebone/data/**;->**(**)**
+HSPLapp/barebone/ui/host/**;->**(**)**
+HSPLapp/barebone/webview/**;->**(**)**
+HSPLapp/barebone/bridge/BridgeService;->**(**)**
