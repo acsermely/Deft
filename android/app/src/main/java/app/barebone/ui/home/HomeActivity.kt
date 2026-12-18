@@ -190,9 +190,13 @@ class HomeActivity : ComponentActivity() {
                 var agentOpen by remember { mutableStateOf(false) }
                 var agentFocusInput by remember { mutableStateOf(false) }
                 var agentStartListen by remember { mutableStateOf(false) }
-                var hasApiKey by remember { mutableStateOf(AgentKeyStore.get(this@HomeActivity) != null) }
+                // AgentKeyStore opens EncryptedSharedPreferences (36-54 ms on a phone), so it is read on IO. Starts
+                // false: the agent overlay is not composed until it is opened, and the read finishes long before that.
+                var hasApiKey by remember { mutableStateOf(false) }
                 val keyChanges by AgentKeyStore.changes.collectAsState()
-                LaunchedEffect(keyChanges) { hasApiKey = AgentKeyStore.get(this@HomeActivity) != null }
+                LaunchedEffect(keyChanges) {
+                    hasApiKey = withContext(Dispatchers.IO) { AgentKeyStore.get(this@HomeActivity) != null }
+                }
                 val wantAgent by openAgent.collectAsState()
                 val scope = rememberCoroutineScope()
                 val agentReveal = remember { Animatable(0f) }

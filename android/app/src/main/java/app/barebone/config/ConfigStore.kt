@@ -221,12 +221,28 @@ class ConfigStore(private val context: Context) {
         ) {
             override fun onEvent(event: Int, path: String?) {
                 if (event and 0x8000 != 0) return
-                reload()
+                // Only TOML is read here. myapp.current and agent.recents live in this folder too; reloading for
+                // them cost 50-170 ms each on every start. Writers of this folder call reload() themselves.
+                if (path == null || !path.endsWith(".toml")) return
+                scheduleReload()
             }
         }.also { it.startWatching() }
     }
 
+    /** A save often arrives as several events (write, then rename); one reload after they settle is enough. */
+    private fun scheduleReload() {
+        watchHandler.removeCallbacks(pendingReload)
+        watchHandler.postDelayed(pendingReload, RELOAD_DEBOUNCE_MS)
+    }
+
+    /** Reloads on the watch thread: [reload] posts the result to main, so the TOML parsing stays off main. */
+    private val watchHandler by lazy {
+        Handler(android.os.HandlerThread("config-watch").apply { start() }.looper)
+    }
+    private val pendingReload = Runnable { reload() }
+
     companion object {
+        private const val RELOAD_DEBOUNCE_MS = 200L
 
         fun defaults() = BareboneConfig(
             colors = Palette.colors(Palette.resolve(ThemeSettings(), null, false)),

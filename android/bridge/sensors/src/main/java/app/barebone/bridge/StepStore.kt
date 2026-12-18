@@ -49,6 +49,9 @@ class StepStore private constructor(context: Context) {
     private var savedAt = 0L
     private var flushWaiter: CompletableDeferred<Unit>? = null
 
+    /** The day whose midnight the alarm is set for (the day after it fires); null when none is set in this process. */
+    private var midnightAlarmFor: LocalDate? = null
+
     private val listener = object : SensorEventListener2 {
         override fun onSensorChanged(event: SensorEvent) {
             val counter = event.values.firstOrNull()?.toLong() ?: return
@@ -102,6 +105,7 @@ class StepStore private constructor(context: Context) {
                 registered = null
             }
             save()
+            midnightAlarmFor = null
             val alarms = app.getSystemService(AlarmManager::class.java) ?: return
             val pending = PendingIntent.getBroadcast(
                 app, 0, Intent(app, MidnightReceiver::class.java).setAction(ACTION_MIDNIGHT),
@@ -169,15 +173,21 @@ class StepStore private constructor(context: Context) {
         }
     }
 
-    /** One alarm per local midnight; inexact and non-waking, so it costs no battery. */
+    /**
+     * One alarm per local midnight; inexact and non-waking, so it costs no battery. [start] runs on every home
+     * resume and pause, and AlarmManager is a system call, so the alarm is only set again when the day changed
+     * (or none is set yet).
+     */
     private fun scheduleMidnight() {
+        val tomorrow = LocalDate.now(ZoneId.systemDefault()).plusDays(1)
+        if (midnightAlarmFor == tomorrow) return
         val alarms = app.getSystemService(AlarmManager::class.java) ?: return
-        val next = LocalDate.now(ZoneId.systemDefault()).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val next = tomorrow.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val intent = PendingIntent.getBroadcast(
             app, 0, Intent(app, MidnightReceiver::class.java).setAction(ACTION_MIDNIGHT),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        runCatching { alarms.set(AlarmManager.RTC, next + 5_000L, intent) }
+        if (runCatching { alarms.set(AlarmManager.RTC, next + 5_000L, intent) }.isSuccess) midnightAlarmFor = tomorrow
     }
 
     private fun today(millis: Long): String = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toString()

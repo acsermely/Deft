@@ -14,6 +14,7 @@ import app.barebone.workspace.MyAppsStore
 import app.barebone.workspace.WorkspaceDirs
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
@@ -28,6 +29,9 @@ class BareboneApp : Application() {
         private set
     lateinit var agentWorkspace: AgentWorkspace
         private set
+
+    /** Process-scoped background work (database snapshot, startup syncs). Lives as long as the process. */
+    val ioScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Night bit of the uiMode last seen; only a flip of this bit can change a resolved "auto" appearance. */
     private var lastNightMode = -1
@@ -62,7 +66,7 @@ class BareboneApp : Application() {
         repository = AppRepository(database)
         // The host activity reads installed apps from this snapshot before loadUrl, so it must be filled from the database
         // off the main thread. Process-scoped: it lives as long as the database.
-        repository.startSnapshot(CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        repository.startSnapshot(ioScope)
         // What the bridge modules reach from receivers, tiles and listeners: the launcher's repository, screens and service.
         app.barebone.bridge.HostRuntime.install(this, repository, LauncherHost.ui)
         app.barebone.bridge.BridgeHost.install(LauncherHost.launcher)
@@ -98,7 +102,9 @@ class BareboneApp : Application() {
         WorkspaceDirs.ensure(this)
         myApps = MyAppsStore(this)
         agentWorkspace = AgentWorkspace(File(filesDir, "config/agent.recents"))
-        AgentSession.syncPreviewSlug()
+        // Reads every saved agent session's metadata, so it runs on IO. AgentSession.ensureLoaded is guarded by its
+        // lock, so a main-thread caller that gets there first simply does the load itself.
+        ioScope.launch { AgentSession.syncPreviewSlug() }
         NativeDrawer.warm(this)
         // Daily "still want this?" review of special access (30-day reminder, 90-day removal).
         runCatching { app.barebone.special.SpecialReviewRunner.ensureScheduled(this) }
