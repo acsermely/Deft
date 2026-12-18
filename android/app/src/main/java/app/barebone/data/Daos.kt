@@ -127,6 +127,19 @@ interface UsageLogDao {
     /** Start times are not stored, so the hourly limit counts finished runs. */
     @Query("SELECT timestamp FROM usage_log WHERE webAppId = :webAppId AND method = :method AND timestamp >= :since AND outcome IN (:outcomes)")
     suspend fun timestampsSince(webAppId: String, method: String, since: Long, outcomes: List<String>): List<Long>
+
+    /**
+     * Retention (see [UsageLogRetention]). Deletes rows older than [ageCutoff] or outside the newest [keep], but never
+     * rows newer than [protectedSince] (the hourly background limit reads them) and never the newest successful row of
+     * each app and capability: the special-access review's "last use" is 90 days, longer than the age window.
+     */
+    @Query(
+        "DELETE FROM usage_log WHERE timestamp < :protectedSince " +
+            "AND (timestamp < :ageCutoff OR id NOT IN (SELECT id FROM usage_log ORDER BY timestamp DESC, id DESC LIMIT :keep)) " +
+            "AND NOT (outcome = 'ok' AND timestamp = (SELECT MAX(u.timestamp) FROM usage_log u " +
+            "WHERE u.webAppId IS usage_log.webAppId AND u.capability = usage_log.capability AND u.outcome = 'ok'))",
+    )
+    suspend fun prune(ageCutoff: Long, protectedSince: Long, keep: Int): Int
 }
 
 @Dao

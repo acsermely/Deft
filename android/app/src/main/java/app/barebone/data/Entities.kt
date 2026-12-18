@@ -2,6 +2,7 @@ package app.barebone.data
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "web_apps")
@@ -66,7 +67,19 @@ data class GrantEntity(
     @ColumnInfo(defaultValue = "0") val deniedByUser: Boolean = false,
 )
 
-@Entity(tableName = "usage_log")
+/**
+ * The three indices match the queries in [UsageLogDao]: the per-method reads (background runs, the hourly limit), the
+ * special-access "last use" and the newest-first audit. Without them each read scanned the whole table, which grows with
+ * every bridge call. Migration 16 -> 17 creates them under Room's names.
+ */
+@Entity(
+    tableName = "usage_log",
+    indices = [
+        Index(value = ["webAppId", "method", "timestamp"]),
+        Index(value = ["webAppId", "capability", "outcome", "timestamp"]),
+        Index(value = ["timestamp"]),
+    ],
+)
 data class UsageLogEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val timestamp: Long,

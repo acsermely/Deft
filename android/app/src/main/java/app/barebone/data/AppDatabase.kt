@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         ToolConsentEntity::class,
         RecentLaunchEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -72,6 +72,20 @@ val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
 val MIGRATION_15_16 = object : androidx.room.migration.Migration(15, 16) {
     override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
         db.execSQL(CREATE_RECENT_LAUNCHES)
+    }
+}
+
+/**
+ * 16 -> 17: indices for usage_log's reads (see [UsageLogEntity]). The names and columns are Room's own, so the schema
+ * check passes. Existing rows are not touched; the first daily prune trims them.
+ */
+// DEVICE-UNCHECKED (room 16-17): install over a build with database version 16 that has a large usage log, open the
+// app, and check the dashboard audit log and special-access review open with no Room schema crash in logcat.
+val MIGRATION_16_17 = object : androidx.room.migration.Migration(16, 17) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_usage_log_webAppId_method_timestamp` ON `usage_log` (`webAppId`, `method`, `timestamp`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_usage_log_webAppId_capability_outcome_timestamp` ON `usage_log` (`webAppId`, `capability`, `outcome`, `timestamp`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_usage_log_timestamp` ON `usage_log` (`timestamp`)")
     }
 }
 

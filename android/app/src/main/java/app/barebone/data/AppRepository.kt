@@ -730,6 +730,22 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     suspend fun grantedSpecial(): List<GrantEntity> =
         db.grants().allGranted().filter { Capability.fromId(it.capability)?.risk == Risk.SPECIAL }
 
+    /**
+     * Trims `usage_log` if the last prune was a day ago or more. Returns the rows removed (0 when not due). Callers run
+     * it off the main thread; see [UsageLogRetention].
+     */
+    suspend fun pruneUsageLogIfDue(prefs: android.content.SharedPreferences, now: Long = System.currentTimeMillis()): Int {
+        val last = prefs.getLong(UsageLogRetention.PREF_PRUNED_AT, 0L)
+        if (!UsageLogRetention.isDue(last, now)) return 0
+        val removed = db.usageLog().prune(
+            UsageLogRetention.ageCutoff(now),
+            UsageLogRetention.protectedSince(now),
+            UsageLogRetention.KEEP_ROWS,
+        )
+        prefs.edit().putLong(UsageLogRetention.PREF_PRUNED_AT, now).apply()
+        return removed
+    }
+
     /** Last successful bridge or web use of [capability] by the app, or null. */
     override suspend fun lastUsed(webAppId: String, capability: String): Long? = db.usageLog().lastOk(webAppId, capability)
 

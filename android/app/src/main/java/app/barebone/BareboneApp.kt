@@ -54,7 +54,10 @@ class BareboneApp : Application() {
         // Shows the home-app prompt each time Barebone is opened while it isn't the home app.
         app.barebone.ui.setup.OpenTracker.install(this)
         database = Room.databaseBuilder(this, AppDatabase::class.java, "barebone.db")
-            .addMigrations(app.barebone.data.MIGRATION_12_13, app.barebone.data.MIGRATION_13_14, app.barebone.data.MIGRATION_14_15, app.barebone.data.MIGRATION_15_16)
+            .addMigrations(
+                app.barebone.data.MIGRATION_12_13, app.barebone.data.MIGRATION_13_14, app.barebone.data.MIGRATION_14_15,
+                app.barebone.data.MIGRATION_15_16, app.barebone.data.MIGRATION_16_17,
+            )
             .build()
         repository = AppRepository(database)
         // The host activity reads installed apps from this snapshot before loadUrl, so it must be filled from the database
@@ -101,6 +104,14 @@ class BareboneApp : Application() {
         runCatching { app.barebone.special.SpecialReviewRunner.ensureScheduled(this) }
         Thread {
             runCatching { kotlinx.coroutines.runBlocking { app.barebone.special.SpecialReviewRunner.runCheck(this@BareboneApp) } }
+        }.start()
+        // The usage log is trimmed at most once a day (30 days, newest 20,000 rows); see UsageLogRetention.
+        Thread {
+            runCatching {
+                kotlinx.coroutines.runBlocking {
+                    repository.pruneUsageLogIfDue(getSharedPreferences(app.barebone.data.UsageLogRetention.PREF_FILE, MODE_PRIVATE))
+                }
+            }
         }.start()
         // Catch up on `periodic:N` work for manifests that changed while no hook ran
         // (after an update or an agent edit).
