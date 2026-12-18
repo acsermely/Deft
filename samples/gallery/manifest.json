@@ -1,6 +1,7 @@
 {
   "name": "Gallery",
   "short_name": "Gallery",
+  "description": "A grid of photos you pick; pictures shared from other apps open here.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

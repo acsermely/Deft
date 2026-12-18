@@ -1,12 +1,14 @@
 {
   "capabilities": {
     "apps.list": { "kind": "read", "risk": "special", "methods": ["apps.list", "apps.icon"], "events": [], "summary": "See installed apps and their icons (special, asks later)", "doc": "system" },
-    "apps.launch": { "kind": "system", "risk": "medium", "methods": ["apps.launch"], "events": [], "summary": "Open another app installed on this phone, while the app is open", "doc": "system" }
+    "apps.launch": { "kind": "system", "risk": "medium", "methods": ["apps.launch"], "events": [], "summary": "Open another app installed on this phone, while the app is open", "doc": "system" },
+    "apps.web": { "kind": "read", "risk": "medium", "methods": ["apps.webInstalled"], "events": [], "summary": "See which of the websites it names you installed (an app store's Open buttons)", "doc": "system" }
   },
   "methods": {
     "apps.list": { "args": {}, "returns": "{package, label, system}[]", "platforms": { "android": true } },
     "apps.icon": { "args": { "package": "string" }, "returns": "bytes", "platforms": { "android": true } },
-    "apps.launch": { "args": { "package": "string" }, "returns": "null", "platforms": { "android": true } }
+    "apps.launch": { "args": { "package": "string" }, "returns": "null", "platforms": { "android": true } },
+    "apps.webInstalled": { "args": { "origins": "string[]" }, "returns": "string[]", "platforms": { "android": true } }
   },
   "events": {}
 }

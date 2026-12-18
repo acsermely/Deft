@@ -1,0 +1,37 @@
+/* Store: layout glue only. Colour, type and motion come from the runtime. */
+@layer bb.components {
+  .bb-page { padding-block-end: var(--bb-space-m); }
+  #list:empty { display: none; }
+  #empty:empty { display: none; }
+  #err[hidden] { display: none; }
+  #loading[hidden] { display: none; }
+  .bb-sheet form { padding-block-end: var(--bb-space-s); }
+  .store-row { display: flex; align-items: center; gap: var(--bb-space-s); }
+  .store-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--bb-space-s);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .store-main .bb-cell-body { min-width: 0; }
+  .store-icon {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--bb-radius-lg);
+    object-fit: cover;
+  }
+  .store-icon-lg { width: 72px; height: 72px; }
+  .store-reasons { margin: 0; padding-inline-start: var(--bb-space-m); }
+  .store-reasons li + li { margin-block-start: var(--bb-space-xs); }
+  .store-row .bb-btn { flex: none; }
+}

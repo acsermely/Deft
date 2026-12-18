@@ -2,8 +2,9 @@
 // (localchat, linked from the landing page), and the /_barebone/v1 runtime, for the samples Worker (wrangler.toml).
 // Each folder becomes <folder>.app.acsermely.hu; workers/samples.js APPS and the wrangler.toml routes list them.
 //   bun scripts/build-samples-site.ts && bunx --bun wrangler deploy
-import { cpSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { storeCatalog } from "./store-catalog.ts";
 import { writeWebRuntime } from "./web-runtime.ts";
 
 const root = join(import.meta.dir, "..");
@@ -25,5 +26,12 @@ for (const name of ["localchat"]) {
   cpSync(join(root, "apps", name), join(out, name), { recursive: true, filter: notTest });
 }
 writeWebRuntime(join(out, "_barebone/v1"));
+
+// The Store sample lists every other sample: its catalog and icons are generated here, not kept in samples/store/.
+const store = storeCatalog(samples);
+if (store.problems.length) throw new Error(`store catalog:\n${store.problems.join("\n")}`);
+mkdirSync(join(out, "store/icons"), { recursive: true });
+for (const icon of store.icons) cpSync(icon.file, join(out, "store", icon.as));
+writeFileSync(join(out, "store/catalog.json"), JSON.stringify({ apps: store.apps }, null, 2) + "\n");
 
 console.log(`built ${out}`);

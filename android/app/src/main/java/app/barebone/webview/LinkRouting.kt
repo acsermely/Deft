@@ -37,9 +37,12 @@ object LinkRouting {
     suspend fun open(context: Context, url: String, fromAppId: String? = null) {
         if (!RoleSpec.validBrowserUrl(url)) return
         // An install link opens the install sheet (which asks before anything is stored), whatever else claims it.
+        // One tapped inside an app (the Store) leaves the user in that app, as an app store does; an outside link
+        // opens the app it installed.
         if (app.barebone.workspace.InstallLink.isInstallLink(url)) {
             val install = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                 .setClass(context, app.barebone.ui.install.InstallActivity::class.java)
+                .putExtra(app.barebone.ui.install.InstallActivity.EXTRA_STAY, fromAppId != null)
             if (context !is android.app.Activity) install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(install) }.onFailure { Log.w(TAG, "install sheet not opened", it) }
             return
@@ -70,6 +73,13 @@ object LinkRouting {
         )
     }
 
+    /** The browser [LinkRouter.Route.Browser] would use: never Barebone itself. Null when none is installed. */
+    fun fallbackBrowser(context: Context): String? {
+        val browsers = handlersFor(context.packageManager, PROBE_URL).map { it.packageName }.toSet()
+        val setting = BareboneApp.instance.configStore.config.value.links.fallbackBrowser
+        return LinkRouter.pickBrowser(setting, browsers, context.packageName)
+    }
+
     private fun handlersFor(pm: PackageManager, url: String): List<LinkRouter.Handler> {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
         val flags = PackageManager.MATCH_ALL or PackageManager.GET_RESOLVED_FILTER
@@ -87,7 +97,12 @@ object LinkRouting {
 
     private suspend fun launch(context: Context, url: String, route: LinkRouter.Route) {
         val uri = Uri.parse(url)
-        val newTask = context !is android.app.Activity
+        // A trampoline that is the root of its own task (RoleEntryActivity started with NEW_TASK, as a Custom Tab
+        // launched from the home screen is) sits in a task hidden from Recents: what it opens there is lost when the
+        // user switches apps, so it gets a task of its own.
+        // DEVICE-UNCHECKED (link-new-task): from the home screen, open a link that goes to Chrome, switch to another
+        // app and back through Recents: the page is still there.
+        val newTask = context !is android.app.Activity || context.isTaskRoot
         fun Intent.task(): Intent = if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else this
         try {
             when (route) {

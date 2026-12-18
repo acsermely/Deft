@@ -1,5 +1,6 @@
 package app.barebone.bridge.apps
 
+import app.barebone.bridge.AppsSpec
 import app.barebone.bridge.ArgSchema
 import app.barebone.bridge.BridgeHost
 import app.barebone.bridge.BridgeModuleProvider
@@ -13,7 +14,7 @@ class AppsProvider : BridgeModuleProvider {
     override val catalog = AppsCatalog.catalog
 
     override fun modules(host: BridgeHost) = listOf(
-        "apps" to AppsModule(host),
+        "apps" to AppsModule(host, host.repository),
     )
 
     override val argSchemas = mapOf(
@@ -21,5 +22,6 @@ class AppsProvider : BridgeModuleProvider {
         "apps.list" to ArgSchema(),
         "apps.icon" to ArgSchema(stringMax = mapOf("package" to 256)),
         "apps.launch" to ArgSchema(stringMax = mapOf("package" to 256)),
+        "apps.webInstalled" to ArgSchema(arrayMax = mapOf("origins" to AppsSpec.MAX_ORIGINS)),
     )
 }

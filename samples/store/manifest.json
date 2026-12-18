@@ -1,0 +1,19 @@
+{
+  "name": "Store",
+  "short_name": "Store",
+  "description": "Browse and install the Barebone sample apps.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14120f",
+  "theme_color": "#14120f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }],
+  "barebone": {
+    "capabilities": [
+      {
+        "id": "apps.web",
+        "reason": "Show Open instead of Install for the apps you already have"
+      }
+    ]
+  }
+}

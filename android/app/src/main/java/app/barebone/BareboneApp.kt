@@ -13,6 +13,9 @@ import app.barebone.workspace.AgentWorkspace
 import app.barebone.workspace.MyAppsStore
 import app.barebone.workspace.WorkspaceDirs
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class BareboneApp : Application() {
     lateinit var database: AppDatabase
@@ -54,6 +57,9 @@ class BareboneApp : Application() {
             .addMigrations(app.barebone.data.MIGRATION_12_13, app.barebone.data.MIGRATION_13_14, app.barebone.data.MIGRATION_14_15, app.barebone.data.MIGRATION_15_16)
             .build()
         repository = AppRepository(database)
+        // The host activity reads installed apps from this snapshot before loadUrl, so it must be filled from the database
+        // off the main thread. Process-scoped: it lives as long as the database.
+        repository.startSnapshot(CoroutineScope(SupervisorJob() + Dispatchers.IO))
         // What the bridge modules reach from receivers, tiles and listeners: the launcher's repository, screens and service.
         app.barebone.bridge.HostRuntime.install(this, repository, LauncherHost.ui)
         app.barebone.bridge.BridgeHost.install(LauncherHost.launcher)

@@ -66,6 +66,8 @@ import app.barebone.bridge.SystemPermissionAsk
 import app.barebone.catalog.Capability
 import app.barebone.data.AppRepository
 import app.barebone.data.InstalledWebApp
+import app.barebone.data.WebAppEntity
+import app.barebone.registry.BareboneTool
 import app.barebone.data.originMatches
 import app.barebone.data.canonicalOrigin
 import app.barebone.webview.BareboneNavigation
@@ -85,7 +87,9 @@ import app.barebone.webview.LinkRouting
 import app.barebone.webview.LinkRouter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -111,6 +115,8 @@ class WebViewHostActivity : ComponentActivity() {
     private var documentStartScript: ScriptHandler? = null
     private var pendingFileCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
     private var pendingCaptureUri: android.net.Uri? = null
+    /** When the window last left the screen; [onTrimMemory] only releases a page hidden for a while. */
+    private var stoppedAt = 0L
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     /** The shape to use when the app leaves the screen; null when auto mode is off. */
@@ -306,18 +312,38 @@ class WebViewHostActivity : ComponentActivity() {
     }
     @Volatile private var destroyed = false
     private var networkWatched = false
+    /**
+     * The system reclaimed this window's renderer, or the launcher released it under memory pressure ([onTrimMemory]),
+     * while the window was off screen; [onStart] rebuilds the page.
+     */
+    private var rendererReclaimed = false
 
     /**
      * When the app's foreground service ends while it is off screen, do what onStop
      * skipped. The page goes back to "hidden" too.
      */
     private val fgsListener = AppForegroundService.Listener { webAppId, active ->
-        if (active || webAppId != app?.id || destroyed) return@Listener
+        if (webAppId != app?.id || destroyed) return@Listener
+        // Runs on the main thread, after the session map has changed (see AppForegroundService.stop).
+        applyRendererPolicy()
+        if (active) return@Listener
         (webView as? HostWebView)?.refreshVisibility()
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) leaveScreen()
     }
 
     private fun keepsRunning(): Boolean = app?.id?.let { AppForegroundService.isActive(it) } == true
+
+    /**
+     * Hidden apps' renderers must be the first thing Android reclaims, not the launcher's: an app
+     * off screen waives its renderer's priority. An app holding a foreground service (audio,
+     * Bluetooth, ...) keeps its renderer important, as its page keeps running. Set again whenever
+     * that can change. Main thread.
+     * DEVICE-UNCHECKED (memory): under memory pressure, hidden renderers die first and the launcher stays up.
+     */
+    private fun applyRendererPolicy() {
+        val view = webView ?: return
+        view.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !keepsRunning())
+    }
 
     /**
      * While the app keeps running with a foreground service, its page must not learn
@@ -378,14 +404,25 @@ class WebViewHostActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            val installed = withContext(Dispatchers.IO) {
-                BareboneApp.instance.repository.getApp(id)
+            // The snapshot answers without a main-thread hop once it is filled; a miss reads the database.
+            val repo = BareboneApp.instance.repository
+            val installed = repo.peekApp(id) ?: withContext(Dispatchers.IO) {
+                repo.getApp(id)
             } ?: run { finish(); return@launch }
             if (destroyed) return@launch
+            // Reads that depend only on the app row start now, on IO, so they run while the main thread builds the page.
+            // Each is awaited where it is used, with the same values and early returns as reading it in place.
+            val website = isWebsite(installed)
+            val reads = OpenReads(
+                websiteRow = if (website) async(Dispatchers.IO) { repo.websiteRow(id) } else null,
+                csp = if (website) null else async(Dispatchers.IO) { repo.cspPolicyFor(installed) },
+                unconsented = if (website) null else async(Dispatchers.IO) { unconsentedToolsOf(installed) },
+                gates = async(Dispatchers.IO) { gatesOf(installed) },
+            )
             // Installed websites have no local libraries, packs, network or embed lists to confirm.
-            if (!isWebsite(installed) && !ensureDependencies(installed)) return@launch
+            if (!website && !ensureDependencies(installed, checkNotNull(reads.unconsented))) return@launch
             if (destroyed) return@launch
-            setupWebView(installed)
+            setupWebView(installed, reads)
             installed.workspaceSlug?.let { watchEdits(it) }
             if (isWebsite(installed)) refreshWebsite(installed.id)
         }
@@ -418,16 +455,30 @@ class WebViewHostActivity : ComponentActivity() {
     }.getOrDefault(0L)
 
     /**
+     * Reads the open needs that depend only on the installed row. Started together when the open begins (see [onCreate]).
+     * A field is null when the app's kind does not need that read.
+     */
+    private class OpenReads(
+        val websiteRow: Deferred<WebAppEntity?>?,
+        val csp: Deferred<CspPolicy>?,
+        val unconsented: Deferred<List<BareboneTool>>?,
+        val gates: Deferred<GrantedPrefixes.Gates>,
+    )
+
+    /** Newly declared (or changed) agent tools this device can run and the user has not consented to. Never throws. */
+    private suspend fun unconsentedToolsOf(installed: InstalledWebApp): List<BareboneTool> =
+        runCatching { BareboneApp.instance.repository.unconsentedTools(installed.id, installed.workspaceSlug) }
+            .getOrDefault(emptyList())
+            .filter { !it.isolate || ToolRunner.isolateSupported() }
+
+    /**
      * Newly declared (or changed) agent tools are confirmed on the consent screen, which reopens this app
      * afterwards. Returns false when this activity handed over to it.
      */
-    private suspend fun ensureDependencies(installed: InstalledWebApp): Boolean {
+    private suspend fun ensureDependencies(installed: InstalledWebApp, unconsented: Deferred<List<BareboneTool>>): Boolean {
         val slug = installed.workspaceSlug
         // Newly declared (or changed) agent tools are listed on the same screen; one this device cannot run does not ask.
-        val newTools = withContext(Dispatchers.IO) {
-            runCatching { BareboneApp.instance.repository.unconsentedTools(installed.id, slug) }.getOrDefault(emptyList())
-                .filter { !it.isolate || ToolRunner.isolateSupported() }
-        }
+        val newTools = unconsented.await()
         if (newTools.isEmpty()) return true
         if (slug == null) return true
         startActivity(
@@ -441,7 +492,7 @@ class WebViewHostActivity : ComponentActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun setupWebView(installed: InstalledWebApp) {
+    private suspend fun setupWebView(installed: InstalledWebApp, reads: OpenReads) {
         app = installed
         // onResume may have run before the app was known (e.g. right after a restart).
         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
@@ -460,6 +511,7 @@ class WebViewHostActivity : ComponentActivity() {
         }
         val view = HostWebView(this)
         webView = view
+        applyRendererPolicy()
         WebViewHostRuntime.attach(view)
         setContentView(view)
         onBackPressedDispatcher.addCallback(
@@ -503,7 +555,7 @@ class WebViewHostActivity : ComponentActivity() {
         // Genuine taps are tracked in dispatchTouchEvent, so fullscreen content counts too.
         val website = isWebsite(installed)
         if (website) {
-            val row = withContext(Dispatchers.IO) { BareboneApp.instance.repository.websiteRow(installed.id) }
+            val row = checkNotNull(reads.websiteRow).await()
             websiteBackground = row?.backgroundColor
             websiteBar = row?.themeColor ?: row?.backgroundColor
             applySiteChrome()
@@ -519,9 +571,7 @@ class WebViewHostActivity : ComponentActivity() {
             BareboneApp.instance.myApps.projectDir(slug)
         }
         // A website keeps its own CSP; the launcher's policy is only for the local origins it serves.
-        val policy = if (website) CspPolicy() else withContext(Dispatchers.IO) {
-            BareboneApp.instance.repository.cspPolicyFor(installed)
-        }
+        val policy = if (website) CspPolicy() else checkNotNull(reads.csp).await()
         localAssets = servingDir?.let { dir ->
             assetsFor = { p ->
                 LocalOriginPathHandler.loader(
@@ -537,7 +587,7 @@ class WebViewHostActivity : ComponentActivity() {
         serveServiceWorkers(installed)
         applyNetwork()
 
-        val gates = withContext(Dispatchers.IO) { gatesOf(installed) }
+        val gates = reads.gates.await()
         val prefixes = gates.granted
         if (destroyed) return
         grantedPrefixes = prefixes
@@ -859,6 +909,13 @@ class WebViewHostActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (rendererReclaimed) {
+            // The page went with its renderer (reclaimed, or released under memory pressure) while this window was
+            // off screen. Rebuild it now that it is shown.
+            rendererReclaimed = false
+            recreate()
+            return
+        }
         connectivity = getSystemService(ConnectivityManager::class.java)
         // Still registered when the app kept running off screen.
         if (!networkWatched) {
@@ -897,6 +954,7 @@ class WebViewHostActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        stoppedAt = SystemClock.elapsedRealtime()
         // An app that keeps running with a foreground service keeps all of this until
         // the service ends (see fgsListener).
         if (!keepsRunning()) leaveScreen()
@@ -1160,18 +1218,20 @@ class WebViewHostActivity : ComponentActivity() {
      * The page's renderer died. The dead view and its bridge are dropped, and the activity is
      * recreated, which builds a fresh view, bridge and page. A second death within
      * [RENDER_GONE_LOOP_MS] for the same app finishes the activity instead of looping.
+     * A renderer the system reclaimed while the window was off screen (not a crash) is not
+     * rebuilt until the window is shown again (see [rendererReclaimed]).
      */
     private fun onHostRenderGone(view: WebView, detail: RenderProcessGoneDetail) {
         val id = app?.id
         RenderGone.log(TAG, id.orEmpty(), detail)
-        webView = null
-        WebViewHostRuntime.detach(view)
-        runCatching { jsBridge?.detach(view) }
-        runCatching { jsBridge?.let { service?.unregisterSink(it) } }
-        jsBridge = null
-        runCatching { documentStartScript?.remove() }
-        documentStartScript = null
-        RenderGone.dispose(view)
+        // Reclaimed by the system (not a crash) while off screen: nothing is shown, so rebuild on the next start.
+        val reclaimed = !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !detail.didCrash()
+        releaseWebView(view)
+        if (reclaimed) {
+            // Not a crash, so it does not count towards the crash-loop guard (lastRenderGone).
+            rendererReclaimed = true
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         val last = lastRenderGone
         lastRenderGone = id to now
@@ -1180,6 +1240,48 @@ class WebViewHostActivity : ComponentActivity() {
         } else {
             recreate()
         }
+    }
+
+    /**
+     * Drops [view] and everything bound to it: the bridge sink, the document-start script and the view
+     * itself. Shared by [onHostRenderGone] and [onTrimMemory]; the caller decides what happens next.
+     */
+    private fun releaseWebView(view: WebView) {
+        webView = null
+        WebViewHostRuntime.detach(view)
+        runCatching { jsBridge?.detach(view) }
+        runCatching { jsBridge?.let { service?.unregisterSink(it) } }
+        jsBridge = null
+        runCatching { documentStartScript?.remove() }
+        documentStartScript = null
+        RenderGone.dispose(view)
+    }
+
+    /**
+     * Under memory pressure an off-screen app gives up its page. Each hidden app holds a renderer (about
+     * 40 to 120 MB) plus about 11 MB of the launcher's own memory. When memory runs short the system swaps
+     * the launcher out too, and Home becomes slow; releasing hidden pages first avoids that. The cost: the
+     * page reloads from scratch when the app is shown again, and its in-page state (scroll position, typed
+     * text, script variables) is lost. Apps that keep running with a foreground service are not released.
+     * DEVICE-UNCHECKED (memory): the trim levels and the reload on return, on a phone that is short of memory.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        val pressure = level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
+        if (!pressure) return
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
+        if (keepsRunning() || isInPictureInPictureMode || rendererReclaimed) return
+        // A page waiting on a picker or the camera is stopped too, and the camera is what usually brings the
+        // pressure: dropping it would lose the result. A confirm sheet or other screen this page opened is a short
+        // stop, so only a page hidden for a while goes.
+        if (pendingFileCallback != null || pendingCaptureUri != null) return
+        if (SystemClock.elapsedRealtime() - stoppedAt < TRIM_AFTER_HIDDEN_MS) return
+        val view = webView ?: return
+        releaseWebView(view)
+        // [onStart] rebuilds the page when the window is shown again.
+        rendererReclaimed = true
     }
 
     override fun onDestroy() {
@@ -1224,6 +1326,8 @@ class WebViewHostActivity : ComponentActivity() {
     companion object {
         private const val TAG = "WebViewHost"
         private const val RENDER_GONE_LOOP_MS = 10_000L
+        /** A page must have been off screen this long before low memory releases it (see onTrimMemory). */
+        private const val TRIM_AFTER_HIDDEN_MS = 30_000L
 
         /** App id and time of the last renderer death; survives [recreate]. */
         private var lastRenderGone: Pair<String?, Long>? = null

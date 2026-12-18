@@ -63,5 +63,8 @@ custom_domain = true
 pattern = "weather.app.acsermely.hu"
 custom_domain = true
 [[routes]]
+pattern = "store.app.acsermely.hu"
+custom_domain = true
+[[routes]]
 pattern = "localchat.app.acsermely.hu"
 custom_domain = true

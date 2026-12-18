@@ -4,8 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
 import app.barebone.BareboneApp
+import app.barebone.webview.LinkRouting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,9 +23,15 @@ import java.net.ServerSocket
 import java.net.Socket
 
 /**
- * "Sign in with OpenRouter": opens openrouter.ai in a Custom Tab, waits for the redirect on a one-shot
+ * "Sign in with OpenRouter": opens openrouter.ai in the fallback browser, waits for the redirect on a one-shot
  * localhost listener (OpenRouter allows localhost callbacks on any port), trades the code for a key and
  * stores it. The launcher is the HOME app, so the user returns with the Home button.
+ *
+ * The page opens in the browser's own task, named by package. A Custom Tab started from the home screen lived in the
+ * home task (or, with Barebone as the default browser, in the link trampoline's task, hidden from Recents), so
+ * switching to the mail app for a sign-in code or link lost it.
+ * DEVICE-UNCHECKED (openrouter-signin): start sign-in, switch to the mail app and back through Recents: the
+ * OpenRouter page is still there, and finishing sign-in stores the key.
  */
 object OpenRouterSignIn {
     sealed interface State {
@@ -64,12 +70,14 @@ object OpenRouterSignIn {
             }
         }
         val url = Uri.parse(OpenRouterAuth.authUrl(listener.port, pkce))
+        val view = Intent(Intent.ACTION_VIEW, url)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        LinkRouting.fallbackBrowser(context)?.let { view.setPackage(it) }
         try {
-            val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
-            tab.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            tab.launchUrl(context, url)
+            context.startActivity(view)
         } catch (_: ActivityNotFoundException) {
-            context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(view.setPackage(null))
         }
     }
 

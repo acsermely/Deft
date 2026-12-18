@@ -225,6 +225,25 @@ class SpecialAskTest {
     }
 
     @Test
+    fun firstAskForAPlainCapabilityNeedsNoTap() {
+        val first = askable.copy(neverAsked = true)
+        val env = FakeEnv(first, tap = false, sheet = { it.state = it.state.copy(granted = true); true })
+        assertEquals(ran, runBlocking { SpecialAsk.ensureWith(env, DenyCooldown(), app, Capability.CALENDAR_READ, false, false, code, message) })
+        assertEquals(1, env.sheets)
+        assertTrue(env.kinds.isEmpty())
+
+        // Asked before ("Not now" left a row): the re-ask needs a tap again.
+        val again = FakeEnv(askable, tap = false)
+        assertEquals(code, (runBlocking { SpecialAsk.ensureWith(again, DenyCooldown(), app, Capability.CALENDAR_READ, false, false, code, message) } as SpecialAsk.Outcome.Refused).err.code)
+        assertEquals(0, again.sheets)
+
+        // A special capability always needs a tap.
+        val special = FakeEnv(first, tap = false)
+        assertEquals(code, (outcome(special) as SpecialAsk.Outcome.Refused).err.code)
+        assertEquals(0, special.sheets)
+    }
+
+    @Test
     fun specialCapabilityUsesTheSpecialKindOnly() {
         val env = FakeEnv(askable, sheet = { grants(it); true })
         outcome(env)

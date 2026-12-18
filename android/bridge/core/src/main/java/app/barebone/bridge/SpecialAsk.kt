@@ -125,7 +125,9 @@ object SpecialAsk {
             decide("not on screen")
             return refused(hinted)
         }
-        if (!env.tapRecent(webAppId)) {
+        // As in [ensureWith]: a first ask (none of them ever asked) needs no tap.
+        val firstAsk = missing.all { states.getValue(it).neverAsked }
+        if (!firstAsk && !env.tapRecent(webAppId)) {
             decide("no tap")
             return refused(hinted)
         }
@@ -134,7 +136,7 @@ object SpecialAsk {
             decide("cooldown")
             return refused(hinted)
         }
-        if (!env.spendTapForAsk(webAppId, UserGesture.AskKind.CONSENT)) {
+        if (!firstAsk && !env.spendTapForAsk(webAppId, UserGesture.AskKind.CONSENT)) {
             decide("tap spent")
             return refused(hinted)
         }
@@ -190,7 +192,13 @@ object SpecialAsk {
             decide("not on screen")
             return refused(hinted(code, message))
         }
-        if (!env.tapRecent(webAppId)) {
+        // The first ask for a plain capability needs no tap, as Android's own first runtime request does not: an app
+        // that reads the calendar on open would otherwise fail silently and never ask. Each capability gets one such
+        // ask (after it a grant row exists); a re-ask after "Not now", and every special one, still needs a tap.
+        // DEVICE-UNCHECKED (first-ask): a fresh install of the Calendar sample asks for calendar.read as it opens (no
+        // tap), Android's calendar dialog follows Allow, and the month loads; after "Not now" it waits for a tap.
+        val firstAsk = !special && before.neverAsked
+        if (!firstAsk && !env.tapRecent(webAppId)) {
             decide("no tap")
             return refused(hinted(code, message))
         }
@@ -198,7 +206,7 @@ object SpecialAsk {
             decide("cooldown")
             return refused(hinted(code, message))
         }
-        if (!env.spendTapForAsk(webAppId, askKind)) {
+        if (!firstAsk && !env.spendTapForAsk(webAppId, askKind)) {
             decide("tap spent")
             return refused(hinted(code, message))
         }
@@ -235,6 +243,8 @@ data class SpecialState(
     val heldByOther: Boolean,
     /** Android's own access for this capability is off (false when there is none to turn on). */
     val systemOff: Boolean,
+    /** The user was never asked for it: no grant row at all (not even a "Not now"). */
+    val neverAsked: Boolean = false,
 ) {
     fun satisfied(needSystem: Boolean): Boolean = granted && (!needSystem || !systemOff)
 }
@@ -273,6 +283,7 @@ private class SpecialAndroidEnv(
                 heldByOther = capability.exclusiveGroup?.let { repository.specialHolder(it) }
                     ?.let { it != webAppId } == true,
                 systemOff = access != null && !access.isGranted(context),
+                neverAsked = !repository.asked(webAppId, capability),
             )
         }
     }

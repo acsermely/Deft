@@ -1,6 +1,7 @@
 {
   "name": "Calendar",
   "short_name": "Calendar",
+  "description": "Month grid, day agenda and events from your phone's calendars.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,6 +1,7 @@
 {
   "name": "RSS Reader",
   "short_name": "RSS",
+  "description": "Type a feed address and read its items and pictures.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

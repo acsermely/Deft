@@ -579,6 +579,15 @@ enum class Capability(
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.MEDIUM,
     ),
+    // Only the websites the app names, never the whole list (that is apps.list): enough for a store's Open buttons.
+    APPS_WEB(
+        id = "apps.web",
+        kind = CapabilityKind.BRIDGE,
+        title = "See which of its apps you added",
+        description = "Check whether the websites this app lists are installed in Barebone.",
+        defaultGrant = GrantLevel.WHILE_USING,
+        risk = Risk.MEDIUM,
+    ),
     // An id that is the same every time this app opens, unique per web origin.
     DEVICE_ID(
         id = "device.id",

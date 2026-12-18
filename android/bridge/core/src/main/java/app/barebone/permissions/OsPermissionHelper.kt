@@ -83,7 +83,7 @@ object OsPermissionHelper {
                 // Credential Manager needs no Android permission.
                 Capability.WEBAUTHN,
                 // Opening apps and the device id need no Android permission.
-                Capability.APPS_LAUNCH, Capability.DEVICE_ID,
+                Capability.APPS_LAUNCH, Capability.APPS_WEB, Capability.DEVICE_ID,
                 // Runs inside the launcher's own service; no Android permission.
                 Capability.BACKGROUND,
                 // The media session lives in the foreground service; no Android permission.

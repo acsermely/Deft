@@ -1,6 +1,7 @@
 {
   "name": "Clock",
   "short_name": "Clock",
+  "description": "One-shot reminders that fire even when the app is closed.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -18,6 +18,9 @@ interface HostRepository {
     suspend fun grantedCapabilities(webAppId: String): List<Capability>
     suspend fun declaredCapabilities(webAppId: String): List<Capability>
     suspend fun deniedByUser(webAppId: String, capability: Capability): Boolean
+
+    /** The user was asked for [capability] at least once (a grant row exists, whatever its level). */
+    suspend fun asked(webAppId: String, capability: Capability): Boolean
     suspend fun setGrant(webAppId: String, capability: Capability, level: GrantLevel, byUser: Boolean = true)
     suspend fun keepGrant(webAppId: String, capability: Capability)
 

@@ -18,6 +18,7 @@ const APPS = {
   "run-tracker": "Run Tracker",
   steps: "Steps",
   weather: "Weather",
+  store: "Store", // lists the others; catalog.json and icons/ come from scripts/build-samples-site.ts
   localchat: "localchat", // apps/localchat, the landing page's "try" app
 };
 
@@ -60,15 +61,19 @@ async function serveApp(env, request, url, appId) {
   assetUrl.pathname = assetPath(appId, url.pathname);
   const assetRequest = new Request(assetUrl.toString(), request);
   const res = await env.ASSETS.fetch(assetRequest);
-  if (res.status !== 404) return withAssetCache(res, assetUrl.pathname);
+  if (res.status !== 404) return withAssetCache(res, assetUrl.pathname, appId);
   if (assetUrl.pathname.endsWith("/")) {
     assetUrl.pathname += "index.html";
-    return withAssetCache(await env.ASSETS.fetch(new Request(assetUrl.toString(), request)));
+    return withAssetCache(await env.ASSETS.fetch(new Request(assetUrl.toString(), request)), assetUrl.pathname, appId);
   }
   return res;
 }
 
-function withAssetCache(res, pathname = "") {
+// The Store's files are revalidated on every load (no-cache, cheap with ETags): its catalog and scripts change with
+// each sample, and a week-old copy on the phone would hide new apps and new behaviour.
+const REVALIDATE = new Set(["store"]);
+
+function withAssetCache(res, pathname = "", appId = "") {
   const headers = new Headers(res.headers);
   if (pathname.endsWith("/manifest.json")) {
     headers.set("content-type", "application/manifest+json; charset=utf-8");
@@ -79,7 +84,9 @@ function withAssetCache(res, pathname = "") {
   const type = (headers.get("content-type") || "").toLowerCase();
   headers.set(
     "Cache-Control",
-    type.includes("text/html") || type.includes("manifest+json") ? "no-store" : "public, max-age=604800",
+    type.includes("text/html") || type.includes("manifest+json")
+      ? "no-store"
+      : REVALIDATE.has(appId) ? "no-cache" : "public, max-age=604800",
   );
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }

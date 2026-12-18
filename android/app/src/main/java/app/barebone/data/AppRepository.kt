@@ -16,7 +16,11 @@ import app.barebone.catalog.GrantLevel
 import app.barebone.catalog.Risk
 import app.barebone.catalog.isGranted
 import app.barebone.catalog.isUserDenial
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -51,6 +55,26 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     override suspend fun allApps(): List<InstalledWebApp> = db.webApps().all().map { it.toModel() }
 
     override suspend fun getApp(id: String): InstalledWebApp? = db.webApps().get(id)?.toModel()
+
+    /**
+     * Installed apps by id, refreshed by [startSnapshot] whenever the web_apps table changes. The host activity opens
+     * an app from here so it can reach loadUrl without a main-thread hop to read the row; a miss falls back to [getApp].
+     */
+    @Volatile private var snapshot: Map<String, InstalledWebApp> = emptyMap()
+
+    /** The snapshot's copy of [id], or null when it is not known yet (the caller then reads the database). */
+    fun peekApp(id: String): InstalledWebApp? = snapshot[id]
+
+    /**
+     * Keeps [snapshot] current for the life of the process. Runs on [scope]'s dispatcher, never on the main thread:
+     * the first emission arrives a moment after app start, and an app opened before that falls back to [getApp].
+     */
+    fun startSnapshot(scope: CoroutineScope): Job =
+        scope.launch {
+            observeApps().collect { rows ->
+                snapshot = rows.associate { it.id to it.toModel() }
+            }
+        }
 
     suspend fun byOrigin(origin: String): InstalledWebApp? {
         db.webApps().byOrigin(origin)?.toModel()?.let { return it }
@@ -582,6 +606,9 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
      * True when the user said no for good (see [isUserDenial]): the dashboard's off switch, the review's removal, or
      * "Don't ask again" at the point of use. "Not now" and an unticked consent box are not, so the app may ask later.
      */
+    override suspend fun asked(webAppId: String, capability: Capability): Boolean =
+        db.grants().get(webAppId, capability.id) != null
+
     override suspend fun deniedByUser(webAppId: String, capability: Capability): Boolean {
         val row = db.grants().get(webAppId, capability.id)
         return isUserDenial(row?.level, row?.deniedByUser == true)

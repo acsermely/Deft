@@ -18,6 +18,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { run as bareboneLint } from "../tools/barebone-lint/src/index.js";
+import { storeCatalog } from "./store-catalog.ts";
 
 const root = resolve(import.meta.dir, "..");
 const android = join(root, "android");
@@ -174,6 +175,13 @@ if (existsSync(catalogPath)) {
       console.log(`ok ${id}`);
     }
   }
+  // The Store sample lists the others from their manifests (scripts/store-catalog.ts).
+  const store = storeCatalog(samplesDir);
+  for (const p of store.problems) {
+    failures.push(`store catalog: ${p}`);
+    console.log(`FAIL store catalog: ${p}`);
+  }
+  if (!store.problems.length) console.log(`ok store catalog (${store.apps.length} apps)`);
   lintSites(catalog);
 } else {
   console.log("\n==> sample manifests and lint skipped (no bridge-catalog.json yet)");

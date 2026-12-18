@@ -1,6 +1,7 @@
 {
   "name": "Weather",
   "short_name": "Weather",
+  "description": "Current temperature and conditions for where you are.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,6 +1,7 @@
 {
   "name": "Steps",
   "short_name": "Steps",
+  "description": "Today's step count from your phone's step counter.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

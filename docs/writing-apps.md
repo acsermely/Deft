@@ -2,7 +2,7 @@
 
 A Barebone app is a web app. There are two ways to make one:
 
-- **A website.** Host it anywhere on `https`, give it a standard web app manifest, and add a `barebone` member that lists the phone features it wants. Anyone with Barebone installs it from its address. The samples in `samples/` are made this way; `samples/clock` is a small one.
+- **A website.** Host it anywhere on `https`, give it a standard web app manifest, and add a `barebone` member that lists the phone features it wants. Anyone with Barebone installs it from its address. The samples in `samples/` are made this way; `samples/clock` is a small one. `samples/store` lists the others: `scripts/build-samples-site.ts` writes its `catalog.json` (name, `description` and icon from each sample's manifest) and each entry's Install button is an install link, `https://deft.fyi/i#src=<address>`, which opens the launcher's install sheet. With the `apps.web` capability it asks which of its apps are installed (`apps.webInstalled`) and shows Open for those, a plain link to the app's address that opens the installed app.
 - **An app made with the agent.** The assistant in the launcher writes a folder of plain web files on the phone, with a Barebone manifest, and the launcher serves it. You can edit those folders by hand too.
 
 Both use the same bridge, capabilities and grants.
@@ -37,7 +37,7 @@ Barebone reads the standard web app manifest (`name`, `short_name`, `icons`, `st
 - `handles` takes `mimeTypes` and `schemes`: the site shows up in Android's "Open with" and share lists. Files arrive in its share inbox (they need `share.receive`).
 - A site that wants a card above the home list calls `widgets.update`. There is no widget page: a `widget` entry in `barebone` is ignored.
 
-The user is asked for each capability the first time the site uses it, right after a tap. Camera, microphone, location, protected media and MIDI need no entry: the site uses the usual browser APIs, and Barebone shows its own consent sheet the first time. Barebone checks the manifest again each time the app opens; a capability you add asks at its first use, and one you remove loses its grant.
+The user approves the declared capabilities on the install sheet, all at once (each ticked, with your reason), and Android asks for their permissions right after. Anything added to the manifest later is asked the first time the site uses it, even on page load: one consent sheet, followed straight away by Android's permission dialog. One unticked at install, or answered **Not now**, is asked again only after a tap in the app. Camera, microphone, location, protected media and MIDI need no entry: the site uses the usual browser APIs, and Barebone shows its own consent sheet the first time. Barebone checks the manifest again each time the app opens; a capability you add asks at its first use, and one you remove loses its grant.
 
 Barebone adds the bridge client (`window.barebone`) and the theme variables (`--bb-*`) to every page of the site's origin. The `/_barebone/v1/` runtime modules and stylesheets are not added: to use them, as the samples do, copy them into the site with `bun scripts/web-runtime.ts <site-folder>`, which writes `<site-folder>/_barebone/v1/`. Host the site at the root of its origin so `/_barebone/v1/` resolves.
 
@@ -49,7 +49,7 @@ Send the site's address, or an install link that takes it after `#`, URL-encoded
 <a href="https://deft.fyi/i#src=https%3A%2F%2Fnotes.example.com%2F">Install in Barebone</a>
 ```
 
-If Barebone is on the phone, the link opens its install sheet. If not, deft.fyi shows a preview (read from the site's `manifest.json`) with a **Get Barebone** button. The same link works as `barebone://install?src=…`. Barebone installs only from public `https` addresses. A store is just a page of these links.
+If Barebone is on the phone, the link opens its install sheet. Tapped in a browser or another app's link, installing then opens the new app; tapped inside an installed site, such as a store, it leaves the user in that site. If not, deft.fyi shows a preview (read from the site's `manifest.json`) with a **Get Barebone** button. The same link works as `barebone://install?src=…`. Barebone installs only from public `https` addresses. A store is just a page of these links.
 
 In a desktop browser there is no bridge, so bridge calls fail with `bridge_not_ready`. Check `inLauncher()` or `has(prefix)` from `bridge.js` and offer a web fallback.
 

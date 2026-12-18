@@ -1,6 +1,7 @@
 {
   "name": "Contacts",
   "short_name": "Contacts",
+  "description": "Browse, search and edit the contacts on your phone.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

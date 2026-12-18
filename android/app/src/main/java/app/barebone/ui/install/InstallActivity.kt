@@ -16,7 +16,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.Alignment
+import app.barebone.bridge.BridgeService
+import app.barebone.catalog.Risk
+import app.barebone.permissions.OsPermissionHelper
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -56,9 +65,26 @@ import kotlinx.coroutines.withContext
  * The sheet for `https://deft.fyi/i#src=<url>`, `barebone://install?src=<url>`, `web+barebone:install?src=<url>`, a plain
  * https address, or no address at all (the launcher's "Add website": a field to type one). The site installs as a
  * website ([WebsiteApps]): its W3C manifest (or page title and icon) is read and it runs from its own origin.
+ *
+ * The sheet is also the approval: every capability the manifest declares is listed with a box, ticked, and Install
+ * grants the ticked ones, then asks Android for all their runtime permissions (and the SMS or phone role) at once, so
+ * the app does not stop to ask at each first use. Special access is never granted here (it needs the screen lock).
+ * DEVICE-UNCHECKED (install-consent): install the Calendar sample: the sheet lists calendar access ticked, Install
+ * shows Android's calendar dialog straight away, and the app opens showing events with no further prompt. Untick
+ * one: it is not granted, and the app's use of it fails until a tap asks again.
  */
 class InstallActivity : ComponentActivity() {
-    internal class Cap(val title: String, val reason: String)
+    companion object {
+        /**
+         * True: close the sheet once installed instead of opening the app, back to whatever asked: setup's Store step,
+         * or an app whose install link was tapped (the Store), as an app store does.
+         */
+        const val EXTRA_STAY = "app.barebone.install.STAY"
+    }
+
+    internal class Cap(val capability: Capability, val title: String, val reason: String) {
+        val special get() = capability.risk == Risk.SPECIAL
+    }
 
     internal class SiteOffer(
         val offer: WebsiteApps.Offer,
@@ -73,11 +99,49 @@ class InstallActivity : ComponentActivity() {
         data object Loading : State
 
         data class WebsiteReady(val site: SiteOffer) : State
-        data class WebsiteDone(val appId: String) : State
+        /** Installed, with [granted] the capabilities ticked on the sheet; Android's permissions are asked next. */
+        data class WebsiteDone(val appId: String, val granted: List<Capability> = emptyList()) : State
         data class Error(val text: String) : State
 
         /** This build cannot install the app (it declares a capability the catalog lacks); [text] says which. */
         data class Refused(val text: String) : State
+    }
+
+    private var done: State.WebsiteDone? = null
+    private var askedRuntime = false
+    private var askedSmsRole = false
+    private var askedDialerRole = false
+    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { askAndroid() }
+    private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { askAndroid() }
+
+    /**
+     * After Install: Android's runtime permissions for every granted capability in one dialog, then the SMS and
+     * phone roles if needed, then the app opens (or the sheet just closes, [EXTRA_STAY]). A permission denied here
+     * leaves the launcher grant in place; the app's call asks Android again after a tap.
+     */
+    private fun askAndroid() {
+        val s = done ?: return
+        val caps = s.granted
+        val missing = OsPermissionHelper.missingRuntime(this, caps)
+        if (missing.isNotEmpty() && !askedRuntime) {
+            askedRuntime = true
+            permLauncher.launch(missing.toTypedArray())
+            return
+        }
+        if (OsPermissionHelper.needsSmsRole(this, caps) && !askedSmsRole) {
+            askedSmsRole = true
+            OsPermissionHelper.smsRoleIntent(this)?.let { roleLauncher.launch(it); return }
+        }
+        if (OsPermissionHelper.needsDialerRole(this, caps) && !askedDialerRole) {
+            askedDialerRole = true
+            OsPermissionHelper.dialerRoleIntent(this)?.let { roleLauncher.launch(it); return }
+        }
+        done = null
+        if (caps.isNotEmpty()) BridgeService.start(this)
+        if (!intent.getBooleanExtra(EXTRA_STAY, false)) {
+            startActivity(WebViewHostActivity.intent(this, s.appId))
+        }
+        finish()
     }
 
     /** Holds the install across configuration changes, so a rotation neither refetches nor cancels it. */
@@ -100,8 +164,8 @@ class InstallActivity : ComponentActivity() {
                         LaunchedEffect(s) {
                             // A recreated activity runs this again for the same Done; the model hands the launch out once.
                             if (s is State.WebsiteDone && model.claimLaunch()) {
-                                startActivity(WebViewHostActivity.intent(this@InstallActivity, s.appId))
-                                finish()
+                                done = s
+                                askAndroid()
                             }
                         }
                         when (s) {
@@ -176,19 +240,41 @@ class InstallActivity : ComponentActivity() {
             }
         }
         Text(if (app.manifestUrl != null) "Web app" else "Website (no web app manifest)", style = MaterialTheme.typography.bodyMedium)
-        if (o.caps.isNotEmpty()) {
-            Text("Wants to use", style = MaterialTheme.typography.labelLarge)
-            o.caps.forEach {
-                Column {
-                    Text(it.title, style = MaterialTheme.typography.bodyMedium)
-                    if (it.reason.isNotBlank()) Text(it.reason, style = MaterialTheme.typography.bodySmall)
+        val plain = o.caps.filter { !it.special }
+        val special = o.caps.filter { it.special }
+        val ticked = remember(o) { mutableStateMapOf<Capability, Boolean>().apply { plain.forEach { put(it.capability, true) } } }
+        if (plain.isNotEmpty()) {
+            Text("Allow", style = MaterialTheme.typography.labelLarge)
+            plain.forEach { c ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = ticked[c.capability] == true, onCheckedChange = { ticked[c.capability] = it })
+                    Spacer(Modifier.width(4.dp))
+                    Column {
+                        Text(c.title, style = MaterialTheme.typography.bodyMedium)
+                        if (c.reason.isNotBlank()) Text(c.reason, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
+            Text(
+                "Install allows what is ticked; Android then asks for its own permissions once. You can change any of it later in Settings.",
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
-        Text("Installing grants nothing. Barebone asks before the site gets any permission.", style = MaterialTheme.typography.bodySmall)
+        if (special.isNotEmpty()) {
+            Text("Special access, allowed later", style = MaterialTheme.typography.labelLarge)
+            special.forEach { c ->
+                Column {
+                    Text(c.title, style = MaterialTheme.typography.bodyMedium)
+                    if (c.reason.isNotBlank()) Text(c.reason, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Text("Special access is never given here. Allow it from the app's card in Settings, after the screen lock.", style = MaterialTheme.typography.bodySmall)
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = { finish() }) { Text("Cancel") }
-            Button(onClick = { model.installWebsite(applicationContext) }) { Text("Install") }
+            Button(onClick = {
+                model.installWebsite(applicationContext, plain.map { it.capability }, plain.filter { ticked[it.capability] == true }.map { it.capability })
+            }) { Text("Install") }
         }
     }
 
@@ -252,20 +338,24 @@ class InstallActivity : ComponentActivity() {
             if (offer.badReasons.isNotEmpty()) throw InstallGate.BadReasonsException(offer.app.name, offer.badReasons)
             website = offer
             val caps = offer.app.barebone?.capabilities.orEmpty().mapNotNull { d ->
-                Capability.fromId(d.id)?.let { Cap(it.title, d.reason) }
+                Capability.fromId(d.id)?.let { Cap(it, it.title, d.reason) }
             }
             val icon = offer.icon?.let { app.barebone.registry.SiteIcon.decode(it)?.asImageBitmap() }
             return SiteOffer(offer, icon, offer.app.origin.substringAfter("://"), caps)
         }
 
-        fun installWebsite(context: Context) {
+        /** Installs, then grants [selected] of the [shown] plain capabilities (unticked ones get a "not now" row). */
+        fun installWebsite(context: Context, shown: List<Capability>, selected: List<Capability>) {
             val offer = website ?: return
             if (state !is State.WebsiteReady) return
             val app = context.applicationContext
             state = State.Loading
             viewModelScope.launch {
                 state = try {
-                    State.WebsiteDone(WebsiteApps.install(app, BareboneApp.instance.repository, offer))
+                    val repo = BareboneApp.instance.repository
+                    val id = WebsiteApps.install(app, repo, offer)
+                    if (shown.isNotEmpty()) repo.applyWebsiteConsent(id, shown, selected)
+                    State.WebsiteDone(id, selected)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

@@ -401,8 +401,13 @@ class ConsentActivity : ComponentActivity() {
 
     private fun continueInstall() {
         val caps = pendingCaps
-        // A point-of-use ask leaves Android's runtime dialog to OsPermissions.ensure, the one dialog the user sees.
-        val missing = if (pointOfUseToken != null) emptyList() else OsPermissionHelper.missingRuntime(this, caps)
+        // Android's runtime dialog follows Allow in this same step, a point-of-use ask included: left to
+        // OsPermissions.ensure it needed another tap, so the user met it only on a later use. Once Android grants it
+        // here, ensure finds it held and shows nothing more.
+        // DEVICE-UNCHECKED (consent-runtime): a website calls location (or the camera) from a tap: the Allow sheet,
+        // then Android's dialog right away, then the call works on that same tap. Deny Android's dialog: the call
+        // fails, and the next tap asks Android again (until Android itself stops asking).
+        val missing = OsPermissionHelper.missingRuntime(this, caps)
         if (missing.isNotEmpty() && !askedRuntime) {
             askedRuntime = true
             permLauncher.launch(missing.toTypedArray())

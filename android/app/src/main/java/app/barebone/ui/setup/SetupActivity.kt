@@ -4,7 +4,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -35,16 +35,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.barebone.ui.home.NativeDrawer
+import androidx.lifecycle.lifecycleScope
+import app.barebone.BareboneApp
 import app.barebone.ui.theme.AppBareboneTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.withContext
 
 /**
- * Setup, one step at a time ([SetupSteps]): make Barebone the home app, then the default browser, then see which
- * Android apps still take web links themselves. The home screen opens it each time the user opens Barebone while
+ * Setup, one step at a time ([SetupSteps]): make Barebone the home app, then the default browser, then add the Store
+ * (the sample apps' website) through the install sheet. The home screen opens it each time the user opens Barebone while
  * another app is the home app ([OpenTracker]); the dashboard opens it on demand. It stays open until Done, Not now
  * or Back: after each role prompt it moves on to the next step.
  *
@@ -53,9 +54,9 @@ import androidx.lifecycle.lifecycleScope
  * app cleared it, and the user was left on home with the other steps undone. Now that intent only covers it, and
  * the home screen brings it back while [SetupFlow] says a role prompt just returned.
  *
- * Barebone routes a web link to an installed site, else to the fallback browser, but only links that reach it: a native
- * app that claims a domain gets that domain's links first, so the last step lists those apps with a button to their
- * "Open by default" page.
+ * There is no step for native apps that open web links themselves: Android gives a link to such an app first, and
+ * only the rest reach Barebone, which routes each to an installed site, else to the fallback browser. Native first
+ * is the intended order, so nothing needs changing there.
  *
  * Other access is asked the first time an app needs it, so this screen does not explain it up front.
  */
@@ -72,9 +73,9 @@ class SetupActivity : ComponentActivity() {
         val home: Boolean = false,
         val browser: Boolean = false,
         val browserAvailable: Boolean = false,
-        val claimers: List<LinkClaimers.Claimer> = emptyList(),
+        val store: Boolean = false,
     ) {
-        val status get() = SetupSteps.Status(home, browser, browserAvailable, Build.VERSION.SDK_INT >= Build.VERSION_CODES.S, claimers.size)
+        val status get() = SetupSteps.Status(home, browser, browserAvailable, store)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,9 +83,6 @@ class SetupActivity : ComponentActivity() {
         savedInstanceState?.getStringArrayList(STATE_SKIPPED)?.let { names ->
             skipped.value = names.mapNotNull { n -> SetupSteps.Step.entries.firstOrNull { it.name == n } }.toSet()
         }
-        NativeDrawer.warm(this)
-        // The app list loads in the background on a cold start; list the link claimers once it arrives.
-        lifecycleScope.launch { NativeDrawer.apps.collect { refresh() } }
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = close()
         })
@@ -102,7 +100,7 @@ class SetupActivity : ComponentActivity() {
         refresh()
     }
 
-    // Settings fallbacks and the "Open by default" pages have no result to wait for, so coming back is when to check.
+    // The Default apps settings fallback has no result to wait for, so coming back is when to check.
     override fun onResume() {
         super.onResume()
         refresh()
@@ -125,7 +123,7 @@ class SetupActivity : ComponentActivity() {
         ) {
             Text("Set up Barebone", style = MaterialTheme.typography.headlineSmall)
             if (!s.loaded) return@Column
-            for (step in SetupSteps.visible(status)) {
+            for (step in SetupSteps.visible()) {
                 StepCard(step, s, done = SetupSteps.done(step, status), isCurrent = step == current, skippedStep = step in skip)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -143,7 +141,7 @@ class SetupActivity : ComponentActivity() {
         val title = when (step) {
             SetupSteps.Step.HOME -> "Home app"
             SetupSteps.Step.BROWSER -> "Browser"
-            SetupSteps.Step.LINKS -> "Apps that open web links"
+            SetupSteps.Step.STORE -> "Sample apps"
         }
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,9 +160,9 @@ class SetupActivity : ComponentActivity() {
                 done -> Text(doneText(step), color = muted)
                 isCurrent -> {
                     StepBody(step, s)
-                    // The link step has nothing to hold, so moving on is the user's call.
+                    // Without the browser role there is nothing to read back, so moving on is the user's call.
                     TextButton(onClick = { skipped.value = skipped.value + step }) {
-                        Text(if (step == SetupSteps.Step.LINKS || (step == SetupSteps.Step.BROWSER && !s.browserAvailable)) "Next" else "Skip")
+                        Text(if (step == SetupSteps.Step.BROWSER && !s.browserAvailable) "Next" else "Skip")
                     }
                 }
                 skippedStep -> {
@@ -179,7 +177,7 @@ class SetupActivity : ComponentActivity() {
     private fun doneText(step: SetupSteps.Step): String = when (step) {
         SetupSteps.Step.HOME -> "Barebone is your home app."
         SetupSteps.Step.BROWSER -> "Barebone is your default browser: web links open in the site you installed, else in your browser."
-        SetupSteps.Step.LINKS -> "No installed app opens web links itself."
+        SetupSteps.Step.STORE -> "The Store is in your apps. Open it to add more sample apps."
     }
 
     @Composable
@@ -196,39 +194,43 @@ class SetupActivity : ComponentActivity() {
                 Text("Pick Barebone as the browser in Android's default apps so web links can open in the sites you installed.")
                 OutlinedButton(onClick = { startSettings(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }) { Text("Open default apps") }
             }
-            SetupSteps.Step.LINKS -> {
-                Text("These apps open links for their sites before Barebone sees them. Turn that off under Open by default to use the installed site instead.")
-                for (c in s.claimers) Claimer(c)
+            SetupSteps.Step.STORE -> {
+                Text("Add the Store to browse the sample apps, such as a clock, contacts and weather, and install the ones you want. Each asks before it is added.")
+                Button(onClick = { installStore() }) { Text("Add the Store") }
             }
         }
     }
 
-    @Composable
-    private fun Claimer(c: LinkClaimers.Claimer) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(c.label, style = MaterialTheme.typography.bodyLarge)
-                Text(c.domains.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                TextButton(onClick = { runCatching { startActivity(LinkClaimers.openByDefaultIntent(c.packageName)) } }) {
-                    Text("Open by default")
-                }
-            }
-        }
-    }
 
     private fun refresh() {
         val roles = getSystemService(RoleManager::class.java)
-        val apps = NativeDrawer.apps.value.associate { it.packageName to it.label }
+        state.value = State(
+            loaded = true,
+            home = isDefaultHome(this),
+            browser = roles?.isRoleHeld(RoleManager.ROLE_BROWSER) == true,
+            browserAvailable = roles?.isRoleAvailable(RoleManager.ROLE_BROWSER) == true,
+            store = state.value.store,
+        )
         lifecycleScope.launch {
-            val claimers = kotlinx.coroutines.withContext(Dispatchers.IO) { LinkClaimers.find(this@SetupActivity, apps) }
-            state.value = State(
-                loaded = true,
-                home = isDefaultHome(this@SetupActivity),
-                browser = roles?.isRoleHeld(RoleManager.ROLE_BROWSER) == true,
-                browserAvailable = roles?.isRoleAvailable(RoleManager.ROLE_BROWSER) == true,
-                claimers = claimers,
+            val store = withContext(Dispatchers.IO) {
+                runCatching { BareboneApp.instance.repository.byOrigin(SetupSteps.STORE_ORIGIN) != null }.getOrDefault(false)
+            }
+            state.value = state.value.copy(store = store)
+        }
+    }
+
+    /**
+     * Opens the install sheet for the Store, as a tapped install link would; the sheet asks before anything is stored
+     * and then closes without opening the Store, so setup ([onResume]) is back on top with the step done.
+     * DEVICE-UNCHECKED (setup-store): tap Add the Store: the install sheet shows the Store; install it: the sheet
+     * closes onto setup, the step shows done and the Store is in all apps. Offline, the sheet's error leaves the step to Skip.
+     */
+    private fun installStore() {
+        runCatching {
+            startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(SetupSteps.STORE_INSTALL_LINK))
+                    .setClass(this, app.barebone.ui.install.InstallActivity::class.java)
+                    .putExtra(app.barebone.ui.install.InstallActivity.EXTRA_STAY, true),
             )
         }
     }

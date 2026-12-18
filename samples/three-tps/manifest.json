@@ -1,6 +1,7 @@
 {
   "name": "Three TPS — Fireball Duel",
   "short_name": "Three TPS",
+  "description": "A 3D fireball duel between two phones over Bluetooth.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -80,7 +80,7 @@ private fun webIcon(row: app.barebone.data.WebAppEntity): androidx.compose.ui.gr
 }
 
 @Composable
-fun AppListRow(item: Launchable, onOpen: () -> Unit) {
+fun AppListRow(item: Launchable, showSubtitle: Boolean = true, onOpen: () -> Unit) {
     val (click, menu) = rememberShortcutClick(item, onOpen = onOpen)
     Row(
         Modifier
@@ -99,7 +99,7 @@ fun AppListRow(item: Launchable, onOpen: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            item.subtitle?.let {
+            if (showSubtitle) item.subtitle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

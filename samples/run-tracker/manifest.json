@@ -1,6 +1,7 @@
 {
   "name": "Run Tracker",
   "short_name": "Run Tracker",
+  "description": "Record a run's distance and route, even with the screen off.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

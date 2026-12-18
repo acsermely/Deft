@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import app.barebone.BareboneApp
+import androidx.compose.runtime.withFrameNanos
 import app.barebone.agent.AgentKeyStore
 import app.barebone.agent.AgentSession
 import app.barebone.bridge.BridgeService
@@ -87,9 +88,14 @@ class HomeActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AgentSession.setHomeShown(true)
-        // Each open of Barebone while another app is the home app asks again; Not now only skips this open.
-        if (app.barebone.ui.setup.OpenTracker.consumeHomeOpen() && app.barebone.ui.setup.SetupActivity.needed(this)) {
-            startActivity(Intent(this, app.barebone.ui.setup.SetupActivity::class.java))
+        val opened = app.barebone.ui.setup.OpenTracker.consumeHomeOpen()
+        when {
+            // A role prompt from setup just returned (becoming the home app starts home over setup): back to setup,
+            // which moves on to its next step.
+            app.barebone.ui.setup.SetupFlow.take(this) -> startActivity(app.barebone.ui.setup.SetupActivity.intent(this))
+            // Each open of Barebone while another app is the home app asks again; Not now only skips this open.
+            opened && app.barebone.ui.setup.SetupActivity.needed(this) ->
+                startActivity(app.barebone.ui.setup.SetupActivity.intent(this))
         }
     }
 
@@ -164,6 +170,12 @@ class HomeActivity : ComponentActivity() {
         NativeDrawer.warm(this)
         val repo = BareboneApp.instance.repository
         setContent {
+            // Chromium start-up for the first web app, once home is up (runs once per process).
+            LaunchedEffect(Unit) {
+                withFrameNanos {
+                    app.barebone.webview.WebViewWarmup.scheduleAfterFirstFrame(this@HomeActivity)
+                }
+            }
             AppBareboneTheme {
                 val cfg = LocalBareboneConfig.current
                 val light = cfg.colors.mode.equals("light", ignoreCase = true)
@@ -488,6 +500,10 @@ class HomeActivity : ComponentActivity() {
                                 onAskAi = { showAgent(focusInput = true) },
                                 onDictate = { showAgent(startListen = true) },
                                 modifier = Modifier.fillMaxSize(),
+                                peekEnabled = searchGesturesReady && !searchOpen && !agentOpen,
+                                onPeekDelta = ::onHomePeekDelta,
+                                onPeekEnd = ::onHomePeekFinished,
+                                onPeekCancel = ::onHomePeekFinished,
                                 chromeModifier = Modifier.pointerInput(Unit) {
                                         detectVerticalDragGestures(
                                             onDragStart = { peekUp = 0f },
@@ -507,6 +523,7 @@ class HomeActivity : ComponentActivity() {
                                     .background(MaterialTheme.colorScheme.background),
                             ) {
                                 AllAppsPage(
+                                    myApps = apps.filter { it.workspaceSlug != null },
                                     webApps = apps.filter { it.workspaceSlug == null || it.pinned },
                                     nativeApps = nativeApps,
                                     onOpen = ::open,

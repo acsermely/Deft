@@ -4,8 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 
 // DEVICE-UNCHECKED (setup-return): unit-tested only. Check: with another launcher as home, open setup and accept the
-// home-app prompt: setup comes back (not the home screen) on the browser step; accept the browser prompt: it moves to
-// the link step; Done closes it to home. Pressing Home while setup is open without a prompt leaves setup in Recents.
+// home-app prompt: setup comes back (not the home screen) on the browser step; accept the browser prompt: it shows
+// Done, which closes it to home. Pressing Home while setup is open without a prompt leaves setup in Recents.
 /**
  * Keeps [SetupReturn] across the role prompt. Stored in preferences, not only in memory: becoming the home app may
  * restart Barebone's process before the home screen starts. elapsedRealtime survives that (a reboot resets it, and

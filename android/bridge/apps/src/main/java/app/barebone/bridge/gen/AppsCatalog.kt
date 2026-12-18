@@ -9,11 +9,13 @@ object AppsCatalog {
         capabilities = mapOf(
             "apps.list" to ModuleCatalog.Cap(listOf("apps.list", "apps.icon"), listOf()),
             "apps.launch" to ModuleCatalog.Cap(listOf("apps.launch"), listOf()),
+            "apps.web" to ModuleCatalog.Cap(listOf("apps.webInstalled"), listOf()),
         ),
         methods = mapOf(
             "apps.list" to ModuleCatalog.method("", "", "package label system", true),
             "apps.icon" to ModuleCatalog.method("package", "package", null),
             "apps.launch" to ModuleCatalog.method("package", "package", null),
+            "apps.webInstalled" to ModuleCatalog.method("origins", "origins", null),
         ),
         events = mapOf(),
     )

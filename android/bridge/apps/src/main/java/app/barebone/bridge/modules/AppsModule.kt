@@ -15,10 +15,13 @@ import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeModule
 import app.barebone.bridge.BridgeOutcome
 import app.barebone.bridge.BridgeRequest
+import app.barebone.bridge.HostRepository
 import app.barebone.bridge.HostSurfaces
+import app.barebone.data.canonicalOrigin
 import app.barebone.bridge.jsonArg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -30,10 +33,11 @@ import java.io.ByteArrayOutputStream
 // Remove this note once checked.
 /**
  * `apps.*` (SPECIAL `apps.list`): the launchable apps on this phone (`apps.list`), an
- * app's icon as PNG bytes (`apps.icon`), and opening another app (`apps.launch`, which refuses
- * the launcher itself). All of them need the app on screen.
+ * app's icon as PNG bytes (`apps.icon`), opening another app (`apps.launch`, which refuses
+ * the launcher itself), and which of the websites the app names are installed (`apps.webInstalled`, `apps.web`).
+ * All of them need the app on screen.
  */
-class AppsModule(private val context: Context) : BridgeModule {
+class AppsModule(private val context: Context, private val repository: HostRepository? = null) : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         HostSurfaces.forRequest(request)
             ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
@@ -41,6 +45,7 @@ class AppsModule(private val context: Context) : BridgeModule {
             "apps.list" -> list()
             "apps.icon" -> icon(request)
             "apps.launch" -> launch(request)
+            "apps.webInstalled" -> webInstalled(request)
             else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
         }
     }
@@ -96,6 +101,19 @@ class AppsModule(private val context: Context) : BridgeModule {
         } catch (_: SecurityException) {
             BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "That app cannot be opened")
         }
+    }
+
+    /** The asked origins that are installed websites; agent-made apps never answer, whatever their origin. */
+    private suspend fun webInstalled(request: BridgeRequest): BridgeOutcome = withContext(Dispatchers.IO) {
+        val asked = (request.args["origins"] as? JsonArray)
+            ?.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content
+                ?: return@withContext BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "origins must be strings") }
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "origins must be an array of strings")
+        val repo = repository
+            ?: return@withContext BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Installed apps are not available")
+        val websites = repo.allApps().filter { it.tier == "website" }.map { it.origin }
+        val found = AppsSpec.installedOrigins(asked, websites) { canonicalOrigin(it) }
+        BridgeOutcome.Ok(buildJsonArray { found.forEach { add(JsonPrimitive(it)) } })
     }
 
     private fun packageArg(request: BridgeRequest): String? =
