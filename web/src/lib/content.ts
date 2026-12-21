@@ -1,10 +1,13 @@
+const version = '0.3.0';
+
 export const site = {
 	title: 'Barebone',
 	tagline: 'Limitless creation is back.',
 	description: 'Web apps with real Android powers. Build them with an agent, share them with one link. Each app is secure and only touches what you allow.',
-	version: '0.3.0',
+	version,
 	android: 'Android 11+',
-	downloadHref: '/deft.apk'
+	// Cloudflare keeps a copy of each address for hours; the version makes a new release a new address.
+	downloadHref: `/deft.apk?v=${version}`
 };
 
 export const capabilities = [
