@@ -11,18 +11,18 @@
   <link rel="stylesheet" href="/_barebone/v1/tokens.css" />
   <link rel="stylesheet" href="/_barebone/v1/components.css" />
   <link rel="stylesheet" href="/_barebone/v1/theme.css" />
-  <link rel="stylesheet" href="./app.css?v=18" />
+  <link rel="stylesheet" href="./app.css?v=19" />
   <link rel="modulepreload" href="/_barebone/v1/motion.js" />
   <link rel="modulepreload" href="/_barebone/v1/app.js" />
   <link rel="modulepreload" href="/_barebone/v1/elements.js" />
   <link rel="modulepreload" href="/_barebone/v1/sheet.js" />
   <link rel="modulepreload" href="/_barebone/v1/dom.js" />
   <link rel="modulepreload" href="/_barebone/v1/bridge.js" />
-  <link rel="modulepreload" href="./state.js?v=18" />
-  <link rel="modulepreload" href="./run.js?v=18" />
-  <link rel="modulepreload" href="./harness.js?v=18" />
-  <link rel="modulepreload" href="./compaction.js?v=18" />
-  <link rel="modulepreload" href="./develop.js?v=18" />
+  <link rel="modulepreload" href="./state.js?v=19" />
+  <link rel="modulepreload" href="./run.js?v=19" />
+  <link rel="modulepreload" href="./harness.js?v=19" />
+  <link rel="modulepreload" href="./compaction.js?v=19" />
+  <link rel="modulepreload" href="./develop.js?v=19" />
 </head>
 <body>
   <div class="bb-app ag-app">
@@ -53,7 +53,6 @@
       <section class="ag-pending" id="pending" hidden></section>
       <section class="ag-composer" id="composer">
         <div class="ag-staged" id="staged" hidden></div>
-        <p class="bb-footnote ag-partial" id="partial" hidden></p>
         <div class="ag-compose-row">
           <button class="bb-btn bb-btn-ghost ag-attach" id="attach" type="button" aria-label="Attach"><bb-icon name="plus" aria-hidden="true"></bb-icon></button>
           <textarea class="bb-textarea ag-input" id="input" rows="1" aria-label="Message to the agent" placeholder="Ask about your files…" autocapitalize="sentences"></textarea>
@@ -100,6 +99,6 @@
     <div id="attach-body"></div>
   </dialog>
   <!-- Lint FL602 only matches an unversioned <script type="module" src="./main.js">, which a phone could serve from its week-old cache; the real tag carries ?v. -->
-  <script type="module" src="./main.js?v=18"></script>
+  <script type="module" src="./main.js?v=19"></script>
 </body>
 </html>

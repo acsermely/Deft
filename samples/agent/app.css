@@ -106,7 +106,7 @@
   .ag-input:disabled { opacity: .6; }
   .ag-attach, .ag-action { flex: none; inline-size: var(--bb-tap); block-size: var(--bb-tap); padding: 0; }
   .ag-action { border-radius: var(--bb-radius-full); }
-  .ag-partial { margin: 0; padding-inline: var(--bb-space-s); color: var(--bb-label-2); font-style: italic; }
+  .ag-action[data-mode=wait-mic] { opacity: .6; }
   .ag-staged { display: flex; gap: var(--bb-space-xs); overflow-x: auto; padding-block: var(--bb-space-3xs); }
   .ag-stg { position: relative; flex: none; border-radius: var(--bb-radius-md); overflow: hidden; background-color: var(--bb-fill); }
   .ag-stg-img { inline-size: 3.5rem; block-size: 3.5rem; }

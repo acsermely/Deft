@@ -8,18 +8,20 @@ object SpeechCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
             "speech.tts" to ModuleCatalog.Cap(listOf("speech.speak", "speech.stop", "speech.voices"), listOf("speech.done", "speech.error")),
-            "speech.recognize" to ModuleCatalog.Cap(listOf("speech.recognize", "speech.cancel"), listOf("speech.partial")),
+            "speech.recognize" to ModuleCatalog.Cap(listOf("speech.recognize", "speech.finish", "speech.cancel"), listOf("speech.listening", "speech.partial")),
         ),
         methods = mapOf(
             "speech.speak" to ModuleCatalog.method("text lang rate pitch id", "text", "id", false),
             "speech.stop" to ModuleCatalog.method("", "", null),
             "speech.voices" to ModuleCatalog.method("", "", "name lang offline", true),
             "speech.recognize" to ModuleCatalog.method("lang offline", "", "text alternatives", false),
+            "speech.finish" to ModuleCatalog.method("", "", null),
             "speech.cancel" to ModuleCatalog.method("", "", null),
         ),
         events = mapOf(
             "speech.done" to ModuleCatalog.fields("id"),
             "speech.error" to ModuleCatalog.fields("id code"),
+            "speech.listening" to ModuleCatalog.fields(""),
             "speech.partial" to ModuleCatalog.fields("text"),
         ),
     )

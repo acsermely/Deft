@@ -1,8 +1,8 @@
 // The notice above the composer: why a turn stopped, with Retry when trying again can help, or a way to fix the key.
 import { html, render } from '/_barebone/v1/dom.js';
-import { run, retry } from './run.js?v=18';
-import { emit } from './state.js?v=18';
-import { openContext, openAccount } from './sheets.js?v=18';
+import { run, retry } from './run.js?v=19';
+import { emit } from './state.js?v=19';
+import { openContext, openAccount } from './sheets.js?v=19';
 
 const el = document.getElementById('alerts');
 const RETRY = new Set(['network', 'rate', 'server', 'other']);

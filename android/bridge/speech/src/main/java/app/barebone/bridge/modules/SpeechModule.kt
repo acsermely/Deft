@@ -21,16 +21,17 @@ import app.barebone.bridge.BridgeOutcome
 import app.barebone.bridge.BridgeRequest
 import app.barebone.bridge.BridgeHost
 import app.barebone.bridge.HostSurfaces
+import app.barebone.bridge.SpecialAsk
 import app.barebone.bridge.SpeechSpec
 import app.barebone.bridge.UserGesture
 import app.barebone.bridge.jsonArg
 import app.barebone.catalog.Capability
-import app.barebone.catalog.isGranted
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -52,7 +53,11 @@ private class Utterance(val webAppId: String, val id: String)
 private class Engine(val tts: TextToSpeech, val ready: CompletableDeferred<Boolean>)
 
 /** One recognition in progress for an app. Its result completes when the recognizer ends. */
-private class Listening(val recognizer: SpeechRecognizer, val result: CompletableDeferred<BridgeOutcome>)
+private class Listening(val recognizer: SpeechRecognizer, val result: CompletableDeferred<BridgeOutcome>) {
+    /** The latest partial text: what `speech.finish` falls back to when the recognizer gives no final text. Main thread only. */
+    var heard = ""
+    var finishing = false
+}
 
 /**
  * `speech.*`: text to speech with the phone's voice, and one-shot speech to text.
@@ -73,6 +78,7 @@ class SpeechModule(private val context: Context) : BridgeModule {
         "speech.stop" -> stop(request.webAppId)
         "speech.voices" -> voices()
         "speech.recognize" -> recognize(request)
+        "speech.finish" -> finishListening(request.webAppId)
         "speech.cancel" -> cancel(request.webAppId)
         else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
     }
@@ -151,13 +157,18 @@ class SpeechModule(private val context: Context) : BridgeModule {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "lang must look like en-US")
         }
         val offline = jsonArg(request.args, "offline") == "true"
-        if (!HostRuntime.repository.grantLevel(webAppId, Capability.MICROPHONE).isGranted()) {
-            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "microphone")
-        }
-        // The tap comes first: the microphone dialog may only follow a tap, and must not run out the tap's window.
+        // The tap comes first: the microphone asks may only follow a tap, and must not run out the tap's window
+        // (an Allow on the consent screen renews it).
         if (!UserGesture.recent(webAppId)) {
             return BridgeOutcome.Err(BridgeErrors.CANCELLED, "Speech to text needs a tap in the app first")
         }
+        // The bridge gate only asked for `speech.recognize`. The microphone is a grant of its own that nothing else
+        // asks for in an app that never calls getUserMedia, so it is asked for here.
+        val ask = SpecialAsk.ensure(
+            context, HostRuntime.repository, webAppId, Capability.MICROPHONE, request.background, needSystem = false,
+            code = BridgeErrors.NOT_GRANTED, message = "Speech to text needs the microphone, which is off for this app",
+        )
+        if (ask is SpecialAsk.Outcome.Refused) return ask.err
         OsPermissions.ensure(context, webAppId, request.background, listOf(Manifest.permission.RECORD_AUDIO), "Allow the microphone")?.let { return it }
         val onDevice = offline && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(context)) {
@@ -188,6 +199,24 @@ class SpeechModule(private val context: Context) : BridgeModule {
                 runCatching { entry.recognizer.destroy() }
             }
         }
+    }
+
+    /**
+     * Ends listening now and keeps the words: the waiting `speech.recognize` resolves with the final text, or with the
+     * last partial text when the recognizer reports none in time.
+     */
+    private suspend fun finishListening(webAppId: String): BridgeOutcome {
+        withContext(Dispatchers.Main) {
+            val entry = listening[webAppId] ?: return@withContext
+            if (entry.finishing) return@withContext
+            entry.finishing = true
+            entry.recognizer.stopListening()
+            scope.launch(Dispatchers.Main) {
+                delay(FINISH_TIMEOUT_MS)
+                entry.result.complete(BridgeOutcome.Ok(resultJson(entry.heard)))
+            }
+        }
+        return BridgeOutcome.Ok()
     }
 
     private suspend fun cancel(webAppId: String): BridgeOutcome {
@@ -247,7 +276,10 @@ class SpeechModule(private val context: Context) : BridgeModule {
     }
 
     private fun listener(webAppId: String, entry: Listening) = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) = Unit
+        override fun onReadyForSpeech(params: Bundle?) {
+            scope.launch { BridgeHost.instanceOrNull()?.emitLive(webAppId, "speech.listening", "{}") }
+        }
+
         override fun onBeginningOfSpeech() = Unit
         override fun onRmsChanged(rmsdB: Float) = Unit
         override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -256,17 +288,20 @@ class SpeechModule(private val context: Context) : BridgeModule {
 
         override fun onPartialResults(partialResults: Bundle?) {
             val text = firstResult(partialResults) ?: return
+            entry.heard = text
             val payload = buildJsonObject { put("text", JsonPrimitive(text)) }.toString()
             scope.launch { BridgeHost.instanceOrNull()?.emit(webAppId, "speech.partial", payload) }
         }
 
         override fun onResults(results: Bundle?) {
             val alternatives = SpeechSpec.alternatives(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))
-            entry.result.complete(BridgeOutcome.Ok(resultJson(firstResult(results).orEmpty(), alternatives)))
+            entry.result.complete(BridgeOutcome.Ok(resultJson(firstResult(results) ?: entry.heard, alternatives)))
         }
 
         override fun onError(error: Int) {
-            entry.result.complete(errorOutcome(error))
+            // Stopped by the user: some recognizers answer with "no match" or an error although words were heard.
+            val kept = entry.finishing && entry.heard.isNotEmpty()
+            entry.result.complete(if (kept) BridgeOutcome.Ok(resultJson(entry.heard)) else errorOutcome(error))
         }
     }
 
@@ -310,6 +345,7 @@ class SpeechModule(private val context: Context) : BridgeModule {
     companion object {
         private const val INIT_TIMEOUT_MS = 10_000L
         private const val RECOGNIZE_TIMEOUT_MS = 60_000L
+        private const val FINISH_TIMEOUT_MS = 1_500L
         private const val TTS_MISSING = "Text to speech is not available on this phone"
 
         // Main thread only.

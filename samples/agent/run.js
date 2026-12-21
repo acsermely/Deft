@@ -1,12 +1,12 @@
 // Running a turn: send, stop, retry, the approval cards, keeping the page alive in the background (foreground
 // service) and telling the user when it finished or needs them while the app is hidden (notification).
 import { call } from '/_barebone/v1/bridge.js';
-import { runTurn } from './harness.js?v=18';
-import { compact } from './compaction.js?v=18';
-import { ApiError } from './api.js?v=18';
-import { loadKey } from './keys.js?v=18';
-import { state, current, emit, save, saveNow } from './state.js?v=18';
-import { hasVision } from './models.js?v=18';
+import { runTurn } from './harness.js?v=19';
+import { compact } from './compaction.js?v=19';
+import { ApiError } from './api.js?v=19';
+import { loadKey } from './keys.js?v=19';
+import { state, current, emit, save, saveNow } from './state.js?v=19';
+import { hasVision } from './models.js?v=19';
 
 /** run.cards: approval and ask cards waiting for the user, { id, tool, args, preview?, kind, resolve }. */
 export const run = { chatId: null, busy: false, ctrl: null, cards: [], error: null, compacting: false };

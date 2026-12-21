@@ -1,15 +1,15 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
 // (approval first for anything that changes files), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=18';
-import * as T from './tools.js?v=18';
-import { EXEC, preview, clip } from './fs-tools.js?v=18';
-import { DEV_EXEC } from './develop-tools.js?v=18';
-import { explain } from './develop.js?v=18';
-import { contextWindow } from './models.js?v=18';
-import * as X from './context.js?v=18';
-import { RepeatGuard } from './repeat-guard.js?v=18';
-import { apiMessages } from './prompt.js?v=18';
-import { MAX_TOKENS, FAST, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=18';
+import { complete, ApiError } from './api.js?v=19';
+import * as T from './tools.js?v=19';
+import { EXEC, preview, clip } from './fs-tools.js?v=19';
+import { DEV_EXEC } from './develop-tools.js?v=19';
+import { explain } from './develop.js?v=19';
+import { contextWindow } from './models.js?v=19';
+import * as X from './context.js?v=19';
+import { RepeatGuard } from './repeat-guard.js?v=19';
+import { apiMessages } from './prompt.js?v=19';
+import { MAX_TOKENS, FAST, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=19';
 
 // Per-result character caps for tool output (default 14000 in clip). Listings are capped lower: they add up fast.
 const CAP = { ls: 8000, grep: 8000, glob: 8000, app_files: 8000, app_grep: 8000, app_glob: 8000 };

@@ -1,18 +1,20 @@
 {
   "capabilities": {
     "speech.tts": { "kind": "system", "risk": "low", "methods": ["speech.speak", "speech.stop", "speech.voices"], "events": ["speech.done", "speech.error"], "summary": "Read text aloud with the phone's voice", "doc": "device" },
-    "speech.recognize": { "kind": "sensor", "risk": "medium", "methods": ["speech.recognize", "speech.cancel"], "events": ["speech.partial"], "summary": "Speech to text after a tap, while the app is open", "doc": "device" }
+    "speech.recognize": { "kind": "sensor", "risk": "medium", "methods": ["speech.recognize", "speech.finish", "speech.cancel"], "events": ["speech.listening", "speech.partial"], "summary": "Speech to text after a tap, while the app is open", "doc": "device" }
   },
   "methods": {
     "speech.speak": { "args": { "text": "string", "lang": "string?", "rate": "number?", "pitch": "number?", "id": "string?" }, "returns": "{id}", "platforms": { "android": true } },
     "speech.stop": { "args": {}, "returns": "null", "platforms": { "android": true } },
     "speech.voices": { "args": {}, "returns": "{name, lang, offline}[]", "platforms": { "android": true } },
     "speech.recognize": { "args": { "lang": "string?", "offline": "boolean?" }, "returns": "{text, alternatives: string[]}", "platforms": { "android": true } },
+    "speech.finish": { "args": {}, "returns": "null", "platforms": { "android": true } },
     "speech.cancel": { "args": {}, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
     "speech.done": { "payload": { "id": "string" }, "platforms": { "android": true } },
     "speech.error": { "payload": { "id": "string", "code": "string" }, "platforms": { "android": true } },
+    "speech.listening": { "payload": {}, "platforms": { "android": true } },
     "speech.partial": { "payload": { "text": "string" }, "platforms": { "android": true } }
   }
 }

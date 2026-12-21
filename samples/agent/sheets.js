@@ -2,11 +2,11 @@
 // approval), the model search, the context sheet (usage, cost, Compact) and the account (the key).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm, prompt, toast } from '/_barebone/v1/app.js';
-import { state, chatsOf, current, select, newChat, remove, save, setSettings, emit } from './state.js?v=18';
-import { EFFORTS, FREE_NOTE, find, recent, remember, loadCatalog, priceText, contextWindow, isKnownWindow } from './models.js?v=18';
-import { run, compactChat } from './run.js?v=18';
-import { contextPercent } from './compaction.js?v=18';
-import { clearKey, saveKey } from './keys.js?v=18';
+import { state, chatsOf, current, select, newChat, remove, save, setSettings, emit } from './state.js?v=19';
+import { EFFORTS, FREE_NOTE, find, recent, remember, loadCatalog, priceText, contextWindow, isKnownWindow } from './models.js?v=19';
+import { run, compactChat } from './run.js?v=19';
+import { contextPercent } from './compaction.js?v=19';
+import { clearKey, saveKey } from './keys.js?v=19';
 
 const D = document;
 const sessionsSheet = D.getElementById('sheet-sessions');

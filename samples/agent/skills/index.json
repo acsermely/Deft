@@ -157,7 +157,7 @@
  {
   "path": "js-bridge/basics.md",
   "title": "JS bridge: basics, errors, events",
-  "bytes": 9404
+  "bytes": 9424
  },
  {
   "path": "js-bridge/calendar-alerts.md",
@@ -172,7 +172,7 @@
  {
   "path": "js-bridge/device.md",
   "title": "JS bridge: sensors, display, audio, keystore, speech, clipboard",
-  "bytes": 13263
+  "bytes": 13568
  },
  {
   "path": "js-bridge/intents.md",

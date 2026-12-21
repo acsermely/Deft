@@ -3,9 +3,9 @@
 // no apply, preview or discard tool: those are buttons only the user can press. Same names, descriptions and
 // parameters as the launcher's built-in agent where a tool exists there (docs_read is its skill.read, app_verify its
 // apps.verify plus apps.test, app_debug its apps.debug).
-import { dev, refreshSoon } from './develop.js?v=18';
-import { clip, EXEC } from './fs-tools.js?v=18';
-import { docsRead } from './docs.js?v=18';
+import { dev, refreshSoon } from './develop.js?v=19';
+import { clip, EXEC } from './fs-tools.js?v=19';
+import { docsRead } from './docs.js?v=19';
 
 const str = (description) => ({ type: 'string', description });
 const obj = (properties, required = []) => ({ type: 'object', properties, required });

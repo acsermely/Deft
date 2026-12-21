@@ -1,51 +1,65 @@
 // The composer: the draft (kept per chat), staged attachments, voice input (speech.recognize), and the one action
 // button (dictate, send or stop), plus the thin model line: the model button opens chat settings, the context figure opens the context sheet.
 import { html, render, repeat } from '/_barebone/v1/dom.js';
-import { call, on } from '/_barebone/v1/bridge.js';
+import { call, on, supports } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { state, current, save } from './state.js?v=18';
-import { run, send, stop } from './run.js?v=18';
-import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=18';
-import { labelOf } from './models.js?v=18';
-import { contextPercent } from './compaction.js?v=18';
-import { openSettings, openContext } from './sheets.js?v=18';
-import { openAttach } from './photos.js?v=18';
+import { state, current, save } from './state.js?v=19';
+import { run, send, stop } from './run.js?v=19';
+import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=19';
+import { labelOf } from './models.js?v=19';
+import { contextPercent } from './compaction.js?v=19';
+import { openSettings, openContext } from './sheets.js?v=19';
+import { openAttach } from './photos.js?v=19';
 
 const D = document;
 const input = D.getElementById('input');
 const action = D.getElementById('action');
 const stagedEl = D.getElementById('staged');
-const partial = D.getElementById('partial');
 const line = D.getElementById('modelline');
 const icon = (n) => html`<bb-icon name=${n} aria-hidden="true"></bb-icon>`;
 let bound = null;
-let listening = false;
+// Dictation: null, or { ready, before, heard, chat }. `before` is the text the box held when it began.
+let mic = null;
 
 const autosize = () => { input.style.blockSize = 'auto'; input.style.blockSize = `${Math.min(input.scrollHeight, 160)}px`; };
 const canSend = () => input.value.trim().length > 0 || staged.length > 0;
 
 function paintAction() {
-  const mode = run.busy ? 'stop' : listening ? 'stop-mic' : canSend() ? 'send' : 'mic';
-  const name = { stop: 'square', 'stop-mic': 'square', send: 'chevron-right', mic: 'mic' }[mode];
-  const label = { stop: 'Stop', 'stop-mic': 'Stop dictation', send: 'Send', mic: 'Dictate' }[mode];
+  const mode = run.busy ? 'stop' : mic ? (mic.ready ? 'stop-mic' : 'wait-mic') : canSend() ? 'send' : 'mic';
+  const name = { stop: 'square', 'stop-mic': 'square', 'wait-mic': 'mic', send: 'chevron-right', mic: 'mic' }[mode];
+  const label = { stop: 'Stop', 'stop-mic': 'Finish dictation', 'wait-mic': 'Starting the microphone', send: 'Send', mic: 'Dictate' }[mode];
   render(action, icon(name));
   action.setAttribute('aria-label', label);
   action.dataset.mode = mode;
 }
 
+// The words show in the box as they are recognised, after what was there; they stay when listening ends early.
+function heard(text) {
+  mic.heard = text;
+  if (current() !== mic.chat) return;
+  input.value = joined(mic);
+  autosize();
+}
+
+const joined = (m) => `${m.before}${m.before && m.heard && !/\s$/.test(m.before) ? ' ' : ''}${m.heard}`;
+
 async function dictate() {
-  listening = true;
-  paintAction();
+  const m = { ready: !supports('speech.listening'), before: input.value, heard: '', chat: current() };
+  mic = m;
+  input.readOnly = true;
+  sync();
   try {
     const r = await call('speech.recognize', {});
-    input.value = `${input.value}${input.value && !/\s$/.test(input.value) ? ' ' : ''}${r.text}`;
-    typed();
+    if (r.text) m.heard = r.text;
   } catch (e) {
     if (e.code !== 'cancelled') toast(e.message || 'Could not listen', { tone: 'error' });
   }
-  listening = false;
-  partial.hidden = true;
-  paintAction();
+  mic = null;
+  input.readOnly = false;
+  // Another chat may be open by now: the words belong to the one they were spoken in.
+  if (m.heard && m.chat) { m.chat.draft = joined(m); save(m.chat); }
+  if (m.heard && current() === m.chat) { input.value = joined(m); autosize(); }
+  sync();
 }
 
 function typed() {
@@ -58,7 +72,9 @@ function typed() {
 async function onAction() {
   const mode = action.dataset.mode;
   if (mode === 'stop') stop();
-  else if (mode === 'stop-mic') call('speech.cancel').catch(() => undefined);
+  // Finish keeps the words; a tap before the microphone is on calls the whole thing off. An older launcher only has cancel.
+  else if (mode === 'stop-mic') (supports('speech.finish') ? call('speech.finish') : call('speech.cancel')).catch(() => undefined);
+  else if (mode === 'wait-mic') call('speech.cancel').catch(() => undefined);
   else if (mode === 'send') {
     const text = input.value.trim();
     const atts = takeStaged();
@@ -77,7 +93,7 @@ export function sync() {
   if (!chat) return;
   if (chat.id !== bound) { bound = chat.id; input.value = chat.draft || ''; autosize(); }
   input.disabled = run.busy;
-  input.placeholder = state.ws === 'home' ? 'Ask about your files…' : 'Ask for a change…';
+  input.placeholder = mic?.ready ? 'Listening…' : state.ws === 'home' ? 'Ask about your files…' : 'Ask for a change…';
   stagedEl.hidden = !staged.length;
   render(stagedEl, html`${repeat(staged, (s) => s.id, stagedItem)}`);
   const pct = contextPercent(chat);
@@ -94,6 +110,7 @@ export function init() {
     e.target.value = '';
     sync();
   });
-  on('speech.partial', (p) => { partial.hidden = !p?.text; partial.textContent = p?.text || ''; });
+  on('speech.listening', () => { if (mic) { mic.ready = true; sync(); } });
+  on('speech.partial', (p) => { if (mic && p?.text) heard(p.text); });
 }
 export const stateRef = state;

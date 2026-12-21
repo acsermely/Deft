@@ -2,9 +2,9 @@
 // ("Open a workspace": create a new app, open an installed one, import a folder from Documents/myapps).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { toast } from '/_barebone/v1/app.js';
-import { state, openWorkspace, closeWorkspace } from './state.js?v=18';
-import { run } from './run.js?v=18';
-import { dev, explain, SLUG, SLUG_HINT, stagedFor, refreshStaged } from './develop.js?v=18';
+import { state, openWorkspace, closeWorkspace } from './state.js?v=19';
+import { run } from './run.js?v=19';
+import { dev, explain, SLUG, SLUG_HINT, stagedFor, refreshStaged } from './develop.js?v=19';
 
 const D = document;
 // The Barebone mark (the launcher's notification icon): Home is the launcher's own workspace.

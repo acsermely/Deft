@@ -1,9 +1,9 @@
 // The transcript, painted by message index so a streamed reply only touches its own node. It follows the end of the
 // chat until the user scrolls up; the jump button brings them back. Markdown is rendered without raw HTML.
-import { renderMarkdown } from './markdown.js?v=18';
-import { state, current, emit } from './state.js?v=18';
-import { run } from './run.js?v=18';
-import { copy } from './clip.js?v=18';
+import { renderMarkdown } from './markdown.js?v=19';
+import { state, current, emit } from './state.js?v=19';
+import { run } from './run.js?v=19';
+import { copy } from './clip.js?v=19';
 
 const D = document;
 const transcript = D.getElementById('transcript');

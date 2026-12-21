@@ -2,9 +2,9 @@
 // Preview and Apply call the bridge straight from the click handler, because develop.preview and develop.apply need a real tap.
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm } from '/_barebone/v1/app.js';
-import { state } from './state.js?v=18';
-import { run } from './run.js?v=18';
-import { stagedFor, applyNow, previewNow, discardNow, staged } from './develop.js?v=18';
+import { state } from './state.js?v=19';
+import { run } from './run.js?v=19';
+import { stagedFor, applyNow, previewNow, discardNow, staged } from './develop.js?v=19';
 
 const D = document;
 const bar = D.getElementById('proposal');

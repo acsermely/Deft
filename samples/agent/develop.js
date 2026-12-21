@@ -3,7 +3,7 @@
 // because develop.apply and develop.preview must start from a real tap (the click handler calls them directly).
 import { call } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { emit } from './state.js?v=18';
+import { emit } from './state.js?v=19';
 
 /** Slugs are 1-40 characters of a-z 0-9 and dashes (the bridge checks again and answers invalid_args). */
 export const SLUG = /^[a-z0-9-]{1,40}$/;

@@ -1,6 +1,6 @@
 // App state: the chats (persisted in IndexedDB), the current chat, the defaults, and a tiny change notifier.
-import { allChats, putChat, delChat, getKv, setKv } from './db.js?v=18';
-import { DEFAULT_MODEL, DEFAULT_EFFORT, loadRecent } from './models.js?v=18';
+import { allChats, putChat, delChat, getKv, setKv } from './db.js?v=19';
+import { DEFAULT_MODEL, DEFAULT_EFFORT, loadRecent } from './models.js?v=19';
 
 // state.ws is the current workspace ('home' or an app slug), state.open the open workspace tabs, state.last the chat last shown in each.
 export const state = { chats: [], id: null, ws: 'home', open: ['home'], last: {}, settings: { model: DEFAULT_MODEL, effort: DEFAULT_EFFORT }, signedIn: false, loaded: false };

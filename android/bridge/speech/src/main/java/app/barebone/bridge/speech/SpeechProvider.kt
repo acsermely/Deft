@@ -25,6 +25,7 @@ class SpeechProvider : BridgeModuleProvider {
         "speech.stop" to ArgSchema(),
         "speech.voices" to ArgSchema(),
         "speech.recognize" to ArgSchema(stringMax = mapOf("lang" to 35, "offline" to 8)),
+        "speech.finish" to ArgSchema(),
         "speech.cancel" to ArgSchema(),
     )
 
