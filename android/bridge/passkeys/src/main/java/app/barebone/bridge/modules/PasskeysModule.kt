@@ -77,7 +77,6 @@ class PasskeysModule(private val context: Context) : BridgeModule {
         if (!supported()) return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Passkeys need Android 14 or newer")
         val surface = HostSurfaces.forRequest(request)
             ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
-        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW)
 
         val repo = HostRuntime.repository
         val app = repo.getApp(request.webAppId)

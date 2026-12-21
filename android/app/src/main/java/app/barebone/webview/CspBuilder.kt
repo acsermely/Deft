@@ -42,7 +42,7 @@ object CspBuilder {
 
 /**
  * The Trusted Types policies every local-origin page gets at document start (the host's window, the agent preview,
- * apps.verify, background runs, the keyboard, the live wallpaper and agent tools): the `barebone` HTML policy that
+ * background runs, the keyboard and the live wallpaper): the `barebone` HTML policy that
  * /_barebone/v1/dom.js uses for `html`/`render`, then the `default` script URL policy. They are one snippet so no
  * page kind can get one without the other.
  */

@@ -32,7 +32,6 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import app.barebone.BareboneApp
-import app.barebone.agent.AgentKeyStore
 import app.barebone.ui.OverlayGuard
 import app.barebone.ui.theme.applyBareboneChrome
 import app.barebone.ui.theme.applyBareboneTheme
@@ -42,7 +41,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -244,14 +242,13 @@ class SettingsActivity : ComponentActivity() {
             app.configStore.config.drop(1).map { "config" },
             app.repository.observeApps().drop(1).map { "apps" },
             app.repository.observeGrants().drop(1).map { "grants" },
-            AgentKeyStore.changes.drop(1).map { "agent" },
             app.repository.observeLog().drop(1).map { "log" },
         )
         lifecycleScope.launch {
             var first = true
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 // Anything that changed while the screen was stopped: one event per topic when it comes back.
-                if (!first) listOf("config", "apps", "grants", "agent", "log").forEach { post(SettingsBridge.event(it)) }
+                if (!first) listOf("config", "apps", "grants", "log").forEach { post(SettingsBridge.event(it)) }
                 first = false
                 // Each topic is debounced on its own, so a busy log never delays a theme change.
                 val jobs = topics.map { flow ->
@@ -280,7 +277,7 @@ class SettingsActivity : ComponentActivity() {
         private val ROUTE = Regex("[A-Za-z0-9/_.:%@+~-]{1,300}")
 
         /**
-         * [route] is a hash path: `apps`, `apps/<id>` (the id percent-encoded), `agent`, ...; null opens the top.
+         * [route] is a hash path: `apps`, `apps/<id>` (the id percent-encoded), ...; null opens the top.
          */
         fun intent(context: Context, route: String? = null): Intent =
             Intent(context, SettingsActivity::class.java).apply {

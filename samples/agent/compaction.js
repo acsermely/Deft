@@ -1,12 +1,12 @@
 // Keeping the chat inside the model's window: how full it is, pruning old tool output, and folding the older part of
 // the chat into one checkpoint (automatically at 80%, after an overflow, or on the user's Compact).
-import { complete, ApiError } from './api.js?v=19';
-import * as T from './tools.js?v=19';
-import { contextWindow } from './models.js?v=19';
-import * as X from './context.js?v=19';
-import { systemPrompt } from './prompt.js?v=19';
+import { complete, ApiError } from './api.js?v=20';
+import * as T from './tools.js?v=20';
+import { contextWindow } from './models.js?v=20';
+import * as X from './context.js?v=20';
+import { systemPrompt } from './prompt.js?v=20';
 
-// The built-in agent's request settings (assets/config/agent.toml): provider sort by throughput, 16k reply cap.
+// Request settings: provider sort by throughput, 16k reply cap.
 export const MAX_TOKENS = 16384;
 export const FAST = true;
 

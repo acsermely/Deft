@@ -9,7 +9,6 @@ import app.barebone.bridge.DevelopWorkspace
 import app.barebone.bridge.HostDevelop
 import app.barebone.bridge.modules.DevelopModule
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -35,7 +34,6 @@ class FakeDevelopHost(val root: File) : HostDevelop {
     var own: String? = null
     var confirm: suspend (DevelopReview) -> Boolean = { true }
     var findings: List<DevelopFinding> = emptyList()
-    var previewOk = true
     val reviews = mutableListOf<DevelopReview>()
     val beforeApplied = mutableListOf<List<String>>()
     val afterApplied = mutableListOf<Pair<String, Boolean>>()
@@ -85,21 +83,6 @@ class FakeDevelopHost(val root: File) : HostDevelop {
     private fun slugOf(m: String) = Regex("\"slug\":\\s*\"([^\"]*)\"").find(m)?.groupValues?.get(1)
     override fun manifestName(manifestJson: String) = Regex("\"name\":\\s*\"([^\"]*)\"").find(manifestJson)?.groupValues?.get(1)
     override suspend fun lint(files: Map<String, String>) = findings
-    override suspend fun preview(webAppId: String, slug: String, dir: File) = previewOk && File(dir, "manifest.json").isFile
-    var verifiedFiles: List<String> = emptyList()
-    var debug = mutableListOf<app.barebone.bridge.DevelopDebugEntry>()
-    override suspend fun verify(slug: String, dir: File): app.barebone.bridge.DevelopCheck {
-        // The module hands over a private copy of the staged version.
-        verifiedFiles = dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).path }.sorted().toList()
-        return app.barebone.bridge.DevelopCheck(
-            ok = false,
-            findings = listOf(app.barebone.bridge.DevelopCheckFinding("error", "console", "boom", "app.js", 3)),
-            title = "T", text = "hello", elements = 7, bridge = true,
-            tests = listOf(app.barebone.bridge.DevelopTestCase("a", true), app.barebone.bridge.DevelopTestCase("b", false, "nope")),
-        )
-    }
-    override fun debugEntries(slug: String) = debug.toList()
-    override fun clearDebug(slug: String) { debug.clear() }
     override suspend fun confirmApply(review: DevelopReview): Boolean { reviews += review; return confirm(review) }
     override fun beforeApply(slug: String, paths: List<String>) { beforeApplied += paths }
     override suspend fun afterApply(slug: String, manifestChanged: Boolean) { afterApplied += slug to manifestChanged }
@@ -138,6 +121,8 @@ class DevelopModuleTest {
         assertEquals(code, e.code)
         return e.message
     }
+    private fun write(path: String, text: String) { ok(call("develop.write", "slug" to s("clock"), "path" to s(path), "content" to s(text))) }
+    private val withCamera = """{"barebone":1,"id":"x","name":"Renamed","capabilities":[{"id":"camera","reason":"takes photos"}]}"""
     private fun live(slug: String, rel: String) = File(host.local, "$slug/$rel")
 
     // ---- confinement ----
@@ -149,34 +134,6 @@ class DevelopModuleTest {
         }
         err(call("develop.write", "slug" to s("clock"), "path" to s("_barebone/v1/x.js"), "content" to s("x")), BridgeErrors.INVALID_ARGS)
         assertEquals("js/app.js", DevelopPaths.normalize("js//app.js"))
-    }
-
-    @Test fun verifyReportsTheStagedVersionAndLeavesNoCopyBehind() {
-        ok(call("develop.write", "slug" to s("clock"), "path" to s("new.js"), "content" to s("x")))
-        val r = ok(call("develop.verify", "slug" to s("clock"))).jsonObject
-        assertEquals(false, r["ok"]!!.jsonPrimitive.content.toBoolean())
-        assertTrue("new.js" in host.verifiedFiles)
-        val f = r["findings"]!!.jsonArray[0].jsonObject
-        assertEquals("error", f["level"]!!.jsonPrimitive.content)
-        assertEquals("console", f["source"]!!.jsonPrimitive.content)
-        assertEquals("3", f["line"]!!.jsonPrimitive.content)
-        assertEquals("hello", r["rendered"]!!.jsonObject["text"]!!.jsonPrimitive.content)
-        val t = r["tests"]!!.jsonObject
-        assertEquals("1", t["passed"]!!.jsonPrimitive.content)
-        assertEquals("1", t["failed"]!!.jsonPrimitive.content)
-        assertEquals("nope", t["results"]!!.jsonArray[1].jsonObject["message"]!!.jsonPrimitive.content)
-        assertEquals(0, File(host.staging, "").walkTopDown().count { it.isDirectory && it.name.endsWith(".verify") })
-        err(call("develop.verify", "slug" to s("nothing")), BridgeErrors.INVALID_ARGS)
-    }
-
-    @Test fun debugReadsAndClearsTheRing() {
-        host.debug += app.barebone.bridge.DevelopDebugEntry("warn", "console", "careful", "a.js", null, 5L)
-        val first = ok(call("develop.debug", "slug" to s("clock"))).jsonObject["entries"]!!.jsonArray
-        assertEquals(1, first.size)
-        assertEquals("5", first[0].jsonObject["at"]!!.jsonPrimitive.content)
-        assertFalse(first[0].jsonObject.containsKey("line"))
-        ok(call("develop.debug", "slug" to s("clock"), "clear" to JsonPrimitive(true)))
-        assertEquals(0, ok(call("develop.debug", "slug" to s("clock"))).jsonObject["entries"]!!.jsonArray.size)
     }
 
     @Test fun slugIsValidatedAndUnknownAppsAreRefused() {
@@ -298,28 +255,28 @@ class DevelopModuleTest {
         assertEquals(setOf("js/extra.js", "js/main.js"), paths.toSet())
     }
 
-    @Test fun lintRunsOnTheStagedFiles() {
-        host.findings = listOf(DevelopFinding("index.html", 1, 1, "FL1", "error", "bad"), DevelopFinding("a.js", 2, 1, "FL2", "warn", "meh"))
-        val r = ok(call("develop.lint", "slug" to s("clock"))).jsonObject
-        assertEquals(1, r["errors"]!!.jsonPrimitive.int)
-        assertEquals(1, r["warnings"]!!.jsonPrimitive.int)
+    @Test fun readGivesAnyFileAsBytes() {
+        val png = byteArrayOf(-119, 80, 78, 71, 0, 1, 2)
+        live("clock", "icon.png").writeBytes(png)
+        err(call("develop.read", "slug" to s("clock"), "path" to s("icon.png")), BridgeErrors.INVALID_ARGS)
+        val r = ok(call("develop.read", "slug" to s("clock"), "path" to s("icon.png"), "bytes" to JsonPrimitive(true))).jsonObject
+        assertEquals(png.toList(), app.barebone.bridge.BridgeBytes.read(r["data"])!!.toList())
     }
 
-    // ---- preview and apply ----
+    // ---- apply ----
 
-    @Test fun previewNeedsTheAppOnScreenAndShowsAPrivateCopy() {
+    @Test fun applyGoesLiveWithoutATapOrAScreen() {
+        write("index.html", "new\n")
+        tap = false
         screen = false
-        err(call("develop.preview", "slug" to s("clock")), BridgeErrors.UNAVAILABLE)
-        screen = true
-        ok(call("develop.write", "slug" to s("clock"), "path" to s("index.html"), "content" to s("staged\n")))
-        assertTrue(ok(call("develop.preview", "slug" to s("clock"))).jsonObject["shown"]!!.jsonPrimitive.boolean)
-        host.previewOk = false
-        err(call("develop.preview", "slug" to s("clock")), BridgeErrors.FAILED)
-        assertEquals("<h1>hi</h1>\n", live("clock", "index.html").readText())
+        assertTrue(ok(call("develop.apply", "slug" to s("clock"))).jsonObject["applied"]!!.jsonPrimitive.boolean)
+        assertEquals("new\n", live("clock", "index.html").readText())
+        assertTrue(host.reviews.isEmpty())
     }
 
-    @Test fun applyNeedsATapAndTheNativeConfirm() {
-        ok(call("develop.write", "slug" to s("clock"), "path" to s("index.html"), "content" to s("new\n")))
+    @Test fun aNewCapabilityNeedsATapAndTheNativeConfirm() {
+        write("manifest.json", withCamera)
+        write("index.html", "new\n")
         tap = false
         err(call("develop.apply", "slug" to s("clock")), BridgeErrors.DENIED)
         assertTrue(host.reviews.isEmpty())
@@ -333,21 +290,22 @@ class DevelopModuleTest {
         assertEquals("<h1>hi</h1>\n", live("clock", "index.html").readText())
         assertTrue(host.beforeApplied.isEmpty())
         // Still staged after a no.
-        assertEquals(1, ok(call("develop.staged", "slug" to s("clock"))).jsonObject["changes"]!!.jsonArray.size)
+        assertEquals(2, ok(call("develop.staged", "slug" to s("clock"))).jsonObject["changes"]!!.jsonArray.size)
         host.confirm = { true }
         val done = ok(call("develop.apply", "slug" to s("clock"))).jsonObject
         assertTrue(done["applied"]!!.jsonPrimitive.boolean)
         assertEquals("new\n", live("clock", "index.html").readText())
-        assertEquals(listOf(listOf("index.html")), host.beforeApplied)
-        assertEquals(listOf("clock" to false), host.afterApplied)
+        assertEquals(listOf(listOf("index.html", "manifest.json")), host.beforeApplied)
+        assertEquals(listOf("clock" to true), host.afterApplied)
         assertEquals(0, ok(call("develop.staged", "slug" to s("clock"))).jsonObject["changes"]!!.jsonArray.size)
     }
 
     @Test fun applyShowsAndWritesTheSameSnapshot() {
-        ok(call("develop.write", "slug" to s("clock"), "path" to s("index.html"), "content" to s("shown\n")))
+        write("manifest.json", withCamera)
+        write("index.html", "shown\n")
         host.findings = listOf(DevelopFinding("index.html", 1, 1, "FL1", "warn", "w"))
         host.confirm = { review ->
-            assertEquals(listOf("index.html"), review.changes.map { it.path })
+            assertEquals(listOf("index.html", "manifest.json"), review.changes.map { it.path })
             assertTrue(review.changes[0].diff.contains("+shown"))
             assertEquals(1, review.findings.size)
             assertEquals("Dev app", review.developerName)
@@ -365,14 +323,15 @@ class DevelopModuleTest {
     }
 
     @Test fun applyRefusesWhenTheLiveAppChangedMeanwhile() {
-        ok(call("develop.write", "slug" to s("clock"), "path" to s("index.html"), "content" to s("mine\n")))
+        write("manifest.json", withCamera)
+        write("index.html", "mine\n")
         host.confirm = { live("clock", "index.html").writeText("someone else\n"); true }
         err(call("develop.apply", "slug" to s("clock")), BridgeErrors.FAILED)
         assertEquals("someone else\n", live("clock", "index.html").readText())
     }
 
     @Test fun applyReportsNewCapabilitiesAndNeverGrantsAny() {
-        val m = """{"barebone":1,"id":"x","name":"Renamed","capabilities":[{"id":"camera","reason":"takes photos"}]}"""
+        val m = withCamera
         ok(call("develop.write", "slug" to s("clock"), "path" to s("manifest.json"), "content" to s(m)))
         val r = ok(call("develop.apply", "slug" to s("clock"))).jsonObject
         assertEquals(listOf("camera"), r["newCapabilities"]!!.jsonArray.map { it.jsonPrimitive.content })

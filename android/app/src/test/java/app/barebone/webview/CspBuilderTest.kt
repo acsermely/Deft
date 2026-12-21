@@ -56,6 +56,6 @@ class CspBuilderTest {
         assertTrue(LocalPagePolicies.js.contains("createPolicy('barebone'"))
         assertTrue(LocalPagePolicies.js.contains("__bareboneTT"))
         assertTrue(LocalPagePolicies.js.contains("createPolicy('default'"))
-        assertFalse(WebViewFindings.HOOK_JS.contains("__bareboneTT"))
+        assertFalse(LocalPageHook.JS.contains("__bareboneTT"))
     }
 }

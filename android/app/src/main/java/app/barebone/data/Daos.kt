@@ -95,15 +95,6 @@ interface GrantDao {
 
 @Dao
 interface ToolConsentDao {
-    @Query("SELECT `key` FROM tool_consent WHERE webAppId = :webAppId AND source = :source ORDER BY rowid")
-    suspend fun bySource(webAppId: String, source: String): List<String>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(rows: List<ToolConsentEntity>)
-
-    @Query("DELETE FROM tool_consent WHERE webAppId = :webAppId AND source = :source")
-    suspend fun deleteSource(webAppId: String, source: String)
-
     @Query("DELETE FROM tool_consent WHERE webAppId = :webAppId")
     suspend fun deleteForApp(webAppId: String)
 }

@@ -31,7 +31,7 @@ object BareboneWebViewConfig {
      * [remote] is an installed website on its own origin: it uses the HTTP cache and its service workers like in a
      * browser (offline PWAs need both). Local-origin apps are served fresh from disk; their service workers work only
      * where a host has called [serveLocalServiceWorkers] for the app's profile (the app window, the agent preview, a
-     * background run, the keyboard, the live wallpaper and an agent tool's page all do, with the same files).
+     * background run, the keyboard and the live wallpaper all do, with the same files).
      * A WebView with no profile (or without multi-profile support) gets none.
      */
     fun apply(view: WebView, geolocation: Boolean, profileName: String? = null, remote: Boolean = false) {

@@ -3,11 +3,6 @@
     <string name="app_name">Barebone</string>
     <string name="share_to_label">Share to web app</string>
     <string name="handler_open_label">Open in web app</string>
-    <string name="agent_channel">Agent</string>
-    <string name="agent_notify_title">Agent</string>
-    <string name="agent_notify_done">Finished</string>
-    <string name="agent_notify_pending">Needs your approval</string>
-    <string name="agent_notify_failed">Failed</string>
     <string name="gms_honesty">If Google Play Services is installed on this device, its telemetry is outside what Barebone can see or control.</string>
     <string name="bt_radio_using">Using scan / advertise</string>
     <string name="bt_radio_held">Held by %1$s</string>

@@ -11,18 +11,18 @@
   <link rel="stylesheet" href="/_barebone/v1/tokens.css" />
   <link rel="stylesheet" href="/_barebone/v1/components.css" />
   <link rel="stylesheet" href="/_barebone/v1/theme.css" />
-  <link rel="stylesheet" href="./app.css?v=19" />
+  <link rel="stylesheet" href="./app.css?v=20" />
   <link rel="modulepreload" href="/_barebone/v1/motion.js" />
   <link rel="modulepreload" href="/_barebone/v1/app.js" />
   <link rel="modulepreload" href="/_barebone/v1/elements.js" />
   <link rel="modulepreload" href="/_barebone/v1/sheet.js" />
   <link rel="modulepreload" href="/_barebone/v1/dom.js" />
   <link rel="modulepreload" href="/_barebone/v1/bridge.js" />
-  <link rel="modulepreload" href="./state.js?v=19" />
-  <link rel="modulepreload" href="./run.js?v=19" />
-  <link rel="modulepreload" href="./harness.js?v=19" />
-  <link rel="modulepreload" href="./compaction.js?v=19" />
-  <link rel="modulepreload" href="./develop.js?v=19" />
+  <link rel="modulepreload" href="./state.js?v=20" />
+  <link rel="modulepreload" href="./run.js?v=20" />
+  <link rel="modulepreload" href="./harness.js?v=20" />
+  <link rel="modulepreload" href="./compaction.js?v=20" />
+  <link rel="modulepreload" href="./develop.js?v=20" />
 </head>
 <body>
   <div class="bb-app ag-app">
@@ -73,6 +73,11 @@
     <header class="bb-sheet-head"><h2 class="bb-sheet-title" id="ws-title">Open a workspace</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Done</button></header>
     <div id="ws-body"></div>
   </dialog>
+  <dialog class="bb-sheet ag-sheet" id="sheet-preview" data-detents="large" aria-labelledby="preview-title">
+    <header class="bb-sheet-head"><h2 class="bb-sheet-title" id="preview-title">Preview</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Done</button></header>
+    <p class="bb-footnote ag-preview-note">Phone features answer with nothing here. Try them in the app itself.</p>
+    <div class="ag-preview-box" id="preview-box"></div>
+  </dialog>
   <dialog class="bb-sheet ag-sheet" id="sheet-diff" data-detents="large" aria-labelledby="diff-title">
     <header class="bb-sheet-head"><h2 class="bb-sheet-title" id="diff-title">Changes</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Done</button></header>
     <div id="diff-body"></div>
@@ -99,6 +104,6 @@
     <div id="attach-body"></div>
   </dialog>
   <!-- Lint FL602 only matches an unversioned <script type="module" src="./main.js">, which a phone could serve from its week-old cache; the real tag carries ?v. -->
-  <script type="module" src="./main.js?v=19"></script>
+  <script type="module" src="./main.js?v=20"></script>
 </body>
 </html>

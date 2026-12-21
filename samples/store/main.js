@@ -70,6 +70,15 @@ const markInstalled = (apps) => installedOrigins(apps).then((found) => { if (fou
     $('loading').hidden = true;
     paint(apps);
     await markInstalled(apps);
+    // `#<app id>` opens that app's details: the launcher's agent bar sends people without the Agent to `#agent`.
+    const linked = () => {
+      const app = apps.find((a) => a.id && a.id === location.hash.slice(1));
+      if (!app) return;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      if (!$('sheet').open) openSheet(app);
+    };
+    linked();
+    addEventListener('hashchange', linked);
     // Back from the install sheet (or after removing an app), ask again.
     document.addEventListener('visibilitychange', () => document.hidden || markInstalled(apps));
   } catch {

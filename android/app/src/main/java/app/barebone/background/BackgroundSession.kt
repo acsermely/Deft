@@ -6,7 +6,6 @@ import android.net.ConnectivityManager
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
-import android.webkit.ConsoleMessage
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.WebChromeClient
@@ -28,9 +27,7 @@ import app.barebone.webview.LinkRouter
 import app.barebone.webview.RemoteTheme
 import app.barebone.webview.BareboneWebViewConfig
 import app.barebone.webview.LocalOriginPathHandler
-import app.barebone.webview.MyAppDebugLog
 import app.barebone.webview.RenderGone
-import app.barebone.webview.WebViewFindings
 import app.barebone.webview.WebViewHostRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,8 +65,6 @@ class BackgroundSession(
     private val gates: app.barebone.bridge.GrantedPrefixes.Gates,
     private val service: BridgeService?,
     private val budgetMs: Long,
-    /** Workspace apps: console errors go to the app's debug log, as in the host. */
-    private val debugSlug: String?,
     /** A parked page of this same app (same profile) to reuse instead of creating a WebView; see [BackgroundRunner]. */
     private val reuse: WebView? = null,
     /**
@@ -166,12 +161,6 @@ class BackgroundSession(
                 return true
             }
 
-            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                val slug = debugSlug ?: return false
-                val finding = consoleMessage?.let { WebViewFindings.fromConsole(it) } ?: return false
-                MyAppDebugLog.append(slug, finding)
-                return false
-            }
             // Camera, microphone and other permission requests keep the default: denied.
         }
         val online = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null

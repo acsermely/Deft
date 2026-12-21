@@ -11,7 +11,7 @@ const rows = await call('contacts.list', { limit: 50 });
 
 ## Manifest
 
-Declare each capability the app calls, with a plain-language `reason` of 10-140 characters (apps.verify fails otherwise). Ids only from this index. Tracking steps and light:
+Declare each capability the app calls, with a plain-language `reason` of 10-140 characters (lint fails otherwise). Ids only from this index. Tracking steps and light:
 
 ```json
 "capabilities": [ { "id": "sensors", "reason": "Show your step count and the light level" } ]

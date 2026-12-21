@@ -44,7 +44,6 @@ class BackgroundSessionDeviceTest {
                 gates = app.barebone.bridge.GrantedPrefixes.Gates(granted = setOf(Capability.BACKGROUND.id), askable = emptySet(), declared = setOf(Capability.BACKGROUND.id)),
                 service = null,
                 budgetMs = BUDGET_MS,
-                debugSlug = null,
             ) { _, result ->
                 outcome.set(result)
                 ended.countDown()
@@ -78,7 +77,7 @@ class BackgroundSessionDeviceTest {
             val session = BackgroundSession(
                 context.applicationContext, app(), LocalOriginPathHandler.loader(dir, HOST),
                 policy = CspPolicy(), gates = app.barebone.bridge.GrantedPrefixes.Gates(granted = setOf(Capability.BACKGROUND.id), askable = emptySet(), declared = setOf(Capability.BACKGROUND.id)), service = null,
-                budgetMs = BUDGET_MS, debugSlug = null,
+                budgetMs = BUDGET_MS,
             ) { _, result -> calls += result }
             assertTrue(session.start(BackgroundTrigger("manual", "{}", 0)))
             session.end(BackgroundRunner.OUTCOME_CANCELLED)

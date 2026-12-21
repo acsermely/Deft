@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /**
  * The staged version of one workspace for one developing app: a folder of changed files and a list of deleted paths
  * kept beside the live app, never in it. Reads see the live files with the staged ones laid over them; nothing here
- * writes below [liveRoot] (only [DevelopModule]'s apply does, from a snapshot the user confirmed).
+ * writes below [liveRoot] (only [DevelopModule]'s apply does).
  *
  * Layout of [stageDir]: `files/<path>` the staged content, `deleted.txt` one deleted live path per line.
  * Paths given in are already normalised ([DevelopPaths.normalize]).
@@ -169,17 +169,6 @@ class DevelopStaging(liveRoot: File, private val stageDir: File) {
                 f.delete()
                 pruneEmpty(f.parentFile)
             }
-        }
-    }
-
-    /** Copies the staged version of the app into [into] (emptied first) for the preview. */
-    fun materialize(into: File) {
-        into.deleteRecursively()
-        into.mkdirs()
-        for ((rel, e) in merged()) {
-            val target = File(into, rel)
-            target.parentFile?.mkdirs()
-            e.file.copyTo(target, overwrite = true)
         }
     }
 

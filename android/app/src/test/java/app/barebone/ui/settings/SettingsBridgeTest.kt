@@ -39,8 +39,8 @@ class SettingsBridgeTest {
     fun theContractNamesAreAllThere() {
         val expected = setOf(
             "state.get", "theme.set", "theme.reduceTransparency", "theme.monochromeIcons", "home.set", "links.set",
-            "limits.set", "agent.set", "agent.signOut", "agent.signIn", "agent.pasteKey", "apps.list", "apps.detail", "apps.open",
-            "apps.setGrant", "apps.reviewSpecial", "apps.setTools", "apps.forgetOpenWith", "apps.clearFolder", "apps.clearCache",
+            "limits.set", "apps.list", "apps.detail", "apps.open",
+            "apps.setGrant", "apps.reviewSpecial", "apps.forgetOpenWith", "apps.clearFolder", "apps.clearCache",
             "apps.runBackground", "apps.uninstall", "apps.exportProject", "apps.deleteProject", "apps.resetGrants",
             "log.list", "config.files", "config.read", "config.write", "config.reset", "device.resetTier",
             "open.androidSettings", "open.setup", "open.defaultApps", "open.url",
@@ -62,9 +62,6 @@ class SettingsBridgeTest {
         assertErr("bad_params", call("home.set", """{"typeScale":"big"}"""))
         assertErr("bad_params", call("links.set"))
         assertErr("bad_params", call("limits.set", """{"maxFiles":"many"}"""))
-        assertErr("bad_params", call("agent.set"))
-        assertErr("bad_params", call("agent.set", """{"effort":"ultra"}"""))
-        assertErr("bad_params", call("agent.set", """{"model":""}"""))
         assertErr("bad_params", call("apps.detail"))
         assertErr("bad_params", call("apps.open"))
         assertErr("bad_params", call("apps.setGrant", """{"id":"a"}"""))

@@ -4,17 +4,13 @@ Use when the user wants a value on the home screen that changes: a feed, a count
 
 ## 1. Where does the data come from?
 
-- **Phone data** (steps, battery, memory, storage, temperature status): **no network**. Declare the capability (`sensors` for steps, `system.stats` for device figures) and read it with `call()`. Skip steps 2 and 4. Read `skill.read name=js-bridge/device` for the exact fields.
+- **Phone data** (steps, battery, memory, storage, temperature status): **no network**. Declare the capability (`sensors` for steps, `system.stats` for device figures) and read it with `call()`. Skip steps 2 and 4. Read `docs_read path=js-bridge/device` for the exact fields.
 - **Web data** (a public feed, a price, a weather value): continue at step 2.
 - A card can show both. Each value follows its own branch.
 
 ## 2. Find the source (web data only)
 
-`web.fetch` a public, machine-readable endpoint (JSON preferred; RSS, Atom and XML work, see step 7). Prefer one without a key. If it needs a key, ask the user first and never write a key into a file.
-
-`web.fetch` is off until the user allows web reading. Then the call becomes an Apply card ("Turn on Let the agent read the web, then GET <url>") and your turn waits:
-- The user taps Apply: the call runs and the setting turns on. Carry on.
-- The result is `rejected by user`: do not retry. Say the feed cannot be read this way, and ask for another source or a pasted sample.
+Use a public, machine-readable https endpoint (JSON preferred; RSS, Atom and XML work, see step 7). Prefer one without a key. If it needs a key, ask the user first and never write a key into a file. You cannot open web addresses yourself: ask the user for a pasted sample of the answer when you do not know its shape for certain, and say so when you are guessing.
 
 ## 3. Declare the capability and the origin
 
@@ -74,7 +70,7 @@ const title = doc.querySelector('item > title, entry > title')?.textContent?.tri
 if (!title) throw new Error('unexpected feed shape');   // an error state, not a blank value
 ```
 
-RSS puts items under `item`; Atom under `entry`. `web.fetch` returns the XML as text (only HTML is stripped), so read the feed there first and write the selector from what you see.
+RSS puts items under `item`; Atom under `entry`. Write the selector from a sample of the feed, not from memory.
 
 ## 8. Cache with `store()`
 
@@ -88,18 +84,17 @@ await call('widgets.update', { id: 'main', title: 'Bitcoin', value: '$61,240', t
 
 - One `id` per card (default one card per app); `widgets.update` again with the same `id` replaces it, `widgets.remove {id}` takes it away.
 - **States** in the text: never loaded ("Open to load"), ok ("Updated 10:42"), stale (old value, "Updated yesterday"), error (cached value, "Could not refresh"). Never send a blank value.
-- The app shows the same value on its own `index.html`, a real screen, not a blank page. `apps.create` writes `index.html`; build on it.
+- The app shows the same value on its own `index.html`, a real screen, not a blank page. A new app starts with an `index.html`; build on it.
 
 ## 10. Keep it fresh while closed (optional)
 
-A periodic background run (`background` with a `periodic` trigger, capability `background`) fetches and calls `widgets.update`. Read `skill.read name=js-bridge/background` first.
+A periodic background run (`background` with a `periodic` trigger, capability `background`) fetches and calls `widgets.update`. Read `docs_read path=js-bridge/background` first.
 
 ## 11. Create and verify
 
-1. **Create with purpose.** From Home: `apps.create slug=<slug> purpose="widget"` (no `prompt`).
-2. **Write the files** with `files.write` under `local/<slug>/`: `manifest.json`, `index.html`, `main.js` (and `app.css` if you use it).
-3. **Verify.** `apps.verify` with `steps` that check the card call (fake `net.fetch` in `bridge`), and runs `net.fetch` through the declared origins (the user is asked first if the web setting is off). Fix every error and warning.
-4. After Apply the user opens the app once to allow its capabilities and origins; the card appears then. Tell them so. Never grant for them.
+1. **Write the files:** `manifest.json`, `index.html`, `main.js` (and `app.css` if you use it).
+2. **Verify.** Call `app_verify`. In its sandbox `net.fetch` is refused and `widgets.update` only has its arguments checked, so put the code that turns the answer into a card in its own function and cover it with a `*.test.js`. Fix every error and warning.
+3. Once the app is live, the user opens the app once to allow its capabilities and origins; the card appears then. Tell them so. Never grant for them.
 
 **Cost.** Refresh on view is the default and costs about one radio wake a day per card. A periodic background run (`background` with `periodic`) only when the user wants alerts or always-fresh data: 60 minutes or more. Each run costs 40 to 50 MB on a low-end phone. Alerts use `notifications.post` from that run.
 

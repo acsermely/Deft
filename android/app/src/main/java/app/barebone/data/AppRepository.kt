@@ -348,10 +348,6 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     fun keyboardFor(app: InstalledWebApp): app.barebone.registry.BareboneKeyboard? =
         servedManifest(app.id, app.workspaceSlug)?.keyboard
 
-    /** The manifest `tools` the host serves (all declared, consented or not), or empty (URL apps have none). */
-    fun toolsFor(app: InstalledWebApp): List<app.barebone.registry.BareboneTool> =
-        servedManifest(app.id, app.workspaceSlug)?.tools.orEmpty()
-
     /** The manifest `handles` the host serves, or null (URL apps have none). */
     fun handlesFor(app: InstalledWebApp): app.barebone.registry.BareboneHandles? =
         if (app.tier == WebsiteApps.TIER) websiteBarebone[app.id]?.handles else servedManifest(app.id, app.workspaceSlug)?.handles
@@ -390,66 +386,6 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
             since,
             app.barebone.background.BackgroundRunner.RAN_OUTCOMES,
         )
-
-    /**
-     * The tools the user consented to are `tool_consent` rows `name@fingerprint` under [ToolConsent.SOURCE_TOOL],
-     * so an edited tool is asked again. One row under [ToolConsent.SOURCE_OFF] means the dashboard switch is off:
-     * the agent sees none of the app's tools.
-     */
-    private fun declaredTools(webAppId: String, workspaceSlug: String?): List<app.barebone.registry.BareboneTool> {
-        val manifest = servedManifest(webAppId, workspaceSlug)
-        val tools = manifest?.tools.orEmpty()
-        if (tools.isEmpty()) return tools
-        // The consent key covers the handler code too: a script the agent rewrites after consent is asked again.
-        val dir = workspaceSlug?.let { BareboneApp.instance.myApps.projectDir(it) } ?: return emptyList()
-        val files = app.barebone.workspace.AppTree(dir).files()
-        return tools.map { it.withCode(app.barebone.registry.BareboneToolCode.hash(it, files)) }
-    }
-
-    /** Declared tools the user has not consented to yet (new or changed); non-empty means the consent screen must run. */
-    suspend fun unconsentedTools(webAppId: String, workspaceSlug: String?): List<app.barebone.registry.BareboneTool> {
-        val consented = db.toolConsent().bySource(webAppId, ToolConsent.SOURCE_TOOL).toSet()
-        return declaredTools(webAppId, workspaceSlug).filter { it.consentKey() !in consented }
-    }
-
-    /** Called when the user taps Allow on a consent screen that listed [shown]; consent for tools no longer declared is dropped. */
-    suspend fun recordToolConsent(webAppId: String, workspaceSlug: String?, shown: List<app.barebone.registry.BareboneTool>) {
-        val dao = db.toolConsent()
-        val before = dao.bySource(webAppId, ToolConsent.SOURCE_TOOL).toSet()
-        val shownKeys = shown.map { it.consentKey() }.toSet()
-        val keep = declaredTools(webAppId, workspaceSlug).map { it.consentKey() }.filter { it in before || it in shownKeys }
-        db.withTransaction {
-            dao.deleteSource(webAppId, ToolConsent.SOURCE_TOOL)
-            dao.insertAll(keep.map { ToolConsentEntity(webAppId, it, ToolConsent.SOURCE_TOOL) })
-            // Allowing tools on the consent screen also turns the switch back on.
-            if (shown.isNotEmpty()) dao.deleteSource(webAppId, ToolConsent.SOURCE_OFF)
-        }
-    }
-
-    /** The dashboard switch "Let the agent use this app's tools". */
-    suspend fun toolsEnabled(webAppId: String): Boolean =
-        db.toolConsent().bySource(webAppId, ToolConsent.SOURCE_OFF).isEmpty()
-
-    suspend fun setToolsEnabled(webAppId: String, enabled: Boolean) {
-        val dao = db.toolConsent()
-        db.withTransaction {
-            dao.deleteSource(webAppId, ToolConsent.SOURCE_OFF)
-            if (!enabled) dao.insertAll(listOf(ToolConsentEntity(webAppId, ToolConsent.OFF_MARK, ToolConsent.SOURCE_OFF)))
-        }
-    }
-
-    /** Tools declared by the app's served manifest and consented to, as the agent may call them; empty while the switch is off. */
-    suspend fun agentToolsFor(app: InstalledWebApp): List<app.barebone.registry.BareboneTool> {
-        if (app.workspaceSlug == null || !toolsEnabled(app.id)) return emptyList()
-        val consented = db.toolConsent().bySource(app.id, ToolConsent.SOURCE_TOOL).toSet()
-        return declaredTools(app.id, app.workspaceSlug).filter { it.consentKey() in consented }
-    }
-
-    /** Every declared tool with whether the user consented, for the dashboard. */
-    suspend fun toolChoices(webAppId: String, workspaceSlug: String?): List<Pair<app.barebone.registry.BareboneTool, Boolean>> {
-        val consented = db.toolConsent().bySource(webAppId, ToolConsent.SOURCE_TOOL).toSet()
-        return declaredTools(webAppId, workspaceSlug).map { it to (it.consentKey() in consented) }
-    }
 
     /**
      * Everything the app's CSP is built from. Agent-made apps may reach any https origin, like a website, so the

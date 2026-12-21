@@ -9,11 +9,6 @@ import android.webkit.GeolocationPermissions
 import app.barebone.BareboneApp
 import app.barebone.BuildConfig
 import app.barebone.R
-import app.barebone.agent.AgentKeyStore
-import app.barebone.agent.OpenRouterSignIn
-import app.barebone.agent.AgentModelChoices
-import app.barebone.agent.AgentSession
-import app.barebone.agent.AgentWeb
 import app.barebone.background.BackgroundPolicy
 import app.barebone.bridge.BridgeService
 import app.barebone.catalog.Capability
@@ -23,7 +18,6 @@ import app.barebone.catalog.isGranted
 import app.barebone.config.ConfigStore
 import app.barebone.config.Toml
 import app.barebone.config.ThemeSettings
-import app.barebone.config.parseAgent
 import app.barebone.config.parseLimits
 import app.barebone.config.parseLinks
 import app.barebone.config.parseShell
@@ -92,16 +86,11 @@ class SettingsBridge(private val context: () -> Context) {
         "home.set" to h(this::homeSet),
         "links.set" to h(this::linksSet),
         "limits.set" to h(this::limitsSet),
-        "agent.set" to h(this::agentSet),
-        "agent.signOut" to h { _ -> io { AgentKeyStore.clear(context()) }; JsonNull },
-        "agent.signIn" to h { _ -> onMain { OpenRouterSignIn.startNotifying(context()) }; JsonNull },
-        "agent.pasteKey" to h { _ -> onMain { context().startActivity(Intent(context(), AgentPasteKeyActivity::class.java)) }; JsonNull },
         "apps.list" to h { _ -> appsList() },
         "apps.detail" to h(this::appsDetail),
         "apps.open" to h(this::appsOpen),
         "apps.setGrant" to h(this::appsSetGrant),
         "apps.reviewSpecial" to h(this::appsReviewSpecial),
-        "apps.setTools" to h(this::appsSetTools),
         "apps.forgetOpenWith" to h(this::appsForgetOpenWith),
         "apps.clearFolder" to h(this::appsClearFolder),
         "apps.clearCache" to h(this::appsClearCache),
@@ -151,7 +140,6 @@ class SettingsBridge(private val context: () -> Context) {
 
     private suspend fun stateGet(): JsonElement = io {
         val config = store.config.value
-        val keySource = AgentKeyStore.source(context())
         val roles = context().getSystemService(RoleManager::class.java)
         buildJsonObject {
             put("version", BuildConfig.VERSION_NAME)
@@ -184,25 +172,6 @@ class SettingsBridge(private val context: () -> Context) {
                 put("maxBinaryBytes", config.limits.maxBinaryBytes)
                 put("maxFiles", config.limits.maxFiles)
                 put("maxPackageBytes", config.limits.maxPackageBytes)
-            }
-            putJsonObject("agent") {
-                put("signedIn", keySource != null)
-                put("keySource", keySource)
-                put("model", config.agent.model)
-                putJsonArray("models") {
-                    AgentModelChoices.ALL.forEach { c ->
-                        add(buildJsonObject { put("id", c.id); put("label", c.label); put("free", c.free) })
-                    }
-                }
-                put("modelKnown", AgentModelChoices.find(config.agent.model) != null)
-                put("freeNote", if (AgentModelChoices.isFree(config.agent.model)) AgentModelChoices.FREE_TRAINING_NOTE else "")
-                put("effort", config.agent.effort)
-                putJsonArray("efforts") { AgentModelChoices.EFFORTS.forEach { add(JsonPrimitive(it)) } }
-                put("fast", config.agent.fast)
-                put("webRead", config.agent.webRead)
-                put("webLabel", AgentWeb.SETTING)
-                put("maxTokens", config.agent.maxTokens)
-                put("contextWindow", config.agent.contextWindow)
             }
             putJsonObject("roles") {
                 put("home", roles?.isRoleHeld(RoleManager.ROLE_HOME) == true)
@@ -309,33 +278,6 @@ class SettingsBridge(private val context: () -> Context) {
         return JsonNull
     }
 
-    private suspend fun agentSet(p: JsonObject): JsonElement {
-        val model = p.optStr("model")?.trim()
-        val effort = p.optStr("effort")
-        val fast = p.optBool("fast")
-        val webRead = p.optBool("webRead")
-        val maxTokens = p.optNum("maxTokens")
-        val window = p.optNum("contextWindow")
-        if (listOf<Any?>(model, effort, fast, webRead, maxTokens, window).all { it == null }) {
-            throw Failure("bad_params", "nothing to change")
-        }
-        if (model != null && model.isEmpty()) throw Failure("bad_params", "model is empty")
-        if (effort != null && effort !in AgentModelChoices.EFFORTS) throw Failure("bad_params", "effort must be one of ${AgentModelChoices.EFFORTS}")
-        io {
-            val agent = parseAgent(onDisk("agent.toml"))
-            val next = agent.copy(
-                model = model ?: agent.model,
-                effort = effort ?: agent.effort,
-                fast = fast ?: agent.fast,
-                webRead = webRead ?: agent.webRead,
-                maxTokens = maxTokens?.toInt()?.coerceIn(256, 32_768) ?: agent.maxTokens,
-                contextWindow = window?.toInt()?.coerceIn(8_000, 2_000_000) ?: agent.contextWindow,
-            )
-            store.write("agent.toml", next.toToml())
-        }
-        return JsonNull
-    }
-
     private suspend fun deviceResetTier(): JsonElement {
         io {
             DeviceTierStore.reset(context())
@@ -415,8 +357,6 @@ class SettingsBridge(private val context: () -> Context) {
             val grants = if (app != null) repo.grantsForApp(app.id) else emptyList()
             val byCap = grants.associate { it.capability to it.level }
             val caps = app?.declaredCapabilities().orEmpty()
-            val tools = if (app?.workspaceSlug != null) repo.toolChoices(app.id, app.workspaceSlug) else emptyList()
-            val toolsOn = if (app != null && tools.isNotEmpty()) repo.toolsEnabled(app.id) else false
             val runs = if (app != null && Capability.BACKGROUND in caps) repo.observeBackgroundRuns(app.id).first() else emptyList()
             buildJsonObject {
                 put("app", item(app, proj, grantedCount(grants)))
@@ -447,18 +387,6 @@ class SettingsBridge(private val context: () -> Context) {
                     }
                 } else {
                     put("background", JsonNull)
-                }
-                if (app != null && tools.isNotEmpty()) {
-                    putJsonObject("tools") {
-                        putJsonArray("available") {
-                            tools.forEach { (t, _) ->
-                                add(buildJsonObject { put("name", t.name + if (t.isolate) " (isolated)" else ""); put("description", t.description) })
-                            }
-                        }
-                        put("enabled", toolsOn)
-                    }
-                } else {
-                    put("tools", JsonNull)
                 }
                 putJsonArray("openWith") {
                     if (app != null) {
@@ -534,13 +462,6 @@ class SettingsBridge(private val context: () -> Context) {
         return JsonNull
     }
 
-    private suspend fun appsSetTools(p: JsonObject): JsonElement {
-        val id = p.reqStr("id")
-        val on = p.reqBool("on")
-        io { row(id); repo.setToolsEnabled(id, on) }
-        return JsonNull
-    }
-
     private suspend fun appsForgetOpenWith(p: JsonObject): JsonElement {
         val id = p.reqStr("id")
         val key = p.reqStr("key")
@@ -590,7 +511,7 @@ class SettingsBridge(private val context: () -> Context) {
     private suspend fun appsExportProject(p: JsonObject): JsonElement {
         val slug = p.reqStr("slug")
         val folders = FlavorFeatures.sharedFolders ?: throw Failure("unavailable", "Export is not available in this build")
-        // All files access is needed to write to Documents; the same switch the agent panel's folder picker opens.
+        // All files access is needed to write to Documents; the same switch develop.allowImport opens.
         if (!folders.canRead()) {
             onMain { context().startActivity(folders.allFilesAccessIntent(context())) }
             return JsonPrimitive("Allow all files access, then export again")
@@ -605,7 +526,6 @@ class SettingsBridge(private val context: () -> Context) {
         val slug = p.reqStr("slug")
         io {
             val row = rows().find { it.workspaceSlug == slug }
-            runCatching { AgentSession.closeWorkspace(slug, deleteSessions = true) }
             myApps.deleteProject(slug)
             if (row != null) repo.uninstall(row.id)
         }

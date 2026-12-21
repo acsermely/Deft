@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Generates the bridge catalog the app reads, the JS bridge docs the on-device agent reads, and the Kotlin shape
+ * Generates the bridge catalog the app reads, the JS bridge docs the web Agent reads, and the Kotlin shape
  * tables, from the bridge modules of the build.
  *
  *   bun scripts/build-bridge-docs.ts           rewrite
@@ -22,7 +22,7 @@
  * markers filled in with every method (arguments, result) and event (payload) of the capabilities in that file, then the
  * bullets). Generated into each module: src/main/java/app/barebone/bridge/gen/<Name>Catalog.kt, the module's catalog as
  * Kotlin (capability -> methods and events, argument names, required arguments, result fields, event fields), which its
- * provider hands to BridgeModules; BridgeArgs.validate, BridgeCatalog and the apps.verify stub read the merged result.
+ * provider hands to BridgeModules; BridgeArgs.validate, BridgeCatalog and the web Agent's sandbox read the merged result.
  *
  * Shapes in the catalog: `methods.<name>.args` maps each argument to a type, `?` marking an optional one;
  * `methods.<name>.returns` is the result as a short TS-like type; `events.<name>.payload` maps each payload field
@@ -294,7 +294,7 @@ const rows = await call('contacts.list', { limit: 50 });
 
 ## Manifest
 
-Declare each capability the app calls, with a plain-language \`reason\` of 10-140 characters (apps.verify fails otherwise). Ids only from this index. Tracking steps and light:
+Declare each capability the app calls, with a plain-language \`reason\` of 10-140 characters (lint fails otherwise). Ids only from this index. Tracking steps and light:
 
 \`\`\`json
 "capabilities": [ { "id": "sensors", "reason": "Show your step count and the light level" } ]

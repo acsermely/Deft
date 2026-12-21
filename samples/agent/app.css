@@ -41,6 +41,7 @@
   .ag-assistant { display: flex; flex-direction: column; align-items: flex-start; gap: var(--bb-space-3xs); }
   .ag-assistant > .ag-md { align-self: stretch; }
   .ag-copy { color: var(--bb-label-3); }
+  .ag-applied { display: flex; align-items: center; gap: var(--bb-space-2xs); color: var(--bb-label-2); }
   .ag-att { display: flex; flex-wrap: wrap; gap: var(--bb-space-2xs); }
   .ag-thumb { inline-size: 2.75rem; block-size: 2.75rem; object-fit: cover; border-radius: var(--bb-radius-sm); }
   .ag-chip { display: inline-flex; align-items: center; gap: var(--bb-space-2xs); max-inline-size: 100%; padding: var(--bb-space-3xs) var(--bb-space-xs); border-radius: var(--bb-radius-sm); background-color: var(--bb-fill-2); }
@@ -179,6 +180,11 @@
   .ag-prop-head { display: flex; align-items: center; gap: var(--bb-space-xs); justify-content: space-between; }
   .ag-prop-head .bb-btn { flex: none; }
   .ag-thirds > .bb-btn { flex: 1 1 0; min-inline-size: 0; }
+  .ag-preview-note { text-align: center; }
+  .ag-preview-box { flex: 1 1 auto; min-block-size: 0; }
+  .ag-preview-frame { display: block; block-size: 100%; inline-size: 100%; border: 0; border-radius: var(--bb-radius-md); background-color: var(--bb-bg); }
+  /* On screen but unseen: a frame outside the viewport gets no layout or animation frames. */
+  .ag-check-frame { position: absolute; inset: 0 auto auto 0; inline-size: 360px; block-size: 780px; border: 0; opacity: 0; pointer-events: none; z-index: -1; }
   #diff-body, #ws-body { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; }
   .ag-sheet .ag-pend-actions .bb-btn { margin-block-end: 0; }
 }

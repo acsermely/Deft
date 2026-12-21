@@ -18,6 +18,6 @@ class BareboneLintFormatTest {
             BareboneLintFormat.Diag("FL100", "error", "a.js", i + 1, 1, "x")
         }
         val text = BareboneLintFormat.lines(many)
-        assertTrue(text.endsWith("2 more (run apps.verify for all)"))
+        assertTrue(text.endsWith("2 more (run app_verify for all)"))
     }
 }

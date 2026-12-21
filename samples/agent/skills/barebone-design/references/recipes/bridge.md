@@ -16,15 +16,15 @@
 }
 ```
 
-`capabilities` lists only what the app calls, each with a plain-language `reason` the user reads on the consent screen. Ids come from `skill.read name=js-bridge`; never invent one. A restyle never changes the manifest.
+`capabilities` lists only what the app calls, each with a plain-language `reason` the user reads on the consent screen. Ids come from `docs_read path=js-bridge`; never invent one. A restyle never changes the manifest.
 
 ## Reading skill files
 
-On the device, `skill.read name=barebone-design/references/recipes/bridge.md`. In Claude Code and other external harnesses, read the same files from `.claude/skills/barebone-design/` (or `skill/barebone-design/` in the repo). Same content, two ways in.
+On the device, `docs_read path=barebone-design/references/recipes/bridge.md`. In Claude Code and other external harnesses, read the same files from `.claude/skills/barebone-design/` (or `skill/barebone-design/` in the repo). Same content, two ways in.
 
 ## Bridge calls (FL200) during a restyle
 
-Pages that call `window.barebone` directly get FL200. The `call()` form is in `skill.read name=js-bridge`:
+Pages that call `window.barebone` directly get FL200. The `call()` form is in `docs_read path=js-bridge`:
 
 | Raw form | `call()` form (`import { ready, call, on, has } from '/_barebone/v1/bridge.js'`) |
 |---|---|
@@ -33,7 +33,7 @@ Pages that call `window.barebone` directly get FL200. The `call()` form is in `s
 | `window.__bareboneOnBack = () => closed()` | `back(() => closed())` from `/_barebone/v1/app.js`. Return exactly `true` when you handled Back; keep the returned `off()` if the handler is temporary. |
 | `const id = barebone.subscribe('e', fn)` | `const off = on('e', fn)`; call `off()` to stop. There is no subscription id. |
 
-`js-bridge.md` and `runtime.md` (read them with `skill.read name=js-bridge` and `name=runtime`; in Claude Code they are `agent/skills/` in the APK assets) are part of the harness context. They hold the method list, arg shapes and the store and bridge APIs this skill only points at.
+`js-bridge.md` and `runtime.md` (read them with `docs_read path=js-bridge` and `path=runtime`; in Claude Code they are `agent/skills/` in the APK assets) are part of the harness context. They hold the method list, arg shapes and the store and bridge APIs this skill only points at.
 
 `call(m, a)` is `barebone.invoke(m, a || {})` and `on(e, fn)` is `barebone.subscribe(e, fn)`: same promise, same payload, same event names. So a one-to-one swap changes nothing. Outside the launcher `call()` rejects with `code: 'bridge_not_ready'` (it also prints "Open in Barebone") and `on()` returns a no-op.
 

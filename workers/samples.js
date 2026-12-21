@@ -23,6 +23,9 @@ const APPS = {
   localchat: "localchat", // apps/localchat, the landing page's "try" app
 };
 
+// Not an app: the frame the Agent runs drafts in (apps/draft). Only its own origin will do, so there is no path form.
+const DRAFT = "draft";
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -34,6 +37,14 @@ export default {
     if (url.pathname.startsWith("/_barebone/v1/")) {
       // On a host whose app revalidates (REVALIDATE), the runtime does too, so runtime fixes reach it without waiting a week.
       return withAssetCache(await env.ASSETS.fetch(request), url.pathname, appIdFromHost(url.hostname) ?? "");
+    }
+
+    if (url.hostname.toLowerCase().split(".")[0] === DRAFT) {
+      const res = await serveApp(env, request, url, DRAFT);
+      if (url.pathname !== "/__boot/sw.js") return res;
+      const headers = new Headers(res.headers);
+      headers.set("Service-Worker-Allowed", "/");
+      return new Response(res.body, { status: res.status, headers });
     }
 
     const appId = appIdFromHost(url.hostname) ?? appIdFromPath(url.pathname);
@@ -73,7 +84,7 @@ async function serveApp(env, request, url, appId) {
 
 // The Store's files are revalidated on every load (no-cache, cheap with ETags): its catalog and scripts change with
 // each sample, and a week-old copy on the phone would hide new apps and new behaviour.
-const REVALIDATE = new Set(["store", "agent"]);
+const REVALIDATE = new Set(["store", "agent", DRAFT]);
 
 function withAssetCache(res, pathname = "", appId = "") {
   const headers = new Headers(res.headers);

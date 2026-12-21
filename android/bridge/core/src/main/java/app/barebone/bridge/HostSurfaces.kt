@@ -9,12 +9,6 @@ import java.util.concurrent.ConcurrentHashMap
  * an app that is not on screen does nothing.
  */
 interface HostSurface {
-    /**
-     * The agent's Preview: a panel inside the home screen. Window-wide controls (orientation, picture-in-picture,
-     * secure, overlays) and a foreground service are refused there with [BridgeErrors.NOT_IN_PREVIEW].
-     */
-    val isPreview: Boolean get() = false
-
     fun keepScreenOn(on: Boolean)
     fun setOrientation(orientation: String): Boolean
     fun print(title: String?): Boolean
@@ -64,24 +58,6 @@ object HostSurfaces {
         surfaces[webAppId] = WeakReference(surface)
     }
 
-    /**
-     * Registers [surface] only when no other live surface holds [webAppId]: the agent's Preview yields to the open
-     * app, which replaces it with [register]. True when [surface] holds the app now.
-     */
-    fun registerIfFree(webAppId: String, surface: HostSurface): Boolean {
-        var held = false
-        surfaces.compute(webAppId) { _, ref ->
-            val current = ref?.get()
-            if (current == null || current === surface) {
-                held = true
-                WeakReference(surface)
-            } else {
-                ref
-            }
-        }
-        return held
-    }
-
     /** Removes [surface]; another surface that holds the app stays. True when [surface] was removed. */
     fun unregister(webAppId: String, surface: HostSurface): Boolean {
         var removed = false
@@ -98,15 +74,8 @@ object HostSurfaces {
 
     fun forApp(webAppId: String): HostSurface? = surfaces[webAppId]?.get()
 
-    /**
-     * The screen [request]'s app is on, for on-screen checks. A background run (an agent tool run, a scheduled run)
-     * never borrows the agent's Preview: Preview is the page in the panel, not the hidden one making the call. The
-     * open app's full-screen host still counts for it, as before Preview existed.
-     */
-    fun forRequest(request: BridgeRequest): HostSurface? = visibleTo(forApp(request.webAppId), request.background)
-
-    fun visibleTo(surface: HostSurface?, background: Boolean): HostSurface? =
-        surface?.takeUnless { background && it.isPreview }
+    /** The screen [request]'s app is on, for on-screen checks; for a background run too, when the app is open. */
+    fun forRequest(request: BridgeRequest): HostSurface? = forApp(request.webAppId)
 
     /** What stops when an app leaves the screen: flashlight, audio output, sensors, listening, clipboard watch. */
     fun leftScreen(webAppId: String, context: android.content.Context) {

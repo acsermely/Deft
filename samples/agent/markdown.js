@@ -3,7 +3,7 @@
 // host (the click is handled where the transcript lives), images are shown as their text, nothing else is supported
 // that could load or run something. Streaming-friendly: an unfinished code fence or emphasis renders as it stands.
 
-import { el, inline, inlineLines } from './markdown-inline.js?v=19';
+import { el, inline, inlineLines } from './markdown-inline.js?v=20';
 
 const D = document;
 

@@ -47,12 +47,11 @@ test("computed does not re-enter itself", () => {
   expect(calls).toBeLessThan(20);
 });
 
-// motion.js, sheet.js and elements.js have their own budgets (motion.test.js); tool-runner.js is the agent tool page's
-// script, loaded only by the hidden tool runner (its own budget below); test.js and test-runner.js are apps.test only
+// motion.js, sheet.js and elements.js have their own budgets (motion.test.js); test.js and test-runner.js are for unit tests only
 // (budgets in test-api.test.js). The rest of the runtime is the core.
 test("core runtime js stays under 11 KB", () => {
   const dir = join(import.meta.dir, "../../android/app/src/main/assets/barebone-runtime/v1");
-  const own = new Set(["motion.js", "sheet.js", "elements.js", "tool-runner.js", "test.js", "test-runner.js"]);
+  const own = new Set(["motion.js", "sheet.js", "elements.js", "test.js", "test-runner.js"]);
   let bytes = 0;
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".js") || own.has(name)) continue;
@@ -60,14 +59,6 @@ test("core runtime js stays under 11 KB", () => {
   }
   expect(bytes).toBeLessThanOrEqual(11 * 1024);
   expect(readFileSync(join(dir, "index.js"), "utf8")).toContain("core.js");
-});
-
-test("tool-runner.js stays tiny and speaks the bareboneTool port protocol", () => {
-  const file = join(import.meta.dir, "../../android/app/src/main/assets/barebone-runtime/v1/tool-runner.js");
-  const js = readFileSync(file, "utf8");
-  expect(statSync(file).size).toBeLessThanOrEqual(1024);
-  expect(js).toContain("self.bareboneTool.postMessage");
-  expect(js).toContain("__bareboneToolRun");
 });
 
 test("base.css stays under 16 KB", () => {

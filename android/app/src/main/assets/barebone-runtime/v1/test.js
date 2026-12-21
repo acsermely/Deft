@@ -1,4 +1,4 @@
-// Unit tests for app logic, run on demand by the agent's apps.test tool (hidden WebView, fake bridge).
+// Unit tests for app logic, run on demand by the Agent's app_verify (sandboxed frame, stand-in bridge).
 // A test file is an ES module named *.test.js:
 //   import { test, assert } from '/_barebone/v1/test.js';
 //   test('encodes a header', () => assert.bytes(encode(x), '01 02 07'));

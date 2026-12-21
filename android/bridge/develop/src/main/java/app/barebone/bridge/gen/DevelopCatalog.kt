@@ -7,7 +7,7 @@ import app.barebone.bridge.ModuleCatalog
 object DevelopCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "apps.develop" to ModuleCatalog.Cap(listOf("develop.list", "develop.create", "develop.import", "develop.importAccess", "develop.allowImport", "develop.files", "develop.read", "develop.grep", "develop.glob", "develop.write", "develop.edit", "develop.delete", "develop.staged", "develop.discard", "develop.lint", "develop.preview", "develop.verify", "develop.debug", "develop.apply"), listOf()),
+            "apps.develop" to ModuleCatalog.Cap(listOf("develop.list", "develop.create", "develop.import", "develop.importAccess", "develop.allowImport", "develop.files", "develop.read", "develop.grep", "develop.glob", "develop.write", "develop.edit", "develop.delete", "develop.staged", "develop.discard", "develop.apply"), listOf()),
         ),
         methods = mapOf(
             "develop.list" to ModuleCatalog.method("", "", "slug name updatedAt installed", true),
@@ -16,7 +16,7 @@ object DevelopCatalog {
             "develop.importAccess" to ModuleCatalog.method("", "", "granted available", false),
             "develop.allowImport" to ModuleCatalog.method("", "", "granted", false),
             "develop.files" to ModuleCatalog.method("slug", "slug", "files", false),
-            "develop.read" to ModuleCatalog.method("slug path offset limit", "slug path", "data totalLines truncated staged", false),
+            "develop.read" to ModuleCatalog.method("slug path offset limit bytes", "slug path", "data totalLines truncated staged", false),
             "develop.grep" to ModuleCatalog.method("slug pattern regex ignoreCase glob maxResults context", "slug pattern", "matches truncated", false),
             "develop.glob" to ModuleCatalog.method("slug pattern maxResults", "slug pattern", "paths truncated", false),
             "develop.write" to ModuleCatalog.method("slug path content", "slug path content", "path bytes created", false),
@@ -24,10 +24,6 @@ object DevelopCatalog {
             "develop.delete" to ModuleCatalog.method("slug path", "slug path", null),
             "develop.staged" to ModuleCatalog.method("slug", "slug", "changes truncated", false),
             "develop.discard" to ModuleCatalog.method("slug", "slug", "discarded", false),
-            "develop.lint" to ModuleCatalog.method("slug", "slug", "errors warnings findings truncated", false),
-            "develop.preview" to ModuleCatalog.method("slug", "slug", "shown", false),
-            "develop.verify" to ModuleCatalog.method("slug", "slug", "ok findings rendered tests bridge", false),
-            "develop.debug" to ModuleCatalog.method("slug clear", "slug", "entries", false),
             "develop.apply" to ModuleCatalog.method("slug", "slug", "applied changes newCapabilities", false),
         ),
         events = mapOf(),

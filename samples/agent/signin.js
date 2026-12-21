@@ -1,5 +1,5 @@
-// Sign-in with OpenRouter (OAuth PKCE) through auth.session, the same flow as the launcher's own agent
-// (OpenRouterAuth.kt): auth.prepare gives the redirect, auth.start opens openrouter.ai in a Custom Tab and returns the
+// Sign-in with OpenRouter (OAuth PKCE) through auth.session:
+// auth.prepare gives the redirect, auth.start opens openrouter.ai in a Custom Tab and returns the
 // redirect URL with the one-time code, then POST /auth/keys trades the code and PKCE verifier for the user's key.
 // OpenRouter refuses a custom-scheme callback_url, so this asks for redirect: 'loopback' (http://localhost:<port>/cb/<nonce>,
 // served once by the launcher).

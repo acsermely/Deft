@@ -249,7 +249,6 @@ class BackgroundRunner(
                 gates = gates,
                 service = service,
                 budgetMs = budgetMs,
-                debugSlug = app.workspaceSlug,
                 reuse = reuse,
                 park = { view -> park(webAppId, view) },
             ) { ended, outcome -> onEnded(webAppId, trigger, ended, outcome) }
@@ -370,7 +369,7 @@ class BackgroundRunner(
         }
 
         /**
-         * Same rule as the host, also the keyboard's, the live wallpaper's and an agent tool's page: what the page may
+         * Same rule as the host, also the keyboard's, and the live wallpaper's: what the page may
          * call is `granted`, what `capabilities()` reports as held is `held`.
          */
         suspend fun gatesOf(repository: app.barebone.data.AppRepository, app: InstalledWebApp): GrantedPrefixes.Gates =

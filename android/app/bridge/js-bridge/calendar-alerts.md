@@ -5,6 +5,6 @@
 
 ## Behaviour
 
-Errors and events: `skill.read name=js-bridge/basics`. Arguments and payloads are listed above.
+Errors and events: `docs_read path=js-bridge/basics`. Arguments and payloads are listed above.
 
 <!-- prose: calendar alarms notifications tiles widgets core -->

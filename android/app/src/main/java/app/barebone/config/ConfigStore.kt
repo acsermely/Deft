@@ -158,11 +158,10 @@ class ConfigStore(private val context: Context) {
         Palette.publish(resolved)
         val shell = parseShell(readMap("shell.toml"))
         val home = parseHome(readMap("home.toml"))
-        val agent = parseAgent(readMap("agent.toml"))
         val limits = parseLimits(readMap("limits.toml"))
         BarebonePaths.active = limits
         val links = parseLinks(readMap("links.toml"))
-        return BareboneConfig(Palette.colors(resolved), shell, home, agent, settings, limits, resolved.opaqueMaterial, links)
+        return BareboneConfig(Palette.colors(resolved), shell, home, settings, limits, resolved.opaqueMaterial, links)
     }
 
     private fun readMap(relative: String): Map<String, String> {
@@ -248,7 +247,6 @@ class ConfigStore(private val context: Context) {
             colors = Palette.colors(Palette.resolve(ThemeSettings(), null, false)),
             shell = parseShell(emptyMap()),
             home = parseHome(emptyMap()),
-            agent = parseAgent(emptyMap()),
             theme = ThemeSettings(),
             limits = BarebonePaths.defaultLimits(),
         )

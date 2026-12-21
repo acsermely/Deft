@@ -18,7 +18,7 @@ if (has('contacts')) await call('contacts.list', { limit: 50 });   // one featur
 
 ## Fallbacks by capability
 
-The family names are the `js-bridge/<file>` files (`skill.read name=js-bridge`).
+The family names are the `js-bridge/<file>` files (`docs_read path=js-bridge`).
 
 | Family | Browser path |
 | --- | --- |

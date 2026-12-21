@@ -5,6 +5,6 @@
 
 ## Arguments and behaviour
 
-Use `call(method, args)` from `/_barebone/v1/bridge.js`. Basics, errors and events: `skill.read name=js-bridge/basics`.
+Use `call(method, args)` from `/_barebone/v1/bridge.js`. Basics, errors and events: `docs_read path=js-bridge/basics`.
 
 <!-- prose: intents share -->

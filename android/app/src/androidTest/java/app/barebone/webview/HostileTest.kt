@@ -472,7 +472,7 @@ class HostileTest {
         extra: Map<String, String> = emptyMap(),
         expr: String,
         policy: CspPolicy = CspPolicy(),
-        startScript: String = WebViewFindings.HOOK_JS,
+        startScript: String = LocalPageHook.JS,
     ): String {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val dir = File(ctx.cacheDir, "hostile-$host").apply {

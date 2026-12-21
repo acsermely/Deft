@@ -18,7 +18,7 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
 
 ## Arguments and behaviour
 
-Use `call(method, args)` from `/_barebone/v1/bridge.js`. Basics, errors and events: `skill.read name=js-bridge/basics`.
+Use `call(method, args)` from `/_barebone/v1/bridge.js`. Basics, errors and events: `docs_read path=js-bridge/basics`.
 
 - intents (`android.intents.open`): `share` `{title?, text?, url?, files?: [{name, mime, data}]}` opens the system share sheet. `navigator.share` uses it automatically.
 - open with (manifest only, no call): `"handles": {"mimeTypes": ["image/*", "application/pdf"], "schemes": ["web+barebone", "mailto"], "links": ["https://example.com"]}` (each at most 16; MIME types `type/subtype` or `type/*`, lowercase, never `*/*`; schemes `web+name` or `mailto`; links https origins). Other Android apps can then open files and links in your app through "Open with": the user picks your app in the launcher's list ("Always" remembers it; the app card in Settings has "Ask again"). Event `share.viewReceived` `{type, url?, items: [{id, name, mime, size}]}` (queued until you subscribe): for a file, `type` is its MIME type and the copy is read once with `share.read` `{id}` (24 h expiry, same as shares); for a link, `type` is the scheme and `url` the full `mailto:` or `web+barebone:` URL. `mimeTypes` need `share.receive`, and only files Android sends as `text/*`, `image/*`, `audio/*`, `video/*`, `application/pdf`, `text/calendar`, `text/vcard` or `application/json` arrive. Only `web+barebone` and `mailto` (send-to) links arrive: other `web+` schemes and `links` are accepted but do nothing, because Android cannot add link filters at run time; https links open in the browser.

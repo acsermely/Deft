@@ -108,7 +108,7 @@ class BridgeCatalogTest {
         assertTrue("10-140" in index)
     }
 
-    /** BridgeArgs.validate and the apps.verify stub read [BridgeShapes]; it must cover every method and event. */
+    /** BridgeArgs.validate and the Agent's sandbox read [BridgeShapes]; it must cover every method and event. */
     @Test
     fun everyMethodAndEventHasAShape() {
         // net.fetch is answered before the capability lookup (BridgeService.invokeFetch), so it has no methodToCap entry.

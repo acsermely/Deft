@@ -22,8 +22,6 @@ import java.util.WeakHashMap
  * A gesture dispatched before such a screen opened could still land on it (gestures last up to
  * 10 s). Guarded screens therefore drop touches while a holder's gesture is in flight
  * ([gestureStarted] / [gestureEnded]); the user taps again once it ends.
- *
- * The agent (Send, Apply) is its own guarded screen, AgentActivity, so home needs no special case.
  */
 object A11yGuard : Application.ActivityLifecycleCallbacks {
     private val started: MutableSet<Activity> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))

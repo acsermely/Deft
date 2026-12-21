@@ -8,28 +8,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -39,7 +31,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -60,19 +51,15 @@ import app.barebone.BareboneApp
 import androidx.compose.runtime.withFrameNanos
 import app.barebone.bridge.BridgeService
 import app.barebone.data.RecentLaunchEntity
-import app.barebone.data.declaredCapabilities
-import app.barebone.ui.agentapp.AgentActivity
 import app.barebone.ui.settings.SettingsActivity
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.workspace.WorkspaceLaunchActivity
 import app.barebone.ui.theme.AppBareboneTheme
 import app.barebone.ui.theme.LocalBareboneConfig
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class HomeActivity : ComponentActivity() {
     private val homeReset = MutableStateFlow(0)
@@ -169,9 +156,9 @@ class HomeActivity : ComponentActivity() {
                 var query by remember { mutableStateOf("") }
                 var searchOpen by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
-                // The agent is its own screen (AgentActivity, own task): the bar, the mic and a swipe up from the dock open it.
-                fun showAgent(focusInput: Boolean = false, startListen: Boolean = false) {
-                    startActivity(AgentActivity.intent(this@HomeActivity, focus = focusInput, listen = startListen))
+                // The bar, the mic and a swipe up from the dock open the web Agent, or the way to install it.
+                fun showAgent(action: String? = null) {
+                    scope.launch { AgentLink.open(this@HomeActivity, repo, action) }
                 }
                 val nativeApps by NativeDrawer.apps.collectAsState()
                 val pagerState = rememberPagerState(pageCount = { 2 })
@@ -252,8 +239,6 @@ class HomeActivity : ComponentActivity() {
                         is Launchable.Native -> {
                             if (NativeDrawer.isSettings(item.app, this@HomeActivity)) {
                                 startActivity(SettingsActivity.intent(this@HomeActivity))
-                            } else if (NativeDrawer.isAgent(item.app, this@HomeActivity)) {
-                                startActivity(AgentActivity.intent(this@HomeActivity))
                             } else startActivity(
                                 Intent(Intent.ACTION_MAIN)
                                     .addCategory(Intent.CATEGORY_LAUNCHER)
@@ -430,8 +415,8 @@ class HomeActivity : ComponentActivity() {
                             HomeScreen(
                                 recents = recents,
                                 onOpen = ::open,
-                                onAskAi = { showAgent(focusInput = true) },
-                                onDictate = { showAgent(startListen = true) },
+                                onAskAi = { showAgent(AgentLink.ASK) },
+                                onDictate = { showAgent(AgentLink.LISTEN) },
                                 modifier = Modifier.fillMaxSize(),
                                 peekEnabled = searchGesturesReady && !searchOpen,
                                 onPeekDelta = ::onHomePeekDelta,

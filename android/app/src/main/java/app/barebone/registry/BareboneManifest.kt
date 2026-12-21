@@ -1,6 +1,5 @@
 package app.barebone.registry
 
-import app.barebone.flavor.FlavorFeatures
 import app.barebone.catalog.Capability
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -33,8 +32,6 @@ data class BareboneManifest(
     val keyboard: BareboneKeyboard? = null,
     /** The app's widget page (role `widget`); stored, nothing on the home screen shows it. Null when not declared. */
     val widget: BareboneWidget? = null,
-    /** Tools the on-device agent may call ([BareboneToolsParser]); empty when none are declared. */
-    val tools: List<BareboneTool> = emptyList(),
     /** Websites (relying party ids) whose passkeys the app may use ([app.barebone.bridge.PasskeyPolicy]); empty when none. */
     val passkeyRpIds: List<String> = emptyList(),
     val license: String?,
@@ -146,7 +143,6 @@ object BareboneManifestParser {
         val wallpaper = parseWallpaper(root["wallpaper"])
         val keyboard = parseKeyboard(root["keyboard"])
         val widget = parseWidget(root["widget"])
-        val tools = BareboneToolsParser.parse(root["tools"])
         val passkeyRpIds = app.barebone.bridge.PasskeyPolicy.parseManifest(root["passkeys"]).orEmpty()
         return BareboneManifest(
             barebone = version1,
@@ -162,7 +158,6 @@ object BareboneManifestParser {
             wallpaper = wallpaper,
             keyboard = keyboard,
             widget = widget,
-            tools = tools,
             passkeyRpIds = passkeyRpIds,
             license = root["license"]?.jsonPrimitive?.content,
             source = root["source"]?.jsonPrimitive?.content,

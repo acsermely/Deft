@@ -27,6 +27,13 @@ for (const name of ["localchat"]) {
 }
 writeWebRuntime(join(out, "_barebone/v1"));
 
+// The frame the Agent runs unfinished apps in: draft.app.acsermely.hu, an origin of its own (see apps/draft).
+cpSync(join(root, "apps/draft"), join(out, "draft"), { recursive: true });
+// The Agent lints in the page, with the launcher's own linter bundle and bridge catalog.
+const assets = join(root, "android/app/src/main/assets");
+cpSync(join(assets, "lint/barebone-lint.js"), join(out, "agent/barebone-lint.js"));
+cpSync(join(assets, "agent/bridge-catalog.json"), join(out, "agent/bridge-catalog.json"));
+
 // The Store sample lists every other sample: its catalog and icons are generated here, not kept in samples/store/.
 const store = storeCatalog(samples);
 if (store.problems.length) throw new Error(`store catalog:\n${store.problems.join("\n")}`);

@@ -2,7 +2,7 @@
  {
   "path": "barebone-design/SKILL.md",
   "title": "barebone-design",
-  "bytes": 6615
+  "bytes": 6669
  },
  {
   "path": "barebone-design/references/components.md",
@@ -22,7 +22,7 @@
  {
   "path": "barebone-design/references/lint.md",
   "title": "Lint rules",
-  "bytes": 10194
+  "bytes": 10189
  },
  {
   "path": "barebone-design/references/motion.md",
@@ -32,12 +32,12 @@
  {
   "path": "barebone-design/references/recipes.md",
   "title": "Recipes",
-  "bytes": 1249
+  "bytes": 1309
  },
  {
   "path": "barebone-design/references/recipes/bridge.md",
   "title": "Recipes: manifest, bridge, special pages",
-  "bytes": 4506
+  "bytes": 4502
  },
  {
   "path": "barebone-design/references/recipes/layout.md",
@@ -45,34 +45,34 @@
   "bytes": 10580
  },
  {
+  "path": "barebone-design/references/recipes/offline.md",
+  "title": "Offline: the app's own service worker",
+  "bytes": 3159
+ },
+ {
   "path": "barebone-design/references/recipes/persistence.md",
   "title": "Recipes: storage, shared state, long files",
   "bytes": 3062
  },
  {
-  "path": "barebone-design/references/recipes/tools.md",
-  "title": "Recipe: a tool app (custom agent tool)",
-  "bytes": 3851
- },
- {
   "path": "barebone-design/references/recipes/web.md",
   "title": "Recipe: the app outside Barebone",
-  "bytes": 4807
+  "bytes": 4806
  },
  {
   "path": "barebone-design/references/recipes/widgets.md",
   "title": "Recipe: a home widget card with live data",
-  "bytes": 6958
+  "bytes": 6577
  },
  {
   "path": "barebone-design/references/runtime-api.md",
   "title": "Runtime JS API",
-  "bytes": 6611
+  "bytes": 6610
  },
  {
   "path": "barebone-design/references/structure.md",
   "title": "Structure, type, icons, motion",
-  "bytes": 6101
+  "bytes": 6100
  },
  {
   "path": "barebone-design/references/tokens.md",
@@ -110,26 +110,6 @@
   "bytes": 3437
  },
  {
-  "path": "barebone-design/templates/tool-app/index.html",
-  "title": "index.html",
-  "bytes": 1142
- },
- {
-  "path": "barebone-design/templates/tool-app/main.js",
-  "title": "main.js",
-  "bytes": 94
- },
- {
-  "path": "barebone-design/templates/tool-app/manifest.json",
-  "title": "manifest.json",
-  "bytes": 616
- },
- {
-  "path": "barebone-design/templates/tool-app/tools.js",
-  "title": "tools.js",
-  "bytes": 456
- },
- {
   "path": "barebone-design/templates/widget-main.js",
   "title": "widget-main.js",
   "bytes": 3222
@@ -142,62 +122,62 @@
  {
   "path": "cdn.md",
   "title": "CDN libraries (my-apps only)",
-  "bytes": 1268
+  "bytes": 1368
  },
  {
   "path": "js-bridge.md",
   "title": "Barebone JS bridge: index",
-  "bytes": 3206
+  "bytes": 3199
  },
  {
   "path": "js-bridge/background.md",
   "title": "JS bridge: background runs, keep-running, wallpaper and keyboard pages",
-  "bytes": 14435
+  "bytes": 14434
  },
  {
   "path": "js-bridge/basics.md",
   "title": "JS bridge: basics, errors, events",
-  "bytes": 9424
+  "bytes": 9107
  },
  {
   "path": "js-bridge/calendar-alerts.md",
   "title": "JS bridge: calendar, alarms, notifications, tiles, widgets, shortcuts",
-  "bytes": 5361
+  "bytes": 5360
  },
  {
   "path": "js-bridge/connectivity.md",
   "title": "JS bridge: NFC, USB, Bluetooth, Wi-Fi, local network",
-  "bytes": 15650
+  "bytes": 15649
  },
  {
   "path": "js-bridge/device.md",
   "title": "JS bridge: sensors, display, audio, keystore, speech, clipboard",
-  "bytes": 13568
+  "bytes": 13567
  },
  {
   "path": "js-bridge/intents.md",
   "title": "JS bridge: intents, share, open-with",
-  "bytes": 4135
+  "bytes": 4134
  },
  {
   "path": "js-bridge/people.md",
   "title": "JS bridge: contacts, SMS, calls",
-  "bytes": 4520
+  "bytes": 4519
  },
  {
   "path": "js-bridge/special.md",
   "title": "JS bridge: special grants: notification listener, accessibility, roles, device admin, call screening",
-  "bytes": 14581
+  "bytes": 14526
  },
  {
   "path": "js-bridge/storage.md",
   "title": "JS bridge: files and media",
-  "bytes": 13781
+  "bytes": 12033
  },
  {
   "path": "js-bridge/system.md",
   "title": "JS bridge: installed apps, usage, accounts, sign-in, passkeys, push",
-  "bytes": 10422
+  "bytes": 10393
  },
  {
   "path": "runtime.md",

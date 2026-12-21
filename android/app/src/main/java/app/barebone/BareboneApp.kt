@@ -1,18 +1,14 @@
 package app.barebone
 
-import app.barebone.flavor.FlavorFeatures
 import android.app.Application
 import android.content.res.Configuration
 import androidx.room.Room
-import app.barebone.agent.AgentSession
 import app.barebone.config.ConfigStore
 import app.barebone.data.AppDatabase
 import app.barebone.data.AppRepository
 import app.barebone.ui.home.NativeDrawer
-import app.barebone.workspace.AgentWorkspace
 import app.barebone.workspace.MyAppsStore
 import app.barebone.workspace.WorkspaceDirs
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +22,6 @@ class BareboneApp : Application() {
     lateinit var configStore: ConfigStore
         private set
     lateinit var myApps: MyAppsStore
-        private set
-    lateinit var agentWorkspace: AgentWorkspace
         private set
 
     /** Process-scoped background work (database snapshot, startup syncs). Lives as long as the process. */
@@ -97,15 +91,10 @@ class BareboneApp : Application() {
         }
         // Frame-time probe (8.4): about 1 s after launch, off the critical path. Reloads only if the tier changed.
         app.barebone.device.DeviceTierProbe.schedule(this) { configStore.reload() }
-        Thread { runCatching { app.barebone.agent.AgentKeyStore.importProvisioned(this) } }.start()
         // Before any WebView loads a profile: profiles of deleted apps that were in use when they were removed.
         runCatching { app.barebone.webview.BareboneWebViewConfig.deletePendingProfiles(this) }
         WorkspaceDirs.ensure(this)
         myApps = MyAppsStore(this)
-        agentWorkspace = AgentWorkspace(File(filesDir, "config/agent.recents"))
-        // Reads every saved agent session's metadata, so it runs on IO. AgentSession.ensureLoaded is guarded by its
-        // lock, so a main-thread caller that gets there first simply does the load itself.
-        ioScope.launch { AgentSession.syncPreviewSlug() }
         NativeDrawer.warm(this)
         // Daily "still want this?" review of special access (30-day reminder, 90-day removal).
         runCatching { app.barebone.special.SpecialReviewRunner.ensureScheduled(this) }

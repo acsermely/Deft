@@ -3,7 +3,7 @@
 A Barebone app is a web app. There are two ways to make one:
 
 - **A website.** Host it anywhere on `https`, give it a standard web app manifest, and add a `barebone` member that lists the phone features it wants. Anyone with Barebone installs it from its address. The samples in `samples/` are made this way; `samples/clock` is a small one. `samples/store` lists the others: `scripts/build-samples-site.ts` writes its `catalog.json` (name, `description` and icon from each sample's manifest) and each entry's Install button is an install link, `https://deft.fyi/i#src=<address>`, which opens the launcher's install sheet. With the `apps.web` capability it asks which of its apps are installed (`apps.webInstalled`) and shows Open for those, a plain link to the app's address that opens the installed app.
-- **An app made with the agent.** The assistant in the launcher writes a folder of plain web files on the phone, with a Barebone manifest, and the launcher serves it. You can edit those folders by hand too.
+- **An app made with the agent.** The hosted Agent writes a folder of plain web files on the phone, with a Barebone manifest, and the launcher serves it. You can edit those folders by hand too.
 
 Both use the same bridge, capabilities and grants.
 
@@ -92,13 +92,14 @@ Optional extras, each needing its own capability where it gives the app more pow
 | `keyboard` | A keyboard page (with the `android.ime` capability). |
 | `widget` | A widget page. It is kept, but the home screen does not show it; use `widgets.update` for a card. |
 | `passkeys` | Websites the app may use passkeys for. |
-| `tools` | Functions the on-device agent may call in your app. |
 
 The page has the launcher's content security policy: no inline script and no `eval`, but scripts, styles, fonts, images, media and frames may come from any `https:` origin, and `fetch` and `WebSocket` may reach any `https:`/`wss:` origin. Import libraries straight from a CDN with the version pinned in the URL (`https://esm.sh/three@0.160.0`); there is no package step and no import map.
 
-An app made with the agent may register a service worker (`navigator.serviceWorker.register('./sw.js')`); it is served from the app's own files. Fetch the app's own files network-first, or the app keeps showing old files after an edit.
-
 To work on the files from a computer: `bun scripts/barebone-link.ts pull <id> <folder>` copies an app from a debug build on a connected phone, and `push <id> <folder>` copies it back. On the phone, exporting an agent-made app from its page in Settings copies an app to `Documents/barebone-export/<folder>`, and folders in `Documents/myapps` can be picked from the agent's **+**. To publish one as a website, give it a web app manifest with a `barebone` member, add the runtime with `bun scripts/web-runtime.ts <folder>`, and host it.
+
+### Working offline
+
+Offline mode is handled by a service worker: a `sw.js` of the app's own, registered with `navigator.serviceWorker.register('./sw.js')`. A hosted website needs one to open without internet. An app made with the agent opens offline anyway, because its files are on the phone; it needs one only for what it loads from elsewhere, such as a CDN library. Fetch the app's own files network-first, or the app keeps showing old files after an edit. A worker to copy, and what to put in it: `skill/barebone-design/references/recipes/offline.md`.
 
 ### Checking it
 
@@ -116,7 +117,7 @@ A capability is one kind of access, such as reading contacts or opening files. A
 
 Roughly, there are capabilities for people (contacts), messages and calls, files and media, calendar, alarms and notifications, opening other apps, device features (sensors, torch, haptics, clipboard, keys in the phone's secure hardware, speech), radios (NFC, Bluetooth, USB, local network, Wi-Fi), the system (installed apps, accounts, sign-in, passkeys, push, usage stats, accessibility, the keyboard), and running in the background.
 
-`apps.develop` lets an installed web app (such as the hosted agent) build the apps the launcher's own agent makes: `develop.list`, `create`, `import` (a folder from Documents/myapps, after `allowImport` turns on All files access), `files`, `read`, `grep`, `glob`, then `write`, `edit` and `delete` into a staging copy, `lint`, `preview`, `verify` (load the staged app off screen and get its console errors, rendered text and test results), `debug` (its console and failed-load log) and `apply`. Only the user's tap on the launcher's Apply screen changes the real app, and applying grants it nothing. See `develop` in the bridge reference.
+`apps.develop` lets an installed web app (such as the hosted agent) build the agent-made apps on the phone: `develop.list`, `create`, `import` (a folder from Documents/myapps, after `allowImport` turns on All files access), `files`, `read`, `grep`, `glob`, then `write`, `edit` and `delete` into a staging copy, and `apply` (make the staged version live). Linting, previewing and undoing are up to the app that builds. Applying asks the user only when the change adds a capability, and it grants the app nothing. See `develop` in the bridge reference.
 
 Location, camera and microphone are capabilities too, but your code uses the normal web APIs for them: `navigator.geolocation` and `navigator.mediaDevices.getUserMedia`.
 
@@ -159,7 +160,7 @@ Some calls, such as reading the clipboard or starting speech recognition, work o
 - `core.js`, `dom.js`, `route.js`, `store.js`, `events.js`: reactive values, HTML templates, routing, saved state and event handling.
 - `app.js`: dialogs, toasts, the back button, sharing.
 - `motion.js`, `sheet.js`, `elements.js`: animations, bottom sheets, and ready-made elements such as icons and big numbers.
-- `test.js`: `test()` and `assert` for unit tests in `*.test.js` files. The on-device agent runs them with its `apps.test` tool, with a fake bridge.
+- `test.js`: `test()` and `assert` for unit tests in `*.test.js` files. The Agent runs them each time it checks an app, with a stand-in bridge.
 - `base.css`, `tokens.css`, `components.css`, `theme.css`: the design system. Inside Barebone, `theme.css` follows the user's chosen colour and light or dark mode.
 
 Link the stylesheets in this order, before your own:

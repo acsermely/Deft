@@ -1,7 +1,7 @@
 // The tools the model may call. Each maps to bridge calls (fs-tools.js, web.js). `kind` decides the safety path:
 // read runs at once, write waits for the user's approval card, ask shows a card with a button because the call
 // needs a real tap (picking a folder, copying to the clipboard).
-import { DEV_TOOLS } from './develop-tools.js?v=19';
+import { DEV_TOOLS } from './develop-tools.js?v=20';
 
 const str = (description) => ({ type: 'string', description });
 const obj = (properties, required = []) => ({ type: 'object', properties, required });

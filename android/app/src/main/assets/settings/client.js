@@ -43,7 +43,7 @@ export function request(method, params = {}) {
   });
 }
 
-/** Subscribes to live changes; fn receives the topic: config, apps, grants, agent or log. */
+/** Subscribes to live changes; fn receives the topic: config, apps, grants or log. */
 export function onChanged(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);

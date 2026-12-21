@@ -1,11 +1,10 @@
 package app.barebone.bridge.modules
 
+import app.barebone.bridge.BridgeBytes
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeModule
 import app.barebone.bridge.BridgeOutcome
 import app.barebone.bridge.BridgeRequest
-import app.barebone.bridge.DevelopCheckFinding
-import app.barebone.bridge.DevelopFinding
 import app.barebone.bridge.DevelopReview
 import app.barebone.bridge.DevelopReviewChange
 import app.barebone.bridge.HostDevelop
@@ -25,7 +24,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
@@ -38,14 +36,16 @@ import java.util.concurrent.ConcurrentHashMap
 
 // DEVICE-UNCHECKED (develop): built and unit-tested on the JVM (paths, staging, edits, apply with a fake host), but the
 // developer has not checked it on a real device yet. Check: an installed web app granted apps.develop lists the
-// agent-made apps, stages a change, previews it (Back closes) and applies it; the Apply screen shows the diff, the lint
-// result and the declared capabilities, Cancel changes nothing and Apply changes the app without granting anything.
+// agent-made apps, stages a change and applies it with no question; a change that adds a
+// capability opens the Apply screen (Cancel changes nothing, Apply grants nothing).
 // Remove this note once checked.
 /**
  * `develop.*` (`apps.develop`): an installed web app builds the agent-made apps on this phone the way the launcher's own
  * agent does. Files are read through a merged view (the live app with the app's staged changes laid over it); every
- * write goes to a staging folder beside the live app. Only [apply], after the user confirmed on the launcher's own
- * Apply screen, changes the live files, and it writes exactly the snapshot that screen showed. Nothing here grants a capability.
+ * write goes to a staging folder beside the live app, and [apply] makes the staged version live in one go. The user
+ * allowed that with the `apps.develop` grant, so it asks nothing, except when the change makes the app declare a new
+ * capability: then the launcher's own Apply screen decides. Checking, previewing and undoing are the developing
+ * app's own business: it reads the files and does that itself. Nothing here grants a capability.
  *
  * What an app can reach: the workspaces folder of this launcher (never a website app, never the app itself, never the
  * grants, keys or any other launcher data), each path confined to one workspace.
@@ -64,7 +64,7 @@ class DevelopModule(
     /** A refusal that is not a bad argument (the app may not do this at all). */
     private class Refusal(message: String) : Exception(message)
 
-    private class Ws(val slug: String, val live: File, val staging: DevelopStaging, val previewDir: File)
+    private class Ws(val slug: String, val live: File, val staging: DevelopStaging)
 
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         val h = host() ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Building apps is not available in this build")
@@ -96,10 +96,6 @@ class DevelopModule(
         "develop.delete" -> locked(h, r) { delete(h, r, it) }
         "develop.staged" -> staged(h, r)
         "develop.discard" -> locked(h, r) { discard(r, it) }
-        "develop.lint" -> lint(h, r)
-        "develop.preview" -> preview(h, r)
-        "develop.verify" -> verify(h, r)
-        "develop.debug" -> debug(h, r)
         "develop.apply" -> apply(h, r)
         else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, r.method)
     }
@@ -193,6 +189,12 @@ class DevelopModule(
         val entry = ws.staging.merged()[path] ?: throw IllegalArgumentException("no such file: $path")
         if (entry.file.length() > FilesText.MAX_TEXT) throw IllegalArgumentException("file is larger than ${FilesText.MAX_TEXT} bytes")
         val bytes = entry.file.readBytes()
+        if (bool(r, "bytes") == true) {
+            return BridgeOutcome.Ok(
+                buildJsonObject { put("data", BridgeBytes.json(bytes)); put("staged", entry.staged) },
+                metadata = meta(ws.slug, path),
+            )
+        }
         val text = (if (FilesText.looksBinary(bytes)) null else FilesText.decode(bytes))
             ?: throw IllegalArgumentException("$path is not a text file")
         val offset = int(r, "offset")?.also { if (it < 1) throw IllegalArgumentException("offset starts at 1") }
@@ -329,106 +331,14 @@ class DevelopModule(
 
     private fun discard(r: BridgeRequest, ws: Ws): BridgeOutcome {
         val n = ws.staging.discard()
-        ws.previewDir.deleteRecursively()
         return BridgeOutcome.Ok(buildJsonObject { put("discarded", n) }, metadata = meta(ws.slug))
-    }
-
-    // ---- lint and preview ----
-
-    private suspend fun lint(h: HostDevelop, r: BridgeRequest): BridgeOutcome {
-        val ws = open(h, r)
-        val findings = h.lint(lintInput(ws.staging.merged().values))
-        val errors = findings.count { it.severity == "error" }
-        return BridgeOutcome.Ok(
-            buildJsonObject {
-                put("errors", errors)
-                put("warnings", findings.size - errors)
-                put("findings", findingsJson(findings.take(DevelopSpec.MAX_FINDINGS)))
-                put("truncated", findings.size > DevelopSpec.MAX_FINDINGS)
-            },
-            metadata = """{"slug":"${ws.slug}","errors":$errors,"warnings":${findings.size - errors}}""",
-        )
-    }
-
-    private suspend fun preview(h: HostDevelop, r: BridgeRequest): BridgeOutcome {
-        if (!onScreen(r)) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
-        val ws = open(h, r)
-        // A private copy: the page keeps staging while the preview shows this one.
-        locks.getOrPut(lockKey(r, ws.slug)) { Mutex() }.withLock { ws.staging.materialize(ws.previewDir) }
-        val shown = h.preview(r.webAppId, ws.slug, ws.previewDir)
-        if (!shown) return BridgeOutcome.Err(BridgeErrors.FAILED, "The preview did not load")
-        return BridgeOutcome.Ok(buildJsonObject { put("shown", true) }, metadata = meta(ws.slug))
-    }
-
-    /** Loads the staged version off screen and reports what it logged, showed and (when it has tests) tested. */
-    private suspend fun verify(h: HostDevelop, r: BridgeRequest): BridgeOutcome {
-        val ws = open(h, r)
-        // A private copy, as for the preview: the page keeps staging while this one loads.
-        val dir = File(ws.previewDir.path + ".verify")
-        locks.getOrPut(lockKey(r, ws.slug)) { Mutex() }.withLock { ws.staging.materialize(dir) }
-        val check = try {
-            h.verify(ws.slug, dir)
-        } finally {
-            dir.deleteRecursively()
-        }
-        val findings = check.findings.take(DevelopSpec.MAX_FINDINGS)
-        return BridgeOutcome.Ok(
-            buildJsonObject {
-                put("ok", check.ok)
-                put("findings", checkFindingsJson(findings))
-                put("rendered", buildJsonObject { put("title", check.title); put("text", check.text); put("elements", check.elements) })
-                check.tests?.let { t ->
-                    put("tests", buildJsonObject {
-                        put("passed", t.count { it.ok })
-                        put("failed", t.count { !it.ok })
-                        put("results", buildJsonArray {
-                            for (c in t.take(DevelopSpec.MAX_FINDINGS)) add(buildJsonObject { put("name", c.name); put("ok", c.ok); c.message?.let { m -> put("message", m) } })
-                        })
-                    })
-                }
-                put("bridge", check.bridge)
-            },
-            metadata = """{"slug":"${ws.slug}","ok":${check.ok},"findings":${check.findings.size}}""",
-        )
-    }
-
-    private suspend fun debug(h: HostDevelop, r: BridgeRequest): BridgeOutcome {
-        val ws = open(h, r)
-        val entries = h.debugEntries(ws.slug)
-        if (bool(r, "clear") == true) h.clearDebug(ws.slug)
-        return BridgeOutcome.Ok(
-            buildJsonObject {
-                put("entries", buildJsonArray {
-                    for (e in entries) add(buildJsonObject {
-                        put("level", e.level); put("source", e.source); put("message", e.message)
-                        e.url?.let { put("url", it) }
-                        e.line?.let { put("line", it) }
-                        put("at", e.at)
-                    })
-                })
-            },
-            metadata = meta(ws.slug),
-        )
-    }
-
-    private fun checkFindingsJson(rows: List<DevelopCheckFinding>): JsonArray = buildJsonArray {
-        for (f in rows) add(buildJsonObject {
-            put("level", f.level); put("source", f.source); put("message", f.message)
-            f.url?.let { put("url", it) }
-            f.line?.let { put("line", it) }
-        })
     }
 
     // ---- apply ----
 
-    private class Snapshot(val changes: List<DevelopStaging.Change>, val review: DevelopReview, val manifestChanged: Boolean)
+    private class Snapshot(val changes: List<DevelopStaging.Change>, val review: DevelopReview)
 
     private suspend fun apply(h: HostDevelop, r: BridgeRequest): BridgeOutcome {
-        if (!onScreen(r)) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
-        // The user's own tap on a button of the page starts it; the confirmation is a second, separate step.
-        if (!gesture(r.webAppId)) {
-            return BridgeOutcome.Err(BridgeErrors.DENIED, "Apply starts only from a tap on the app: call it from a button the user just tapped")
-        }
         val ws = open(h, r)
         val key = lockKey(r, ws.slug)
         val snap = locks.getOrPut(key) { Mutex() }.withLock { snapshot(h, r, ws) }
@@ -436,9 +346,17 @@ class DevelopModule(
                 buildJsonObject { put("applied", false); put("changes", 0); put("newCapabilities", JsonArray(emptyList())) },
                 metadata = meta(ws.slug),
             )
-        // The user decides on the launcher's own screen; the snapshot is what it shows and what is written.
-        val confirmed = h.confirmApply(snap.review)
-        if (!confirmed) {
+        // A capability the app did not declare before: the user decides on the launcher's own screen, opened by their own
+        // tap. The snapshot is what it shows and what is written.
+        val asks = snap.review.newCapabilities.isNotEmpty()
+        if (asks && !onScreen(r)) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
+        if (asks && !gesture(r.webAppId)) {
+            return BridgeOutcome.Err(
+                BridgeErrors.DENIED,
+                "This change adds a permission (${snap.review.newCapabilities.joinToString()}), so it needs a tap: call apply from a button the user just tapped",
+            )
+        }
+        if (asks && !h.confirmApply(snap.review)) {
             return BridgeOutcome.Ok(
                 buildJsonObject { put("applied", false); put("changes", snap.changes.size); put("newCapabilities", JsonArray(emptyList())) },
                 metadata = """{"slug":"${ws.slug}","applied":false}""",
@@ -447,7 +365,6 @@ class DevelopModule(
         locks.getOrPut(key) { Mutex() }.withLock {
             writeSnapshot(h, ws, snap)
             ws.staging.clearApplied(snap.changes)
-            ws.previewDir.deleteRecursively()
         }
         return BridgeOutcome.Ok(
             buildJsonObject {
@@ -491,23 +408,24 @@ class DevelopModule(
             newCapabilities = declared.filter { it !in before },
             removedCapabilities = before.filter { it !in declared },
         )
-        return Snapshot(changes, review, manifestChange != null)
+        return Snapshot(changes, review)
     }
 
-    /** Writes the confirmed snapshot, unless the live files moved on since the screen showed them. */
+    /** Writes the snapshot, unless the live files moved on since it was taken. */
     private suspend fun writeSnapshot(h: HostDevelop, ws: Ws, snap: Snapshot) {
         val liveNow = ws.staging.liveFiles()
         for (c in snap.changes) {
             val now = liveNow[c.path]?.readBytes()
             if (DevelopStaging.sha256(now) != DevelopStaging.sha256(c.before)) {
-                throw Refusal("${c.path} changed while you were reviewing. Nothing was applied; review again.")
+                throw Refusal("${c.path} changed meanwhile. Nothing was applied; try again.")
             }
         }
+        val changes = snap.changes
         // Every target is resolved (and refused if it leaves the app) before anything is written.
-        val targets = snap.changes.associateWith { DevelopPaths.resolveInside(ws.live, it.path) }
-        h.beforeApply(ws.slug, snap.changes.map { it.path })
+        val targets = changes.associateWith { DevelopPaths.resolveInside(ws.live, it.path) }
+        h.beforeApply(ws.slug, changes.map { it.path })
         // The manifest last: an app never has a new manifest with the files it names missing.
-        val ordered = snap.changes.sortedBy { if (it.path == "manifest.json") 1 else 0 }
+        val ordered = changes.sortedBy { if (it.path == "manifest.json") 1 else 0 }
         for (c in ordered) {
             val target = targets.getValue(c)
             if (c.state == DevelopStaging.State.DELETED) {
@@ -523,7 +441,7 @@ class DevelopModule(
                 FilesText.writeAtomic(target, c.after!!)
             }
         }
-        h.afterApply(ws.slug, snap.manifestChanged)
+        h.afterApply(ws.slug, changes.any { it.path == "manifest.json" })
     }
 
     // ---- shared ----
@@ -540,7 +458,7 @@ class DevelopModule(
         if (h.isOwnWorkspace(r.webAppId, slug)) throw Refusal("This app cannot change itself")
         val live = h.liveDir(slug) ?: throw IllegalArgumentException("unknown app $slug (create it, or import it from Documents/myapps)")
         val base = File(h.stagingRoot(), devKey(r.webAppId))
-        return Ws(slug, live, DevelopStaging(live, File(base, slug)), File(base, "$slug.preview"))
+        return Ws(slug, live, DevelopStaging(live, File(base, slug)))
     }
 
     private fun path(h: HostDevelop, r: BridgeRequest): String {
@@ -573,12 +491,6 @@ class DevelopModule(
     private fun changesJson(rows: List<DevelopReviewChange>): JsonArray = buildJsonArray {
         for (c in rows) {
             add(buildJsonObject { put("path", c.path); put("state", c.state); put("added", c.added); put("removed", c.removed); put("diff", c.diff) })
-        }
-    }
-
-    private fun findingsJson(rows: List<DevelopFinding>): JsonArray = buildJsonArray {
-        for (f in rows) {
-            add(buildJsonObject { put("path", f.path); put("line", f.line); put("col", f.col); put("id", f.id); put("severity", f.severity); put("message", f.message) })
         }
     }
 

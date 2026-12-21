@@ -73,7 +73,7 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
 
 ## Behaviour
 
-Errors and events: `skill.read name=js-bridge/basics`. Arguments and payloads are listed above.
+Errors and events: `docs_read path=js-bridge/basics`. Arguments and payloads are listed above.
 
 - clipboard (`clipboard.read`): `readText` works only within 5 s of a tap. `navigator.clipboard.readText` uses it automatically.
 - clipboard watch (`clipboard.watch`, SPECIAL: the user grants it from the app's card on the dashboard; foreground only): `watchStart` starts reporting copies, `watchStop` stops. Each new copy arrives as `clipboard.changed`: `text` is the plain text, at most 64 KiB, or null when the copy is not text (images, files) or is marked sensitive (a password or one-time code copied by a password manager). The listener ends when the app leaves the screen. Android only tells an app about clipboard changes while the app is in front, so copies made in other apps are not seen, except in keyboard mode: when the app also holds `android.ime` and Barebone's keyboard is the phone's chosen keyboard, its keyboard page may call `watchStart` too, and then gets every copy made in any app while that page is open and listening (never queued; it ends with `watchStop`, when the keyboard page closes or another keyboard is chosen). Clipboard text is sent to the app only; the launcher never logs it.

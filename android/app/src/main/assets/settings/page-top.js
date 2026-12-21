@@ -18,7 +18,6 @@ function results(q) {
 export async function view() {
   const [st, apps, log] = await Promise.all([request('state.get'), request('apps.list'), request('log.list', { limit: 1 })]);
   const calls = log.summary.reduce((n, s) => n + s.count, 0);
-  const model = st.agent.models.find((m) => m.id === st.agent.model)?.label || st.agent.model;
   const body = query.trim()
     ? results(query.trim())
     : html`${group([
@@ -26,7 +25,6 @@ export async function view() {
       link({ ico: 'sun', title: 'Appearance', sub: `${accentName(st.theme)} · ${APPEARANCE[st.theme.appearance]}`, href: '#/appearance' }),
       link({ ico: 'house', title: 'Home & dock', sub: `Text ${Math.round(st.home.typeScale * 100)}% · ${st.home.recentsCount} recent apps`, href: '#/home' }),
       link({ ico: 'link', title: 'Default apps & links', sub: `Home ${st.roles.home ? 'set' : 'not set'} · Browser ${st.roles.browser ? 'set' : 'not set'}`, href: '#/defaults' }),
-      link({ ico: 'sparkles', title: 'Agent', sub: st.agent.signedIn ? `Signed in · ${model}` : 'Not signed in', href: '#/agent' }),
       link({ ico: 'activity', title: 'Privacy & activity', sub: `${calls} calls today`, href: '#/privacy' }),
       link({ ico: 'gauge', title: 'Storage & limits', sub: `Text files up to ${bytes(st.limits.maxTextBytes)}`, href: '#/storage' }),
       link({ ico: 'cpu', title: 'Advanced', sub: 'Config files and reset', href: '#/advanced' }),

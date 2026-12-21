@@ -2,7 +2,7 @@
 
 Run it, fix errors first, then warnings.
 
-- Device: `files.write` / `files.edit` print lint lines for that file. `apps.verify` lints everything and fails on errors.
+- Device: `app_write` / `app_edit` print lint lines for that file. `app_verify` lints everything and fails on errors.
 - External: `bun tools/barebone-lint/cli.js <appDir> [--profile app|theme] [--json]`. Output is `path:line:col severity ID message`. Exit 1 on any error.
 - Suppress one finding only with a reason (a bare suppression is FL009).
 

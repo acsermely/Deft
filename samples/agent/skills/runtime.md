@@ -56,7 +56,7 @@ import { html, render, signal, store } from '/_barebone/v1/index.js';
 ```
 
 
-## test.js (unit tests, run by `apps.test`)
+## test.js (unit tests, run by `app_verify`)
 ```js
 // lib/packet.test.js
 import { test, assert } from '/_barebone/v1/test.js';
@@ -70,4 +70,4 @@ test('round trip', async () => {
 `assert(v, msg)`, `assert.equal` (deep, typed arrays too), `assert.notEqual`, `assert.bytes` (bytes or hex), `assert.throws(fn)`, `await assert.rejects(p)`. Only `*.test.js` files import it; app pages never do.
 
 ## CDN libraries
-My-apps may import libraries straight from https CDN URLs. Read `skill.read name=cdn` first: there are rules about which URLs work.
+My-apps may import libraries straight from https CDN URLs. Read `docs_read path=cdn` first: there are rules about which URLs work.

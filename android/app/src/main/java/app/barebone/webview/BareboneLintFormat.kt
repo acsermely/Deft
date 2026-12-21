@@ -29,6 +29,6 @@ object BareboneLintFormat {
             "${diag.path}:${diag.line}:${diag.col} ${diag.id} ${diag.severity} ${diag.message}"
         }
         val more = diags.size - shown.size
-        return if (more > 0) "$body\n$more more (run apps.verify for all)" else body
+        return if (more > 0) "$body\n$more more (run app_verify for all)" else body
     }
 }

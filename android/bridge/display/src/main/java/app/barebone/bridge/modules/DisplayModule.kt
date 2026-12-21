@@ -17,9 +17,6 @@ class DisplayModule : BridgeModule {
     override suspend fun invoke(request: BridgeRequest): BridgeOutcome {
         val surface = HostSurfaces.forRequest(request)
             ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
-        if (surface.isPreview && !worksInPreview(request.method)) {
-            return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW)
-        }
         return withContext(Dispatchers.Main) {
             when (request.method) {
                 "display.keepScreenOn" -> {
@@ -44,10 +41,5 @@ class DisplayModule : BridgeModule {
                 else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, request.method)
             }
         }
-    }
-
-    companion object {
-        /** Keep-screen-on and print fit a panel inside the home screen; the rest changes the launcher's whole window. */
-        fun worksInPreview(method: String): Boolean = method == "display.keepScreenOn" || method == "display.print"
     }
 }

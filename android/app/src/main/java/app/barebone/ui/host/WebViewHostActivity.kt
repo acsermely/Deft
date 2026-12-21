@@ -1,7 +1,6 @@
 package app.barebone.ui.host
 
 import app.barebone.bridge.BridgeModules
-import app.barebone.agent.ToolRunner
 import app.barebone.bridge.GrantedPrefixes
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -24,10 +23,8 @@ import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebViewClient
@@ -58,28 +55,21 @@ import app.barebone.webview.WebMediaGrants
 import app.barebone.bridge.HostSurfaces
 import app.barebone.background.AppForegroundService
 import app.barebone.bridge.HostSurface
-import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.OsPermissions
-import app.barebone.bridge.SpecialAsk
-import app.barebone.bridge.RequestSlot
 import app.barebone.bridge.RuntimePermissions
 import app.barebone.bridge.SystemPermissionAsk
 import app.barebone.catalog.Capability
-import app.barebone.data.AppRepository
 import app.barebone.data.InstalledWebApp
 import app.barebone.data.WebAppEntity
-import app.barebone.registry.BareboneTool
 import app.barebone.data.originMatches
 import app.barebone.data.canonicalOrigin
 import app.barebone.webview.BareboneNavigation
 import app.barebone.webview.BareboneWebViewConfig
 import app.barebone.webview.CspPolicy
+import app.barebone.webview.LocalPageHook
 import app.barebone.webview.LocalPagePolicies
 import app.barebone.webview.LocalOriginPathHandler
-import app.barebone.webview.MyAppDebugLog
-import app.barebone.webview.WebViewFindings
 import app.barebone.webview.WebViewHostRuntime
-import app.barebone.ui.consent.ConsentActivity
 import app.barebone.registry.WebsiteApps
 import app.barebone.config.parseColor
 import app.barebone.webview.BareboneRuntimeTheme
@@ -93,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -417,11 +408,9 @@ class WebViewHostActivity : ComponentActivity() {
             val reads = OpenReads(
                 websiteRow = if (website) async(Dispatchers.IO) { repo.websiteRow(id) } else null,
                 csp = if (website) null else async(Dispatchers.IO) { repo.cspPolicyFor(installed) },
-                unconsented = if (website) null else async(Dispatchers.IO) { unconsentedToolsOf(installed) },
                 gates = async(Dispatchers.IO) { gatesOf(installed) },
             )
             // Installed websites have no local libraries, packs, network or embed lists to confirm.
-            if (!website && !ensureDependencies(installed, checkNotNull(reads.unconsented))) return@launch
             if (destroyed) return@launch
             setupWebView(installed, reads)
             installed.workspaceSlug?.let { watchEdits(it) }
@@ -430,8 +419,7 @@ class WebViewHostActivity : ComponentActivity() {
     }
 
     /**
-     * The agent edits a my-app while it may also be open here. The Preview reloads on every edit; this
-     * window has to as well, or the user goes on testing the old code and reports a fixed bug as still
+     * An app that builds apps may apply a change to this one while it is open here. This window has to reload, or the user goes on testing the old code and reports a fixed bug as still
      * there. The revision counter is shared by every project, so only a change to this app's own files
      * (path, size or time of any file) reloads it.
      */
@@ -462,35 +450,8 @@ class WebViewHostActivity : ComponentActivity() {
     private class OpenReads(
         val websiteRow: Deferred<WebAppEntity?>?,
         val csp: Deferred<CspPolicy>?,
-        val unconsented: Deferred<List<BareboneTool>>?,
         val gates: Deferred<GrantedPrefixes.Gates>,
     )
-
-    /** Newly declared (or changed) agent tools this device can run and the user has not consented to. Never throws. */
-    private suspend fun unconsentedToolsOf(installed: InstalledWebApp): List<BareboneTool> =
-        runCatching { BareboneApp.instance.repository.unconsentedTools(installed.id, installed.workspaceSlug) }
-            .getOrDefault(emptyList())
-            .filter { !it.isolate || ToolRunner.isolateSupported() }
-
-    /**
-     * Newly declared (or changed) agent tools are confirmed on the consent screen, which reopens this app
-     * afterwards. Returns false when this activity handed over to it.
-     */
-    private suspend fun ensureDependencies(installed: InstalledWebApp, unconsented: Deferred<List<BareboneTool>>): Boolean {
-        val slug = installed.workspaceSlug
-        // Newly declared (or changed) agent tools are listed on the same screen; one this device cannot run does not ask.
-        val newTools = unconsented.await()
-        if (newTools.isEmpty()) return true
-        if (slug == null) return true
-        startActivity(
-            ConsentActivity.workspaceIntent(
-                this, slug, installed.name, installed.startUrl, installed.origin, installed.manifestUrl,
-                emptyList(), newCapsOnly = true,
-            ),
-        )
-        finish()
-        return false
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun setupWebView(installed: InstalledWebApp, reads: OpenReads) {
@@ -500,7 +461,6 @@ class WebViewHostActivity : ComponentActivity() {
             HostSurfaces.register(installed.id, hostSurface)
         }
         title = installed.name
-        installed.workspaceSlug?.let { MyAppDebugLog.clear(it) }
         if (!BareboneJsBridge.webViewSupported() || BareboneWebViewConfig.isTooOld(this)) {
             setContentView(
                 TextView(this).apply {
@@ -597,23 +557,13 @@ class WebViewHostActivity : ComponentActivity() {
         val bridge = BareboneJsBridge(installed, prefixes, lifecycleScope).also { it.gates = gates }
         jsBridge = bridge
         bridge.attach(view)
-        val debugSlug = installed.workspaceSlug
         registerDocumentStartScript(view, installed)
 
         view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 // A website loads from the network like in a browser; there is no network list to log against.
                 if (website) return null
-                localAssets?.shouldInterceptRequest(request.url)?.let { response ->
-                    if (debugSlug != null) {
-                        WebViewFindings.fromIntercept(
-                            request.isForMainFrame,
-                            request.url.toString(),
-                            response.statusCode,
-                        )?.let { MyAppDebugLog.append(debugSlug, it) }
-                    }
-                    return response
-                }
+                localAssets?.shouldInterceptRequest(request.url)?.let { return it }
                 // Anything else is a remote https request the CSP let through.
                 return null
             }
@@ -652,29 +602,6 @@ class WebViewHostActivity : ComponentActivity() {
                     }
                 }
                 return true
-            }
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (debugSlug != null &&
-                    WebViewFindings.shouldRecordLoad(request.isForMainFrame, error.description)
-                ) {
-                    MyAppDebugLog.append(debugSlug, WebViewFindings.load(error.description, request.url.toString()))
-                }
-            }
-
-            override fun onReceivedHttpError(
-                view: WebView,
-                request: WebResourceRequest,
-                errorResponse: WebResourceResponse,
-            ) {
-                if (debugSlug != null &&
-                    WebViewFindings.shouldRecordHttp(request.isForMainFrame, request.url.toString())
-                ) {
-                    MyAppDebugLog.append(
-                        debugSlug,
-                        WebViewFindings.http(errorResponse.statusCode, request.url.toString()),
-                    )
-                }
             }
 
             // The renderer is shared by every WebView; its death must not take the launcher down.
@@ -718,9 +645,6 @@ class WebViewHostActivity : ComponentActivity() {
                 if (BuildConfig.DEBUG && consoleMessage != null) {
                     Log.i("BareboneConsole", "${installed.id} ${consoleMessage.messageLevel()} ${consoleMessage.message().orEmpty().take(500)}")
                 }
-                val slug = debugSlug ?: return false
-                val finding = consoleMessage?.let { WebViewFindings.fromConsole(it) } ?: return false
-                MyAppDebugLog.append(slug, finding)
                 return false
             }
 
@@ -776,6 +700,7 @@ class WebViewHostActivity : ComponentActivity() {
         val start = validExtraUrl(installed, pendingUrl) ?: installed.startUrl
         pendingUrl = null
         view.loadUrl(start)
+        showKeyboardIfAsked(view)
         attachBridge()
         applyTheme(view)
     }
@@ -904,6 +829,27 @@ class WebViewHostActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    /**
+     * WebView opens the keyboard only for a tap in the page. When a tap in the launcher opened the app to type
+     * ([EXTRA_SHOW_KEYBOARD]), this opens it once the page has put the cursor in a text field.
+     */
+    private fun showKeyboardIfAsked(view: WebView) {
+        if (!intent.getBooleanExtra(EXTRA_SHOW_KEYBOARD, false)) return
+        intent.removeExtra(EXTRA_SHOW_KEYBOARD)
+        view.requestFocus()
+        lifecycleScope.launch {
+            repeat(KEYBOARD_TRIES) {
+                delay(KEYBOARD_RETRY_MS)
+                if (webView !== view) return@launch
+                if (view.hasWindowFocus() && view.onCheckIsTextEditor()) {
+                    view.evaluateJavascript(KEEP_FIELD_VISIBLE_JS, null)
+                    getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(view, 0)
+                    return@launch
+                }
+            }
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -913,6 +859,7 @@ class WebViewHostActivity : ComponentActivity() {
         val view = webView
         if (installed != null && view != null) {
             validExtraUrl(installed, url)?.let { view.loadUrl(it) }
+            showKeyboardIfAsked(view)
         } else {
             pendingUrl = url
         }
@@ -1112,7 +1059,7 @@ class WebViewHostActivity : ComponentActivity() {
         val withHook = true
         // After the hook, so `fl` is created first.
         val embedPolicy = LocalPagePolicies.js
-        val source = (if (withHook) js + "\n" + WebViewFindings.HOOK_JS else js) + embedPolicy
+        val source = (if (withHook) js + "\n" + LocalPageHook.JS else js) + embedPolicy
         val injected = injectDocumentStart(view, source, origins)
         if (injected != null) {
             documentStartScript = injected
@@ -1315,6 +1262,15 @@ class WebViewHostActivity : ComponentActivity() {
         private var lastRenderGone: Pair<String?, Long>? = null
         const val EXTRA_WEB_APP_ID = "webAppId"
         const val EXTRA_URL = "url"
+        private const val EXTRA_SHOW_KEYBOARD = "showKeyboard"
+        private const val KEYBOARD_RETRY_MS = 100L
+        private const val KEYBOARD_TRIES = 50
+
+        /** After a tap in the page WebView moves the field above the keyboard itself; here the page is told to, as it opens. */
+        private const val KEEP_FIELD_VISIBLE_JS =
+            "(()=>{const v=window.visualViewport,e=document.activeElement;if(!v||!e)return;let t;" +
+                "const f=()=>{clearTimeout(t);t=setTimeout(()=>e.scrollIntoView({block:'center'}),100)};" +
+                "v.addEventListener('resize',f);setTimeout(()=>v.removeEventListener('resize',f),2000)})()"
 
         fun validExtraUrl(installed: InstalledWebApp, url: String?): String? {
             if (url.isNullOrBlank()) return null
@@ -1322,11 +1278,12 @@ class WebViewHostActivity : ComponentActivity() {
             return if (canonicalOrigin(url) == canonicalOrigin(installed.origin)) url else null
         }
 
-        fun intent(context: Context, webAppId: String, url: String? = null): Intent {
+        fun intent(context: Context, webAppId: String, url: String? = null, showKeyboard: Boolean = false): Intent {
             val launch = Intent(context, WebViewHostActivity::class.java).apply {
                 data = Uri.parse("barebone://webapp/$webAppId")
                 putExtra(EXTRA_WEB_APP_ID, webAppId)
                 if (url != null) putExtra(EXTRA_URL, url)
+                if (showKeyboard) putExtra(EXTRA_SHOW_KEYBOARD, true)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
             }
             if (context !is Activity) {

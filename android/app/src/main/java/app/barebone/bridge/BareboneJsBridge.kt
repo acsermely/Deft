@@ -41,8 +41,6 @@ class BareboneJsBridge(
      * for the live wallpaper's page (same `needs_foreground` rules).
      */
     private val runCapability: Capability = Capability.BACKGROUND,
-    /** Agent tool run: set only by the code that builds the bridge (see [RunContext]). */
-    private val context: RunContext = RunContext.RUN,
 ) : BridgeEventSink {
     /**
      * The gates a foreground call is checked against (see [GrantedPrefixes.Gates]). Null keeps the strict set
@@ -69,16 +67,6 @@ class BareboneJsBridge(
             }
         }
     @Volatile var holdReady: Boolean = false
-
-    /** Agent `apps.preview`: sees calls, results, subscriptions and events while a run records; null otherwise. */
-    @Volatile var tap: BridgeTap? = null
-        set(value) {
-            field = value
-            if (value == null) tapMethods.clear()
-        }
-
-    /** Request id to method, for calls made while [tap] was set (their result names the method). */
-    private val tapMethods = ConcurrentHashMap<String, String>()
 
     /** Called on the main thread when the page subscribes to an event (the wallpaper sends its current offsets). */
     @Volatile var onSubscribe: ((String) -> Unit)? = null
@@ -114,14 +102,6 @@ class BareboneJsBridge(
             }
             "ping" -> complete(msg.string("id"), ok = true, value = JsonPrimitive(true))
             "invoke" -> scope.launch {
-                tap?.let { t ->
-                    val id = msg.string("id")
-                    val method = msg.string("method")
-                    if (id.isNotBlank() && method.isNotBlank()) {
-                        tapMethods[id] = method
-                        t.call(method, msg["args"]?.toString() ?: "{}")
-                    }
-                }
                 try {
                     onInvoke(msg, origin)
                 } catch (e: CancellationException) {
@@ -140,7 +120,6 @@ class BareboneJsBridge(
                 val id = msg.string("id")
                 if (event.isNotBlank() && id.isNotBlank()) {
                     subscribers.getOrPut(event) { mutableSetOf() }.add(id)
-                    tap?.subscribe(event)
                     drainEvents()
                     onSubscribe?.invoke(event)
                 }
@@ -249,7 +228,7 @@ class BareboneJsBridge(
             complete(id, ok = false, code = BridgeErrors.BRIDGE_NOT_READY, message = "Bridge not ready")
             return
         }
-        val result = withContext(Dispatchers.IO) { svc.invoke(app, method, args, origin, background, runCapability, context) }
+        val result = withContext(Dispatchers.IO) { svc.invoke(app, method, args, origin, background, runCapability) }
         when (result) {
             is BridgeOutcome.Ok -> complete(id, ok = true, value = result.value)
             is BridgeOutcome.Err -> complete(id, ok = false, code = result.code, message = result.message)
@@ -323,7 +302,6 @@ class BareboneJsBridge(
     }
 
     private fun emit(event: String, payloadJson: String) {
-        tap?.event(event, payloadJson)
         val payload = runCatching {
             BridgeJson.parseToJsonElement(payloadJson.ifBlank { "{}" })
         }.getOrDefault(JsonObject(emptyMap()))
@@ -344,9 +322,6 @@ class BareboneJsBridge(
         code: String? = null,
         message: String? = null,
     ) {
-        tapMethods.remove(id)?.let { method ->
-            tap?.result(method, ok, if (ok) null else code ?: BridgeErrors.UNSUPPORTED, value?.toString(), message)
-        }
         val body = buildJsonObject {
             put("type", "result")
             put("v", PROTOCOL)

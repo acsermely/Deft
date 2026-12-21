@@ -1,12 +1,13 @@
 // Running a turn: send, stop, retry, the approval cards, keeping the page alive in the background (foreground
 // service) and telling the user when it finished or needs them while the app is hidden (notification).
 import { call } from '/_barebone/v1/bridge.js';
-import { runTurn } from './harness.js?v=19';
-import { compact } from './compaction.js?v=19';
-import { ApiError } from './api.js?v=19';
-import { loadKey } from './keys.js?v=19';
-import { state, current, emit, save, saveNow } from './state.js?v=19';
-import { hasVision } from './models.js?v=19';
+import { runTurn } from './harness.js?v=20';
+import { compact } from './compaction.js?v=20';
+import { ApiError } from './api.js?v=20';
+import { loadKey } from './keys.js?v=20';
+import { state, current, emit, save, saveNow } from './state.js?v=20';
+import { hasVision } from './models.js?v=20';
+import { autoApply, held } from './develop.js?v=20';
 
 /** run.cards: approval and ask cards waiting for the user, { id, tool, args, preview?, kind, resolve }. */
 export const run = { chatId: null, busy: false, ctrl: null, cards: [], error: null, compacting: false };
@@ -48,6 +49,32 @@ function fail(e) {
   run.error = { kind: e.kind || 'other', message: e.message || 'Something went wrong.' };
 }
 
+/**
+ * One turn, then its changes go live if it finished cleanly. The reply it belongs to remembers the apply, so the chat
+ * can offer Undo there. A turn that wrote nothing leaves changes that were already waiting alone.
+ */
+async function turn(chat, e, ctrl) {
+  const outcome = { wrote: false, problem: '' };
+  const note = await runTurn(chat, { ...e, outcome });
+  const slug = chat.workspace || 'home';
+  if (slug === 'home' || !outcome.wrote) return note;
+  const r = await autoApply(slug, note ? 'The agent did not finish.' : outcome.problem, ctrl.signal);
+  if (r) markApplied(chat, r);
+  return note;
+}
+
+/** Remembers on the chat's last reply what went live with it: { id, changes }. */
+export function markApplied(chat, r) {
+  const m = chat.messages.findLast((x) => x.role === 'assistant');
+  if (m) m._applied = { id: r.id, changes: r.changes };
+}
+
+/** After an undo: tells the model, which otherwise believes its edits are still in the files. */
+export function noteUndone(chat) {
+  chat.messages.push({ role: 'user', content: 'The user undid changes you had made to this app: its files are back to an earlier version. Read a file again before you edit it.', _nudge: true });
+  saveNow(chat);
+}
+
 async function drive(chat, work) {
   if (run.busy) return;
   run.busy = true;
@@ -72,7 +99,7 @@ async function drive(chat, work) {
     await keepAlive(false);
     await saveNow(chat);
     emit();
-    if (gone && !run.error) post('Agent finished', `Done in "${chat.title}".`);
+    if (gone && !run.error) post('Agent finished', held.has(chat.workspace) ? `The changes in "${chat.title}" wait for you.` : `Done in "${chat.title}".`);
     else if (gone) post('Agent stopped', run.error.message);
   }
 }
@@ -94,10 +121,10 @@ export async function send(text, atts = []) {
   chat.messages.push(userMessage(text, atts, chat.model));
   if (chat.title === 'New chat') chat.title = (text || atts[0]?.name || 'New chat').replace(/\s+/g, ' ').slice(0, 40);
   chat.draft = '';
-  await drive(chat, (e) => runTurn(chat, e));
+  await drive(chat, (e, key, ctrl) => turn(chat, e, ctrl));
 }
 
-export const retry = () => { const chat = current(); if (chat && !run.busy) drive(chat, (e) => runTurn(chat, e)); };
+export const retry = () => { const chat = current(); if (chat && !run.busy) drive(chat, (e, key, ctrl) => turn(chat, e, ctrl)); };
 export const stop = () => { run.ctrl?.abort(); for (const c of run.cards.splice(0)) c.resolve(c.kind === 'write' ? false : null); emit(); };
 
 export async function compactChat() {

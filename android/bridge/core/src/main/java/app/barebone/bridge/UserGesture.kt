@@ -76,6 +76,16 @@ object UserGesture {
         tapStarted[webAppId] = now
     }
 
+    /**
+     * A genuine tap on the launcher's own button that opens the app to do something (the home bar's mic). It counts for
+     * [recent] and for asks, but not for [consume]: it never stands in for the confirm sheet of an action in the app.
+     */
+    fun tappedInLauncher(webAppId: String, now: Long = SystemClock.uptimeMillis()) {
+        lastSeen[webAppId] = now
+        askAt[webAppId] = now
+        tapStarted[webAppId] = now
+    }
+
     private val lastSeen = ConcurrentHashMap<String, Long>()
 
     /**

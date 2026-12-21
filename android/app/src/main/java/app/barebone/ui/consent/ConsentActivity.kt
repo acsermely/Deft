@@ -38,7 +38,6 @@ import app.barebone.bridge.BridgeService
 import app.barebone.bridge.SpecialAsks
 import app.barebone.catalog.Capability
 import app.barebone.catalog.Risk
-import app.barebone.catalog.isGranted
 import app.barebone.permissions.OsPermissionHelper
 import app.barebone.registry.WebsiteApps
 import app.barebone.registry.ConsentPayload
@@ -47,8 +46,6 @@ import app.barebone.registry.encode
 import app.barebone.ui.OverlayGuard
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.theme.AppBareboneTheme
-import app.barebone.registry.BareboneTool
-import app.barebone.agent.ToolRunner
 import app.barebone.data.InstalledWebApp
 import app.barebone.workspace.MyAppsStore
 import kotlinx.coroutines.Dispatchers
@@ -117,8 +114,6 @@ class ConsentActivity : ComponentActivity() {
                 var replaces by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
                 var error by remember { mutableStateOf<String?>(null) }
                 var depsChecked by remember { mutableStateOf(false) }
-                // Agent tools the app declares, listed by name and description; allowing the install allows them.
-                var tools by remember { mutableStateOf<List<BareboneTool>>(emptyList()) }
                 // The websites a `passkeys` row is for, shown under that row.
                 var passkeySites by remember { mutableStateOf<List<String>>(emptyList()) }
                 val scope = rememberCoroutineScope()
@@ -134,17 +129,11 @@ class ConsentActivity : ComponentActivity() {
                             runCatching { BareboneApp.instance.repository.passkeyRpIdsFor(depsAppId, slug) }.getOrDefault(emptyList())
                         }
                     }
-                    // A point-of-use ask has no tools to settle: only its capability.
+                    // A point-of-use ask is for its one capability; it needs none of what follows.
                     if (pointOfUseToken != null) {
                         depsChecked = true
                         return@LaunchedEffect
                     }
-                    tools = depsAppId?.let { id ->
-                        withContext(Dispatchers.IO) {
-                            runCatching { BareboneApp.instance.repository.unconsentedTools(id, slug) }
-                                .getOrDefault(emptyList())
-                        }
-                    }.orEmpty()
                     reasons = withContext(Dispatchers.IO) {
                         // The app's own reason for each capability, else the catalog's plain description.
                         (normalCaps + specialCaps).associate { cap ->
@@ -164,13 +153,12 @@ class ConsentActivity : ComponentActivity() {
                         }.toMap()
                     }
                     depsChecked = true
-                    // Nothing left to ask: an app opened only for tools already settled.
-                    if (caps.isEmpty() && tools.isEmpty() && depsAppId != null) {
+                    // Nothing left to ask.
+                    if (caps.isEmpty() && depsAppId != null) {
                         if (skipLaunch) setResult(RESULT_OK) else startActivity(WebViewHostActivity.intent(this@ConsentActivity, depsAppId))
                         finish()
                     }
                 }
-                val onlyTools = caps.isEmpty() && tools.isNotEmpty()
                 Scaffold(containerColor = MaterialTheme.colorScheme.background) { pad ->
                     Column(
                         Modifier
@@ -182,7 +170,6 @@ class ConsentActivity : ComponentActivity() {
                     ) {
                         Text(
                             when {
-                                onlyTools -> "Allow agent tools for $name"
                                 newCapsOnly -> "Allow new access for $name"
                                 // A my-app's files are already on the phone (installed from a site or made here), so this only asks for access.
                                 slug != null -> "Allow access for $name"
@@ -242,34 +229,9 @@ class ConsentActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        if (tools.isNotEmpty()) {
-                            Text("Tools the agent can call: ${tools.joinToString { it.name }}", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "The agent in the launcher can run these without asking each time. They run with this app's " +
-                                    "permissions, and what they return goes to the agent as untrusted data. You can switch them off " +
-                                    "from the app's card in Settings.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            tools.forEach { tool ->
-                                Column {
-                                    Text(tool.name, style = MaterialTheme.typography.titleSmall)
-                                    Text(tool.description, style = MaterialTheme.typography.bodySmall)
-                                    if (tool.isolate) {
-                                        Text(
-                                            if (ToolRunner.isolateSupported()) "Pure computation: no permissions, no network."
-                                            else "Not available: this device has no isolated JavaScript engine.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         Button(enabled = depsChecked, onClick = {
                             val selected = normalCaps.filter { enabled[it.id] == true }
-                            // An isolate tool is only allowed where the device can run it; the rest stay unallowed.
-                            val shownTools = tools.filter { !it.isolate || ToolRunner.isolateSupported() }
                             if (selected.isEmpty() && normalCaps.isNotEmpty() && !newCapsOnly) {
                                 error = "Select at least one capability, or cancel."
                                 return@Button
@@ -289,13 +251,11 @@ class ConsentActivity : ComponentActivity() {
                                     payload.catalogHash,
                                     payload.existingAppId,
                                     skipLaunch,
-                                    shownTools,
                                 )
                             }
                         }) {
                             Text(
                                 when {
-                                    onlyTools -> "Allow"
                                     newCapsOnly -> "Allow"
                                     slug != null -> if (skipLaunch) "Allow" else "Allow and open"
                                     else -> "Allow and install"
@@ -341,7 +301,6 @@ class ConsentActivity : ComponentActivity() {
         catalogHash: String?,
         existingAppId: String?,
         skipLaunch: Boolean,
-        shownTools: List<BareboneTool>,
     ) {
         val repo = BareboneApp.instance.repository
         val installed = if (slug != null) {
@@ -354,9 +313,6 @@ class ConsentActivity : ComponentActivity() {
         } else {
             finish()
             return
-        }
-        if (pointOfUseToken == null) {
-            repo.recordToolConsent(installed.id, slug, shownTools)
         }
         pendingInstallId = installed.id
         pendingCaps = selected

@@ -1,7 +1,7 @@
 // The OpenRouter key at rest: encrypted with an AES key that lives in the phone's keystore (keystore.*). Only the
 // ciphertext is kept in IndexedDB; the key text is held in memory while the page is open and is never logged.
 import { call } from '/_barebone/v1/bridge.js';
-import { getKv, setKv, delKv } from './db.js?v=19';
+import { getKv, setKv, delKv } from './db.js?v=20';
 
 const ALIAS = 'agent-openrouter-key';
 const enc = new TextEncoder();

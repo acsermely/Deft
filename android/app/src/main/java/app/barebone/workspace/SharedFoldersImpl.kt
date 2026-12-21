@@ -87,10 +87,10 @@ object SharedFoldersImpl : SharedFolders {
     /**
      * Copies the app, with any edits made on top of an installed one, to `Documents/barebone-export/<slug>`
      * (or `<slug>-2`, `-3`… when that folder exists), for copying to a computer. It is not under
-     * `Documents/myapps`, so the agent panel's folder picker never offers it as an app to import.
+     * `Documents/myapps`, so `develop.list` never offers it as an app to import.
      * Needs All files access. Returns the folder.
      */
-    // DEVICE-UNCHECKED (export): Export folder writes Documents/barebone-export/<slug> with All files access on, and the agent panel picker does not list it
+    // DEVICE-UNCHECKED (export): Export folder writes Documents/barebone-export/<slug> with All files access on, and `develop.list` does not list it
     override fun export(store: MyAppsStore, slug: String): File {
         val clean = MyAppsStore.requireSlug(slug)
         if (!store.hasProject(clean)) throw IllegalArgumentException("unknown app $clean")

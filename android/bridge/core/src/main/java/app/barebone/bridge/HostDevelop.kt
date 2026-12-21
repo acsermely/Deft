@@ -35,32 +35,9 @@ data class DevelopReview(
     val removedCapabilities: List<String>,
 )
 
-/** One problem a verification or the debug ring found: [level] is `error` or `warn`; [source] the kind (console, http, load, csp, layout, smoke, ...). */
-data class DevelopCheckFinding(val level: String, val source: String, val message: String, val url: String? = null, val line: Int? = null)
-
-/** One test of `develop.verify`. */
-data class DevelopTestCase(val name: String, val ok: Boolean, val message: String? = null)
-
-/**
- * What loading the staged app off screen found. [bridge] is false when the app is not installed yet (it ran without
- * `window.barebone`). [tests] is null when the app has no `*.test.js` files.
- */
-data class DevelopCheck(
-    val ok: Boolean,
-    val findings: List<DevelopCheckFinding>,
-    val title: String,
-    val text: String,
-    val elements: Int,
-    val bridge: Boolean,
-    val tests: List<DevelopTestCase>? = null,
-)
-
-/** One entry of the per-app debug ring; [at] is epoch millis. */
-data class DevelopDebugEntry(val level: String, val source: String, val message: String, val url: String?, val line: Int?, val at: Long)
-
 /**
  * What the `develop` bridge module needs from the launcher: where the workspaces are, the rules the launcher's own
- * file tools follow (names, sizes, manifest checks), lint, the preview and the Apply screen. The launcher implements it
+ * file tools follow (names, sizes, manifest checks), lint and the Apply screen. The launcher implements it
  * and installs it as [HostRuntime.develop]; the module never names an Activity or the agent.
  */
 interface HostDevelop {
@@ -118,16 +95,10 @@ interface HostDevelop {
     /** The display name [manifestJson] gives, or null. */
     fun manifestName(manifestJson: String): String?
 
-    /** Lints [files] (path to text) with the profile of an app, like the launcher's own Apply. */
+    /** Lints [files] (path to text) with the profile of an app, for the Apply screen. */
     suspend fun lint(files: Map<String, String>): List<DevelopFinding>
 
-    /**
-     * Shows the files in [dir] as app [slug]'s preview, over everything, with no bridge and no grants, and returns once
-     * the page has loaded (true) or failed to (false). It closes on Back. [dir] is a private copy of the staged version.
-     */
-    suspend fun preview(webAppId: String, slug: String, dir: File): Boolean
-
-    /** Shows the Apply screen for [review] and returns true only when the user confirmed there. */
+    /** Shows the Apply screen for [review] (a change that adds a capability) and returns true only when the user confirmed there. */
     suspend fun confirmApply(review: DevelopReview): Boolean
 
     /** Called with the paths about to be overwritten or deleted, so the launcher can keep them for undo. */
@@ -135,18 +106,4 @@ interface HostDevelop {
 
     /** The files of [slug] changed: refresh what the launcher derives from them (its row, triggers, the preview). */
     suspend fun afterApply(slug: String, manifestChanged: Boolean)
-
-    /**
-     * Loads the files in [dir] (a private copy of the staged version) off screen as app [slug], the way the launcher's
-     * own verify does (the real origin and CSP of the installed app, a throwaway browser profile, a bridge that answers
-     * from the app's existing grants and touches nothing), runs its `*.test.js` files and returns what it found.
-     * Never grants anything and needs no tap.
-     */
-    suspend fun verify(slug: String, dir: File): DevelopCheck = throw UnsupportedOperationException("verify")
-
-    /** The console errors, warnings and failed loads the launcher logged for app [slug] (oldest first). */
-    fun debugEntries(slug: String): List<DevelopDebugEntry> = emptyList()
-
-    /** Empties the debug ring of app [slug]. */
-    fun clearDebug(slug: String) = Unit
 }

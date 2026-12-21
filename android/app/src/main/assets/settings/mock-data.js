@@ -12,42 +12,39 @@ export function sampleDb() {
     'shell.toml': '# Home screen and dock.\ntype_scale = 1.0\nrecents_count = 6\nwallpaper = "#1b1d22"\nsearch_center = false\ndock_radius = 28\ndock_alpha = 0.72\n',
     'links.toml': '# Where web links open.\nfallback_browser = ""\nopen_in = "tab"\n',
     'limits.toml': '# Limits for apps the agent writes.\nmax_text_bytes = 524288\nmax_binary_bytes = 20971520\nmax_files = 200\nmax_package_bytes = 33554432\n',
-    'agent.toml': '# Agent model and behaviour. The API key is kept encrypted, not in this file.\nmodel = "quick-free"\neffort = "medium"\nfast = false\nweb_read = true\nmax_tokens = 4096\ncontext_window = 32000\n',
   };
   const details = {
     'a-clock': {
       grants: [grant('alarms', 'Alarms', 'Set alarms that ring on this phone.', 'WHILE_USING'), grant('notify', 'Notifications', 'Show a reminder when an alarm is due.', 'WHILE_USING')],
       special: [{ cap: 'calls', title: 'Phone calls', description: 'Answer and place calls.', granted: false }],
       background: { declared: true, granted: true, runs: [{ at: now - HOUR, result: 'alarm · finished · 1.2 s' }, { at: now - 26 * HOUR, result: 'alarm · finished · 0.9 s' }] },
-      tools: { available: [{ name: 'clock.now', description: 'Current time and time zone' }, { name: 'clock.setAlarm (isolated)', description: 'Set an alarm at a time' }], enabled: true },
       openWith: [],
       files: null,
       project: { slug: 'clock', path: '/data/data/app.barebone/files/barebone/local/clock' },
     },
     'a-notes': {
       grants: [], special: [], background: null,
-      tools: { available: [{ name: 'notes.search', description: 'Search your notes' }], enabled: false },
       openWith: [], files: { folder: null }, project: { slug: 'notes', path: '/data/data/app.barebone/files/barebone/local/notes' },
     },
     'p:scratch': {
-      grants: [], special: [], background: null, tools: null, openWith: [], files: null,
+      grants: [], special: [], background: null, openWith: [], files: null,
       project: { slug: 'scratch', path: '/data/data/app.barebone/files/barebone/local/scratch' },
     },
     'w-weather': {
       grants: [grant('location', 'Location', 'Shows the forecast where you are.', 'WHILE_USING'), grant('notify', 'Notifications', 'Warn you about storms nearby.', 'DENIED')],
       special: [], background: { declared: true, granted: false, runs: [{ at: now - 5 * HOUR, result: 'schedule · finished · 0.4 s' }] },
-      tools: null, openWith: [], files: null, project: null,
+      openWith: [], files: null, project: null,
     },
     'w-maps': {
       grants: [grant('location', 'Location', 'Shows your position on the map.', 'WHILE_USING')],
       special: [{ cap: 'accessibility', title: 'Accessibility', description: 'Read the screen to help with directions.', granted: false }],
-      background: null, tools: null,
+      background: null,
       openWith: [{ key: 'geo', label: 'Map links from other apps' }],
       files: { folder: 'maps-lite' }, project: null,
     },
     'w-intranet': {
       grants: [grant('net.local', 'Local network', 'Reach devices on your Wi-Fi.', 'DENIED')],
-      special: [], background: null, tools: null, openWith: [], files: null, project: null,
+      special: [], background: null, openWith: [], files: null, project: null,
     },
   };
   const apps = [
@@ -83,19 +80,6 @@ export function sampleDb() {
     home: { typeScale: 1.0, recentsCount: 6, wallpaper: '#1b1d22', searchCenter: false },
     links: { fallbackBrowser: '', customTabs: true },
     limits: { maxTextBytes: 524288, maxBinaryBytes: 20971520, maxFiles: 200, maxPackageBytes: 33554432 },
-    agent: {
-      signedIn: true, keySource: 'sign_in', model: 'quick-free',
-      models: [
-        { id: 'quick-free', label: 'Quick', free: true },
-        { id: 'balanced', label: 'Balanced', free: false },
-        { id: 'deep', label: 'Deep', free: false },
-      ],
-      modelKnown: true,
-      freeNote: 'Quick is free with a daily limit. Balanced and Deep use your plan.',
-      effort: 'medium', efforts: ['low', 'medium', 'high'],
-      fast: false, webRead: true, webLabel: 'Fetch pages you ask about',
-      maxTokens: 4096, contextWindow: 32000,
-    },
     roles: { home: true, browser: false },
   };
   return { state, apps, details, log, files, defaults: { ...files } };

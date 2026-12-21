@@ -6,7 +6,6 @@ import * as top from './page-top.js';
 import * as apps from './page-apps.js';
 import * as look from './page-look.js';
 import * as system from './page-system.js';
-import * as agent from './page-agent.js';
 import * as privacy from './page-privacy.js';
 
 const dec = (s) => decodeURIComponent(s);
@@ -18,7 +17,6 @@ const ROUTES = [
   [/^appearance$/, look.appearance],
   [/^home$/, look.home],
   [/^defaults$/, system.defaults],
-  [/^agent$/, agent.view],
   [/^privacy$/, privacy.view],
   [/^storage$/, system.storage],
   [/^advanced$/, system.advanced],

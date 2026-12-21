@@ -12,6 +12,12 @@ android {
     namespace = "app.barebone"
     compileSdk = 35
 
+    // assets/agent/skills holds the generated docs of the hosted web Agent (copied by scripts/build-agent-skills.ts);
+    // the launcher never reads them. The rest is Android's own default list, which setting a pattern replaces.
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!skills"
+    }
+
     defaultConfig {
         applicationId = "app.barebone"
         minSdk = 30
@@ -150,8 +156,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.webkit:webkit:1.14.0")
-    // W5: isolate handlers of agent tools (no bridge, no network, heap limit).
-    implementation("androidx.javascriptengine:javascriptengine:1.1.1")
     // Custom Tab for sign-in pages.
     implementation("androidx.browser:browser:1.8.0")
     // `periodic:N` background triggers. 2.11+ pulls Room 2.7 and Kotlin 2.1 stdlib.
@@ -166,7 +170,6 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     // biometric pulls fragment 1.2.5; activity-result APIs need 1.3+ (lint InvalidFragmentVersionForActivityResult).
     implementation("androidx.fragment:fragment-ktx:1.8.5")
-    implementation("androidx.security:security-crypto:1.0.0")
     // Sideloaded installs get no Play cloud profiles, so the APK carries its own baseline profile
     // (src/main/baseline-prof.txt, merged with the libraries' profiles) and this library installs it
     // on first launch, ahead of the first cold start, instead of waiting for background JIT.

@@ -48,14 +48,6 @@ function handlersFor(db, emit) {
     },
     'links.set': (p) => { setIn(S.links, p, ['fallbackBrowser', 'customTabs']); return changed('config'); },
     'limits.set': (p) => { setIn(S.limits, p, Object.keys(S.limits)); return changed('config'); },
-    'agent.set': (p) => {
-      setIn(S.agent, p, ['model', 'effort', 'fast', 'webRead', 'maxTokens', 'contextWindow']);
-      S.agent.modelKnown = S.agent.models.some((m) => m.id === S.agent.model);
-      return changed('agent');
-    },
-    'agent.signIn': () => { Object.assign(S.agent, { signedIn: true, keySource: 'sign_in' }); return changed('agent'); },
-    'agent.pasteKey': () => { Object.assign(S.agent, { signedIn: true, keySource: 'pasted' }); return changed('agent'); },
-    'agent.signOut': () => { Object.assign(S.agent, { signedIn: false, keySource: null }); return changed('agent'); },
     'apps.list': () => db.apps.map((a) => ({ ...a, grantCount: grantCount(a) })),
     'apps.detail': (p) => {
       const a = find(p);
@@ -75,7 +67,6 @@ function handlersFor(db, emit) {
       return changed('grants');
     },
     'apps.reviewSpecial': () => null,
-    'apps.setTools': (p) => { det(p).tools.enabled = !!p.on; return changed('apps'); },
     'apps.forgetOpenWith': (p) => { const d = det(p); d.openWith = d.openWith.filter((o) => o.key !== p.key); return changed('apps'); },
     'apps.clearFolder': () => null,
     'apps.clearCache': () => null,

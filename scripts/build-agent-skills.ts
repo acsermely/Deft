@@ -3,7 +3,7 @@
 // scripts/build-bridge-docs.ts and tools/barebone-design/build.js) into the hosted web Agent (samples/agent/skills/),
 // plus skills/index.json: [{ path, title, bytes }] with paths relative to skills/. The web Agent's docs_read reads them
 // from its own origin, so the docs are the web Agent's own and not something the launcher serves.
-// The native SKILL.md is not copied: the web Agent's prompt is samples/agent/app-prompt.js.
+// The Agent's prompt is samples/agent/app-prompt.js.
 // `--check` fails when the copy is stale (check.ts runs it).
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";

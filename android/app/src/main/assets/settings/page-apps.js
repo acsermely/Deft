@@ -1,4 +1,4 @@
-// Apps & permissions: the app list and one app's page (permissions, special access, background, tools, files, danger zone).
+// Apps & permissions: the app list and one app's page (permissions, special access, background, files, danger zone).
 import { html, repeat } from '/_barebone/v1/dom.js';
 import { toast } from '/_barebone/v1/app.js';
 import { request } from './client.js';
@@ -57,15 +57,6 @@ function background(d, a) {
     toggle({ title: 'Run in background', sub: 'Runs at the times the app asks for', key: 'background', on: b.granted, change: (on) => run('apps.setGrant', { id: a.id, cap: 'background', level: on ? 'WHILE_USING' : 'DENIED' }) }),
     action({ title: 'Run now', sub: 'Runs the background job once', ico: 'play', key: 'run-now', onClick: () => run('apps.runBackground', { id: a.id }, { done: 'Ran in background' }) }),
     repeat(b.runs, (r) => r.at, (r) => plain({ title: when(r.at), sub: r.result })),
-  ]));
-}
-
-function tools(d, a) {
-  const t = d.tools;
-  if (!t) return null;
-  return section('Agent tools', group([
-    toggle({ title: 'Let the agent use this app', sub: 'The on-device agent can call its tools', key: 'tools', on: t.enabled, change: (on) => run('apps.setTools', { id: a.id, on }) }),
-    repeat(t.available, (x) => x.name, (x) => plain({ title: x.name, sub: x.description })),
   ]));
 }
 
@@ -133,6 +124,6 @@ export async function detail(p) {
   return {
     title: a.name,
     back: true,
-    body: page(a.name, html`${header(a, { ...(a.id ? { id: a.id } : { slug: a.slug }) })}${permissions(d, a)}${special(d, a)}${background(d, a)}${tools(d, a)}${openWith(d, a)}${files(d, a)}${cache(a)}${a.id ? section('Activity', group([link({ ico: 'activity', title: 'Activity log', sub: 'Calls this app made in the last 24 hours', href: `#/privacy?app=${enc(a.id)}` })])) : null}${project(a)}${danger(a, st.debug)}`),
+    body: page(a.name, html`${header(a, { ...(a.id ? { id: a.id } : { slug: a.slug }) })}${permissions(d, a)}${special(d, a)}${background(d, a)}${openWith(d, a)}${files(d, a)}${cache(a)}${a.id ? section('Activity', group([link({ ico: 'activity', title: 'Activity log', sub: 'Calls this app made in the last 24 hours', href: `#/privacy?app=${enc(a.id)}` })])) : null}${project(a)}${danger(a, st.debug)}`),
   };
 }

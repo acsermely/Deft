@@ -106,7 +106,7 @@ interface BridgeModuleProvider {
     /** The launcher's home screen came to the front ([visible] true) or left it. */
     fun homeVisible(context: Context, visible: Boolean) {}
 
-    /** The app's screen (or the agent's Preview of it) came to the front. */
+    /** The app's screen came to the front. */
     fun onScreen(webAppId: String) {}
 
     /** The app left the screen: stop what only runs while it is in front. */

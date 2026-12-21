@@ -60,8 +60,6 @@ class ForegroundModule(private val context: Context) : BridgeModule {
         if (request.background || surface == null) {
             return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
         }
-        // The service keeps the open app's page running; the Preview's page ends with the panel.
-        if (surface.isPreview) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_IN_PREVIEW)
         val repo = HostRuntime.repository
         val granted = repo.grantedCapabilities(request.webAppId).toSet()
         if (!type.allowedWith(granted)) {

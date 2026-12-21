@@ -6,7 +6,7 @@ package app.barebone.workspace
 object BarebonePaths {
     const val MAX_DEPTH = 6
     const val MAX_FILES = 256
-    /** Text files stay small: lint and the on-device agent read them whole. */
+    /** Text files stay small: lint and agents read them whole. */
     const val MAX_TEXT_BYTES = 512L * 1024
 
     /** Default cap for one binary file (image, font, wasm). */

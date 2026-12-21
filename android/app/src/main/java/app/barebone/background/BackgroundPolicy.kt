@@ -36,16 +36,6 @@ object BackgroundPolicy {
         return method in app.barebone.bridge.BridgeModules.uiMethods || app.barebone.bridge.BridgeModules.bulkNeedsConfirm(method, args)
     }
 
-    /**
-     * An agent tool run happens while the agent screen is in front, so a confirm-each action (and the always-confirm
-     * methods) may show its small dialog. Anything else that opens a screen, a picker or a system prompt is still
-     * `needs_foreground`: the agent must not drive full screens.
-     */
-    fun needsForegroundForTool(method: String, args: JsonObject): Boolean {
-        return method in UI_METHODS || method in app.barebone.bridge.BridgeModules.uiMethods ||
-            app.barebone.bridge.BridgeModules.bulkNeedsConfirm(method, args)
-    }
-
     /** Whether [triggers] (manifest entries) cover the trigger [name]; `periodic` matches `periodic:N`. */
     fun declares(triggers: List<String>, name: String): Boolean = BackgroundTriggers.declares(triggers, name)
 

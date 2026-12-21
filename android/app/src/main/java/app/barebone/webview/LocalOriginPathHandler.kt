@@ -50,10 +50,6 @@ class LocalOriginPathHandler(
             }
             // The host page of a background run; generated from the manifest `background`.
             if (rel == BACKGROUND_PAGE || rel.startsWith("$BACKGROUND_PAGE?")) return backgroundPage()
-            // The host page of an agent tool run; only the tool runner loads it.
-            if (rel == TOOL_PAGE || rel.startsWith("$TOOL_PAGE?")) return toolPage()
-            // The host page of an agent unit-test run (apps.test); it imports the app's *.test.js files.
-            if (rel == TEST_PAGE || rel.startsWith("$TEST_PAGE?")) return toolPage(testHtml())
             if (rel.startsWith("_barebone/v1/picked/")) return servePicked(rel.removePrefix("_barebone/v1/picked/").substringBefore('?'))
             if (rel.startsWith("_barebone/v1/")) {
                 val name = rel.removePrefix("_barebone/v1/").substringBefore('?')
@@ -129,7 +125,7 @@ class LocalOriginPathHandler(
         )
     }
 
-    private fun toolPage(html: String = toolHtml()): WebResourceResponse =
+    private fun htmlPage(html: String): WebResourceResponse =
         WebResourceResponse("text/html", "utf-8", 200, "OK", headers("text/html"), ByteArrayInputStream(html.toByteArray()))
 
     /**
@@ -178,20 +174,6 @@ class LocalOriginPathHandler(
 
         /** Path (without the leading slash) of the background host page. */
         const val BACKGROUND_PAGE = "_barebone/v1/background.html"
-
-        /** The page an agent tool run loads (see [toolHtml]). */
-        const val TOOL_PAGE = "_barebone/v1/tool.html"
-
-        fun toolHtml(): String =
-            "<!doctype html><html><head><meta charset=\"utf-8\"><title>tool</title>" +
-                "<script type=\"module\" src=\"/_barebone/v1/tool-runner.js\"></script></head><body></body></html>"
-
-        /** The page an agent unit-test run loads (see AppTests). */
-        const val TEST_PAGE = "_barebone/v1/test.html"
-
-        fun testHtml(): String =
-            "<!doctype html><html><head><meta charset=\"utf-8\"><title>test</title>" +
-                "<script type=\"module\" src=\"/_barebone/v1/test-runner.js\"></script></head><body></body></html>"
 
         /** [module] passed [BareboneManifestParser.validBackgroundModule], so it needs no escaping. */
         fun backgroundHtml(module: String): String =

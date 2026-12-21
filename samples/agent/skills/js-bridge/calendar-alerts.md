@@ -38,7 +38,7 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
 
 ## Behaviour
 
-Errors and events: `skill.read name=js-bridge/basics`. Arguments and payloads are listed above.
+Errors and events: `docs_read path=js-bridge/basics`. Arguments and payloads are listed above.
 
 - calendar: times are epoch ms; `listEvents` gives at most 100 instances between `start` and `end`.
 - alarms: `schedule` `triggerAt` is epoch ms and `url` same origin; it fires even if the app is closed (`exact` false means Android allowed only an inexact alarm)

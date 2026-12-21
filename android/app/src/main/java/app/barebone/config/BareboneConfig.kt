@@ -1,7 +1,6 @@
 package app.barebone.config
 
 import androidx.compose.ui.graphics.Color
-import app.barebone.agent.AgentModelChoices
 import app.barebone.workspace.BarebonePaths
 
 data class ColorTokens(
@@ -30,7 +29,7 @@ data class ShellConfig(
 
 /**
  * home.toml: the home gestures. Pulling down [searchOpenDp] opens the search sheet, which snaps open past
- * [searchSnap] of that distance; swiping up on the dock opens the agent panel past [agentSnap] of [agentOpenDp].
+ * [searchSnap] of that distance; swiping up on the dock opens the web Agent past [agentSnap] of [agentOpenDp].
  */
 data class HomeConfig(
     val searchOpenDp: Float,
@@ -38,30 +37,6 @@ data class HomeConfig(
     val agentOpenDp: Float,
     val agentSnap: Float,
 )
-
-data class AgentConfig(
-    val model: String,
-    val maxTokens: Int,
-    val contextWindow: Int,
-    /** "Let the agent read the web": web.fetch and the web reads are off until the user says yes. */
-    val webRead: Boolean = false,
-    /** Fast: OpenRouter routes each request to the provider with the highest throughput. */
-    val fast: Boolean = true,
-    /** The reasoning effort sent with every request, one of [AgentModelChoices.EFFORTS]. */
-    val effort: String = AgentModelChoices.DEFAULT_EFFORT,
-) {
-    /** agent.toml with every key, for writers that change one setting and keep the rest. */
-    fun toToml(): String = Toml.encode(
-        listOf(
-            "model" to model,
-            "fast" to fast,
-            "effort" to effort,
-            "max_tokens" to maxTokens,
-            "context_window" to contextWindow,
-            "web_read" to webRead,
-        ),
-    )
-}
 
 /**
  * links.toml: where a web link goes when no native app and no installed Barebone app takes it.
@@ -82,7 +57,6 @@ data class BareboneConfig(
     val colors: ColorTokens,
     val shell: ShellConfig,
     val home: HomeConfig,
-    val agent: AgentConfig,
     val theme: ThemeSettings = ThemeSettings(),
     val limits: BarebonePaths.Limits = BarebonePaths.defaultLimits(),
     /** True on low tier or with Reduce transparency: glass surfaces use the opaque fill (8.4). */
@@ -129,18 +103,3 @@ fun parseLimits(map: Map<String, String>): BarebonePaths.Limits = BarebonePaths.
     files = Toml.int(map, "max_files", BarebonePaths.MAX_FILES),
     pkg = Toml.int(map, "max_package_bytes", BarebonePaths.HARD_PACKAGE_BYTES.toInt()).toLong(),
 )
-
-/** Reads agent.toml. The agent talks only to OpenRouter, so there is no `api_base` key. */
-fun parseAgent(map: Map<String, String>): AgentConfig {
-    val rawModel = Toml.str(map, "model", AgentModelChoices.DEFAULT_MODEL).trim()
-    val effort = Toml.str(map, "effort", AgentModelChoices.DEFAULT_EFFORT)
-    return AgentConfig(
-        model = rawModel.ifBlank { AgentModelChoices.DEFAULT_MODEL },
-        maxTokens = Toml.int(map, "max_tokens", 16384).coerceIn(256, 32_768),
-        contextWindow = Toml.int(map, "context_window", 128_000).coerceIn(8_000, 2_000_000),
-        webRead = Toml.bool(map, "web_read", false),
-        fast = Toml.bool(map, "fast", true),
-        effort = effort.takeIf { it in AgentModelChoices.EFFORTS }
-            ?: AgentModelChoices.DEFAULT_EFFORT,
-    )
-}

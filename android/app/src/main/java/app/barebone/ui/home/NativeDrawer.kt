@@ -2,7 +2,6 @@ package app.barebone.ui.home
 
 import androidx.core.content.ContextCompat
 import app.barebone.R
-import app.barebone.ui.agentapp.AgentActivity
 import app.barebone.ui.settings.SettingsActivity
 import android.content.Context
 import android.content.pm.LauncherActivityInfo
@@ -120,10 +119,9 @@ object NativeDrawer {
     }
 
     /**
-     * Barebone's own screens (Settings and the agent), listed among the apps so they sort, search and land in the
-     * recents dock like any other app. Their activities are not exported and have no launcher filter (they would show
-     * twice in other launchers), so [isSettings] and [isAgent] entries are opened with their own intents, not a
-     * launcher intent.
+     * Barebone's own Settings screen, listed among the apps so it sorts, searches and lands in the recents dock like
+     * any other app. Its activity is not exported and has no launcher filter (it would show twice in other
+     * launchers), so an [isSettings] entry is opened with its own intent, not a launcher intent.
      */
     private fun ownEntries(app: Context, size: Int): List<NativeApp> {
         fun entry(label: String, activity: Class<*>, icon: Int): NativeApp {
@@ -132,7 +130,6 @@ object NativeDrawer {
         }
         return listOf(
             entry(SETTINGS_LABEL, SettingsActivity::class.java, R.drawable.ic_settings_app),
-            entry(AGENT_LABEL, AgentActivity::class.java, R.drawable.ic_agent_app),
         )
     }
 
@@ -141,13 +138,9 @@ object NativeDrawer {
 
     /** Named apart from Android's own Settings, which is in the same list. */
     const val SETTINGS_LABEL = "Barebone settings"
-    const val AGENT_LABEL = "Barebone agent"
 
     fun isSettings(app: NativeApp, context: Context): Boolean =
         app.packageName == context.packageName && app.activityName == SettingsActivity::class.java.name
-
-    fun isAgent(app: NativeApp, context: Context): Boolean =
-        app.packageName == context.packageName && app.activityName == AgentActivity::class.java.name
 }
 
 /**

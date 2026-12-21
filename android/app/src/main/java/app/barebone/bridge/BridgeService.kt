@@ -178,15 +178,8 @@ class BridgeService : BridgeHost() {
     /** Closes the app's sockets and stops its discovery (also on revoke and uninstall). */
     fun releaseNetwork(webAppId: String) = releaseApp(webAppId, "net")
 
-    /**
-     * An agent-tool run ([RunContext.TOOL], the agent screen is in front). It needs no run grant and
-     * never asks for access, but confirm-each actions still show their dialog (see [BackgroundPolicy.needsForegroundForTool]).
-     */
-    private fun isToolContext(context: RunContext) = context == RunContext.TOOL
-
-    private fun sourceOf(background: Boolean, runCapability: Capability, context: RunContext): String = when {
+    private fun sourceOf(background: Boolean, runCapability: Capability): String = when {
         !background -> "bridge"
-        context == RunContext.TOOL -> "agent_tool"
         runCapability == Capability.BACKGROUND -> "background"
         else -> runCapability.id
     }
@@ -199,14 +192,12 @@ class BridgeService : BridgeHost() {
         background: Boolean = false,
         /** The grant a [background] page needs on every call (`android.wallpaper` for the live wallpaper). */
         runCapability: Capability = Capability.BACKGROUND,
-        /** Widget frame or agent tool run; never decided by a page and never a capability (see [RunContext]). */
-        context: RunContext = RunContext.RUN,
     ): BridgeOutcome {
         if (webViewOrigin == null || canonicalOrigin(webViewOrigin) != canonicalOrigin(app.origin)) {
             repository.log(app.id, "bridge", method.substringBefore('.'), method, BridgeErrors.ORIGIN_MISMATCH)
             return BridgeOutcome.Err(BridgeErrors.ORIGIN_MISMATCH, "Bridge is locked to ${app.origin}")
         }
-        if (method == NET_FETCH) return invokeFetch(app, args, background, runCapability, context)
+        if (method == NET_FETCH) return invokeFetch(app, args, background, runCapability)
         val prefix = method.substringBefore('.')
         val capability = BridgeCatalog.capabilityFor(method)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "Unknown method $method").also {
@@ -260,19 +251,14 @@ class BridgeService : BridgeHost() {
         // A background run needs the background grant on every call (kill switch), and
         // gets needs_foreground for anything that would show a screen or ask the user.
         // The live wallpaper's page follows the same rules, with `android.wallpaper` as its kill switch.
-        val source = sourceOf(background, runCapability, context)
+        val source = sourceOf(background, runCapability)
         if (background) {
-            if (!isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
+            if (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted()) {
                 repository.log(app.id, source, capability.id, method, BridgeErrors.NOT_GRANTED)
                 logGrantRefusal(app.id, runCapability.id, BridgeErrors.NOT_GRANTED)
                 return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${runCapability.id} is revoked")
             }
-            val refused = if (isToolContext(context)) {
-                BackgroundPolicy.needsForegroundForTool(method, args)
-            } else {
-                BackgroundPolicy.needsForeground(method, args, capability)
-            }
-            if (refused) {
+            if (BackgroundPolicy.needsForeground(method, args, capability)) {
                 repository.log(app.id, source, capability.id, method, BridgeErrors.NEEDS_FOREGROUND)
                 return BridgeOutcome.Err(BridgeErrors.NEEDS_FOREGROUND, "Open the app to do this")
             }
@@ -285,8 +271,7 @@ class BridgeService : BridgeHost() {
         val confirm = capability.confirmEach || always
         val biometric = confirm &&
             (repository.getApp(app.id)?.confirmBiometric ?: app.confirmBiometric)
-        // An agent tool run has no tap behind it: it always asks, whatever gesture the app's own page just had.
-        if (confirm && (always || biometric || isToolContext(context) || !UserGesture.consume(app.id))) {
+        if (confirm && (always || biometric || !UserGesture.consume(app.id))) {
             val choice = GrantPrompt.ask(
                 this,
                 app,
@@ -302,7 +287,7 @@ class BridgeService : BridgeHost() {
         ensureModules()
         val module = moduleFor(method)
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, "No module for $method")
-        val request = BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background && context == RunContext.RUN }, context.takeIf { background } ?: RunContext.RUN)
+        val request = BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background })
         var result = module.invoke(request)
         // Android's own access behind the capability is off (or Do Not Disturb). The sheet opens on that
         // step only; the call runs once more if the access is on now, and never opens a second sheet.
@@ -339,13 +324,12 @@ class BridgeService : BridgeHost() {
         args: JsonObject,
         background: Boolean,
         runCapability: Capability,
-        context: RunContext,
     ): BridgeOutcome {
         val method = NET_FETCH
-        val source = sourceOf(background, runCapability, context)
+        val source = sourceOf(background, runCapability)
         val declared = repository.declaredCapabilities(app.id)
         val capId = NET_FETCH
-        if (background && !isToolContext(context) && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
+        if (background && (runCapability !in declared || !repository.grantLevel(app.id, runCapability).isGranted())) {
             repository.log(app.id, source, capId, method, BridgeErrors.NOT_GRANTED)
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "${runCapability.id} is revoked")
         }
@@ -357,7 +341,7 @@ class BridgeService : BridgeHost() {
         ensureModules()
         val netFetch = modules["net"]?.takeIf { it.handles(method) }
             ?: return BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, method)
-        val result = netFetch.invoke(BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background && context == RunContext.RUN }, context.takeIf { background } ?: RunContext.RUN))
+        val result = netFetch.invoke(BridgeRequest(app.id, app.origin, method, args, background, runCapability.takeIf { background }))
         val outcome = when (result) {
             is BridgeOutcome.Ok -> "ok"
             is BridgeOutcome.Err -> result.code

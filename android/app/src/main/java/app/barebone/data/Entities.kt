@@ -34,24 +34,13 @@ data class WebAppEntity(
     val manifestCheckedAt: Long? = null,
 )
 
-/**
- * Agent-tool consent rows ([AppRepository.unconsentedTools]): one row per consented tool
- * (`name@fingerprint`, source [ToolConsent.SOURCE_TOOL]), and one [ToolConsent.SOURCE_OFF] row while the
- * dashboard switch "Let the agent use this app's tools" is off.
- */
+/** Unused: which app tools the launcher's former built-in agent could call. The table stays so the database needs no migration. */
 @Entity(tableName = "tool_consent", primaryKeys = ["webAppId", "key", "source"])
 data class ToolConsentEntity(
     val webAppId: String,
     val key: String,
     val source: String,
 )
-
-/** Source names of the [ToolConsentEntity] rows. */
-object ToolConsent {
-    const val SOURCE_TOOL = "tool"
-    const val SOURCE_OFF = "tools-off"
-    const val OFF_MARK = "off"
-}
 
 @Entity(tableName = "grants", primaryKeys = ["webAppId", "capability"])
 data class GrantEntity(

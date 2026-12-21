@@ -3,9 +3,9 @@
 import { html, render } from '/_barebone/v1/dom.js';
 import { inLauncher } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { signInWithOpenRouter } from './signin.js?v=19';
-import { saveKey } from './keys.js?v=19';
-import { state, emit } from './state.js?v=19';
+import { signInWithOpenRouter } from './signin.js?v=20';
+import { saveKey } from './keys.js?v=20';
+import { state, emit } from './state.js?v=20';
 
 const el = document.getElementById('signin');
 let pasted = '';

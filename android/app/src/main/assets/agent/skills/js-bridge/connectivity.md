@@ -121,7 +121,7 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
 
 ## Behaviour
 
-Errors and events: `skill.read name=js-bridge/basics`. Arguments and payloads are listed above.
+Errors and events: `docs_read path=js-bridge/basics`. Arguments and payloads are listed above.
 
 - nfc (`nfc.read`): `read` waits for one tag; `scanStart` / `scanStop` read tags while the app is on screen, each tap emitting `nfc.tag`, whose `ndef.records` are `[{tnf, type, payload, recordType?, text?, lang?, url?}]`.
 - nfc write (`nfc.write`): `writeNdef` `records` take `recordType` `text`, `url`, `mime` (with `mediaType`), `external` (with `type` `domain:name`) or `empty`; a blank tag is formatted first. `makeReadOnly` always asks first and cannot be undone.

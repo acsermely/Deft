@@ -72,7 +72,7 @@ The samples in `samples/` are plain websites with a web app manifest and a `bare
 2. Open it. The first time it uses a phone feature (contacts, files, calendar…), Barebone asks, right after your tap. Tap **Allow** and accept the Android dialogs:
    - **Files**: pick a folder (`files.pickTree`).
    - **Calendar** / **Clock**: calendar and reminders.
-3. To make your own app, ask the agent (tap **Build something...** at the bottom of the home screen).
+3. To make your own app, ask the Agent (tap **Build something...** at the bottom of the home screen; the first time, it takes you to the Store to install it).
 
 What to try:
 
@@ -83,7 +83,7 @@ What to try:
 | Calendar | Month grid, create/edit/delete events |
 | Clock | One-shot reminders that fire after the app is closed |
 | Three TPS | Three.js touch game |
-| Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: each change shows an approval card; leave the app mid-answer and get a notification when it finishes |
+| Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: each change shows an approval card; ask for a change to an app: it goes live by itself and **Undo** takes it back; leave the app mid-answer and get a notification when it finishes |
 
 **Barebone settings** (in the all-apps list, or search for it) shows each app's grants, and under Privacy & activity a chronological log of bridge calls and WebView permission requests.
 

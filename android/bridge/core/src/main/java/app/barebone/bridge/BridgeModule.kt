@@ -19,21 +19,7 @@ data class BridgeRequest(
      * `android.wallpaper` for the live wallpaper); null for the app on screen.
      */
     val runCapability: app.barebone.catalog.Capability? = null,
-    /** Set by the host for a background call only; [RunContext.RUN] for the app on screen and for ordinary background runs. */
-    val context: RunContext = RunContext.RUN,
 )
-
-/**
- * Who a background-flagged call serves, decided by the native host (a bridge is built with it; no page can pass it).
- * It is deliberately not a [app.barebone.catalog.Capability]: an agent tool run needs no run grant, and an app that holds any capability gains nothing from this value.
- */
-enum class RunContext {
-    /** The app on screen, or a background run or wallpaper page under the grant in [BridgeRequest.runCapability]. */
-    RUN,
-
-    /** An agent tool run (the agent screen is in front, confirm-each actions still ask). */
-    TOOL,
-}
 
 sealed class BridgeOutcome {
     /** [metadata] is an optional short JSON text kept in the audit log (for example a row count). Never user content. */
@@ -122,12 +108,6 @@ object BridgeErrors {
         else -> "OperationError"
     }
 
-    /**
-     * Message for [UNAVAILABLE] when a method needs the app on screen ([HostSurfaces]): open, or shown in the agent's
-     * Preview. `apps.verify` has none, so the text says what counts: otherwise it reads as "no such sensor".
-     */
-    const val NOT_ON_SCREEN = "The app is not on screen (open it, or show it in the agent's Preview)"
-
-    /** Message for [UNAVAILABLE] when a window-wide control is called from the agent's Preview ([HostSurface.isPreview]). */
-    const val NOT_IN_PREVIEW = "Not available in the agent's Preview: open the app to use this"
+    /** Message for [UNAVAILABLE] when a method needs the app on screen ([HostSurfaces]). */
+    const val NOT_ON_SCREEN = "The app is not on screen (open it to do this)"
 }

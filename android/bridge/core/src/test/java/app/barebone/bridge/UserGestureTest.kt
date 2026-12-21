@@ -81,4 +81,13 @@ class UserGestureTest {
         assertFalse(UserGesture.recent("paste", now = 1_000 + UserGesture.WINDOW_MS + 1))
         assertFalse(UserGesture.recent("never", now = 1_000))
     }
+
+    @Test
+    fun launcherTapAllowsListeningButSkipsNoConfirm() {
+        UserGesture.tappedInLauncher("bar", now = 1_000)
+        assertTrue(UserGesture.recent("bar", now = 2_000))
+        assertTrue(UserGesture.spendForAsk("bar", UserGesture.AskKind.SYSTEM, now = 2_000))
+        assertFalse(UserGesture.consume("bar", now = 2_000))
+        assertFalse(UserGesture.recent("bar", now = 1_000 + UserGesture.WINDOW_MS + 1))
+    }
 }

@@ -1,15 +1,15 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
 // (approval first for anything that changes files), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=19';
-import * as T from './tools.js?v=19';
-import { EXEC, preview, clip } from './fs-tools.js?v=19';
-import { DEV_EXEC } from './develop-tools.js?v=19';
-import { explain } from './develop.js?v=19';
-import { contextWindow } from './models.js?v=19';
-import * as X from './context.js?v=19';
-import { RepeatGuard } from './repeat-guard.js?v=19';
-import { apiMessages } from './prompt.js?v=19';
-import { MAX_TOKENS, FAST, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=19';
+import { complete, ApiError } from './api.js?v=20';
+import * as T from './tools.js?v=20';
+import { EXEC, preview, clip } from './fs-tools.js?v=20';
+import { DEV_EXEC } from './develop-tools.js?v=20';
+import { explain } from './develop.js?v=20';
+import { contextWindow } from './models.js?v=20';
+import * as X from './context.js?v=20';
+import { RepeatGuard } from './repeat-guard.js?v=20';
+import { apiMessages } from './prompt.js?v=20';
+import { MAX_TOKENS, FAST, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=20';
 
 // Per-result character caps for tool output (default 14000 in clip). Listings are capped lower: they add up fast.
 const CAP = { ls: 8000, grep: 8000, glob: 8000, app_files: 8000, app_grep: 8000, app_glob: 8000 };
@@ -45,7 +45,7 @@ async function runTool(chat, call, env) {
 
 const AFTER_WORK_NUDGE = 'You returned no text after writes. If the user\'s request is not finished, call the next tools now. If it is finished, write one or two short sentences (minimum one). Do not return empty.';
 const KEEP_WORKING_NUDGE = 'You only read or listed files and then returned empty. The user\'s request is not done. Call tools now and make the changes. Do not stop after listing files. Do not return empty.';
-const VERIFY_NUDGE = 'You changed files since your last app_verify. Call app_verify now and fix every FAIL or NOT CLEAN finding before you tell the user to review or Apply. If it is clean, then answer in one or two short sentences.';
+const VERIFY_NUDGE = 'You changed files since your last app_verify. Call app_verify now and fix every FAIL or NOT CLEAN finding before you finish. If it is clean, then answer in one or two short sentences.';
 const MAX_EMPTY_CONTINUES = 2;
 const STUCK_SKIPPED = 'skipped: the turn was stopped because a tool kept returning the same result';
 const continuePrompt = (finish) => (finish === 'length'
@@ -72,6 +72,8 @@ export async function runTurn(chat, env) {
   let dirty = false; // an app file changed since the last app_verify
   let canVerify = true;
   let rounds = 0;
+  // What run.js needs to decide whether the changes go live by themselves.
+  const outcome = env.outcome || {};
   while (rounds < MAX_ROUNDS) {
     rounds++;
     prune(chat);
@@ -138,8 +140,8 @@ export async function runTurn(chat, env) {
       const rec = await runTool(chat, call, env);
       if (rec._status === 'ok') {
         toolsOk = true;
-        if (['app_write', 'app_edit', 'app_delete'].includes(rec._name)) { wroteOk = true; dirty = true; }
-        if (rec._name === 'app_verify') { dirty = false; if (rec.content.startsWith('NOT VERIFIED')) canVerify = false; }
+        if (['app_write', 'app_edit', 'app_delete'].includes(rec._name)) { wroteOk = true; dirty = true; outcome.wrote = true; outcome.problem = 'The last changes were not checked.'; }
+        if (rec._name === 'app_verify') { dirty = false; if (rec.content.startsWith('NOT VERIFIED')) canVerify = false; outcome.problem = /^(FAIL|NOT CLEAN)/.test(rec.content) ? 'The checks found errors.' : ''; }
       }
       if (rec._status === 'ok' && def(call, ws)?.kind !== 'ask') {
         const v = repeats.check(rec._name, call.function.arguments, rec.content);
@@ -150,6 +152,7 @@ export async function runTurn(chat, env) {
       env.update();
     }
     if (stuck) {
+      outcome.problem = 'The agent got stuck.';
       chat.messages.push({ role: 'assistant', content: stuck });
       env.update();
       return null;

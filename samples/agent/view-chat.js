@@ -1,9 +1,11 @@
 // The transcript, painted by message index so a streamed reply only touches its own node. It follows the end of the
 // chat until the user scrolls up; the jump button brings them back. Markdown is rendered without raw HTML.
-import { renderMarkdown } from './markdown.js?v=19';
-import { state, current, emit } from './state.js?v=19';
-import { run } from './run.js?v=19';
-import { copy } from './clip.js?v=19';
+import { renderMarkdown } from './markdown.js?v=20';
+import { state, current, emit } from './state.js?v=20';
+import { confirm } from '/_barebone/v1/app.js';
+import { run, noteUndone } from './run.js?v=20';
+import { undoable, undoNow } from './develop.js?v=20';
+import { copy } from './clip.js?v=20';
 
 const D = document;
 const transcript = D.getElementById('transcript');
@@ -68,7 +70,26 @@ function assistantNode(m, live) {
     b.addEventListener('click', () => copy(m.content));
     n.append(b);
   }
+  if (m._applied && !live) n.append(appliedRow(m._applied));
   return n;
+}
+
+/** "2 files updated · Undo" under the reply whose changes went live. Undo goes away once undo.js forgot them. */
+function appliedRow({ id, changes }) {
+  const slug = state.ws;
+  const row = el('div', 'ag-applied');
+  row.append(el('span', 'bb-footnote', `${changes} file${changes === 1 ? '' : 's'} updated`));
+  const later = undoable(slug).indexOf(id);
+  if (later < 0 || run.busy) return row;
+  const b = el('button', 'bb-btn bb-btn-ghost bb-btn-sm', 'Undo');
+  b.type = 'button';
+  b.addEventListener('click', async () => {
+    if (later && !(await confirm(`Undo this and ${later} later change${later === 1 ? '' : 's'} to ${slug}?`, { destructive: true, ok: 'Undo' }))) return;
+    const chat = current();
+    if (!run.busy && (await undoNow(slug, id)) && chat) noteUndone(chat);
+  });
+  row.append(b);
+  return row;
 }
 
 const stepLine = (m) => {
@@ -117,7 +138,7 @@ function items(chat) {
 const empty = () => {
   const app = state.ws !== 'home';
   const n = el('div', 'bb-empty ag-empty');
-  n.append(icon('sparkles'), el('h2', 'bb-title3', app ? `What should ${state.ws} do?` : 'What should we work on?'), el('p', 'bb-subhead', app ? 'Describe the app or the change. Everything is staged: nothing goes live until you tap Apply.' : 'Ask about the documents and files you have shared with this app. Changes always wait for your approval.'));
+  n.append(icon('sparkles'), el('h2', 'bb-title3', app ? `What should ${state.ws} do?` : 'What should we work on?'), el('p', 'bb-subhead', app ? 'Describe the app or the change. It goes live when the agent is done, and you can undo it.' : 'Ask about the documents and files you have shared with this app. Changes always wait for your approval.'));
   return n;
 };
 
@@ -130,7 +151,7 @@ export function sync() {
     const live = busy && idx === all.length - 1;
     if (it.kind === 'user') return { key: it.key, sig: `${it.sig}${it.m._atts?.length || 0}`, make: () => userNode(it.m) };
     if (it.kind === 'steps') return { key: it.key, sig: `${it.group.length}${it.group.map((g) => g._status).join()}${live}`, make: () => stepsNode(it.group, live) };
-    return { key: it.key, sig: `${it.m.content}|${it.m._reasoning}|${live}`, make: () => assistantNode(it.m, live), streaming: live };
+    return { key: it.key, sig: `${it.m.content}|${it.m._reasoning}|${live}${it.m._applied ? `|${undoable(state.ws).indexOf(it.m._applied.id)}${run.busy}` : ''}`, make: () => assistantNode(it.m, live), streaming: live };
   });
   if (!view.length) view.push({ key: 'empty', sig: `e${state.ws}`, make: empty });
   if (busy && !run.cards.length) view.push({ key: 'working', sig: 'w', make: () => { const w = el('div', 'ag-working'); w.append(el('span', 'bb-skeleton ag-busy'), el('span', 'bb-caption', 'Working…')); return w; } });

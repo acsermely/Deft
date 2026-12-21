@@ -1,4 +1,4 @@
-// The apps.test page's one script (see test.js). The launcher calls __bareboneTestRun(files, filter) and polls
+// The test page's one script (see test.js). The page that hosts it calls __bareboneTestRun(files, filter) and polls
 // window.__bareboneTestState until done. Each file is imported (same origin), then its tests run one by one with a
 // per-test timeout, so a hung test still leaves the others' results.
 import { tests } from '/_barebone/v1/test.js';

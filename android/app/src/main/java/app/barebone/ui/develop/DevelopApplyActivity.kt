@@ -39,9 +39,10 @@ import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.theme.AppBareboneTheme
 
 /**
- * The launcher's own Apply screen for changes a web app staged with `develop.write`: the files that change (each with
+ * The launcher's own Apply screen for changes a web app staged with `develop.write` that make an app declare a new
+ * capability (other changes go live without it): the files that change (each with
  * its diff), the lint result on exactly those files, and the capabilities the app declares, new ones marked. Only the
- * Apply button here lets `develop.apply` write anything; Back, Cancel or leaving the screen is a no. Applying gives
+ * Apply button here lets such a `develop.apply` write anything; Back, Cancel or leaving the screen is a no. Applying gives
  * the app no capability.
  */
 class DevelopApplyActivity : ComponentActivity() {

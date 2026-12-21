@@ -3,13 +3,13 @@
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { call, on, supports } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { state, current, save } from './state.js?v=19';
-import { run, send, stop } from './run.js?v=19';
-import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=19';
-import { labelOf } from './models.js?v=19';
-import { contextPercent } from './compaction.js?v=19';
-import { openSettings, openContext } from './sheets.js?v=19';
-import { openAttach } from './photos.js?v=19';
+import { state, current, save } from './state.js?v=20';
+import { run, send, stop } from './run.js?v=20';
+import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=20';
+import { labelOf } from './models.js?v=20';
+import { contextPercent } from './compaction.js?v=20';
+import { openSettings, openContext } from './sheets.js?v=20';
+import { openAttach } from './photos.js?v=20';
 
 const D = document;
 const input = D.getElementById('input');
@@ -99,6 +99,12 @@ export function sync() {
   const pct = contextPercent(chat);
   render(line, html`<div class="ag-ml"><button class="ag-ml-btn" type="button" aria-label="Chat settings" @click=${openSettings}>${icon('settings')}<span>${labelOf(chat.model)} · ${chat.effort}</span></button>${chat.contextTokens ? html`<button class="ag-ml-btn ag-ml-pct" type="button" aria-label="Context usage" data-hot=${pct >= 80 ? 'true' : 'false'} @click=${openContext}><span>${Math.max(pct, 1)}% context</span></button>` : null}</div>`);
   paintAction();
+}
+
+// What the launcher's agent bar asked for (`#ask` or `#listen` on the address): put the cursor in the box, or listen.
+export function start(what) {
+  if (what === 'listen' && !run.busy && !mic && supports('speech.recognize')) dictate();
+  else if (!input.disabled && !mic) input.focus();
 }
 
 export function init() {

@@ -16,8 +16,8 @@ class DevelopProvider : BridgeModuleProvider {
         "develop" to DevelopModule(),
     )
 
-    // A preview and the Apply screen are the launcher's own screens: never from a background run.
-    override val uiMethods = setOf("develop.preview", "develop.apply")
+    // No background run changes a live app, and it may open the launcher's Apply screen.
+    override val uiMethods = setOf("develop.apply")
 
     override val argSchemas: Map<String, ArgSchema> = run {
         val slug = 64
@@ -37,8 +37,6 @@ class DevelopProvider : BridgeModuleProvider {
             "develop.delete" to ArgSchema(stringMax = mapOf("slug" to slug, "path" to path)),
             "develop.staged" to ArgSchema(stringMax = mapOf("slug" to slug)),
             "develop.discard" to ArgSchema(stringMax = mapOf("slug" to slug)),
-            "develop.lint" to ArgSchema(stringMax = mapOf("slug" to slug)),
-            "develop.preview" to ArgSchema(stringMax = mapOf("slug" to slug)),
             "develop.apply" to ArgSchema(stringMax = mapOf("slug" to slug)),
         )
     }
