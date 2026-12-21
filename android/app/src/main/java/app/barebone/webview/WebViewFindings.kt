@@ -9,6 +9,9 @@ data class WebViewFinding(
     val source: String = "",
     val line: Int = 0,
 ) {
+    /** Epoch millis when [MyAppDebugLog] stored it; 0 elsewhere. Not part of equality or the fingerprint. */
+    var at: Long = 0L
+
     fun lineText(): String = buildString {
         append(level).append(' ').append(kind).append(' ').append(text)
         if (source.isNotBlank() && kind == "console") {

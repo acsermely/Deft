@@ -139,9 +139,34 @@
             android:name=".ui.consent.ConsentActivity"
             android:exported="false" />
 
+        <!-- Settings: a bundled web page in its own task, so pressing Home keeps it (in the home task it sat above the
+             singleTask HomeActivity and the home intent cleared it). -->
         <activity
-            android:name=".ui.dashboard.DashboardActivity"
-            android:exported="false" />
+            android:name=".ui.settings.SettingsActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:exported="false"
+            android:label="Settings"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.settings"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Barebone agent: a bundled web page in its own task, like Settings, so Home and Recents keep it. -->
+        <activity
+            android:name=".ui.agentapp.AgentActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:exported="false"
+            android:label="Barebone agent"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.agent"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.settings.AgentPasteKeyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="Paste a key"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Barebone.Dialog" />
 
         <activity
             android:name=".ui.host.WebViewHostActivity"
@@ -151,6 +176,26 @@
             android:launchMode="standard"
             android:supportsPictureInPicture="true" />
 
+        <!-- The launcher's own Apply screen and sandboxed preview for apps a web page builds (develop.apply / develop.preview). -->
+        <activity
+            android:name=".ui.develop.DevelopApplyActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Barebone"
+            android:taskAffinity="" />
+        <activity
+            android:name=".ui.develop.DevelopFilesAccessActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="" />
+        <activity
+            android:name=".ui.develop.DevelopPreviewActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.Barebone"
+            android:taskAffinity="" />
+
         <activity
             android:name=".ui.confirm.ConfirmActivity"
             android:excludeFromRecents="true"
@@ -158,20 +203,14 @@
             android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
 
-        <!-- DEVICE-UNCHECKED (install-link): App Link verification for deft.fyi; a tap in Chrome and Firefox opens the sheet. -->
+        <!-- https deft.fyi/i links reach the sheet through the browser entry (BrowserView -> LinkRouting), not through
+             a filter here: a second https filter in the same app made Android list Barebone twice in the chooser. -->
         <activity
             android:name=".ui.install.InstallActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="">
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="deft.fyi" android:path="/i" />
-                <data android:scheme="https" android:host="deft.fyi" android:path="/i/" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -71,7 +71,7 @@ data class AgentTabView(
 object AgentSession {
     /**
      * The text of the last agent write the install rule refused
-     * ([app.barebone.registry.InstallGate]); the agent panel shows it as a dialog and clears it.
+     * ([app.barebone.registry.InstallGate]); the agent app shows it as a dialog and clears it.
      */
     val refused = MutableStateFlow<String?>(null)
 
@@ -83,17 +83,13 @@ object AgentSession {
     private val disk = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val lock = Any()
 
-    @Volatile
-    var panelOpen: Boolean = false
-        private set
-
     /**
-     * Whether the home screen is on screen. The panel stays "open" while the user is in Preview (its own task) or
-     * another app, so the panel flag alone would swallow the done / needs-approval notification exactly when the user
-     * has looked away.
+     * Whether the Barebone agent screen is on screen (started, not stopped). It is the one place the user reads the
+     * conversation, so a turn that ends while it is false is "unread" and posts a notification; while it is true the
+     * selected tab's session is being looked at.
      */
     @Volatile
-    private var homeShown: Boolean = false
+    private var screenShown: Boolean = false
 
     private val store by lazy { AgentSessionStore(File(BareboneApp.instance.filesDir, "agent")) }
     private var loaded = false
@@ -154,23 +150,22 @@ object AgentSession {
         publish()
     }
 
-    fun setPanelVisible(open: Boolean) {
-        panelOpen = open
-        if (open && homeShown) markSeen(workspace.selected.value)
-    }
-
-    fun setHomeShown(shown: Boolean) {
-        homeShown = shown
-        if (shown && panelOpen) markSeen(workspace.selected.value)
+    /** AgentActivity started ([shown] true) or stopped. Showing it marks the selected tab's session as seen. */
+    fun setScreenShown(shown: Boolean) {
+        screenShown = shown
+        if (shown) {
+            ensureLoaded()
+            markSeen(workspace.selected.value)
+        }
     }
 
     private fun showTab(id: String) {
         workspace.select(id)
-        if (panelOpen && homeShown) markSeen(id)
+        if (screenShown) markSeen(id)
     }
 
     /** The user is looking at [tabId]'s session: drop its dot and its notification. */
-    private fun markSeen(tabId: String) {
+    fun markSeen(tabId: String) {
         val sid = synchronized(lock) { current[tabId] } ?: return
         AgentNotify.cancelTab(BareboneApp.instance, sid)
         val meta = synchronized(lock) {
@@ -701,7 +696,7 @@ object AgentSession {
                     // the dot should go once you open that session.
                     val shownTab = workspace.selected.value
                     val watching = synchronized(lock) { current[shownTab] == sid }
-                    val visible = homeShown && panelOpen && watching
+                    val visible = screenShown && watching
                     if (notify != null && !visible) {
                         synchronized(lock) {
                             metas[sid]?.let { m ->

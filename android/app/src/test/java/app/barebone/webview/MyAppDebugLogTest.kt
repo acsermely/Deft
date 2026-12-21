@@ -21,6 +21,15 @@ class MyAppDebugLogTest {
     }
 
     @Test
+    fun entriesCarryTheTimeTheyWereLogged() {
+        val before = System.currentTimeMillis()
+        MyAppDebugLog.append("notes", error("boom"))
+        val e = MyAppDebugLog.entries("notes").single()
+        assertTrue(e.at >= before)
+        assertEquals("boom", e.text)
+    }
+
+    @Test
     fun isolatesSlugs() {
         MyAppDebugLog.append("notes", error("boom"))
         MyAppDebugLog.append("timer", warn("slow"))

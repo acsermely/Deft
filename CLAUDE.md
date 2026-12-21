@@ -42,6 +42,7 @@ Regenerators (`check.ts` runs each with `--check` and fails if output is stale):
 
 ```bash
 bun tools/barebone-design/build.js        # design/tokens/*.json -> tokens.css, Tokens.kt, docs/design/tokens.md, skill tokens.md + APK skill copy
+bun scripts/build-agent-skills.ts     # agent/skills/** -> samples/agent/skills/ (+ index.json): the web Agent's bundled docs
 bun scripts/build-bridge-docs.ts      # modules.txt + android/bridge/*/ -> merged catalog, agent/skills/js-bridge*.md, BridgeShapes.kt, gen/*Catalog.kt
 cd tools/barebone-lint && bun run build   # -> android/app/src/main/assets/lint/barebone-lint.js (bundles components.css)
 ```
@@ -65,6 +66,7 @@ Node and `npx` are not required. Run wrangler as `bunx --bun wrangler …`, or `
 | `skill/barebone-design/` (also symlinked as `.claude/skills/barebone-design`) | `assets/agent/skills/barebone-design/` via `tools/barebone-design/build.js` |
 | `design/tokens/*.json` | `barebone-runtime/v1/tokens.css`, `ui/theme/Tokens.kt`, token docs |
 | `android/bridge/<module>/catalog.json` and `js-bridge/*.md` (prose), `android/app/bridge/js-bridge/*.md` (doc heads), `android/app/bridge/modules.txt` | `src/main/`: `assets/agent/bridge-catalog.json`, `assets/agent/skills/js-bridge.md` + `js-bridge/`, `java/app/barebone/catalog/BridgeShapes.kt`, and each module's `gen/<Name>Catalog.kt`, via `scripts/build-bridge-docs.ts` |
+| `android/app/src/main/assets/agent/skills/**` | `samples/agent/skills/` + `index.json` via `scripts/build-agent-skills.ts` (the web Agent's docs; native SKILL.md not copied; skipped by `tools/barebone-lint/cli.js`) |
 | `barebone-runtime/v1/components.css`, `tools/barebone-lint/src` | `assets/lint/barebone-lint.js` (committed bundle; must match a fresh build) |
 
 ## Architecture
@@ -76,17 +78,18 @@ HomeActivity (native, 2 pages: clock + web/agent apps over widget cards, recents
        -> agent-made app: origin https://<id>.app.barebone.internal, LocalOriginPathHandler serves files + /_barebone/v1/ + CSP
        -> BareboneJsBridge: addWebMessageListener locked to the app origin, main frame only
   -> BridgeService -> bridge modules (contacts, files, calendar, alarms, notify, intents, nfc, bluetooth, usb, ...)
-  -> Dashboard (grants, audit log, lint results)
-  -> Agent (Kotlin, in-process, OpenRouter-compatible API) that writes and edits web apps
+  -> SettingsActivity: own task, bundled page (assets/settings/) at https://settings.barebone.internal; per-app grants, audit log, agent sign-in, TOML editor (SettingsBridge, locked to that origin)
+  -> AgentActivity: own task, bundled page (assets/agent-app/) at https://agent.barebone.internal; chat, sessions, Apply, voice; model calls and the API key stay native (AgentBridge, locked to that origin); the live preview of an app is a native WebView over the page
+  -> Agent (Kotlin, in-process, OpenRouter-compatible API, driven by AgentActivity) that writes and edits web apps
 ```
 
 - **Bridge call path:** `BridgeService.invoke` checks origin, then capability, then the stored grant, then validates arguments against `bridge-catalog.json`. Actions that act for the user need a confirm sheet unless they follow a real tap. Every call goes to the per-app audit log. Events for apps that aren't open are queued until the next open. Background runs happen only for the triggers a manifest declares. BridgeService runs in the foreground so SMS and call events reach it.
-- **Apps** declare `capabilities` (each with a user-facing `reason`). A website does it in its W3C manifest's `barebone` member (`registry/WebsiteBarebone`, `registry/WebManifest`) and is asked at the point of use; an agent-made app has a Barebone manifest (`"barebone": 1`, `registry/BareboneManifest`) in `filesDir/barebone/local/<slug>/`. The samples are websites (W3C manifest + `barebone` member), hosted by the `deft-samples` Worker; `scripts/check.ts` validates their `barebone` members against the merged catalog. Apps are shared as plain hosted sites; there are no packages, signatures or bundled apps.
+- **Apps** declare `capabilities` (each with a user-facing `reason`). A website does it in its W3C manifest's `barebone` member (`registry/WebsiteBarebone`, `registry/WebManifest`) and is asked at the point of use; an agent-made app has a Barebone manifest (`"barebone": 1`, `registry/BareboneManifest`) in `filesDir/barebone/local/<slug>/`. The samples are websites (W3C manifest + `barebone` member), hosted by the `deft-samples` Worker; `scripts/check.ts` validates their `barebone` members against the merged catalog. Apps are shared as plain hosted sites; there are no packages, signatures or bundled apps. The Settings page is the launcher's own page, bundled in the APK; it is not an app record, and no web or agent-made app can reach its bridge. It has no network access.
 - **Network:** no declarations. Agent-made apps may load from and connect to any `https:`/`wss:` origin (`CspBuilder`); CDN libraries are plain pinned https imports. `net.fetch` needs no capability; `net.local` (LAN) and `net.sockets` (internet sockets) are capabilities. The agent's `web.fetch`, `net.test` and the `apps.verify` page's real `net.fetch` all follow the agent's web setting.
 - **Roles:** the launcher holds HOME and offers the browser and assistant roles. At most one web origin holds `android.role.browser` and one holds `android.role.assistant`. The launcher can also be the default SMS app and dialer; at most one web origin holds `sms` and one holds `calls`.
 - **Theming:** `filesDir/config/*.toml` via `ConfigStore` (defaults in `assets/config/`) styles the launcher UI. `config/Palette.kt` injects it into apps as `--bb-*` variables (`theme.css`).
 - **Agent:** endpoint and model in `assets/config/agent.toml`, API key in EncryptedSharedPreferences. It never sets grants. App edits go through Apply and are linted on device by `BareboneLintEngine`, which runs the bundled `barebone-lint.js`. Its instructions are `assets/agent/SKILL.md` and `assets/agent/skills/`.
-- Kotlin code is in `android/app/src/main/java/app/barebone/`, one package per area (`bridge/`, `webview/`, `agent/`, `background/`, `location/`, `ui/`, ...). Debug-only test hosts are in `src/debug/`.
+- Kotlin code is in `android/app/src/main/java/app/barebone/`, one package per area (`bridge/`, `webview/`, `agent/`, `background/`, `location/`, `ui/`, ...). The Settings page's web assets are in `android/app/src/main/assets/settings/`; its Kotlin is `ui/settings/`. The agent page's web assets are in `android/app/src/main/assets/agent-app/`; its Kotlin is `ui/agentapp/`. Debug-only test hosts are in `src/debug/`.
 
 ## Runtime (`/_barebone/v1/`) and design system
 

@@ -20,6 +20,7 @@ object MyAppDebugLog {
             finding.source,
             finding.line,
         )
+        stored.at = System.currentTimeMillis()
         synchronized(lock) {
             buckets.getOrPut(key) { WebViewFindingRing() }.offer(stored)
         }
@@ -53,6 +54,9 @@ object MyAppDebugLog {
             overflow = overflow,
         )
     }
+
+    /** The ring as data (oldest first) for `develop.debug`; empty when nothing was logged. */
+    fun entries(slug: String): List<WebViewFinding> = snapshot(slug)
 
     internal fun snapshot(slug: String): List<WebViewFinding> = synchronized(lock) {
         buckets[slug.trim().lowercase()]?.snapshot()?.first.orEmpty()

@@ -81,7 +81,14 @@ class NotifyModule(
         }
         return runCatching { OriginNotifications.post(context, request.webAppId, appName, spec) }
             .fold(
-                onSuccess = { BridgeOutcome.Ok(buildJsonObject { put("id", JsonPrimitive(spec.id)) }) },
+                onSuccess = { promoted ->
+                    BridgeOutcome.Ok(
+                        buildJsonObject {
+                            put("id", JsonPrimitive(spec.id))
+                            if (spec.live != null) put("promoted", JsonPrimitive(promoted))
+                        },
+                    )
+                },
                 onFailure = { BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "could not post") },
             )
     }

@@ -23,6 +23,13 @@ class FilesProvider : BridgeModuleProvider {
         "files.listDir" to ArgSchema(stringMax = mapOf("path" to 8_192)),
         "files.stat" to ArgSchema(stringMax = mapOf("path" to 8_192)),
         "files.read" to ArgSchema(stringMax = mapOf("path" to 8_192)),
+        "files.grep" to ArgSchema(stringMax = mapOf("path" to 8_192, "pattern" to 1_000, "glob" to 256)),
+        "files.glob" to ArgSchema(stringMax = mapOf("path" to 8_192, "pattern" to 512)),
+        "files.edit" to ArgSchema(
+            stringMax = mapOf("path" to 8_192, "oldText" to 512 * 1024, "newText" to 512 * 1024),
+        ),
+        "files.append" to ArgSchema(stringMax = mapOf("path" to 8_192, "content" to 512 * 1024)),
+        "files.mkdir" to ArgSchema(stringMax = mapOf("path" to 8_192)),
         "files.write" to ArgSchema(
             stringMax = mapOf("path" to 8_192, "content" to 512 * 1024, "data" to 400_000),
         ),

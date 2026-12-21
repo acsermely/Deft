@@ -588,6 +588,16 @@ enum class Capability(
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.MEDIUM,
     ),
+    // Stages changes to the user's agent-made apps; only the launcher's own Apply screen makes one live.
+    APPS_DEVELOP(
+        id = "apps.develop",
+        kind = CapabilityKind.BRIDGE,
+        title = "Build and change your apps",
+        description = "Create the agent-made apps on this phone, read and change their files, preview the changes and ask you to apply them. " +
+            "Nothing changes in an app until you confirm on the launcher's own Apply screen, and applying never gives an app any permission.",
+        defaultGrant = GrantLevel.WHILE_USING,
+        risk = Risk.HIGH,
+    ),
     // An id that is the same every time this app opens, unique per web origin.
     DEVICE_ID(
         id = "device.id",

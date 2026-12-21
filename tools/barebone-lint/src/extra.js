@@ -813,7 +813,8 @@ function flagBridge(files, manifest, catalog, out) {
       const table = kind === "subscribe" ? maps.event : maps.method;
       const cap = table.get(literal);
       if (!cap) {
-        if (literal.includes(".")) {
+        // net.fetch has no capability, so it is in no capability's method list; it is still a real method.
+        if (literal.includes(".") && literal !== "net.fetch") {
           const at = indexAt(source);
           const pos = at(m.index);
           out.push(issue("FL201", "error", path, pos.line, pos.col, `unknown bridge ${kind === "subscribe" ? "event" : "method"} "${literal}"`));

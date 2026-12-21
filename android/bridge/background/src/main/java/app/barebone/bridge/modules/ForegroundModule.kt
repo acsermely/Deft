@@ -34,6 +34,12 @@ class ForegroundModule(private val context: Context) : BridgeModule {
             if (AppForegroundService.update(context, request.webAppId, title, text)) BridgeOutcome.Ok()
             else BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "call foreground.start first")
         }
+        // Whether the app is really on screen: the page is told it is visible while a foreground service keeps it running.
+        "foreground.visible" -> BridgeOutcome.Ok(
+            kotlinx.serialization.json.buildJsonObject {
+                put("visible", kotlinx.serialization.json.JsonPrimitive(HostSurfaces.forApp(request.webAppId) != null))
+            },
+        )
         "foreground.stop" -> {
             AppForegroundService.stop(context, request.webAppId, null)
             BridgeOutcome.Ok()

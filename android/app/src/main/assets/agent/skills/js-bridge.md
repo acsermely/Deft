@@ -24,7 +24,7 @@ No phone features: `"capabilities": []`. Manifest-only ids with no methods: `was
 ## Capability to file
 
 - `js-bridge/people` (contacts, SMS, calls, call log): `contacts.read` `contacts.write` `android.sms.read` `android.sms.write` `android.sms.send` `android.calls.place` `android.calls.block` `android.telephony.ussd` `android.calls.control` `android.calllog.read` `android.calllog.write`
-- `js-bridge/storage` (phone files, photos, video, audio): `files.pick` `files.read` `files.write` `media.read`
+- `js-bridge/storage` (phone files, photos, video, audio): `apps.develop` `files.pick` `files.read` `files.write` `media.read`
 - `js-bridge/calendar-alerts` (calendar, reminders, notifications, tiles, widgets): `alarms` `calendar.read` `calendar.write` `notifications.post` `android.tiles` `widgets`
 - `js-bridge/intents` (open links, start other apps, receive shares): `android.intents.open` `android.intents.start` `share.receive`
 - `js-bridge/device` (sensors, camera, mic, screen, torch, volume, speech, keystore, clipboard): `camera` `microphone` `haptics` `media.drm` `midi` `audio.control` `clipboard.watch` `clipboard.read` `display` `dnd` `keystore` `payments.request` `pip` `sensors` `speech.tts` `speech.recognize` `system.stats` `device.id` `torch`

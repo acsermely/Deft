@@ -30,7 +30,10 @@ import app.barebone.workspace.SharedFoldersImpl
  */
 object FlavorFeatures {
     private const val TAG = "FlavorFeatures"
-    private const val FGS_CHANNEL = "hosting"
+    // MIN keeps the always-on notification out of the status bar (it stays, silent, in the shade). A channel's
+    // importance can't be lowered once created, so this is a new channel id and the old "hosting" one is deleted.
+    private const val FGS_CHANNEL = "hosting-quiet"
+    private const val OLD_FGS_CHANNEL = "hosting"
     private const val FGS_ID = 1
 
     // ---- process and boot ----
@@ -44,10 +47,11 @@ object FlavorFeatures {
      * with no ForegroundServiceStartNotAllowedException in logcat.
      */
     fun onServiceStarted(service: BridgeService) {
-        val channel = NotificationChannelCompat.Builder(FGS_CHANNEL, NotificationManagerCompat.IMPORTANCE_LOW)
+        val channel = NotificationChannelCompat.Builder(FGS_CHANNEL, NotificationManagerCompat.IMPORTANCE_MIN)
             .setName(service.getString(R.string.fgs_channel))
             .build()
         NotificationManagerCompat.from(service).createNotificationChannel(channel)
+        NotificationManagerCompat.from(service).deleteNotificationChannel(OLD_FGS_CHANNEL)
         val pending = PendingIntent.getActivity(
             service,
             0,
@@ -112,9 +116,6 @@ object FlavorFeatures {
         val group = Capability.ACCESSIBILITY.exclusiveGroup ?: return false
         return app.barebone.a11y.A11yHooks.serviceRunning() && app.barebone.BareboneApp.instance.repository.specialHolder(group) != null
     }
-
-    /** While the agent panel shows, the home screen is a guarded screen for accessibility. */
-    fun agentPanelShown(shown: Boolean) = app.barebone.a11y.A11yHooks.agentPanelShown(shown)
 
     // ---- storage ----
 

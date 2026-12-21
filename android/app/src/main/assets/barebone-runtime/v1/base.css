@@ -65,7 +65,8 @@
   :where(a, button):not([class]) { transition: opacity var(--bb-duration-m) var(--bb-ease); }
   :where(a, button):not([class], :disabled):active { opacity: .6; transition-duration: 0s; }
   button, input, select, textarea { font: inherit; color: inherit; background: var(--bb-bg); }
-  button, input, select, textarea, nav a { min-height: var(--bb-tap); }
+  /* Checkboxes and radios are left out: a tap height stretched the switch track (.bb-switch) into a tall box around its knob. Their label row carries the tap size. */
+  button, input:not([type=checkbox], [type=radio]), select, textarea, nav a { min-height: var(--bb-tap); }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: var(--bb-space-xs); text-align: start; border-bottom: var(--bb-border, 1px) solid var(--bb-line); }
 }

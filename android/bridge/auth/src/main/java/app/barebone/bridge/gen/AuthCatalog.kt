@@ -10,7 +10,7 @@ object AuthCatalog {
             "auth.session" to ModuleCatalog.Cap(listOf("auth.prepare", "auth.start"), listOf()),
         ),
         methods = mapOf(
-            "auth.prepare" to ModuleCatalog.method("", "", "nonce redirectUri", false),
+            "auth.prepare" to ModuleCatalog.method("redirect", "", "nonce redirectUri", false),
             "auth.start" to ModuleCatalog.method("url nonce", "url nonce", "url", false),
         ),
         events = mapOf(),

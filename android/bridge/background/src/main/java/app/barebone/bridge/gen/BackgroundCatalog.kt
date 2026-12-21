@@ -8,7 +8,7 @@ object BackgroundCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
             "background" to ModuleCatalog.Cap(listOf("background.done"), listOf("background.trigger")),
-            "foreground" to ModuleCatalog.Cap(listOf("foreground.start", "foreground.update", "foreground.stop"), listOf("foreground.stopped")),
+            "foreground" to ModuleCatalog.Cap(listOf("foreground.start", "foreground.update", "foreground.stop", "foreground.visible"), listOf("foreground.stopped", "foreground.visibility")),
             "media.session" to ModuleCatalog.Cap(listOf("media.setMetadata", "media.setState", "media.setActions", "media.release"), listOf("media.action")),
         ),
         methods = mapOf(
@@ -16,6 +16,7 @@ object BackgroundCatalog {
             "foreground.start" to ModuleCatalog.method("type title text", "type title", null),
             "foreground.update" to ModuleCatalog.method("title text", "", null),
             "foreground.stop" to ModuleCatalog.method("", "", null),
+            "foreground.visible" to ModuleCatalog.method("", "", "visible", false),
             "media.setMetadata" to ModuleCatalog.method("title artist album artworkUrl durationMs", "title", "artwork", false),
             "media.setState" to ModuleCatalog.method("state positionMs rate", "state", null),
             "media.setActions" to ModuleCatalog.method("actions", "actions", null),
@@ -24,6 +25,7 @@ object BackgroundCatalog {
         events = mapOf(
             "background.trigger" to ModuleCatalog.fields("trigger payload"),
             "foreground.stopped" to ModuleCatalog.fields("reason"),
+            "foreground.visibility" to ModuleCatalog.fields("visible"),
             "media.action" to ModuleCatalog.fields("action seekTime"),
         ),
     )

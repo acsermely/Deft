@@ -3,6 +3,7 @@ package app.barebone.bridge
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Base64
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationChannelGroupCompat
@@ -116,7 +117,8 @@ object OriginNotifications {
         )
     }
 
-    fun post(context: Context, webAppId: String, appName: String, spec: NotifySpec.Post) {
+    /** Posts [spec]; returns true when Android promoted it to a Live Update. */
+    fun post(context: Context, webAppId: String, appName: String, spec: NotifySpec.Post): Boolean {
         val nm = NotificationManagerCompat.from(context)
         val channelId = NotifySpec.androidChannelId(webAppId, spec.channel)
         if (nm.getNotificationChannelCompat(channelId) == null) {
@@ -137,7 +139,10 @@ object OriginNotifications {
         val bitmap = spec.imageBase64?.let { b64 ->
             runCatching { NotificationImage.decode(Base64.decode(b64, Base64.DEFAULT)) }.getOrNull()
         }
+        val live = spec.live
         when {
+            // BigPictureStyle keeps a notification from being promoted, so a Live Update shows the image as the large icon only.
+            bitmap != null && live != null -> b.setLargeIcon(bitmap)
             bitmap != null -> b.setLargeIcon(bitmap).setStyle(NotificationCompat.BigPictureStyle().bigPicture(bitmap).bigLargeIcon(null as android.graphics.Bitmap?))
             spec.body.length > 60 -> b.setStyle(NotificationCompat.BigTextStyle().bigText(spec.body))
         }
@@ -157,6 +162,27 @@ object OriginNotifications {
                     .build(),
             )
         }
-        nm.notify(NotifySpec.tag(webAppId, spec.id), 0, b.build())
+        val plan = live?.let {
+            val channelIsMin = (nm.getNotificationChannelCompat(channelId)?.importance ?: NotificationManagerCompat.IMPORTANCE_DEFAULT) <= NotificationManagerCompat.IMPORTANCE_MIN
+            NotifySpec.livePlan(it, Build.VERSION.SDK_INT, LiveUpdates.canPostPromoted(context), channelIsMin)
+        }
+        if (live != null) {
+            val time = live.countdownTo ?: live.chronometerFrom
+            if (time != null) {
+                b.setWhen(time).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(live.countdownTo != null)
+            }
+            // Android keeps a countdown chronometer ticking into negative numbers; remove the notification at the end
+            // time so a timer never shows "-0:12" when the app forgot (or was not running) to cancel it.
+            live.countdownTo?.let { end -> b.setTimeoutAfter((end - System.currentTimeMillis()).coerceAtLeast(1L)) }
+            // The plain bar is the fallback before Android 16 (segments collapse into one); ProgressStyle replaces it on 36+.
+            if (live.progress != null) b.setProgress(live.progress.max, live.progress.value, false)
+        }
+        var notification = b.build()
+        var promoted = false
+        if (live != null && plan != null && (plan.promote || plan.progressStyle)) {
+            LiveUpdates.apply(context, notification, live, plan)?.let { notification = it; promoted = plan.promote }
+        }
+        nm.notify(NotifySpec.tag(webAppId, spec.id), 0, notification)
+        return promoted
     }
 }

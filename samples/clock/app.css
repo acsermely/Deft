@@ -4,5 +4,4 @@
   #list:empty { display: none; }
   #empty:empty { display: none; }
   #err[hidden] { display: none; }
-  .bb-sheet form { padding-block-end: var(--bb-space-s); }
 }

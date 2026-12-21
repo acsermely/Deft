@@ -8,8 +8,8 @@ object FilesCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
             "files.pick" to ModuleCatalog.Cap(listOf("files.pickTree", "files.pickMedia"), listOf()),
-            "files.read" to ModuleCatalog.Cap(listOf("files.listVolumes", "files.listDir", "files.stat", "files.read"), listOf()),
-            "files.write" to ModuleCatalog.Cap(listOf("files.write", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"), listOf()),
+            "files.read" to ModuleCatalog.Cap(listOf("files.listVolumes", "files.listDir", "files.stat", "files.read", "files.grep", "files.glob"), listOf()),
+            "files.write" to ModuleCatalog.Cap(listOf("files.write", "files.edit", "files.append", "files.mkdir", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"), listOf()),
         ),
         methods = mapOf(
             "files.pickTree" to ModuleCatalog.method("", "", "handle", false),
@@ -17,8 +17,13 @@ object FilesCatalog {
             "files.listVolumes" to ModuleCatalog.method("", "", "path name handle", true),
             "files.listDir" to ModuleCatalog.method("path", "path", "name path isDir size", true),
             "files.stat" to ModuleCatalog.method("path", "path", "path exists isDir size", false),
-            "files.read" to ModuleCatalog.method("path", "path", "data mime", false),
+            "files.read" to ModuleCatalog.method("path offset limit", "path", "data mime totalLines truncated", false),
+            "files.grep" to ModuleCatalog.method("path pattern regex ignoreCase glob maxResults context hidden", "path pattern", "matches truncated", false),
+            "files.glob" to ModuleCatalog.method("path pattern maxResults hidden", "path pattern", "paths truncated", false),
             "files.write" to ModuleCatalog.method("path data content", "path", null),
+            "files.edit" to ModuleCatalog.method("path oldText newText replaceAll", "path oldText newText", "replacements", false),
+            "files.append" to ModuleCatalog.method("path content", "path content", null),
+            "files.mkdir" to ModuleCatalog.method("path", "path", null),
             "files.copy" to ModuleCatalog.method("from to", "from to", null),
             "files.move" to ModuleCatalog.method("from to", "from to", null),
             "files.rename" to ModuleCatalog.method("path name", "path name", null),

@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.graphics.drawable.IconCompat
 import app.barebone.R
+import app.barebone.ui.agentapp.AgentActivity
 import app.barebone.ui.home.HomeActivity
 
 object AgentNotify {
@@ -59,10 +60,12 @@ object AgentNotify {
                 .setName(app.getString(R.string.agent_channel))
                 .build(),
         )
-        val open = Intent(app, HomeActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(HomeActivity.EXTRA_OPEN_AGENT, openAgent)
-        if (!tabId.isNullOrBlank()) open.putExtra(HomeActivity.EXTRA_AGENT_TAB, tabId)
+        // The Barebone agent app opens on the session (or tab) the notification is about; without openAgent it is Home.
+        val open = if (openAgent) {
+            AgentActivity.intent(app, sessionId = tabId?.takeIf { it.isNotBlank() })
+        } else {
+            Intent(app, HomeActivity::class.java)
+        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(
             app,
             (title + (tabId ?: "")).hashCode(),

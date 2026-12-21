@@ -1,5 +1,9 @@
 package app.barebone.ui.home
 
+import androidx.core.content.ContextCompat
+import app.barebone.R
+import app.barebone.ui.agentapp.AgentActivity
+import app.barebone.ui.settings.SettingsActivity
 import android.content.Context
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
@@ -99,7 +103,8 @@ object NativeDrawer {
                 mono = hit?.mono ?: false,
             )
         }
-        _apps.value = skeleton
+        val own = ownEntries(app, size)
+        _apps.value = withOwn(skeleton, own)
         val withIcons = activities.map { info ->
             val packageName = info.applicationInfo.packageName
             val activityName = info.componentName.className
@@ -111,8 +116,38 @@ object NativeDrawer {
             val icon = mask ?: runCatching { info.getBadgedIcon(0).toIconBitmap(size) }.getOrNull()
             NativeApp(label, packageName, activityName, icon, mask != null)
         }
-        _apps.value = withIcons
+        _apps.value = withOwn(withIcons, own)
     }
+
+    /**
+     * Barebone's own screens (Settings and the agent), listed among the apps so they sort, search and land in the
+     * recents dock like any other app. Their activities are not exported and have no launcher filter (they would show
+     * twice in other launchers), so [isSettings] and [isAgent] entries are opened with their own intents, not a
+     * launcher intent.
+     */
+    private fun ownEntries(app: Context, size: Int): List<NativeApp> {
+        fun entry(label: String, activity: Class<*>, icon: Int): NativeApp {
+            val bitmap = runCatching { ContextCompat.getDrawable(app, icon)?.toIconBitmap(size) }.getOrNull()
+            return NativeApp(label, app.packageName, activity.name, bitmap, mono = bitmap != null)
+        }
+        return listOf(
+            entry(SETTINGS_LABEL, SettingsActivity::class.java, R.drawable.ic_settings_app),
+            entry(AGENT_LABEL, AgentActivity::class.java, R.drawable.ic_agent_app),
+        )
+    }
+
+    private fun withOwn(apps: List<NativeApp>, own: List<NativeApp>): List<NativeApp> =
+        (apps + own).sortedBy { it.label.lowercase() }
+
+    /** Named apart from Android's own Settings, which is in the same list. */
+    const val SETTINGS_LABEL = "Barebone settings"
+    const val AGENT_LABEL = "Barebone agent"
+
+    fun isSettings(app: NativeApp, context: Context): Boolean =
+        app.packageName == context.packageName && app.activityName == SettingsActivity::class.java.name
+
+    fun isAgent(app: NativeApp, context: Context): Boolean =
+        app.packageName == context.packageName && app.activityName == AgentActivity::class.java.name
 }
 
 /**

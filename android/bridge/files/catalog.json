@@ -1,8 +1,8 @@
 {
   "capabilities": {
     "files.pick": { "kind": "system", "risk": "medium", "methods": ["files.pickTree", "files.pickMedia"], "events": [], "summary": "Pick files or folders", "doc": "storage" },
-    "files.read": { "kind": "read", "risk": "high", "methods": ["files.listVolumes", "files.listDir", "files.stat", "files.read"], "events": [], "summary": "Read files", "doc": "storage" },
-    "files.write": { "kind": "write", "risk": "high", "methods": ["files.write", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"], "events": [], "summary": "Write files", "doc": "storage" }
+    "files.read": { "kind": "read", "risk": "high", "methods": ["files.listVolumes", "files.listDir", "files.stat", "files.read", "files.grep", "files.glob"], "events": [], "summary": "Read files", "doc": "storage" },
+    "files.write": { "kind": "write", "risk": "high", "methods": ["files.write", "files.edit", "files.append", "files.mkdir", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"], "events": [], "summary": "Write files", "doc": "storage" }
   },
   "methods": {
     "files.pickTree": { "args": {}, "returns": "{handle}", "platforms": { "android": true } },
@@ -10,8 +10,13 @@
     "files.listVolumes": { "args": {}, "returns": "{path, name, handle?}[]", "platforms": { "android": true } },
     "files.listDir": { "args": { "path": "string" }, "returns": "{name, path, isDir, size}[]", "platforms": { "android": true } },
     "files.stat": { "args": { "path": "string" }, "returns": "{path, exists, isDir, size}", "platforms": { "android": true } },
-    "files.read": { "args": { "path": "string" }, "returns": "{data, mime}", "platforms": { "android": true } },
+    "files.read": { "args": { "path": "string", "offset": "number?", "limit": "number?" }, "returns": "{data, mime, totalLines?, truncated?}", "platforms": { "android": true } },
+    "files.grep": { "args": { "path": "string", "pattern": "string", "regex": "boolean?", "ignoreCase": "boolean?", "glob": "string?", "maxResults": "number?", "context": "number?", "hidden": "boolean?" }, "returns": "{matches: {path, line, text, before?, after?}[], truncated}", "platforms": { "android": true } },
+    "files.glob": { "args": { "path": "string", "pattern": "string", "maxResults": "number?", "hidden": "boolean?" }, "returns": "{paths, truncated}", "platforms": { "android": true } },
     "files.write": { "args": { "path": "string", "data": "bytes?", "content": "string?" }, "returns": "null", "platforms": { "android": true } },
+    "files.edit": { "args": { "path": "string", "oldText": "string", "newText": "string", "replaceAll": "boolean?" }, "returns": "{replacements}", "platforms": { "android": true } },
+    "files.append": { "args": { "path": "string", "content": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.mkdir": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true } },
     "files.copy": { "args": { "from": "string", "to": "string" }, "returns": "null", "platforms": { "android": true } },
     "files.move": { "args": { "from": "string", "to": "string" }, "returns": "null", "platforms": { "android": true } },
     "files.rename": { "args": { "path": "string", "name": "string" }, "returns": "null", "platforms": { "android": true } },

@@ -55,4 +55,53 @@ class NotifySpecTest {
         assertEquals("order-1", NotifySpec.idFromTag("myapp:shop", tag))
         assertNull(NotifySpec.idFromTag("myapp:other", tag))
     }
+
+    private val end = 1_800_000_000_000L
+
+    @Test
+    fun livePostParsesAndIsOngoing() {
+        val p = post("""{"title":"Tea","body":"Steeping","live":{"chip":"4m","countdown":$end,"progress":{"value":2,"max":10,"segments":3}}}""").getOrThrow()
+        assertEquals(NotifySpec.Live("4m", end, null, NotifySpec.LiveProgress(2, 10, 3)), p.live)
+        assertTrue(p.ongoing)
+        val sw = post("""{"title":"Run","body":"","live":{"chronometer":$end}}""").getOrThrow().live!!
+        assertEquals(end, sw.chronometerFrom)
+        assertNull(sw.countdownTo)
+        assertEquals(NotifySpec.Live(null, null, null, null), post("""{"title":"t","body":"b","live":{}}""").getOrThrow().live)
+        assertNull(post("""{"title":"t","body":"b"}""").getOrThrow().live)
+    }
+
+    @Test
+    fun badLiveIsRejected() {
+        fun bad(live: String) = assertTrue(live, post("""{"title":"t","body":"b","live":$live}""").isFailure)
+        bad("true")
+        bad("""{"chip":""}""")
+        bad("""{"chip":"seventeen chars!!"}""")
+        bad("""{"countdown":1700000000}""") // seconds, not ms
+        bad("""{"countdown":"soon"}""")
+        bad("""{"countdown":$end,"chronometer":$end}""")
+        bad("""{"progress":{"max":10}}""")
+        bad("""{"progress":{"value":11,"max":10}}""")
+        bad("""{"progress":{"value":1,"max":10,"segments":0}}""")
+        bad("""{"progress":{"value":1,"max":10,"segments":21}}""")
+        bad("""{"progress":{"value":1,"max":2,"segments":3}}""")
+        bad("""{"timer":$end}""")
+        assertTrue(post("""{"title":"t","body":"b","progress":{"value":1},"live":{"progress":{"value":1}}}""").isFailure)
+    }
+
+    @Test
+    fun segmentLengthsSumToMax() {
+        assertEquals(listOf(4, 3, 3), NotifySpec.segmentLengths(10, 3))
+        assertEquals(listOf(100), NotifySpec.segmentLengths(100, 1))
+    }
+
+    @Test
+    fun liveFallsBackBelowAndroid16() {
+        val live = NotifySpec.Live("4m", end, null, NotifySpec.LiveProgress(1, 4, 4))
+        assertEquals(NotifySpec.LivePlan(promote = false, progressStyle = false), NotifySpec.livePlan(live, 35, canPostPromoted = true, channelIsMin = false))
+        assertEquals(NotifySpec.LivePlan(promote = true, progressStyle = true), NotifySpec.livePlan(live, 36, canPostPromoted = true, channelIsMin = false))
+        // The user turned live notifications off, or the channel is min importance: not promoted, ProgressStyle still drawn.
+        assertEquals(NotifySpec.LivePlan(promote = false, progressStyle = true), NotifySpec.livePlan(live, 36, canPostPromoted = false, channelIsMin = false))
+        assertEquals(NotifySpec.LivePlan(promote = false, progressStyle = true), NotifySpec.livePlan(live, 36, canPostPromoted = true, channelIsMin = true))
+        assertEquals(NotifySpec.LivePlan(promote = true, progressStyle = false), NotifySpec.livePlan(live.copy(progress = null), 36, canPostPromoted = true, channelIsMin = false))
+    }
 }

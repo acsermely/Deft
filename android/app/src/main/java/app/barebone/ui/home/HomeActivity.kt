@@ -3,7 +3,6 @@ package app.barebone.ui.home
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
-import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -59,13 +58,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import app.barebone.BareboneApp
 import androidx.compose.runtime.withFrameNanos
-import app.barebone.agent.AgentKeyStore
-import app.barebone.agent.AgentSession
 import app.barebone.bridge.BridgeService
 import app.barebone.data.RecentLaunchEntity
 import app.barebone.data.declaredCapabilities
-import app.barebone.ui.agent.HomeAgentOverlay
-import app.barebone.ui.dashboard.DashboardActivity
+import app.barebone.ui.agentapp.AgentActivity
+import app.barebone.ui.settings.SettingsActivity
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.workspace.WorkspaceLaunchActivity
 import app.barebone.ui.theme.AppBareboneTheme
@@ -79,15 +76,12 @@ import kotlinx.coroutines.withContext
 
 class HomeActivity : ComponentActivity() {
     private val homeReset = MutableStateFlow(0)
-    private val openAgent = MutableStateFlow(false)
     private val gesturesReady = MutableStateFlow(true)
     private var allowIme = false
     private var gestureGate = 0
-    private var reopenAgent = false
 
     override fun onStart() {
         super.onStart()
-        AgentSession.setHomeShown(true)
         val opened = app.barebone.ui.setup.OpenTracker.consumeHomeOpen()
         when {
             // A role prompt from setup just returned (becoming the home app starts home over setup): back to setup,
@@ -111,16 +105,6 @@ class HomeActivity : ComponentActivity() {
         app.barebone.bridge.StepStore.get(this).setHomeVisible(false)
     }
 
-    override fun onStop() {
-        super.onStop()
-        AgentSession.setHomeShown(false)
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(STATE_REOPEN_AGENT, reopenAgent)
-    }
-
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideIdleImeSoon()
@@ -129,7 +113,6 @@ class HomeActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        consumeAgentIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) {
             homeReset.value += 1
             suppressHomeGestures()
@@ -160,8 +143,6 @@ class HomeActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        reopenAgent = savedInstanceState?.getBoolean(STATE_REOPEN_AGENT, false) ?: false
-        consumeAgentIntent(intent)
         enableEdgeToEdge()
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
@@ -187,50 +168,10 @@ class HomeActivity : ComponentActivity() {
                 val recentsRows by repo.observeRecents().collectAsState(initial = emptyList())
                 var query by remember { mutableStateOf("") }
                 var searchOpen by remember { mutableStateOf(false) }
-                var agentOpen by remember { mutableStateOf(false) }
-                var agentFocusInput by remember { mutableStateOf(false) }
-                var agentStartListen by remember { mutableStateOf(false) }
-                // AgentKeyStore opens EncryptedSharedPreferences (36-54 ms on a phone), so it is read on IO. Starts
-                // false: the agent overlay is not composed until it is opened, and the read finishes long before that.
-                var hasApiKey by remember { mutableStateOf(false) }
-                val keyChanges by AgentKeyStore.changes.collectAsState()
-                LaunchedEffect(keyChanges) {
-                    hasApiKey = withContext(Dispatchers.IO) { AgentKeyStore.get(this@HomeActivity) != null }
-                }
-                val wantAgent by openAgent.collectAsState()
                 val scope = rememberCoroutineScope()
-                val agentReveal = remember { Animatable(0f) }
-                var agentSheetH by remember { mutableFloatStateOf(1f) }
-                val agentSpringIn = remember { spring<Float>(dampingRatio = 0.86f, stiffness = 380f) }
-                val agentSpringOut = remember { spring<Float>(dampingRatio = 0.9f, stiffness = 420f) }
-                fun snapAgent(v: Float) {
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        agentReveal.snapTo(v.coerceIn(0f, 1f))
-                    }
-                }
-                fun settleAgent(target: Float, spec: AnimationSpec<Float>) {
-                    scope.launch { agentReveal.animateTo(target.coerceIn(0f, 1f), spec) }
-                }
+                // The agent is its own screen (AgentActivity, own task): the bar, the mic and a swipe up from the dock open it.
                 fun showAgent(focusInput: Boolean = false, startListen: Boolean = false) {
-                    agentFocusInput = focusInput
-                    agentStartListen = startListen
-                    AgentSession.setPanelVisible(true)
-                    agentOpen = true
-                    settleAgent(1f, agentSpringIn)
-                }
-                fun hideAgent(clearReopen: Boolean = true) {
-                    if (clearReopen) reopenAgent = false
-                    agentFocusInput = false
-                    agentStartListen = false
-                    AgentSession.setPanelVisible(false)
-                    agentOpen = false
-                    settleAgent(0f, agentSpringOut)
-                }
-                LaunchedEffect(wantAgent) {
-                    if (wantAgent) {
-                        showAgent()
-                        openAgent.value = false
-                    }
+                    startActivity(AgentActivity.intent(this@HomeActivity, focus = focusInput, listen = startListen))
                 }
                 val nativeApps by NativeDrawer.apps.collectAsState()
                 val pagerState = rememberPagerState(pageCount = { 2 })
@@ -239,7 +180,7 @@ class HomeActivity : ComponentActivity() {
                 val focusManager = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
                 val density = LocalDensity.current
-                val fallbackSheetPx = with(density) {
+                val agentSpanPx = with(density) {
                     (LocalConfiguration.current.screenHeightDp * 0.92f).dp.toPx()
                 }
                 var imeVisible by remember { mutableStateOf(false) }
@@ -253,9 +194,9 @@ class HomeActivity : ComponentActivity() {
                 }
                 var searchShown by remember { mutableStateOf(false) }
                 var imeWanted by remember { mutableStateOf(false) }
-                SideEffect { allowIme = imeWanted || agentOpen }
-                LaunchedEffect(searchOpen, agentOpen, pagerState.currentPage, searchGesturesReady) {
-                    if (!searchOpen && !agentOpen && (pagerState.currentPage == 0 || !searchGesturesReady)) {
+                SideEffect { allowIme = imeWanted }
+                LaunchedEffect(searchOpen, pagerState.currentPage, searchGesturesReady) {
+                    if (!searchOpen && (pagerState.currentPage == 0 || !searchGesturesReady)) {
                         focusManager.clearFocus(true)
                         keyboard?.hide()
                     }
@@ -263,7 +204,6 @@ class HomeActivity : ComponentActivity() {
                 val pull = remember { Animatable(0f) }
                 val openPx = with(density) { cfg.home.searchOpenDp.dp.toPx() }
                 val searchSnapPx = openPx * cfg.home.searchSnap
-                val agentSpanPx = if (agentSheetH > 8f) agentSheetH else fallbackSheetPx
                 // Commit distance follows agentOpenDp, same scale as search (~100dp).
                 // The sheet still tracks the finger across its full height.
                 val agentCommitPx = with(density) { cfg.home.agentOpenDp.dp.toPx() } * cfg.home.agentSnap
@@ -310,7 +250,11 @@ class HomeActivity : ComponentActivity() {
                             }
                         }
                         is Launchable.Native -> {
-                            startActivity(
+                            if (NativeDrawer.isSettings(item.app, this@HomeActivity)) {
+                                startActivity(SettingsActivity.intent(this@HomeActivity))
+                            } else if (NativeDrawer.isAgent(item.app, this@HomeActivity)) {
+                                startActivity(AgentActivity.intent(this@HomeActivity))
+                            } else startActivity(
                                 Intent(Intent.ACTION_MAIN)
                                     .addCategory(Intent.CATEGORY_LAUNCHER)
                                     .setClassName(item.app.packageName, item.app.activityName)
@@ -358,7 +302,7 @@ class HomeActivity : ComponentActivity() {
                 fun finishHomePeek() {
                     if (peekUp > 0.5f && pull.value <= 0f && !searchOpenRef.value) {
                         val flung = peekUpVelocity > 800f && peekUp >= agentFlingRef.value
-                        if (peekUp >= agentCommitRef.value || flung) showAgent() else hideAgent()
+                        if (peekUp >= agentCommitRef.value || flung) showAgent()
                     } else if (pull.value > 0f) {
                         scope.launch { snapPull() }
                     }
@@ -368,8 +312,7 @@ class HomeActivity : ComponentActivity() {
 
                 fun onHomePeekDelta(amount: Float) {
                     if (!gesturesReadyRef.value) return
-                    val agent = !searchOpenRef.value && pull.value <= 0f &&
-                        (peekUp > 0f || agentReveal.value > 0.001f || amount < 0f)
+                    val agent = !searchOpenRef.value && pull.value <= 0f && (peekUp > 0f || amount < 0f)
                     if (agent) {
                         if (peekUp <= 0.5f) {
                             peekUpVelocity = 0f
@@ -384,7 +327,6 @@ class HomeActivity : ComponentActivity() {
                         peekSampleAt = now
                         val span = agentSpanRef.value.coerceAtLeast(1f)
                         peekUp = (peekUp - amount).coerceIn(0f, span)
-                        snapAgent(peekUp / span)
                     } else {
                         peekUp = 0f
                         val next = (pull.value + amount).coerceIn(0f, openPxRef.value * 1.15f)
@@ -447,24 +389,11 @@ class HomeActivity : ComponentActivity() {
                     if (reset > 0) {
                         pagerState.animateScrollToPage(0)
                         closeSearch()
-                        if (reopenAgent) {
-                            reopenAgent = false
-                            showAgent()
-                        } else {
-                            hideAgent()
-                        }
                     }
                 }
 
-                BackHandler(enabled = agentOpen || searchOpen || pagerState.currentPage != 0) {
-                    if (agentOpen) {
-                        if (imeVisible) {
-                            focusManager.clearFocus(true)
-                            keyboard?.hide()
-                        } else {
-                            hideAgent()
-                        }
-                    } else if (searchOpen) {
+                BackHandler(enabled = searchOpen || pagerState.currentPage != 0) {
+                    if (searchOpen) {
                         scope.launch { closeSearch() }
                     } else {
                         scope.launch { pagerState.animateScrollToPage(0) }
@@ -486,7 +415,7 @@ class HomeActivity : ComponentActivity() {
                     HorizontalPager(
                         state = pagerState,
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !searchOpen && !agentOpen && !searchShown,
+                        userScrollEnabled = !searchOpen && !searchShown,
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -504,7 +433,7 @@ class HomeActivity : ComponentActivity() {
                                 onAskAi = { showAgent(focusInput = true) },
                                 onDictate = { showAgent(startListen = true) },
                                 modifier = Modifier.fillMaxSize(),
-                                peekEnabled = searchGesturesReady && !searchOpen && !agentOpen,
+                                peekEnabled = searchGesturesReady && !searchOpen,
                                 onPeekDelta = ::onHomePeekDelta,
                                 onPeekEnd = ::onHomePeekFinished,
                                 onPeekCancel = ::onHomePeekFinished,
@@ -531,12 +460,7 @@ class HomeActivity : ComponentActivity() {
                                     webApps = apps.filter { it.workspaceSlug == null || it.pinned },
                                     nativeApps = nativeApps,
                                     onOpen = ::open,
-                                    onDashboard = {
-                                        startActivity(Intent(this@HomeActivity, DashboardActivity::class.java))
-                                    },
-                                    onSettings = {
-                                        startActivity(Intent(Settings.ACTION_SETTINGS))
-                                    },
+                                    onSettings = { startActivity(SettingsActivity.intent(this@HomeActivity)) },
                                 )
                             }
                         }
@@ -570,62 +494,9 @@ class HomeActivity : ComponentActivity() {
                         onPullEnd = { scope.launch { snapPull() } },
                     )
                 }
-                    if (agentOpen || agentReveal.value > 0.01f) {
-                        val agentScrim = remember { MutableInteractionSource() }
-                        Box(Modifier.fillMaxSize()) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f * agentReveal.value))
-                                    .clickable(
-                                        interactionSource = agentScrim,
-                                        indication = null,
-                                        onClick = { hideAgent() },
-                                    ),
-                            )
-                            HomeAgentOverlay(
-                                hasKey = hasApiKey,
-                                autoFocus = agentFocusInput,
-                                autoListen = agentStartListen,
-                                onSavedKey = { hasApiKey = true },
-                                onClose = { hideAgent() },
-                                onOpenPreview = { slug ->
-                                    startActivity(WorkspaceLaunchActivity.intent(this@HomeActivity, slug))
-                                },
-                                reveal = agentReveal.value,
-                                sheetHintPx = agentSpanPx,
-                                onHeaderDragStart = {
-                                    snapAgent(agentReveal.value)
-                                    focusManager.clearFocus(true)
-                                    keyboard?.hide()
-                                },
-                                onHeaderDrag = { dy ->
-                                    snapAgent(agentReveal.value - dy / agentSpanPx.coerceAtLeast(1f))
-                                },
-                                onHeaderDragEnd = { velocityY ->
-                                    if (agentReveal.value < 0.82f || velocityY > 1200f) hideAgent()
-                                    else settleAgent(1f, agentSpringIn)
-                                },
-                                onSheetHeight = { h -> if (h != agentSheetH) agentSheetH = h },
-                                modifier = Modifier.align(Alignment.BottomCenter),
-                            )
-                        }
-                    }
                 }
             }
         }
         window.decorView.post { BridgeService.start(this) }
-    }
-
-    private fun consumeAgentIntent(intent: Intent) {
-        if (!intent.getBooleanExtra(EXTRA_OPEN_AGENT, false)) return
-        intent.getStringExtra(EXTRA_AGENT_TAB)?.let { AgentSession.select(it) }
-        openAgent.value = true
-    }
-
-    companion object {
-        const val EXTRA_OPEN_AGENT = "openAgent"
-        const val EXTRA_AGENT_TAB = "agentTab"
-        private const val STATE_REOPEN_AGENT = "reopenAgent"
     }
 }

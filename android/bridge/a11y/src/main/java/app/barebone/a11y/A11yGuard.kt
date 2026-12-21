@@ -23,12 +23,10 @@ import java.util.WeakHashMap
  * 10 s). Guarded screens therefore drop touches while a holder's gesture is in flight
  * ([gestureStarted] / [gestureEnded]); the user taps again once it ends.
  *
- * The home screen's AI agent panel (Send, Apply, the key field) counts as a guarded screen while
- * it is open ([agentPanelShown]): the home screen then drops touches during a holder's gesture too.
+ * The agent (Send, Apply) is its own guarded screen, AgentActivity, so home needs no special case.
  */
 object A11yGuard : Application.ActivityLifecycleCallbacks {
     private val started: MutableSet<Activity> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
-    private val homeStarted: MutableSet<Activity> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
 
     @Volatile private var gestureUntil = 0L
 
@@ -37,10 +35,7 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
     }
 
     /** True while a guarded launcher screen is started (visible or about to be). */
-    fun guardedVisible(): Boolean = agentPanelGuards() || synchronized(started) { started.isNotEmpty() }
-
-    private fun agentPanelGuards(): Boolean =
-        A11yHooks.agentPanelOpen > 0 && synchronized(homeStarted) { homeStarted.isNotEmpty() }
+    fun guardedVisible(): Boolean = synchronized(started) { started.isNotEmpty() }
 
     /** A holder's gesture of [durationMs] begins now. */
     fun gestureStarted(durationMs: Long) {
@@ -55,21 +50,18 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
 
     private fun guarded(activity: Activity) = A11ySpec.guardedLauncherActivity(activity.javaClass.name)
 
-    /** Activities whose touches are dropped during a gesture: guarded ones always, home while the agent panel is open. */
-    private fun touchGuarded(activity: Activity) = guarded(activity) || activity.javaClass.name == HOME
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
     override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
-        if (!touchGuarded(activity)) return
+        if (!guarded(activity)) return
         val window = activity.window ?: return
         val current = window.callback ?: return
-        if (current !is TouchGuard) window.callback = TouchGuard(current, always = guarded(activity))
+        if (current !is TouchGuard) window.callback = TouchGuard(current)
     }
 
     override fun onActivityStarted(activity: Activity) {
         if (guarded(activity)) started += activity
-        if (activity.javaClass.name == HOME) homeStarted += activity
     }
 
     override fun onActivityResumed(activity: Activity) = Unit
@@ -78,23 +70,20 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
 
     override fun onActivityStopped(activity: Activity) {
         started -= activity
-        homeStarted -= activity
     }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
     override fun onActivityDestroyed(activity: Activity) {
         started -= activity
-        homeStarted -= activity
     }
 
-    private class TouchGuard(private val inner: Window.Callback, private val always: Boolean) : Window.Callback by inner {
+    private class TouchGuard(private val inner: Window.Callback) : Window.Callback by inner {
         override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
-            if (gestureInFlight() && (always || agentPanelGuards())) return true
+            if (gestureInFlight()) return true
             return inner.dispatchTouchEvent(event)
         }
     }
 
     private const val GRACE_MS = 150L
-    private const val HOME = "${A11ySpec.LAUNCHER_NAMESPACE}.ui.home.HomeActivity"
 }

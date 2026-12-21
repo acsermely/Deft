@@ -18,6 +18,7 @@ const APPS = {
   "run-tracker": "Run Tracker",
   steps: "Steps",
   weather: "Weather",
+  agent: "Agent",
   store: "Store", // lists the others; catalog.json and icons/ come from scripts/build-samples-site.ts
   localchat: "localchat", // apps/localchat, the landing page's "try" app
 };
@@ -31,7 +32,8 @@ export default {
 
     // Shared design-system runtime, served at the same path on every app host.
     if (url.pathname.startsWith("/_barebone/v1/")) {
-      return withAssetCache(await env.ASSETS.fetch(request));
+      // On a host whose app revalidates (REVALIDATE), the runtime does too, so runtime fixes reach it without waiting a week.
+      return withAssetCache(await env.ASSETS.fetch(request), url.pathname, appIdFromHost(url.hostname) ?? "");
     }
 
     const appId = appIdFromHost(url.hostname) ?? appIdFromPath(url.pathname);
@@ -71,7 +73,7 @@ async function serveApp(env, request, url, appId) {
 
 // The Store's files are revalidated on every load (no-cache, cheap with ETags): its catalog and scripts change with
 // each sample, and a week-old copy on the phone would hide new apps and new behaviour.
-const REVALIDATE = new Set(["store"]);
+const REVALIDATE = new Set(["store", "agent"]);
 
 function withAssetCache(res, pathname = "", appId = "") {
   const headers = new Headers(res.headers);

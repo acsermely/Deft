@@ -11,7 +11,7 @@ import app.barebone.bridge.HostUi
 import app.barebone.catalog.Capability
 import app.barebone.data.InstalledWebApp
 import app.barebone.ui.consent.ConsentActivity
-import app.barebone.ui.dashboard.DashboardActivity
+import app.barebone.ui.settings.SettingsActivity
 import app.barebone.ui.special.SpecialGrantActivity
 
 /** What the launcher gives the bridge modules (see HostRuntime, BridgeHost.install): its screens and its service. */
@@ -26,7 +26,7 @@ object LauncherHost {
         override fun excludeSelf(context: Context, chooser: Intent): Intent =
             app.barebone.roles.RoleComponents.excludeSelf(context, chooser)
 
-        override fun dashboardIntent(context: Context, tab: String?): Intent = DashboardActivity.intent(context, tab)
+        override fun dashboardIntent(context: Context, tab: String?): Intent = SettingsActivity.intent(context, tab)
 
         override fun specialSheetIntent(
             context: Context,

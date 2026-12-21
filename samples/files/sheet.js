@@ -6,7 +6,6 @@ const $ = (id) => document.getElementById(id);
 // ctx: { target(), dir(), reload(dir), err(message) }
 export function wireSheet(ctx) {
   const dest = (name) => (ctx.dir() ? ctx.dir() + '/' + name : name);
-  $('close').onclick = () => $('sheet').close();
   $('open').onclick = () => call('files.openWith', { path: ctx.target().path }).catch((e) => ctx.err(e.message));
   $('share').onclick = () => call('files.share', { path: ctx.target().path }).catch((e) => ctx.err(e.message));
   $('rename').onclick = async () => {

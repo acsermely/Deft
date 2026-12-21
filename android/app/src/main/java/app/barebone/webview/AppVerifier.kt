@@ -65,6 +65,8 @@ object AppVerifier {
         steps: List<VerifyScript.Step>? = null,
         /** Append the bridge call log even without [steps] (the agent passed mocks). */
         showCalls: Boolean = false,
+        /** Filled in with the structured result (what `develop.verify` returns); the text report is unchanged. */
+        capture: Capture? = null,
     ): String =
         lock.withLock {
             val t0 = android.os.SystemClock.elapsedRealtime()
@@ -104,6 +106,12 @@ object AppVerifier {
                 )
                 val (snapshot, overflow) = session.ring.snapshot()
                 hosts += session.net?.hosts.orEmpty()
+                capture?.let { c ->
+                    c.finished = finished
+                    c.findings = (snapshot + layoutFindings(narrow) + layoutFindings(wide) + smoke + stepFail)
+                        .filter { it.level == "ERROR" || it.level == "WARN" }
+                    c.rendered = if (live) withTimeoutOrNull(1_500) { withContext(Dispatchers.Main) { evalString(session.view, RENDERED_JS) } }.orEmpty() else ""
+                }
                 // Console lines and fetched data are page-authored: apps.verify output always says so.
                 val netNote = if (netOpen == null && script == null) emptyList() else listOf(
                     WebViewFindings.finding(
@@ -140,6 +148,7 @@ object AppVerifier {
         origin: String = MyAppsStore.origin(slug),
         policy: CspPolicy = CspPolicy(),
         bridgeConfig: String? = null,
+        capture: Capture? = null,
     ): String =
         lock.withLock {
             val start = "$origin/${LocalOriginPathHandler.TEST_PAGE}"
@@ -181,11 +190,33 @@ object AppVerifier {
                 val console = snapshot.filter { it.level == "ERROR" }.map { f ->
                     if (f.source.isBlank()) f.text else "${f.text} (${f.source}:${f.line})"
                 }
+                capture?.let { c ->
+                    c.finished = lost == null
+                    c.findings = snapshot.filter { it.level == "ERROR" || it.level == "WARN" }
+                    c.testState = raw
+                    c.testLost = lost
+                }
                 AppTests.report(slug, files, raw, lost, console)
             } finally {
                 withContext(NonCancellable + Dispatchers.Main) { session.destroy() }
             }
         }
+
+    /** The structured side of one [verify] or [test] run, for callers that are not a model reading text. */
+    class Capture {
+        @Volatile var finished: Boolean = false
+        @Volatile var findings: List<WebViewFinding> = emptyList()
+        /** JSON of [RENDERED_JS]: `{title, text, elements}`; empty when the page never finished. */
+        @Volatile var rendered: String = ""
+        /** The test page's state JSON ([AppTests.POLL_JS]) and why the run stopped early. */
+        @Volatile var testState: String = ""
+        @Volatile var testLost: String? = null
+    }
+
+    /** What the page shows: its title, its visible text (capped) and the number of elements. */
+    const val RENDERED_JS =
+        "(function(){try{var b=document.body;return JSON.stringify({title:document.title||'',text:((b&&b.innerText)||'').slice(0,2000)," +
+            "elements:document.getElementsByTagName('*').length})}catch(e){return ''}})()"
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createSession(

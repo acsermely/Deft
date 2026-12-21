@@ -56,6 +56,24 @@ object AppTests {
     private fun text(o: JsonObject, key: String): String =
         (o[key] as? JsonPrimitive)?.contentOrNull.orEmpty().replace('\n', ' ').take(TEXT_MAX)
 
+    /** One test as `develop.verify` returns it. */
+    data class Case(val name: String, val ok: Boolean, val message: String?)
+
+    /** The run in [raw] as data: every test (a file that did not load counts as one failed test) and why it stopped early. */
+    fun cases(raw: String, lost: String?): List<Case> {
+        val s = state(raw)
+        val results = (s?.get("results") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val loaded = (s?.get("files") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val out = ArrayList<Case>()
+        for (f in loaded.filter { it.containsKey("error") }) out += Case("${text(f, "file")} did not load", false, text(f, "error"))
+        for (r in results) {
+            val ok = (r["ok"] as? JsonPrimitive)?.booleanOrNull == true
+            out += Case("${text(r, "file")} › ${text(r, "name")}", ok, if (ok) null else text(r, "error").ifEmpty { "did not finish" })
+        }
+        if (lost != null) out += Case("run", false, lost)
+        return out
+    }
+
     /**
      * The model's view of a run. [raw] is the page's state JSON (page-authored: capped and labelled untrusted);
      * [lost] says why the run did not finish, if it did not; [console] are ERROR lines the page logged meanwhile.

@@ -1,0 +1,207 @@
+[
+ {
+  "path": "barebone-design/SKILL.md",
+  "title": "barebone-design",
+  "bytes": 6615
+ },
+ {
+  "path": "barebone-design/references/components.md",
+  "title": "Components",
+  "bytes": 9212
+ },
+ {
+  "path": "barebone-design/references/components/screens.md",
+  "title": "Components: lists, cards, bars, sheets, inputs, hooks",
+  "bytes": 10449
+ },
+ {
+  "path": "barebone-design/references/icons.md",
+  "title": "Icons",
+  "bytes": 1957
+ },
+ {
+  "path": "barebone-design/references/lint.md",
+  "title": "Lint rules",
+  "bytes": 10194
+ },
+ {
+  "path": "barebone-design/references/motion.md",
+  "title": "Motion",
+  "bytes": 9026
+ },
+ {
+  "path": "barebone-design/references/recipes.md",
+  "title": "Recipes",
+  "bytes": 1249
+ },
+ {
+  "path": "barebone-design/references/recipes/bridge.md",
+  "title": "Recipes: manifest, bridge, special pages",
+  "bytes": 4506
+ },
+ {
+  "path": "barebone-design/references/recipes/layout.md",
+  "title": "Recipes: layout and component patterns",
+  "bytes": 10580
+ },
+ {
+  "path": "barebone-design/references/recipes/persistence.md",
+  "title": "Recipes: storage, shared state, long files",
+  "bytes": 3062
+ },
+ {
+  "path": "barebone-design/references/recipes/tools.md",
+  "title": "Recipe: a tool app (custom agent tool)",
+  "bytes": 3851
+ },
+ {
+  "path": "barebone-design/references/recipes/web.md",
+  "title": "Recipe: the app outside Barebone",
+  "bytes": 4807
+ },
+ {
+  "path": "barebone-design/references/recipes/widgets.md",
+  "title": "Recipe: a home widget card with live data",
+  "bytes": 6958
+ },
+ {
+  "path": "barebone-design/references/runtime-api.md",
+  "title": "Runtime JS API",
+  "bytes": 6611
+ },
+ {
+  "path": "barebone-design/references/structure.md",
+  "title": "Structure, type, icons, motion",
+  "bytes": 6101
+ },
+ {
+  "path": "barebone-design/references/tokens.md",
+  "title": "Design tokens",
+  "bytes": 4545
+ },
+ {
+  "path": "barebone-design/templates/compose-form.html",
+  "title": "compose-form.html",
+  "bytes": 2975
+ },
+ {
+  "path": "barebone-design/templates/dashboard-tiles.html",
+  "title": "dashboard-tiles.html",
+  "bytes": 3286
+ },
+ {
+  "path": "barebone-design/templates/list-detail.html",
+  "title": "list-detail.html",
+  "bytes": 3527
+ },
+ {
+  "path": "barebone-design/templates/onboarding.html",
+  "title": "onboarding.html",
+  "bytes": 2283
+ },
+ {
+  "path": "barebone-design/templates/player.html",
+  "title": "player.html",
+  "bytes": 2687
+ },
+ {
+  "path": "barebone-design/templates/settings.html",
+  "title": "settings.html",
+  "bytes": 3437
+ },
+ {
+  "path": "barebone-design/templates/tool-app/index.html",
+  "title": "index.html",
+  "bytes": 1142
+ },
+ {
+  "path": "barebone-design/templates/tool-app/main.js",
+  "title": "main.js",
+  "bytes": 94
+ },
+ {
+  "path": "barebone-design/templates/tool-app/manifest.json",
+  "title": "manifest.json",
+  "bytes": 616
+ },
+ {
+  "path": "barebone-design/templates/tool-app/tools.js",
+  "title": "tools.js",
+  "bytes": 456
+ },
+ {
+  "path": "barebone-design/templates/widget-main.js",
+  "title": "widget-main.js",
+  "bytes": 3222
+ },
+ {
+  "path": "barebone-design/templates/widget.html",
+  "title": "widget.html",
+  "bytes": 1908
+ },
+ {
+  "path": "cdn.md",
+  "title": "CDN libraries (my-apps only)",
+  "bytes": 1268
+ },
+ {
+  "path": "js-bridge.md",
+  "title": "Barebone JS bridge: index",
+  "bytes": 3206
+ },
+ {
+  "path": "js-bridge/background.md",
+  "title": "JS bridge: background runs, keep-running, wallpaper and keyboard pages",
+  "bytes": 14435
+ },
+ {
+  "path": "js-bridge/basics.md",
+  "title": "JS bridge: basics, errors, events",
+  "bytes": 9404
+ },
+ {
+  "path": "js-bridge/calendar-alerts.md",
+  "title": "JS bridge: calendar, alarms, notifications, tiles, widgets, shortcuts",
+  "bytes": 5361
+ },
+ {
+  "path": "js-bridge/connectivity.md",
+  "title": "JS bridge: NFC, USB, Bluetooth, Wi-Fi, local network",
+  "bytes": 15650
+ },
+ {
+  "path": "js-bridge/device.md",
+  "title": "JS bridge: sensors, display, audio, keystore, speech, clipboard",
+  "bytes": 13263
+ },
+ {
+  "path": "js-bridge/intents.md",
+  "title": "JS bridge: intents, share, open-with",
+  "bytes": 4135
+ },
+ {
+  "path": "js-bridge/people.md",
+  "title": "JS bridge: contacts, SMS, calls",
+  "bytes": 4520
+ },
+ {
+  "path": "js-bridge/special.md",
+  "title": "JS bridge: special grants: notification listener, accessibility, roles, device admin, call screening",
+  "bytes": 14581
+ },
+ {
+  "path": "js-bridge/storage.md",
+  "title": "JS bridge: files and media",
+  "bytes": 13781
+ },
+ {
+  "path": "js-bridge/system.md",
+  "title": "JS bridge: installed apps, usage, accounts, sign-in, passkeys, push",
+  "bytes": 10422
+ },
+ {
+  "path": "runtime.md",
+  "title": "Runtime `/_barebone/v1/`",
+  "bytes": 2227
+ }
+]

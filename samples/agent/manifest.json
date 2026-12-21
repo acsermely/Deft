@@ -1,0 +1,25 @@
+{
+  "name": "Agent",
+  "short_name": "Agent",
+  "description": "An assistant for your files and for building apps. You approve every change.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14120f",
+  "theme_color": "#14120f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }],
+  "barebone": {
+    "capabilities": [
+      { "id": "files.read", "reason": "Let the assistant list, search and read the files you share with it" },
+      { "id": "files.write", "reason": "Let the assistant change files, each change only after you approve it" },
+      { "id": "apps.develop", "reason": "Let the assistant create and change apps on this phone, staged until you tap Apply" },
+      { "id": "files.pick", "reason": "Choose folders to share and photos to attach to a message" },
+      { "id": "media.read", "reason": "Attach one of your recent photos to a message" },
+      { "id": "keystore", "reason": "Keep your OpenRouter key encrypted with a key that never leaves this phone" },
+      { "id": "auth.session", "reason": "Sign in to OpenRouter in the browser to get your key" },
+      { "id": "speech.recognize", "reason": "Dictate your messages instead of typing" },
+      { "id": "notifications.post", "reason": "Tell you when an answer is ready or a change needs your approval" },
+      { "id": "foreground", "reason": "Keep working on an answer after you switch to another app" }
+    ]
+  }
+}

@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Parsed `notifications.post` / `notifications.createChannel` arguments, free of Android types so
@@ -29,6 +30,21 @@ object NotifySpec {
 
     data class Progress(val value: Int, val max: Int, val indeterminate: Boolean)
 
+    /**
+     * `live`: an Android 16 Live Update (a promoted ongoing notification with a status-bar chip).
+     * [countdownTo] and [chronometerFrom] are epoch ms; at most one of them is set. [progress]
+     * splits `max` into [LiveProgress.segments] equal parts.
+     */
+    data class Live(val chip: String?, val countdownTo: Long?, val chronometerFrom: Long?, val progress: LiveProgress?)
+
+    data class LiveProgress(val value: Int, val max: Int, val segments: Int)
+
+    const val MAX_CHIP = 16
+    const val MAX_SEGMENTS = 20
+
+    /** Epoch ms bounds for live timers: after 2001 and before 2286, so seconds by mistake are caught. */
+    private val EPOCH_MS = 1_000_000_000_000L..9_999_999_999_999L
+
     data class Post(
         val id: String,
         val channel: String,
@@ -42,11 +58,15 @@ object NotifySpec {
         val silent: Boolean,
         val group: String?,
         val imageBase64: String?,
+        val live: Live? = null,
     )
 
     private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.bool(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull ?: (str(key) == "true")
     private fun JsonObject.int(key: String) = (this[key] as? JsonPrimitive)?.let { it.intOrNull ?: it.contentOrNull?.toIntOrNull() }
+    private fun JsonObject.long(key: String) = (this[key] as? JsonPrimitive)?.let {
+        it.longOrNull ?: it.contentOrNull?.toDoubleOrNull()?.takeIf { d -> d % 1.0 == 0.0 }?.toLong()
+    }
 
     fun channel(args: JsonObject): Result<Channel> {
         val id = args.str("id") ?: return fail("id required")
@@ -94,6 +114,11 @@ object NotifySpec {
         if (group != null && !ID.matches(group)) return fail("group must be 1-64 chars [A-Za-z0-9_.-]")
         val image = args["image"]?.let { BridgeBytes.base64(it) ?: return fail("image must be bytes") }
         if (image != null && image.length > MAX_IMAGE_BYTES * 4 / 3 + 4) return fail("image larger than $MAX_IMAGE_BYTES bytes")
+        val live = args["live"]?.let { el ->
+            val o = el as? JsonObject ?: return fail("live must be {chip?, countdown?, chronometer?, progress?}")
+            live(o).getOrElse { return Result.failure(it) }
+        }
+        if (live?.progress != null && progress != null) return fail("give progress or live.progress, not both")
         return Result.success(
             Post(
                 id = id,
@@ -104,12 +129,62 @@ object NotifySpec {
                 actions = actions,
                 reply = reply,
                 progress = progress,
-                ongoing = args.bool("ongoing"),
+                // A Live Update must be ongoing to be promoted.
+                ongoing = args.bool("ongoing") || live != null,
                 silent = args.bool("silent"),
                 group = group,
                 imageBase64 = image,
+                live = live,
             ),
         )
+    }
+
+    private val LIVE_KEYS = setOf("chip", "countdown", "chronometer", "progress")
+
+    fun live(o: JsonObject): Result<Live> {
+        o.keys.firstOrNull { it !in LIVE_KEYS }?.let { return fail("live has no \"$it\"; it takes chip, countdown, chronometer, progress") }
+        val chip = if ("chip" in o) {
+            val c = o.str("chip")?.trim() ?: return fail("live.chip must be a string")
+            if (c.isEmpty() || c.length > MAX_CHIP) return fail("live.chip must be 1-$MAX_CHIP characters")
+            c
+        } else null
+        fun time(key: String): Result<Long?> {
+            if (key !in o) return Result.success(null)
+            val t = o.long(key) ?: return fail("live.$key must be a time in epoch milliseconds")
+            if (t !in EPOCH_MS) return fail("live.$key must be a time in epoch milliseconds (Date.now() style)")
+            return Result.success(t)
+        }
+        val countdown = time("countdown").getOrElse { return Result.failure(it) }
+        val chronometer = time("chronometer").getOrElse { return Result.failure(it) }
+        if (countdown != null && chronometer != null) return fail("give live.countdown or live.chronometer, not both")
+        val progress = o["progress"]?.let { el ->
+            val p = el as? JsonObject ?: return fail("live.progress must be {value, max?, segments?}")
+            val max = p.int("max") ?: 100
+            val value = p.int("value") ?: return fail("live.progress.value required")
+            val segments = p.int("segments") ?: 1
+            if (max !in 1..1_000_000 || value !in 0..max) return fail("live.progress needs 0 <= value <= max, max 1..1000000")
+            if (segments !in 1..minOf(MAX_SEGMENTS, max)) return fail("live.progress.segments must be 1..$MAX_SEGMENTS and at most max")
+            LiveProgress(value, max, segments)
+        }
+        return Result.success(Live(chip, countdown, chronometer, progress))
+    }
+
+    /** Segment lengths for Android's ProgressStyle: [segments] parts summing to [max], the remainder spread over the first ones. */
+    fun segmentLengths(max: Int, segments: Int): List<Int> = List(segments) { i -> max / segments + if (i < max % segments) 1 else 0 }
+
+    /**
+     * What a Live Update becomes on this phone. Android promotes a notification to a Live Update
+     * only on API 36+, when the app may post promoted notifications (the user can turn that off per
+     * app) and the channel is not min importance. Otherwise it falls back to a plain ongoing
+     * notification with the same timer and progress bar.
+     */
+    data class LivePlan(val promote: Boolean, val progressStyle: Boolean)
+
+    const val API_LIVE_UPDATES = 36
+
+    fun livePlan(live: Live, sdkInt: Int, canPostPromoted: Boolean, channelIsMin: Boolean): LivePlan {
+        val api = sdkInt >= API_LIVE_UPDATES
+        return LivePlan(promote = api && canPostPromoted && !channelIsMin, progressStyle = api && live.progress != null)
     }
 
     /** Android channel ids and notification tags are namespaced by app, so apps cannot touch each other's. */

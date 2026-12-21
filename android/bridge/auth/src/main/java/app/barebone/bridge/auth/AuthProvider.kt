@@ -18,7 +18,7 @@ class AuthProvider : BridgeModuleProvider {
 
     override val argSchemas = mapOf(
         // A sign-in URL is at most 8 KiB; the nonce is 32 hex characters.
-        "auth.prepare" to ArgSchema(),
+        "auth.prepare" to ArgSchema(stringMax = mapOf("redirect" to 16)),
         "auth.start" to ArgSchema(stringMax = mapOf("url" to 8_192, "nonce" to 32)),
     )
 

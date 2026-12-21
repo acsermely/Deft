@@ -83,6 +83,7 @@ run("runtime", ["bun", "test"], join(root, "tools/barebone-runtime"));
 run("barebone-design generated files", ["bun", "tools/barebone-design/build.js", "--check"], root);
 run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);
+run("web Agent skills copy", ["bun", "scripts/build-agent-skills.ts", "--check"], root);
 
 const devices = adbDevices();
 if (!process.argv.includes("--device")) {
@@ -193,7 +194,8 @@ function siteFiles(dir: string): Record<string, string> {
   const walk = (d: string, prefix: string) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const rel = prefix ? `${prefix}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(join(d, e.name), rel);
+      // Same skip as the CLI: samples/agent/skills is the generated docs copy (scripts/build-agent-skills.ts), not app code.
+      if (e.isDirectory()) { if (rel !== "skills" || !existsSync(join(d, e.name, "index.json"))) walk(join(d, e.name), rel); }
       else if (/\.(html?|css|js|mjs|json|toml|md|txt|svg)$/i.test(e.name)) files[rel] = readFileSync(join(d, e.name), "utf8");
     }
   };

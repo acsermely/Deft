@@ -54,6 +54,7 @@ import app.barebone.bridge.UserGesture
 import app.barebone.bridge.OriginNotifications
 import android.view.View
 import app.barebone.webview.WebPlatform
+import app.barebone.webview.WebMediaGrants
 import app.barebone.bridge.HostSurfaces
 import app.barebone.background.AppForegroundService
 import app.barebone.bridge.HostSurface
@@ -761,7 +762,7 @@ class WebViewHostActivity : ComponentActivity() {
                 lifecycleScope.launch {
                     var granted: Array<String> = emptyArray()
                     try {
-                        granted = webMediaGrants(request, installed)
+                        granted = WebMediaGrants.grants(this@WebViewHostActivity, request, installed)
                     } catch (e: Exception) {
                         Log.w(TAG, "media request failed", e)
                     } finally {
@@ -988,12 +989,30 @@ class WebViewHostActivity : ComponentActivity() {
         // Back from a sign-in page without a redirect means the user closed it.
         BridgeModules.onScreen(installed.id)
         HostSurfaces.register(installed.id, hostSurface)
+        emitVisibility(installed.id, true)
         enableNfcReader()
         refreshGrants(installed)
     }
 
+    /**
+     * `foreground.visibility {visible}`: whether the user is really looking at the app. While a foreground service keeps
+     * the page running, [HostWebView] shows the page as visible so its timers go on, so the page cannot tell from
+     * `document.visibilityState`. Sent only to a page that may hold `foreground`, and never queued for a later open.
+     * DEVICE-UNCHECKED (foreground): start a foreground service, press Home and reopen the app; the page gets
+     * visible:false and then visible:true, while document.visibilityState stays "visible" in between.
+     */
+    private fun emitVisibility(id: String, visible: Boolean) {
+        if ("foreground" !in grantedPrefixes) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            BridgeService.instanceOrNull()?.emitLive(id, "foreground.visibility", """{"visible":$visible}""")
+        }
+    }
+
     override fun onPause() {
-        app?.id?.let { HostSurfaces.unregister(it, hostSurface) }
+        app?.id?.let {
+            HostSurfaces.unregister(it, hostSurface)
+            emitVisibility(it, false)
+        }
         // Wake locks end when the page is hidden (Screen Wake Lock spec); do not leave the flag behind.
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (nfcScan != null) NfcReader.disable(this)
@@ -1113,53 +1132,6 @@ class WebViewHostActivity : ComponentActivity() {
             .onFailure { Log.e(TAG, "addDocumentStartJavaScript failed", it) }
             .getOrNull()
 
-    /**
-     * The resources of one web request that may be granted: the launcher grant and, for camera or microphone,
-     * Android's permission (one combined ask, on screen after a tap). Empty when any resource is refused.
-     */
-    private suspend fun webMediaGrants(request: PermissionRequest, installed: InstalledWebApp): Array<String> {
-        val repo = BareboneApp.instance.repository
-        val plain = mutableListOf<Pair<String, Capability>>()
-        for (r in request.resources) {
-            val cap = WebPlatform.capabilityFor(r)
-            if (cap == null) {
-                repo.log(installed.id, "webview", "media", r, "ignored")
-                continue
-            }
-            plain += r to cap
-        }
-        // One consent screen for every never-asked capability of this request (camera and microphone together).
-        // A denied or refused one refuses the whole request.
-        if (!launcherGrantsOk(repo, installed, plain.map { it.second }.distinct())) {
-            plain.forEach { (r, cap) -> repo.log(installed.id, "webview", cap.id, r, "denied") }
-            return emptyArray()
-        }
-        val ok = plain.map { it.first }.toMutableList()
-        val osNeeded = ok.mapNotNull { WebPlatform.osPermissionFor(it) }
-        if (osNeeded.isNotEmpty()) {
-            val perms = osNeeded.map { it.first }.distinct()
-            val message = "Allow ${RuntimePermissions.friendlyNames(perms)} for Barebone"
-            if (OsPermissions.ensure(this, installed.id, false, perms, message) != null) {
-                ok.forEach { repo.log(installed.id, "webview", WebPlatform.capabilityFor(it)?.id ?: "media", it, "os-denied") }
-                return emptyArray()
-            }
-        }
-        ok.forEach { repo.log(installed.id, "webview", WebPlatform.capabilityFor(it)?.id ?: "media", it, "ok") }
-        return ok.toTypedArray()
-    }
-
-    /**
-     * The launcher grants for plain capabilities. Never-asked ones (no row) open one point-of-use consent screen with
-     * the same gates as a bridge call; an explicit denial and any special capability stay a plain refusal.
-     */
-    private suspend fun launcherGrantsOk(repo: AppRepository, installed: InstalledWebApp, caps: List<Capability>): Boolean {
-        if (caps.isEmpty()) return true
-        return SpecialAsk.ensureConsent(
-            this, repo, installed.id, caps, background = false,
-            code = BridgeErrors.NOT_GRANTED, message = "${caps.joinToString { it.id }} is revoked",
-        ) !is SpecialAsk.Outcome.Refused
-    }
-
     /** Exactly one geolocation callback, whatever happens while deciding. */
     private suspend fun handleGeo(origin: String, callback: GeolocationPermissions.Callback?) {
         var allowed = false
@@ -1179,7 +1151,7 @@ class WebViewHostActivity : ComponentActivity() {
         val installed = app
         // The origin is checked before any ask, so a frame from another origin never opens the consent screen.
         val originOk = installed != null && originMatches(origin, installed.origin)
-        val grantOk = installed != null && originOk && launcherGrantsOk(repo, installed, listOf(Capability.LOCATION))
+        val grantOk = installed != null && originOk && WebMediaGrants.launcherGrantsOk(this, repo, installed, listOf(Capability.LOCATION))
         val held = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==

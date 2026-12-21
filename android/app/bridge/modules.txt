@@ -12,6 +12,7 @@ bluetooth
 calendar
 clipboard
 contacts
+develop
 display
 dnd
 files

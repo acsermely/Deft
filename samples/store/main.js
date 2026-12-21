@@ -60,7 +60,6 @@ const asApps = (data) => (Array.isArray(data?.apps) ? data.apps : []).filter((a)
 
 const markInstalled = (apps) => installedOrigins(apps).then((found) => { if (found) { installed = found; paint(apps); } });
 
-$('close').addEventListener('click', () => $('sheet').close());
 
 (async () => {
   $('loading').hidden = false;

@@ -55,6 +55,9 @@ object SharedFoldersImpl : SharedFolders {
     /** Copies Documents/myapps/<slug> into private storage. The original stays. Returns the slug. */
     override fun import(context: Context, slug: String): String {
         val clean = MyAppsStore.requireSlug(slug)
+        // Without All files access the folder may still be listed, but its files can't be read (after a reinstall
+        // they belong to the old install), so the copy would come out empty. Say what to turn on instead.
+        if (!canRead()) throw IllegalStateException("Barebone can't read Documents/myapps. Turn on All files access for Barebone in Android settings, then try again.")
         val src = File(root(), clean)
         val manifest = File(src, "manifest.json")
         if (!manifest.isFile) {
@@ -72,7 +75,7 @@ object SharedFoldersImpl : SharedFolders {
         try {
             val result = copyProject(src, temp)
             if (!File(temp, "manifest.json").isFile) {
-                throw IllegalStateException(result.skipped.firstOrNull() ?: "could not copy $clean")
+                throw IllegalStateException(result.skipped.firstOrNull() ?: "Could not copy $clean: none of its files could be read")
             }
             if (!temp.renameTo(dest)) throw IllegalStateException("could not create $clean")
         } finally {

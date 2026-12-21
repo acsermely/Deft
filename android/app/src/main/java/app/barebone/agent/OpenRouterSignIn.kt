@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import app.barebone.BareboneApp
 import app.barebone.webview.LinkRouting
 import kotlinx.coroutines.CoroutineScope
@@ -16,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
 import java.net.InetAddress
@@ -78,6 +81,24 @@ object OpenRouterSignIn {
             context.startActivity(view)
         } catch (_: ActivityNotFoundException) {
             context.startActivity(view.setPackage(null))
+        }
+    }
+
+    /**
+     * [start], then show a toast if the attempt ends in an error (the page learns of success through the key store's
+     * change). Called from a bridge handler that follows the page's tap.
+     * DEVICE-UNCHECKED (agent sign-in): tap "Sign in with OpenRouter" on the agent page and in Settings: the browser
+     * opens straight to OpenRouter (no intermediate screen), and after approving, the Home button or the redirect
+     * returns to the page, which shows signed in. Cancel on the OpenRouter page shows a "cancelled" toast.
+     */
+    fun startNotifying(context: Context) {
+        val app = context.applicationContext
+        start(context)
+        scope.launch {
+            val end = state.first { it is State.Failed || it is State.Idle }
+            if (end is State.Failed) withContext(Dispatchers.Main) {
+                Toast.makeText(app, end.message, Toast.LENGTH_LONG).show()
+            }
         }
     }
 

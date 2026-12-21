@@ -28,7 +28,7 @@ import app.barebone.workspace.AgentWorkspace
 import app.barebone.registry.BareboneTool
 import app.barebone.registry.BareboneToolsParser
 import app.barebone.ui.consent.ConsentActivity
-import app.barebone.ui.dashboard.DashboardActivity
+import app.barebone.ui.settings.SettingsActivity
 import app.barebone.workspace.MyAppsStore
 import app.barebone.workspace.WorkspaceFiles
 import kotlinx.coroutines.Dispatchers
@@ -810,7 +810,7 @@ class AgentTools(
                         skipLaunch = true,
                     )
                 } else {
-                    DashboardActivity.intent(context, "apps")
+                    SettingsActivity.intent(context, "apps")
                 }
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(intent)

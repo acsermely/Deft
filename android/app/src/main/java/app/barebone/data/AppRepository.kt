@@ -49,6 +49,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     fun observeApps(): Flow<List<WebAppEntity>> = db.webApps().observeAll()
     fun observeGrants(): Flow<List<GrantEntity>> = db.grants().observeAll()
     fun observeLog(): Flow<List<UsageLogEntity>> = db.usageLog().observeRecent()
+    suspend fun logFor(webAppId: String, limit: Int): List<UsageLogEntity> = db.usageLog().recentForApp(webAppId, limit)
     fun observeRecents(): Flow<List<RecentLaunchEntity>> =
         db.recentLaunches().observe(RecentLaunchEntity.KEEP)
 

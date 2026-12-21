@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +36,6 @@ fun AllAppsPage(
     webApps: List<WebAppEntity>,
     nativeApps: List<NativeApp>,
     onOpen: (Launchable) -> Unit,
-    onDashboard: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -60,15 +58,12 @@ fun AllAppsPage(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 8.dp).weight(1f),
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDashboard) { Text("Dashboard") }
-                IconButton(onClick = onSettings) {
-                    Icon(
-                        Icons.Outlined.Settings,
-                        contentDescription = "Settings",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+            IconButton(onClick = onSettings) {
+                Icon(
+                    Icons.Outlined.Settings,
+                    contentDescription = NativeDrawer.SETTINGS_LABEL,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
         LazyColumn(

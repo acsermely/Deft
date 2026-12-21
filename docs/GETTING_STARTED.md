@@ -78,13 +78,14 @@ What to try:
 
 | Sample | Check |
 | --- | --- |
-| Contacts | List, search, create, edit, delete; Call and Message open the phone's own dialer and messages app; revoke the grant on the Dashboard and the list fails |
+| Contacts | List, search, create, edit, delete; Call and Message open the phone's own dialer and messages app; revoke the grant in Settings and the list fails |
 | Files | Pick a folder; browse, open with, share, rename, copy, delete; photo picker |
 | Calendar | Month grid, create/edit/delete events |
 | Clock | One-shot reminders that fire after the app is closed |
 | Three TPS | Three.js touch game |
+| Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: each change shows an approval card; leave the app mid-answer and get a notification when it finishes |
 
-The **Dashboard** shows grants and a chronological log of bridge calls and WebView permission requests.
+**Barebone settings** (in the all-apps list, or search for it) shows each app's grants, and under Privacy & activity a chronological log of bridge calls and WebView permission requests.
 
 To host the samples yourself: `bun scripts/build-samples-site.ts` builds `build/samples-site/`, and `bunx --bun wrangler deploy` publishes it to the Worker in `wrangler.toml`.
 
@@ -112,7 +113,7 @@ Open **Logcat** in Studio (View → Tool Windows → Logcat), filter to `app.bar
 
 ## 9. Google Play services
 
-Barebone does not need Google Play services (GMS). If they are installed, they keep sending their own telemetry, which the launcher can't see or stop; the home screen and dashboard say so. `scripts/debloat.sh` is an optional ADB helper that disables GMS packages (dry run by default). It does not touch OEM or baseband telemetry.
+Barebone does not need Google Play services (GMS). If they are installed, they keep sending their own telemetry, which the launcher can't see or stop; Settings says so. `scripts/debloat.sh` is an optional ADB helper that disables GMS packages (dry run by default). It does not touch OEM or baseband telemetry.
 
 Some features use GMS when it is there: passkeys go through whatever passkey provider the phone has, often Google Password Manager.
 

@@ -69,10 +69,10 @@ object InstallLink {
     }
 
     /**
-     * True for an explicit install link that can arrive as an ordinary web link (`https://deft.fyi/i#src=...`).
-     * When Barebone is the default browser such a link reaches it as a browsable link, not through
-     * InstallActivity's own filter, so link routing hands it to the install sheet first. Plain https addresses are
-     * not install links here: they are pages to open.
+     * True for an explicit install link that arrives as an ordinary web link (`https://deft.fyi/i#src=...`).
+     * InstallActivity has no https filter of its own (a second one made Android list Barebone twice), so such a
+     * link reaches Barebone through the browser entry, and link routing hands it to the install sheet first. Plain
+     * https addresses are not install links here: they are pages to open.
      */
     fun isInstallLink(link: String): Boolean {
         if (link.length > MAX_URL) return false

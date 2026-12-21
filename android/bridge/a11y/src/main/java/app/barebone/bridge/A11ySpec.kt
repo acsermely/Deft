@@ -18,7 +18,7 @@ import kotlinx.serialization.json.put
  * - Never read or act on a screen that grants or confirms something: Android's permission
  *   dialogs, the package installer, the VPN dialog and all of Settings ([BLOCKED_PACKAGES]),
  *   every launcher screen except the home screen, the app list and the web app pages
- *   ([READABLE_LAUNCHER_ACTIVITIES]), and the home screen while the AI agent panel is open. An
+ *   ([READABLE_LAUNCHER_ACTIVITIES]), including Settings and the agent app. An
  *   accessibility holder must not be able to approve its own grants. Such screens are left out
  *   of events and trees, and `perform` / `gesture` are refused while one shows. SystemUI's own
  *   activity windows (screen recording consent, USB debugging, USB device access) are approval

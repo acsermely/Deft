@@ -69,6 +69,7 @@ class BareboneApp : Application() {
         repository.startSnapshot(ioScope)
         // What the bridge modules reach from receivers, tiles and listeners: the launcher's repository, screens and service.
         app.barebone.bridge.HostRuntime.install(this, repository, LauncherHost.ui)
+        app.barebone.bridge.HostRuntime.develop = app.barebone.ui.develop.LauncherDevelop(this)
         app.barebone.bridge.BridgeHost.install(LauncherHost.launcher)
         app.barebone.bridge.BridgeModules.onAppCreate(this)
         // An app that keeps running with a foreground service keeps its WebViews resumed until the last one ends.

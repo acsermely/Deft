@@ -214,7 +214,7 @@ class LocalOriginPathHandler(
 
         private val BASE_CSS = Regex("/_barebone/v1/base\\.css|barebone-runtime/v1/base\\.css")
         private val FONT_PRELOAD_MARK = Regex("rel=\"preload\"[^>]*/_barebone/v1/fonts/")
-        private val FONT_FILE = Regex("fonts/[a-z0-9-]+\\.woff2")
+        internal val FONT_FILE = Regex("fonts/[a-z0-9-]+\\.woff2")
 
         @Volatile
         var assets: AssetManager? = null
@@ -225,7 +225,8 @@ class LocalOriginPathHandler(
 
         fun hostOfOrigin(origin: String): String = Uri.parse(origin).host ?: origin.substringAfter("://")
 
-        private fun themeCss(): ByteArray {
+        /** Shared with [app.barebone.ui.settings.SettingsPathHandler]. */
+        internal fun themeCss(): ByteArray {
             val css = BareboneRuntimeTheme.css()
             val cached = themeCache
             if (cached != null && themeStamp == css) return cached
@@ -235,7 +236,7 @@ class LocalOriginPathHandler(
             return bytes
         }
 
-        private fun runtimeAsset(name: String): ByteArray? {
+        internal fun runtimeAsset(name: String): ByteArray? {
             runtimeCache[name]?.let { return it }
             val manager = assets ?: return null
             val bytes = runCatching { manager.open("barebone-runtime/v1/$name").use { it.readBytes() } }.getOrNull()
@@ -244,7 +245,7 @@ class LocalOriginPathHandler(
             return bytes
         }
 
-        private fun guessMime(name: String): String {
+        internal fun guessMime(name: String): String {
             val ext = name.substringAfterLast('.', "").lowercase()
             return when (ext) {
                 "html", "htm" -> "text/html"

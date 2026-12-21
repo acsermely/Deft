@@ -11,6 +11,10 @@ object HostRuntime {
     private var repo: HostRepository? = null
     private var hostUi: HostUi? = null
 
+    /** What the `develop` module needs of the launcher; null in a build that has none, so the module answers `unavailable`. */
+    @Volatile
+    var develop: HostDevelop? = null
+
     /** The application context. */
     val application: Application get() = checkNotNull(app) { "HostRuntime.install was not called" }
 

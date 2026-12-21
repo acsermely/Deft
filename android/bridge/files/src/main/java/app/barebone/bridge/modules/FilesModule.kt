@@ -5,6 +5,7 @@ import app.barebone.bridge.HostRuntime
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Environment
 import android.util.Base64
 import android.webkit.MimeTypeMap
@@ -22,7 +23,12 @@ import app.barebone.ui.files.MediaPickActivity
 import app.barebone.ui.files.SaveAsActivity
 import app.barebone.ui.files.TreePickActivity
 import kotlinx.coroutines.withTimeoutOrNull
+import app.barebone.bridge.files.FileNode
+import app.barebone.bridge.files.FilesText
+import app.barebone.bridge.files.FsNode
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import java.io.File
@@ -43,6 +49,11 @@ class FilesModule(
             "files.stat" -> withAccess(app) { mode -> stat(mode, app, request) }
             "files.read" -> withAccess(app) { mode -> read(mode, app, request) }
             "files.write" -> withAccess(app) { mode -> write(mode, app, request) }
+            "files.grep" -> withAccess(app) { mode -> grep(mode, app, request) }
+            "files.glob" -> withAccess(app) { mode -> glob(mode, app, request) }
+            "files.edit" -> withAccess(app) { mode -> edit(mode, app, request) }
+            "files.append" -> withAccess(app) { mode -> append(mode, app, request) }
+            "files.mkdir" -> withAccess(app) { mode -> mkdir(mode, app, request) }
             "files.copy" -> withAccess(app) { mode -> copy(mode, app, request) }
             "files.move", "files.rename" -> withAccess(app) { mode -> move(mode, app, request) }
             "files.delete" -> withAccess(app) { mode -> delete(mode, app, request) }
@@ -251,17 +262,17 @@ class FilesModule(
             if (!dir.isDirectory) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a directory")
             val childPathPrefix = if (path.isBlank()) "" else path.trimEnd('/') + "/"
             val arr = buildJsonArray {
-                dir.listFiles()?.sortedBy { it.name?.lowercase() }?.forEach { child ->
-                    val name = child.name ?: return@forEach
-                    add(
-                        buildJsonObject {
-                            put("name", JsonPrimitive(name))
-                            put("path", JsonPrimitive(childPathPrefix + name))
-                            put("isDir", JsonPrimitive(child.isDirectory))
-                            put("size", JsonPrimitive(if (child.isFile) child.length() else 0))
-                        },
-                    )
-                }
+                safChildren(access.treeUri!!.toUri(), DocumentsContract.getDocumentId(dir.uri), childPathPrefix)
+                    .sortedBy { it.name.lowercase() }.forEach { child ->
+                        add(
+                            buildJsonObject {
+                                put("name", JsonPrimitive(child.name))
+                                put("path", JsonPrimitive(child.path))
+                                put("isDir", JsonPrimitive(child.isDir))
+                                put("size", JsonPrimitive(child.size))
+                            },
+                        )
+                    }
             }
             return BridgeOutcome.Ok(arr)
         }
@@ -318,27 +329,297 @@ class FilesModule(
                 ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "path not in granted tree")
             if (!doc.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
             if (doc.length() > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
+            val name = doc.name ?: "file"
+            if (isRanged(request)) {
+                return readRanged(name, request) { context.contentResolver.openInputStream(doc.uri) }
+            }
             val bytes = context.contentResolver.openInputStream(doc.uri)?.use { it.readBytes() }
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
-            return BridgeOutcome.Ok(
-                buildJsonObject {
-                    put("data", BridgeBytes.json(bytes))
-                    put("mime", JsonPrimitive(mimeOf(doc.name ?: "file")))
-                },
-            )
+            return readWhole(bytes, name)
         }
         val file = runCatching { resolveFile(path, app.id) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (!file.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
         if (file.length() > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
-        val bytes = file.readBytes()
-        return BridgeOutcome.Ok(
+        if (isRanged(request)) return readRanged(file.name, request) { file.inputStream() }
+        return readWhole(file.readBytes(), file.name)
+    }
+
+    private fun isRanged(request: BridgeRequest) =
+        intArg(request.args, "offset") != null || intArg(request.args, "limit") != null
+
+    private fun readWhole(bytes: ByteArray, name: String): BridgeOutcome =
+        BridgeOutcome.Ok(
             buildJsonObject {
                 put("data", BridgeBytes.json(bytes))
-                put("mime", JsonPrimitive(mimeOf(file.name)))
+                put("mime", JsonPrimitive(mimeOf(name)))
             },
         )
+
+    /**
+     * With `offset` (1-based line) and/or `limit` (lines): the UTF-8 text of those lines plus `totalLines` and
+     * `truncated` (more lines follow), read as a stream so a big file is never held or decoded whole. Without either,
+     * the whole file as bytes ([readWhole]).
+     */
+    private fun readRanged(name: String, request: BridgeRequest, open: () -> java.io.InputStream?): BridgeOutcome {
+        val offset = intArg(request.args, "offset")
+        val limit = intArg(request.args, "limit")
+        if ((offset != null && offset < 1) || (limit != null && limit < 1)) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "offset and limit must be 1 or more")
+        }
+        val r = try {
+            open()?.use { FilesText.readRange(it, offset ?: 1, limit) }
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
+        } catch (_: java.io.IOException) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
+        }
+        return BridgeOutcome.Ok(
+            buildJsonObject {
+                put("data", BridgeBytes.json(r.bytes))
+                put("mime", JsonPrimitive(mimeOf(name)))
+                put("totalLines", JsonPrimitive(r.totalLines))
+                put("truncated", JsonPrimitive(r.truncated))
+            },
+        )
+    }
+
+    private fun intArg(args: kotlinx.serialization.json.JsonObject, key: String): Int? =
+        (args[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() }
+            ?.coerceIn(Int.MIN_VALUE.toDouble(), Int.MAX_VALUE.toDouble())?.toInt()
+
+    private fun boolArg(args: kotlinx.serialization.json.JsonObject, key: String): Boolean? =
+        (args[key] as? JsonPrimitive)?.booleanOrNull
+
+    // DEVICE-UNCHECKED (files): a picked folder is listed with one DocumentsContract child query per folder (id, name,
+    // mime, size, last modified read from the cursor, nothing re-queried per node). JVM tests cannot run a document
+    // provider, so check on a real tree: that every provider returns those five columns (a null SIZE or LAST_MODIFIED
+    // reads as 0), that listDir/grep/glob results feed files.read unchanged, that glob order by lastModified is right,
+    // and the speed against the 10 s grep limit and the 20,000-entry walk limit.
+    /** A SAF document as a search node; [path] is what the other files methods take back. */
+    private inner class DocNode(
+        private val treeUri: Uri,
+        val docId: String,
+        override val name: String,
+        override val path: String,
+        override val isDir: Boolean,
+        override val size: Long,
+        override val lastModified: Long,
+    ) : FsNode {
+        override fun children(): List<FsNode> {
+            if (!isDir) return emptyList()
+            return safChildren(treeUri, docId, if (path.isBlank()) "" else path.trimEnd('/') + "/").sortedBy { it.name }
+        }
+        override fun open(): java.io.InputStream? = runCatching {
+            context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(treeUri, docId))
+        }.getOrNull()
+    }
+
+    /**
+     * The children of one folder in a single provider query. Names "." and ".." (and any with a '/') are dropped, the
+     * same names [resolveSaf] refuses, so a hostile provider cannot make a walk hand back a path that escapes.
+     */
+    private fun safChildren(treeUri: Uri, parentDocId: String, pathPrefix: String): List<DocNode> {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val out = ArrayList<DocNode>()
+        val cursor = runCatching {
+            context.contentResolver.query(childrenUri, SAF_COLUMNS, null, null, null)
+        }.getOrNull() ?: return out
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1)
+                if (name.isNullOrEmpty() || name == "." || name == ".." || name.contains('/')) continue
+                val isDir = c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR
+                out.add(
+                    DocNode(
+                        treeUri, c.getString(0), name, pathPrefix + name, isDir,
+                        if (isDir || c.isNull(3)) 0 else c.getLong(3),
+                        if (c.isNull(4)) 0 else c.getLong(4),
+                    ),
+                )
+            }
+        }
+        return out
+    }
+
+    /** The node `files.read` of [path] would reach: the same SAF walk or Downloads allowlist check. */
+    private fun searchRoot(access: FileAccess, app: app.barebone.data.InstalledWebApp, path: String): Pair<FsNode?, BridgeOutcome.Err?> {
+        if (access.mode == AccessMode.SAF) {
+            val doc = resolveSaf(access.treeUri!!, path)
+                ?: return null to BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "path not in granted tree")
+            val isDir = doc.isDirectory
+            return DocNode(
+                access.treeUri.toUri(), DocumentsContract.getDocumentId(doc.uri), doc.name ?: "", path.trim('/'), isDir,
+                if (isDir) 0 else doc.length(), doc.lastModified(),
+            ) to null
+        }
+        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+            return null to BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
+        }
+        if (!file.exists()) return null to BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path not found")
+        val allowed = roots(app.id)
+        return FileNode(file) { f -> allowed.any { f.path == it.path || f.path.startsWith(it.path + "/") } } to null
+    }
+
+    private fun grep(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
+        val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
+        val pattern = jsonArg(request.args, "pattern") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "pattern required")
+        val context = intArg(request.args, "context") ?: 0
+        val max = intArg(request.args, "maxResults") ?: FilesText.GREP_DEFAULT
+        if (context !in 0..5) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "context must be 0 to 5")
+        if (max < 1) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "maxResults must be 1 or more")
+        val opts = FilesText.GrepOptions(
+            pattern = pattern,
+            regex = boolArg(request.args, "regex") ?: true,
+            ignoreCase = boolArg(request.args, "ignoreCase") ?: false,
+            glob = jsonArg(request.args, "glob"),
+            hidden = boolArg(request.args, "hidden") ?: false,
+            maxResults = max.coerceAtMost(FilesText.GREP_CAP),
+            context = context,
+        )
+        val (re, err) = FilesText.compile(opts)
+        if (re == null) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, err ?: "invalid pattern")
+        val (root, denied) = searchRoot(access, app, path)
+        if (root == null) return denied!!
+        val r = FilesText.grep(root, opts, re)
+        return BridgeOutcome.Ok(
+            buildJsonObject {
+                put(
+                    "matches",
+                    buildJsonArray {
+                        for (m in r.matches) add(
+                            buildJsonObject {
+                                put("path", JsonPrimitive(m.path))
+                                put("line", JsonPrimitive(m.line))
+                                put("text", JsonPrimitive(m.text))
+                                if (m.before.isNotEmpty()) put("before", buildJsonArray { m.before.forEach { add(JsonPrimitive(it)) } })
+                                if (m.after.isNotEmpty()) put("after", buildJsonArray { m.after.forEach { add(JsonPrimitive(it)) } })
+                            },
+                        )
+                    },
+                )
+                put("truncated", JsonPrimitive(r.truncated))
+            },
+        )
+    }
+
+    private fun glob(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
+        val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
+        val pattern = jsonArg(request.args, "pattern")?.takeIf { it.isNotBlank() }
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "pattern required")
+        val max = intArg(request.args, "maxResults") ?: FilesText.GLOB_DEFAULT
+        if (max < 1) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "maxResults must be 1 or more")
+        val (root, denied) = searchRoot(access, app, path)
+        if (root == null) return denied!!
+        val r = FilesText.glob(root, pattern, max.coerceAtMost(FilesText.GLOB_CAP), boolArg(request.args, "hidden") ?: false)
+        return BridgeOutcome.Ok(
+            buildJsonObject {
+                put("paths", buildJsonArray { r.paths.forEach { add(JsonPrimitive(it)) } })
+                put("truncated", JsonPrimitive(r.truncated))
+            },
+        )
+    }
+
+    private fun edit(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
+        val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
+        val oldText = jsonArg(request.args, "oldText") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "oldText required")
+        val newText = jsonArg(request.args, "newText") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "newText required")
+        val all = boolArg(request.args, "replaceAll") ?: false
+        var doc: DocumentFile? = null
+        var file: File? = null
+        val bytes: ByteArray
+        if (access.mode == AccessMode.SAF) {
+            doc = resolveSaf(access.treeUri!!, path)
+                ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "path not in granted tree")
+            if (!doc.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
+            if (doc.length() > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
+            bytes = context.contentResolver.openInputStream(doc.uri)?.use { it.readBytes() }
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
+        } else {
+            file = runCatching { resolveFile(path, app.id) }.getOrElse {
+                return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
+            }
+            if (!file.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
+            if (file.length() > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
+            bytes = file.readBytes()
+        }
+        val text = FilesText.decode(bytes) ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a UTF-8 text file")
+        val done = when (val r = FilesText.edit(text, oldText, newText, all)) {
+            is FilesText.Edit.Fail -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, r.message)
+            is FilesText.Edit.Done -> r
+        }
+        val out = done.text.toByteArray(Charsets.UTF_8)
+        if (out.size > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
+        if (doc != null) {
+            // DEVICE-UNCHECKED (files): SAF has no atomic replace (renameTo cannot overwrite), so a picked folder is
+            // rewritten in place with "wt". Check that a provider keeps the old content when the write fails.
+            context.contentResolver.openOutputStream(doc.uri, "wt")?.use { it.write(out) }
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not write file")
+        } else {
+            FilesText.writeAtomic(file!!, out)
+        }
+        return BridgeOutcome.Ok(buildJsonObject { put("replacements", JsonPrimitive(done.replacements)) })
+    }
+
+    private fun append(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
+        val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
+        val add = (jsonArg(request.args, "content") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "content required"))
+            .toByteArray(Charsets.UTF_8)
+        if (access.mode == AccessMode.SAF) {
+            val (parent, name) = resolveParentSaf(access.treeUri!!, path)
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "invalid path")
+            val existing = parent.findFile(name)
+            if (existing != null && !existing.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
+            val old = existing?.let { e ->
+                if (e.length() + add.size > MAX_READ) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
+                context.contentResolver.openInputStream(e.uri)?.use { it.readBytes() }
+                    ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
+            } ?: ByteArray(0)
+            val target = existing ?: parent.createFile(mimeOf(name), name)
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not create file")
+            // Not "wa": many document providers refuse append mode, so read and rewrite like files.write does.
+            context.contentResolver.openOutputStream(target.uri, "wt")?.use { it.write(old); it.write(add) }
+                ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not write file")
+            return BridgeOutcome.Ok()
+        }
+        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
+        }
+        if (file.exists() && !file.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
+        if ((if (file.exists()) file.length() else 0L) + add.size > MAX_READ) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "file larger than 5MB")
+        }
+        file.parentFile?.mkdirs()
+        file.appendBytes(add)
+        return BridgeOutcome.Ok()
+    }
+
+    private fun mkdir(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
+        val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
+        if (access.mode == AccessMode.SAF) {
+            val segments = path.split('/').filter { it.isNotBlank() }
+            if (segments.isEmpty() || segments.any { it == "." || it == ".." }) {
+                return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "invalid path")
+            }
+            var current = DocumentFile.fromTreeUri(context, access.treeUri!!.toUri())
+                ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "invalid tree uri")
+            for (seg in segments) {
+                val next = current.findFile(seg)
+                current = when {
+                    next == null -> current.createDirectory(seg)
+                        ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not create folder")
+                    next.isDirectory -> next
+                    else -> return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "a file is in the way")
+                }
+            }
+            return BridgeOutcome.Ok()
+        }
+        val dir = runCatching { resolveFile(path, app.id) }.getOrElse {
+            return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
+        }
+        if (dir.exists() && !dir.isDirectory) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "a file is in the way")
+        if (!dir.isDirectory && !dir.mkdirs()) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not create folder")
+        return BridgeOutcome.Ok()
     }
 
     private fun write(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
@@ -496,5 +777,12 @@ class FilesModule(
     companion object {
         private const val MAX_SAVE_BYTES = 5 * 1024 * 1024
         const val MAX_READ = 5L * 1024 * 1024
+        private val SAF_COLUMNS = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
     }
 }

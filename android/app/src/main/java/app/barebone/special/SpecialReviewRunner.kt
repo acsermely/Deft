@@ -13,7 +13,7 @@ import app.barebone.R
 import app.barebone.catalog.Capability
 import app.barebone.catalog.GrantLevel
 import app.barebone.catalog.Risk
-import app.barebone.ui.dashboard.DashboardActivity
+import app.barebone.ui.settings.SettingsActivity
 
 // DEVICE-UNCHECKED (special access tier): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: a special grant only via the launcher sheet after the screen lock; use notification shown; 90-day review fires.
@@ -128,11 +128,11 @@ object SpecialReviewRunner {
         )
     }
 
-    private fun openDashboard(ctx: Context, requestCode: Int): PendingIntent =
+    private fun openSettings(ctx: Context, requestCode: Int): PendingIntent =
         PendingIntent.getActivity(
             ctx,
             requestCode,
-            DashboardActivity.intent(ctx, "apps"),
+            SettingsActivity.intent(ctx, "apps"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -161,7 +161,7 @@ object SpecialReviewRunner {
                     "$name has not used \"${cap.title}\" for 30 days. If it stays unused, Barebone removes it after 90 days.",
                 ),
             )
-            .setContentIntent(openDashboard(ctx, id))
+            .setContentIntent(openSettings(ctx, id))
             .apply {
                 if (buttons) {
                     addAction(0, "Keep", action(ctx, SpecialReviewReceiver.ACTION_KEEP, webAppId, cap))
@@ -180,7 +180,7 @@ object SpecialReviewRunner {
             .setSmallIcon(app.barebone.bridge.core.R.drawable.ic_notification)
             .setContentTitle("Removed from $name: ${cap.title}")
             .setContentText("It was not used for 90 days. You can allow it again from the app's card.")
-            .setContentIntent(openDashboard(ctx, id))
+            .setContentIntent(openSettings(ctx, id))
             .setAutoCancel(true)
             .build()
         runCatching { NotificationManagerCompat.from(ctx).notify(id, n) }

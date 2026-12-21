@@ -42,7 +42,7 @@ import kotlin.coroutines.resume
  * - Events reach only an open page of the holder and are never queued: screen content is not
  *   stored by the launcher. At most 10 a second ([A11ySpec.Throttle]).
  * - Android's approval surfaces ([A11ySpec.BLOCKED_PACKAGES], SystemUI approval dialogs) and the
- *   launcher's grant and confirm screens and agent panel ([A11yGuard]) are never read or acted
+ *   launcher's grant and confirm screens, Settings and the agent ([A11yGuard]) are never read or acted
  *   on. Password text is never returned.
  * - While a holder exists and the service is connected, "<App> is using: See and control your
  *   screen" shows ([SpecialUse]).

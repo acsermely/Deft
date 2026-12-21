@@ -113,6 +113,10 @@ interface UsageLogDao {
     @Query("SELECT * FROM usage_log ORDER BY timestamp DESC LIMIT :limit")
     fun observeRecent(limit: Int = 200): Flow<List<UsageLogEntity>>
 
+    /** One app's newest rows, for its own activity page in Settings. */
+    @Query("SELECT * FROM usage_log WHERE webAppId = :webAppId ORDER BY timestamp DESC LIMIT :limit")
+    suspend fun recentForApp(webAppId: String, limit: Int): List<UsageLogEntity>
+
     @Insert
     suspend fun insert(row: UsageLogEntity)
 

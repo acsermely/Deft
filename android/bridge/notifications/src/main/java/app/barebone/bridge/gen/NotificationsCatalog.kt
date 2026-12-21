@@ -10,8 +10,8 @@ object NotificationsCatalog {
             "notifications.post" to ModuleCatalog.Cap(listOf("notifications.post", "notifications.update", "notifications.cancel", "notifications.list", "notifications.createChannel", "notifications.deleteChannel", "notifications.listChannels"), listOf("notifications.action")),
         ),
         methods = mapOf(
-            "notifications.post" to ModuleCatalog.method("title body id channel url actions reply progress ongoing silent group image", "title body", "id", false),
-            "notifications.update" to ModuleCatalog.method("id title body channel url actions reply progress ongoing silent group image", "id title body", "id", false),
+            "notifications.post" to ModuleCatalog.method("title body id channel url actions reply progress ongoing silent group image live", "title body", "id promoted", false),
+            "notifications.update" to ModuleCatalog.method("id title body channel url actions reply progress ongoing silent group image live", "id title body", "id promoted", false),
             "notifications.cancel" to ModuleCatalog.method("id", "id", null),
             "notifications.list" to ModuleCatalog.method("", "", null),
             "notifications.createChannel" to ModuleCatalog.method("id name importance description", "id name", null),

@@ -88,6 +88,34 @@ object BareboneWebViewConfig {
         }
     }
 
+    /**
+     * Clears only the HTTP/disk cache (and its in-memory copy) of one app's profile. WebView.clearCache(true) clears
+     * the network cache of the profile the WebView is bound to; it does not touch cookies, localStorage, IndexedDB,
+     * Cache Storage or service workers (those are WebStorage / CookieManager data, left alone). The cache belongs to
+     * the profile, not to a page, so a short-lived WebView bound to the profile clears it even while the app is open
+     * in its own task: the open page keeps what it already loaded, and its next request goes to the network.
+     * Call on the main thread. Returns false when profiles are unsupported (the cache is then shared, so nothing is
+     * cleared).
+     * DEVICE-UNCHECKED (cache): on a phone, open an installed website, note its cache use (DevTools Network, "from
+     * disk cache"), clear the cache in Settings, reload and check the files are fetched again while the login stays.
+     */
+    fun clearAppCache(context: Context, profileName: String): Boolean {
+        if (profileName == androidx.webkit.Profile.DEFAULT_PROFILE_NAME) return false
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return false
+        val view = WebView(context.applicationContext)
+        return try {
+            ProfileStore.getInstance().getOrCreateProfile(profileName)
+            WebViewCompat.setProfile(view, profileName)
+            view.clearCache(true)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "cache of $profileName not cleared", e)
+            false
+        } finally {
+            view.destroy()
+        }
+    }
+
     // Checked on an SM-A165F: a site uninstalled while open and installed again before a restart starts with no
     // localStorage or cookies, and the next start logs "deleted profile" for the old one.
     private fun clearProfileData(profileName: String) {
