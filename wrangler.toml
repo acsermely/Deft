@@ -3,7 +3,7 @@
 #   bunx wrangler dev     → http://localhost:8787/  (index)
 #                          → http://contacts.localhost:8787/  (install this shape)
 #   bun scripts/build-samples-site.ts   (samples + /_barebone/v1 runtime → build/samples-site)
-#   bunx wrangler deploy
+#   bun scripts/wrangler.ts deploy     (checks the Cloudflare account first)
 #
 # Custom domains on acsermely.hu (same Worker, one origin per sample, localchat, plus the directory):
 #   https://app.acsermely.hu/                  directory
@@ -14,6 +14,8 @@
 
 # Deployed Worker name, kept from the project's old name (renaming would create a new Worker).
 name = "deft-samples"
+# The account that owns acsermely.hu. scripts/wrangler.ts refuses to deploy from any other login.
+account_id = "4f0c675c67730b9f7fcaa4e407e6600f"
 main = "workers/samples.js"
 compatibility_date = "2026-09-06"
 workers_dev = true

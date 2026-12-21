@@ -87,7 +87,7 @@ What to try:
 
 **Barebone settings** (in the all-apps list, or search for it) shows each app's grants, and under Privacy & activity a chronological log of bridge calls and WebView permission requests.
 
-To host the samples yourself: `bun scripts/build-samples-site.ts` builds `build/samples-site/`, and `bunx --bun wrangler deploy` publishes it to the Worker in `wrangler.toml`.
+To host the samples yourself: `bun scripts/build-samples-site.ts` builds `build/samples-site/`, and `bun scripts/wrangler.ts deploy` publishes it to the Worker in `wrangler.toml`. That script refuses to run unless wrangler is logged in to the `account_id` in `wrangler.toml`, so put your own account id (and hostnames) there first.
 
 To try them locally, run `bun scripts/build-samples-site.ts && bunx --bun wrangler dev` and open `http://localhost:8787/` in a desktop browser (each sample is also at `http://<sample>.localhost:8787/`). Barebone itself installs only from public `https` addresses, so a phone cannot install from your computer's LAN address. The one exception is the debug build on the emulator, which accepts `http://10.0.2.2:8787/<sample>/` (the host machine). Those path addresses all share one origin, so install only one sample from it at a time.
 

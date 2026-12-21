@@ -52,10 +52,10 @@ Web:
 ```bash
 cd web && bun run dev / bun run deploy                     # SvelteKit landing page on Cloudflare Pages (project deft)
 ./scripts/publish-apk.sh                                    # uploads the APK (served by deft.fyi) to R2 bucket deft-apk
-bun scripts/build-samples-site.ts && bunx --bun wrangler deploy  # samples + runtime -> Worker deft-samples (*.app.acsermely.hu)
+bun scripts/build-samples-site.ts && bun scripts/wrangler.ts deploy  # samples + runtime -> Worker deft-samples (*.app.acsermely.hu)
 ```
 
-Node and `npx` are not required. Run wrangler as `bunx --bun wrangler …`, or `bun --bun web/node_modules/wrangler/bin/wrangler.js …` from the repo root for the samples Worker. The Worker serves assets other than HTML and manifest.json with a 7-day `max-age` (`workers/samples.js`), so runtime CSS changes need a Cloudflare cache purge to show up right away.
+Node and `npx` are not required. Deploy only through `bun scripts/wrangler.ts …`: it refuses unless wrangler is logged in to the `account_id` in the root `wrangler.toml`. Run other wrangler commands as `bunx --bun wrangler …`, or `bun --bun web/node_modules/wrangler/bin/wrangler.js …` from the repo root for the samples Worker. The Worker serves assets other than HTML and manifest.json with a 7-day `max-age` (`workers/samples.js`), so runtime CSS changes need a Cloudflare cache purge to show up right away.
 
 ## Sources of truth (do not edit the copies)
 

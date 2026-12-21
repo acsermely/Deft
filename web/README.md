@@ -7,7 +7,7 @@ cd web
 bun install
 bun run dev          # http://localhost:5173 — local APK from android/app/build/outputs
 bun run build
-bun run deploy       # wrangler pages deploy
+bun run deploy       # checks the Cloudflare account, then wrangler pages deploy
 ```
 
 Cloudflare Pages settings if you use Git integration:

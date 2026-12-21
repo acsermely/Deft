@@ -26,10 +26,13 @@ KEY="deft.apk"
 
 cd "$ROOT/web"
 
+# Stops here when wrangler is logged in to another Cloudflare account.
+bun "$ROOT/scripts/wrangler.ts" --check
+
 echo "Ensuring R2 bucket $BUCKET exists…"
-bunx wrangler r2 bucket create "$BUCKET" 2>/dev/null || true
+bun "$ROOT/scripts/wrangler.ts" r2 bucket create "$BUCKET" 2>/dev/null || true
 
 echo "Uploading $(basename "$FILE") → r2://$BUCKET/$KEY"
-bunx wrangler r2 object put "$BUCKET/$KEY" --file "$FILE" --remote
+bun "$ROOT/scripts/wrangler.ts" r2 object put "$BUCKET/$KEY" --file "$FILE" --remote
 
 echo "Done. The landing page serves it at /deft.apk"

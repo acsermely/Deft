@@ -1,7 +1,7 @@
 // Builds build/samples-site: every sample website under samples/ (each with its manifest.json), the apps/ sites
 // (localchat, linked from the landing page), and the /_barebone/v1 runtime, for the samples Worker (wrangler.toml).
 // Each folder becomes <folder>.app.acsermely.hu; workers/samples.js APPS and the wrangler.toml routes list them.
-//   bun scripts/build-samples-site.ts && bunx --bun wrangler deploy
+//   bun scripts/build-samples-site.ts && bun scripts/wrangler.ts deploy
 import { cpSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { storeCatalog } from "./store-catalog.ts";
