@@ -3,7 +3,7 @@
 Barebone is one ordinary Android app (no root, no custom ROM) that you set as your home screen. It runs web apps and lets them do what native apps do: read contacts, send texts, use Bluetooth and NFC, run in the background. The web apps never get Android permissions themselves. The launcher holds them and hands out access one capability at a time, after you agree.
 
 ```
-Home screen (native: clock and web apps, widget cards, recents dock, agent bar; all-apps page; pull-down search)
+Home screen (native: dot background, widget cards, recents dock, agent bar; all-apps page; pull-down search)
   -> one Android task per web app, each in its own WebView and WebView profile
        -> an installed website: its real address, its own files and CSP, plus the bridge client
        -> an app made with the agent: its files and the /_barebone/v1/ runtime, served by the launcher

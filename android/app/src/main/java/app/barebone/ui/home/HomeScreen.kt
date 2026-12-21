@@ -36,6 +36,7 @@ fun HomeScreen(
     val end by rememberUpdatedState(onPeekEnd)
     val cancel by rememberUpdatedState(onPeekCancel)
     Box(modifier.fillMaxSize()) {
+        DotWallpaper(Modifier.fillMaxSize())
         // The empty page behind the chrome: a vertical drag anywhere on it is the search pull (down)
         // or the web Agent (up). The chrome below has its own detector for drags that start on it.
         Box(
