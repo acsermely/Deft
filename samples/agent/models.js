@@ -1,5 +1,5 @@
 // The models the agent offers: the same list as the launcher's own agent (AgentModelChoices.kt), plus whether a model takes images.
-import { getKv, setKv } from './db.js?v=17';
+import { getKv, setKv } from './db.js?v=18';
 export const FREE_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
 export const DEFAULT_MODEL = 'z-ai/glm-5.3-flash';
 /** The defaults that seed Recent. */

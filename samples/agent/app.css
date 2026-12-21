@@ -20,7 +20,9 @@
   .ag-srow-main { display: flex; flex-direction: column; flex: 1 1 auto; min-inline-size: 0; padding: 0; }
   .ag-srow-title { display: flex; align-items: center; gap: var(--bb-space-xs); min-inline-size: 0; }
   .ag-srow-main[data-shown=true] .ag-srow-name { font-weight: 600; }
-  .ag-sheet[open] { display: flex; flex-direction: column; }
+  /* The column is set without [open]: the sheet stays displayed while it slides out, after [open] is gone, and would turn into a row. */
+  .ag-sheet { flex-direction: column; }
+  .ag-sheet[open] { display: flex; }
   #sessions-body { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; }
 
   /* Stage and transcript */
