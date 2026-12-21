@@ -1,71 +1,74 @@
-// Calendar: month grid, day agenda and the event sheet. Logic is the legacy page's.
+// Calendar: month grid, day agenda and the event sheet, on the phone's own calendars.
 import '/_barebone/v1/motion.js';
 import { ready, call, inLauncher } from '/_barebone/v1/bridge.js';
 import { renderGrid } from './grid.js';
 import { renderAgenda, emptyState } from './agenda.js';
+import { readEvents, onDay, startOfDay } from './events.js';
 import { openSheet, initSheet } from './sheet.js';
 
 const $ = (id) => document.getElementById(id);
-let view = new Date();
-view.setDate(1);
-let selected = new Date();
+const monthOf = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
+let selected = startOfDay(new Date());
+let view = monthOf(selected);
 let events = [];
 let calendars = [];
+let failure = '';
+let loading = 0;
 
-function err(m) {
-  $('errText').textContent = m || '';
-  $('err').hidden = !m;
-}
-function asList(v) { return Array.isArray(v) ? v : []; }
-function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); }
-function endOfDay(d) { const x = new Date(d); x.setHours(23, 59, 59, 999); return x.getTime(); }
-function monthBounds() {
-  const start = new Date(view.getFullYear(), view.getMonth(), 1);
-  const end = new Date(view.getFullYear(), view.getMonth() + 1, 0, 23, 59, 59, 999);
-  return { start: start.getTime(), end: end.getTime() };
-}
-async function awaitBridge() {
-  if (!inLauncher()) return false;
-  try { await ready(); return true; } catch (e) { return false; }
-}
-
-function renderAll() {
+function paint() {
   $('monthTitle').textContent = view.toLocaleString(undefined, { month: 'long', year: 'numeric' });
-  renderGrid($('grid'), view, selected, (d) => { selected = d; renderAll(); });
+  $('today').hidden = selected.getTime() === startOfDay(new Date()).getTime();
+  renderGrid($('grid'), view, selected, events, (d) => { selected = d; paint(); });
   $('dayLabel').textContent = selected.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  if (!inLauncher()) {
-    $('agenda').replaceChildren(emptyState('smartphone', 'Open in Barebone', 'Calendar needs the launcher bridge.'));
-    return;
-  }
-  const day = events.filter((e) => e.dtStart >= startOfDay(selected) && e.dtStart <= endOfDay(selected));
-  renderAgenda($('agenda'), day, (e) => openSheet(e, selected.getTime()));
+  if (!inLauncher()) $('agenda').replaceChildren(emptyState('smartphone', 'Open in Barebone', 'Calendar needs the launcher bridge.'));
+  else if (failure) $('agenda').replaceChildren(emptyState('circle-alert', "Can't load calendar", failure));
+  else return renderAgenda($('agenda'), selected, onDay(events, selected), openSheet);
+  return null;
 }
 
 async function load() {
-  err('');
+  if (!inLauncher()) { paint(); return; }
+  // Only the newest load paints: a slow answer for a month the user has left is dropped.
+  const mine = ++loading;
   try {
-    if (!calendars.length) calendars = asList(await call('calendar.listCalendars', {}));
-    const { start, end } = monthBounds();
-    events = asList(await call('calendar.listEvents', { start, end, limit: 100 }));
-    renderAll();
-    const group = $('agenda').querySelector('.bb-group');
-    if (group) bb.enter(group);
+    await ready();
+    const list = await call('calendar.listCalendars', {});
+    const found = await readEvents(view.getTime(), new Date(view.getFullYear(), view.getMonth() + 1, 1).getTime());
+    if (mine !== loading) return;
+    calendars = Array.isArray(list) ? list : [];
+    events = found;
+    failure = '';
   } catch (e) {
-    err(e.message);
+    if (mine !== loading) return;
     events = [];
-    renderAll();
-    $('agenda').replaceChildren(emptyState('circle-alert', "Can't load calendar",
-      e.message || 'Allow Calendar for this app, and Calendar access for Barebone.'));
+    failure = e.message || 'Allow Calendar for this app, and Calendar access for Barebone.';
   }
+  const group = paint();
+  if (group) bb.enter(group);
 }
 
-initSheet({ calendar: () => calendars[0], err, reload: load });
-$('prev').addEventListener('click', () => { view.setMonth(view.getMonth() - 1); load(); });
-$('next').addEventListener('click', () => { view.setMonth(view.getMonth() + 1); load(); });
-$('add').addEventListener('click', () => openSheet(null, selected.getTime()));
+// Shows the month of `day` and picks it.
+function go(day) {
+  selected = startOfDay(day);
+  view = monthOf(selected);
+  events = [];
+  paint();
+  return load();
+}
+function turn(months) {
+  const month = new Date(view.getFullYear(), view.getMonth() + months, 1);
+  const now = new Date();
+  go(monthOf(now).getTime() === month.getTime() ? now : month);
+}
 
-(async () => {
-  renderAll();
-  if (!(await awaitBridge())) return;
-  await load();
-})();
+initSheet({ calendars: () => calendars, saved: (start) => go(new Date(start)), reload: load });
+$('prev').addEventListener('click', () => turn(-1));
+$('next').addEventListener('click', () => turn(1));
+$('today').addEventListener('click', () => go(new Date()));
+$('add').addEventListener('click', () => openSheet(null, selected));
+// Another app may have changed the calendar, or midnight may have passed.
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+paint();
+load();
+// Opens without the internet too: see sw.js.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => undefined);

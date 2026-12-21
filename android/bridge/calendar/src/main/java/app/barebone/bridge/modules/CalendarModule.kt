@@ -14,6 +14,7 @@ import app.barebone.bridge.BridgeRequest
 import app.barebone.bridge.OsPermissions
 import app.barebone.bridge.jsonArg
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
@@ -43,6 +44,7 @@ class CalendarModule(private val context: Context) : BridgeModule {
         val projection = arrayOf(
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
         )
         val arr = buildJsonArray {
             context.contentResolver.query(
@@ -54,12 +56,14 @@ class CalendarModule(private val context: Context) : BridgeModule {
             )?.use { c ->
                 val idIdx = c.getColumnIndexOrThrow(CalendarContract.Calendars._ID)
                 val nameIdx = c.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME)
+                val accessIdx = c.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
                 var count = 0
                 while (c.moveToNext() && count < 200) {
                     add(
                         buildJsonObject {
                             put("id", JsonPrimitive(c.getLong(idIdx)))
                             put("name", JsonPrimitive(c.getString(nameIdx).orEmpty()))
+                            put("writable", JsonPrimitive(c.getInt(accessIdx) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR))
                         },
                     )
                     count++
@@ -88,6 +92,9 @@ class CalendarModule(private val context: Context) : BridgeModule {
             CalendarContract.Instances.END,
             CalendarContract.Instances.CALENDAR_ID,
             CalendarContract.Instances.DESCRIPTION,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.RRULE,
+            CalendarContract.Instances.RDATE,
         )
         val arr = buildJsonArray {
             context.contentResolver.query(builder.build(), projection, selection, args, "${CalendarContract.Instances.BEGIN} ASC")
@@ -98,6 +105,9 @@ class CalendarModule(private val context: Context) : BridgeModule {
                     val endIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.END)
                     val calIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.CALENDAR_ID)
                     val descIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.DESCRIPTION)
+                    val allDayIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.ALL_DAY)
+                    val ruleIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.RRULE)
+                    val datesIdx = c.getColumnIndexOrThrow(CalendarContract.Instances.RDATE)
                     var count = 0
                     while (c.moveToNext() && count < limit) {
                         add(
@@ -108,6 +118,8 @@ class CalendarModule(private val context: Context) : BridgeModule {
                                 put("dtEnd", JsonPrimitive(c.getLong(endIdx)))
                                 put("calendarId", JsonPrimitive(c.getLong(calIdx)))
                                 put("description", JsonPrimitive(c.getString(descIdx).orEmpty()))
+                                put("allDay", JsonPrimitive(c.getInt(allDayIdx) == 1))
+                                put("recurring", JsonPrimitive(!c.getString(ruleIdx).isNullOrEmpty() || !c.getString(datesIdx).isNullOrEmpty()))
                             },
                         )
                         count++
@@ -131,7 +143,7 @@ class CalendarModule(private val context: Context) : BridgeModule {
             put(CalendarContract.Events.TITLE, title)
             put(CalendarContract.Events.DTSTART, dtStart)
             put(CalendarContract.Events.DTEND, dtEnd)
-            put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
+            putZone(boolArg(request, "allDay") == true)
             if (!description.isNullOrBlank()) {
                 put(CalendarContract.Events.DESCRIPTION, description)
             }
@@ -149,7 +161,8 @@ class CalendarModule(private val context: Context) : BridgeModule {
         val dtStart = request.args["dtStart"]?.jsonPrimitive?.content?.toLongOrNull()
         val dtEnd = request.args["dtEnd"]?.jsonPrimitive?.content?.toLongOrNull()
         val description = jsonArg(request.args, "description")
-        if (title == null && dtStart == null && dtEnd == null && description == null) {
+        val allDay = boolArg(request, "allDay")
+        if (title == null && dtStart == null && dtEnd == null && description == null && allDay == null) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "nothing to update")
         }
         val values = ContentValues().apply {
@@ -157,11 +170,13 @@ class CalendarModule(private val context: Context) : BridgeModule {
             if (dtStart != null) put(CalendarContract.Events.DTSTART, dtStart)
             if (dtEnd != null) put(CalendarContract.Events.DTEND, dtEnd)
             if (description != null) put(CalendarContract.Events.DESCRIPTION, description)
-            if (dtStart != null || dtEnd != null) {
-                put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
-            }
+            if (allDay != null) putZone(allDay)
         }
         val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+        // listEvents gives the times of one repeat; written to the event they would move or break the whole series.
+        if ((dtStart != null || dtEnd != null || allDay != null) && repeats(uri)) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "this event repeats: its times cannot be changed")
+        }
         val rows = context.contentResolver.update(uri, values, null, null)
         if (rows == 0) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "event not found")
         return BridgeOutcome.Ok(buildJsonObject { put("eventId", JsonPrimitive(eventId)) })
@@ -175,4 +190,16 @@ class CalendarModule(private val context: Context) : BridgeModule {
         if (rows == 0) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "event not found")
         return BridgeOutcome.Ok()
     }
+
+    /** Android stores an all-day event as UTC midnights; any other event in the phone's time zone. */
+    private fun ContentValues.putZone(allDay: Boolean) {
+        put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
+        put(CalendarContract.Events.EVENT_TIMEZONE, if (allDay) "UTC" else TimeZone.getDefault().id)
+    }
+
+    private fun repeats(event: android.net.Uri): Boolean =
+        context.contentResolver.query(event, arrayOf(CalendarContract.Events.RRULE, CalendarContract.Events.RDATE), null, null, null)
+            ?.use { it.moveToFirst() && (!it.getString(0).isNullOrEmpty() || !it.getString(1).isNullOrEmpty()) } == true
+
+    private fun boolArg(request: BridgeRequest, key: String): Boolean? = request.args[key]?.jsonPrimitive?.booleanOrNull
 }

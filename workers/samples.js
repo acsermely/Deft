@@ -11,13 +11,8 @@ const APPS = {
   contacts: "Contacts",
   files: "Files",
   calendar: "Calendar",
-  clock: "Clock",
   "three-tps": "Three TPS — Fireball Duel",
-  gallery: "Gallery",
-  rss: "RSS Reader",
   "run-tracker": "Run Tracker",
-  steps: "Steps",
-  weather: "Weather",
   agent: "Agent",
   store: "Store", // lists the others; catalog.json and icons/ come from scripts/build-samples-site.ts
   localchat: "localchat", // apps/localchat, the landing page's "try" app
@@ -35,8 +30,7 @@ export default {
 
     // Shared design-system runtime, served at the same path on every app host.
     if (url.pathname.startsWith("/_barebone/v1/")) {
-      // On a host whose app revalidates (REVALIDATE), the runtime does too, so runtime fixes reach it without waiting a week.
-      return withAssetCache(await env.ASSETS.fetch(request), url.pathname, appIdFromHost(url.hostname) ?? "");
+      return withAssetCache(await env.ASSETS.fetch(request), url.pathname);
     }
 
     if (url.hostname.toLowerCase().split(".")[0] === DRAFT) {
@@ -74,19 +68,17 @@ async function serveApp(env, request, url, appId) {
   assetUrl.pathname = assetPath(appId, url.pathname);
   const assetRequest = new Request(assetUrl.toString(), request);
   const res = await env.ASSETS.fetch(assetRequest);
-  if (res.status !== 404) return withAssetCache(res, assetUrl.pathname, appId);
+  if (res.status !== 404) return withAssetCache(res, assetUrl.pathname);
   if (assetUrl.pathname.endsWith("/")) {
     assetUrl.pathname += "index.html";
-    return withAssetCache(await env.ASSETS.fetch(new Request(assetUrl.toString(), request)), assetUrl.pathname, appId);
+    return withAssetCache(await env.ASSETS.fetch(new Request(assetUrl.toString(), request)), assetUrl.pathname);
   }
   return res;
 }
 
-// The Store's files are revalidated on every load (no-cache, cheap with ETags): its catalog and scripts change with
-// each sample, and a week-old copy on the phone would hide new apps and new behaviour.
-const REVALIDATE = new Set(["store", "agent", DRAFT]);
-
-function withAssetCache(res, pathname = "", appId = "") {
+// Everything but pages and manifests is revalidated on every load (no-cache, cheap with ETags). A file kept for days would
+// run next to a newer page after a deploy, and an app whose modules do not belong together breaks.
+function withAssetCache(res, pathname = "") {
   const headers = new Headers(res.headers);
   if (pathname.endsWith("/manifest.json")) {
     headers.set("content-type", "application/manifest+json; charset=utf-8");
@@ -99,7 +91,7 @@ function withAssetCache(res, pathname = "", appId = "") {
     "Cache-Control",
     type.includes("text/html") || type.includes("manifest+json")
       ? "no-store"
-      : REVALIDATE.has(appId) ? "no-cache" : "public, max-age=604800",
+      : "no-cache",
   );
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }

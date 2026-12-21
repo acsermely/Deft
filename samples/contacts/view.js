@@ -1,25 +1,7 @@
 // Contacts views: the grouped list and the contact detail. Text goes in as template values only.
 import { html, render, repeat } from '/_barebone/v1/dom.js';
+import { initials, sections } from './names.js';
 
-export function initials(name) {
-  const p = String(name || '').trim().split(/\s+/).filter(Boolean);
-  return ((p[0] || '?')[0] + (p[1] ? p[1][0] : '')).toUpperCase();
-}
-export function letter(name) {
-  const c = String(name || '').trim().charAt(0).toUpperCase();
-  return c >= 'A' && c <= 'Z' ? c : '#';
-}
-// Groups sorted contacts by their first letter, keeping order.
-export function sections(rows) {
-  const out = [];
-  rows.forEach((c) => {
-    const L = letter(c.name);
-    const last = out[out.length - 1];
-    if (last && last.letter === L) last.rows.push(c);
-    else out.push({ letter: L, rows: [c] });
-  });
-  return out;
-}
 function contactRow(c, onOpen) {
   const sub = (c.phones && c.phones[0]) || (c.emails && c.emails[0]) || c.org || '';
   return html`<button type="button" class="bb-cell" data-bb-press @click=${() => onOpen(c.id)}><span class="initials bb-headline">${initials(c.name)}</span><span class="bb-cell-body"><span class="bb-body bb-cell-title">${c.name || 'Unnamed'}</span><span class="bb-footnote bb-cell-sub">${sub}</span></span><bb-icon class="bb-chevron" name="chevron-right" aria-hidden="true"></bb-icon></button>`;
@@ -33,20 +15,19 @@ export function listView(s, onOpen) {
     return html`<div class="bb-empty"><bb-icon name="user" aria-hidden="true"></bb-icon><h2 class="bb-title3">Can't load contacts</h2><p class="bb-subhead">${s.note}</p></div>`;
   }
   if (!s.rows.length) {
-    return html`<div class="bb-empty"><bb-icon name="user" aria-hidden="true"></bb-icon><h2 class="bb-title3">No contacts</h2><p class="bb-subhead">Add someone, or search a different name.</p></div>`;
+    return html`<div class="bb-empty"><bb-icon name="user" aria-hidden="true"></bb-icon><h2 class="bb-title3">${s.query ? 'No matches' : 'No contacts'}</h2><p class="bb-subhead">${s.query ? 'Search for a different name or number.' : 'Tap + to add someone.'}</p></div>`;
   }
   return html`${repeat(sections(s.rows), (sec) => sec.letter, (sec) => html`<section class="bb-stack"><h2 class="bb-labelMono">${sec.letter}</h2><div class="bb-group">${repeat(sec.rows, (c) => c.id, (c) => contactRow(c, onOpen))}</div></section>`)}`;
 }
-function cell(label, value) {
-  return html`<div class="bb-cell"><span class="bb-cell-body"><span class="bb-footnote bb-cell-sub">${label}</span><span class="bb-body bb-cell-title">${value}</span></span></div>`;
+function cell(label, value, actions = '') {
+  return html`<div class="bb-cell"><span class="bb-cell-body"><span class="bb-footnote bb-cell-sub">${label}</span><span class="bb-body bb-cell-title">${value}</span></span>${actions}</div>`;
 }
-// The detail for one contact. act = { call(phone), message(phone) }.
-export function detailView(c, act) {
-  const phone = (c.phones && c.phones[0]) || '';
-  const fields = [];
-  (c.phones || []).forEach((p) => fields.push({ label: 'Phone', value: p }));
-  (c.emails || []).forEach((e) => fields.push({ label: 'Email', value: e }));
-  if (c.org) fields.push({ label: 'Organization', value: c.org });
-  return html`<div class="bb-stack"><div class="detail-head bb-stack"><span class="initials initials-lg bb-title1">${initials(c.name)}</span></div>${phone ? html`<div class="bb-cluster"><button type="button" class="bb-btn" @click=${() => act.call(phone)}><bb-icon name="phone" aria-hidden="true"></bb-icon>Call</button><button type="button" class="bb-btn" @click=${() => act.message(phone)}><bb-icon name="message-circle" aria-hidden="true"></bb-icon>Message</button></div>` : ''}<div class="bb-group">${repeat(fields, (f) => f.label + f.value, (f) => cell(f.label, f.value))}</div></div>`;
+const button = (label, icon, run) => html`<button type="button" class="bb-btn bb-btn-ghost" aria-label=${label} @click=${run}><bb-icon name=${icon} aria-hidden="true"></bb-icon></button>`;
+// The detail for one contact. open(url) starts the phone's own app for a tel:, sms: or mailto: link.
+export function detailView(c, open) {
+  const phone = (p) => cell('Phone', p, html`${button(`Message ${p}`, 'message-circle', () => open('sms:' + p))}${button(`Call ${p}`, 'phone', () => open('tel:' + p))}`);
+  const email = (e) => cell('Email', e, button(`Write to ${e}`, 'mail', () => open('mailto:' + encodeURIComponent(e).replace('%40', '@'))));
+  const empty = !(c.phones?.length || c.emails?.length || c.org);
+  return html`<div class="bb-stack"><div class="detail-head bb-stack"><span class="initials initials-lg bb-title1">${initials(c.name)}</span></div>${empty ? html`<p class="bb-subhead">No number or address saved.</p>` : html`<div class="bb-group">${repeat([...new Set(c.phones || [])], (p) => 'p' + p, phone)}${repeat([...new Set(c.emails || [])], (e) => 'e' + e, email)}${c.org ? cell('Organization', c.org) : ''}</div>`}</div>`;
 }
 export function paint(id, tpl) { render(document.getElementById(id), tpl); }

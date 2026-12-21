@@ -87,23 +87,11 @@ class ContactsModule(private val context: Context) : BridgeModule {
         val phone = jsonArg(request.args, "phone")
         val email = jsonArg(request.args, "email")
         val org = jsonArg(request.args, "org")
-        if (name != null) {
-            val values = android.content.ContentValues().apply {
-                put(ContactsContract.Contacts.DISPLAY_NAME, name)
-            }
-            context.contentResolver.update(
-                ContactsContract.Data.CONTENT_URI,
-                values,
-                "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
-                arrayOf(id, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE),
-            )
-        }
-        val rawId = rawContactId(id)
-        if (rawId != null) {
-            if (phone != null) replacePhone(rawId, id, phone)
-            if (email != null) replaceEmail(rawId, id, email)
-            if (org != null) replaceOrg(rawId, id, org)
-        }
+        val rawId = rawContactId(id) ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not found")
+        if (!name.isNullOrBlank()) replaceFirst(rawId, id, ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, name, null)
+        if (phone != null) replaceFirst(rawId, id, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, phone, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
+        if (email != null) replaceFirst(rawId, id, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE, email, ContactsContract.CommonDataKinds.Email.TYPE_OTHER)
+        if (org != null) replaceFirst(rawId, id, ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE, org, null)
         return BridgeOutcome.Ok()
     }
 
@@ -116,59 +104,31 @@ class ContactsModule(private val context: Context) : BridgeModule {
         return BridgeOutcome.Ok()
     }
 
-    private fun replacePhone(rawId: Long, contactId: String, number: String) {
-        deleteDataRow(contactId, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
-        if (number.isBlank()) return
-        context.contentResolver.applyBatch(
-            ContactsContract.AUTHORITY,
-            arrayListOf(
-                ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-                    .withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId)
-                    .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
-                    .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, number)
-                    .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE)
-                    .build(),
-            ),
-        )
-    }
-
-    private fun replaceEmail(rawId: Long, contactId: String, address: String) {
-        deleteDataRow(contactId, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
-        if (address.isBlank()) return
-        context.contentResolver.applyBatch(
-            ContactsContract.AUTHORITY,
-            arrayListOf(
-                ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-                    .withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId)
-                    .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE)
-                    .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, address)
-                    .withValue(ContactsContract.CommonDataKinds.Email.TYPE, ContactsContract.CommonDataKinds.Email.TYPE_OTHER)
-                    .build(),
-            ),
-        )
-    }
-
-    private fun replaceOrg(rawId: Long, contactId: String, company: String) {
-        deleteDataRow(contactId, ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)
-        if (company.isBlank()) return
-        context.contentResolver.applyBatch(
-            ContactsContract.AUTHORITY,
-            arrayListOf(
-                ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
-                    .withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId)
-                    .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)
-                    .withValue(ContactsContract.CommonDataKinds.Organization.COMPANY, company)
-                    .build(),
-            ),
-        )
-    }
-
-    private fun deleteDataRow(contactId: String, mime: String) {
-        context.contentResolver.delete(
+    /**
+     * Changes the first [mime] row of the contact, the one `phones[0]` / `emails[0]` / `org` shows, and leaves the others:
+     * an app that edits one number must not delete the rest. A blank [value] removes that row; without a row one is added.
+     */
+    private fun replaceFirst(rawId: Long, contactId: String, mime: String, value: String, type: Int?) {
+        val resolver = context.contentResolver
+        val first = resolver.query(
             ContactsContract.Data.CONTENT_URI,
-            "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=?",
+            arrayOf(ContactsContract.Data._ID),
+            "${ContactsContract.Data.CONTACT_ID}=? AND ${ContactsContract.Data.MIMETYPE}=? AND ${ContactsContract.Data.DATA1} != ''",
             arrayOf(contactId, mime),
-        )
+            DATA_ORDER,
+        )?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        val row = first?.let { ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, it) }
+        val values = android.content.ContentValues().apply { put(ContactsContract.Data.DATA1, value) }
+        when {
+            row != null && value.isBlank() -> resolver.delete(row, null, null)
+            row != null -> resolver.update(row, values, null, null)
+            value.isNotBlank() -> {
+                values.put(ContactsContract.Data.RAW_CONTACT_ID, rawId)
+                values.put(ContactsContract.Data.MIMETYPE, mime)
+                if (type != null) values.put(ContactsContract.Data.DATA2, type)
+                resolver.insert(ContactsContract.Data.CONTENT_URI, values)
+            }
+        }
     }
 
     private fun rawContactId(contactId: String): Long? {
@@ -233,35 +193,37 @@ class ContactsModule(private val context: Context) : BridgeModule {
             }
         }
         if (map.isEmpty()) return map
-        val ids = map.keys.toList()
-        val placeholders = ids.joinToString(",") { "?" }
-        context.contentResolver.query(
-            ContactsContract.Data.CONTENT_URI,
-            arrayOf(
-                ContactsContract.Data.CONTACT_ID,
-                ContactsContract.Data.MIMETYPE,
-                ContactsContract.Data.DATA1,
-            ),
-            "${ContactsContract.Data.CONTACT_ID} IN ($placeholders)",
-            ids.toTypedArray(),
-            null,
-        )?.use { c ->
-            while (c.moveToNext()) {
-                val id = c.getString(0) ?: continue
-                val row = map[id] ?: continue
-                val mime = c.getString(1) ?: continue
-                val data1 = c.getString(2) ?: ""
-                when (mime) {
-                    ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> {
-                        if (data1.isNotBlank()) row.phones += data1
+        // SQLite takes at most 999 values in one IN list on older phones.
+        for (ids in map.keys.toList().chunked(500)) {
+            val placeholders = ids.joinToString(",") { "?" }
+            context.contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.Data.CONTACT_ID,
+                    ContactsContract.Data.MIMETYPE,
+                    ContactsContract.Data.DATA1,
+                ),
+                "${ContactsContract.Data.CONTACT_ID} IN ($placeholders)",
+                ids.toTypedArray(),
+                DATA_ORDER,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0) ?: continue
+                    val row = map[id] ?: continue
+                    val mime = c.getString(1) ?: continue
+                    val data1 = c.getString(2) ?: ""
+                    when (mime) {
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE -> {
+                            if (data1.isNotBlank()) row.phones += data1
+                        }
+                        ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE -> {
+                            if (data1.isNotBlank()) row.emails += data1
+                        }
+                        ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> {
+                            if (data1.isNotBlank() && row.org.isEmpty()) row.org = data1
+                        }
+                        ContactsContract.CommonDataKinds.Photo.CONTENT_ITEM_TYPE -> row.hasPhoto = true
                     }
-                    ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE -> {
-                        if (data1.isNotBlank()) row.emails += data1
-                    }
-                    ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE -> {
-                        if (data1.isNotBlank()) row.org = data1
-                    }
-                    ContactsContract.CommonDataKinds.Photo.CONTENT_ITEM_TYPE -> row.hasPhoto = true
                 }
             }
         }
@@ -293,6 +255,9 @@ class ContactsModule(private val context: Context) : BridgeModule {
     }
 
     companion object {
+        /** The order rows are listed in, so an update changes the row the app was shown first. */
+        private const val DATA_ORDER = "${ContactsContract.Data._ID} ASC"
+
         fun observe(context: Context, scope: CoroutineScope, onChange: suspend () -> Unit) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED

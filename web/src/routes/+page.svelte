@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PhoneMock from '$lib/components/PhoneMock.svelte';
-	import { capabilities, sampleUrl, samples, site, steps, tryApps } from '$lib/content';
+	import { capabilities, site, steps, tryApps } from '$lib/content';
 	import wordmark from '$lib/assets/barebone-wordmark.svg?raw';
 	import mark from '$lib/assets/barebone-mark.svg';
 
@@ -166,26 +166,6 @@
 			<p class="mt-4 leading-relaxed text-ink-muted">
 				The built-in agent writes the app. Nothing changes until you Apply. Bring your own OpenRouter key.
 			</p>
-		</div>
-	</section>
-
-	<section id="samples" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-24">
-		<h2 class="display text-4xl">Start from one of these.</h2>
-		<p class="mt-4 max-w-md leading-relaxed text-ink-muted">
-			Each is a website. Open one on your phone to install it in Barebone, or copy its folder and make it yours.</p>
-		<div class="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-			{#each samples as app}
-				<a
-					class="group rounded-box border border-line bg-base-200 p-5 transition-colors hover:border-line-strong"
-					href={sampleUrl(app.id)}
-				>
-					<div class="flex items-center justify-between">
-						<h3 class="text-lg font-semibold">{app.name}</h3>
-						<span class="text-ink-muted transition-colors group-hover:text-bone" aria-hidden="true">↗</span>
-					</div>
-					<p class="mt-2 truncate font-mono text-xs text-ink-muted">{sampleUrl(app.id)}</p>
-				</a>
-			{/each}
 		</div>
 	</section>
 

@@ -1,4 +1,4 @@
-/* Run Tracker: distance, a route drawing and the start, stop and clear buttons. */
+/* Run Tracker: the live numbers, the route and the finished runs. */
 @layer bb.components {
   .run {
     display: flex;
@@ -14,6 +14,7 @@
     aspect-ratio: 1;
     border-radius: var(--bb-radius-lg);
     background: var(--bb-fill);
+    overflow: hidden;
   }
   .track {
     fill: none;
@@ -22,15 +23,22 @@
     stroke-linejoin: round;
     stroke-linecap: round;
   }
+  /* The map pictures are light in both themes, so the route on them takes the accent. */
+  .map[data-map] .track { stroke: var(--bb-accent); stroke-width: 5; }
+  .map[data-map] .here { fill: var(--bb-accent); }
+  .credit { font-size: 9px; fill: var(--bb-label); stroke: var(--bb-bg); stroke-width: 3; paint-order: stroke; }
   .here { fill: var(--bb-label); }
   .map[data-live] .here { fill: var(--bb-accent); }
-  .controls { justify-content: center; }
+  .live { inline-size: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--bb-space-m); }
+  .live[hidden] { display: none; }
+  .stats { display: flex; justify-content: center; gap: var(--bb-space-l); margin: 0; text-align: center; }
+  .stats dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .run .bb-btn-lg { inline-size: 100%; max-inline-size: 22.5rem; }
+  .map-note { white-space: normal; }
   .hint {
     max-width: 32em;
     margin: 0;
     text-align: center;
     color: var(--bb-label-2);
   }
-  #log { padding: var(--bb-space-s); }
-  #log:empty { display: none; }
 }

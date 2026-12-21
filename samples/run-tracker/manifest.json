@@ -1,7 +1,7 @@
 {
   "name": "Run Tracker",
   "short_name": "Run Tracker",
-  "description": "Record a run's distance and route, even with the screen off.",
+  "description": "Record your runs with the screen off: distance, time, pace and route.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -45,25 +45,10 @@ custom_domain = true
 pattern = "calendar.app.acsermely.hu"
 custom_domain = true
 [[routes]]
-pattern = "clock.app.acsermely.hu"
-custom_domain = true
-[[routes]]
 pattern = "three-tps.app.acsermely.hu"
 custom_domain = true
 [[routes]]
-pattern = "gallery.app.acsermely.hu"
-custom_domain = true
-[[routes]]
-pattern = "rss.app.acsermely.hu"
-custom_domain = true
-[[routes]]
 pattern = "run-tracker.app.acsermely.hu"
-custom_domain = true
-[[routes]]
-pattern = "steps.app.acsermely.hu"
-custom_domain = true
-[[routes]]
-pattern = "weather.app.acsermely.hu"
 custom_domain = true
 [[routes]]
 pattern = "agent.app.acsermely.hu"

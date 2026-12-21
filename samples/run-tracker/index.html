@@ -16,6 +16,7 @@
   <link rel="modulepreload" href="/_barebone/v1/elements.js" />
   <link rel="modulepreload" href="/_barebone/v1/sheet.js" />
   <link rel="modulepreload" href="/_barebone/v1/bridge.js" />
+  <link rel="modulepreload" href="/_barebone/v1/store.js" />
   <link rel="modulepreload" href="./recorder.js" />
   <link rel="modulepreload" href="./track.js" />
   <link rel="modulepreload" href="./view.js" />
@@ -25,27 +26,49 @@
     <main class="bb-scroll">
       <section class="bb-page" data-large-title aria-labelledby="title">
         <h1 id="title" class="bb-largeTitle">Run Tracker</h1>
+        <div class="bb-alert" id="note" data-tone="error" role="alert" hidden>
+          <bb-icon name="circle-alert" aria-hidden="true"></bb-icon>
+          <span class="bb-body" id="noteText"></span>
+        </div>
         <div class="run">
           <div class="bb-cluster distance">
-            <bb-number id="distance" value="0.00"></bb-number>
+            <span class="bb-tile-value"><bb-number id="distance" value="0.00"></bb-number></span>
             <span class="bb-title3">km</span>
           </div>
-          <p id="status" class="bb-subhead">Not recording</p>
-          <svg id="map" class="map" viewBox="0 0 300 300" role="img" aria-label="Your route">
-            <polyline id="track" class="track" points="" />
-            <circle id="here" class="here" cx="-10" cy="-10" r="5" />
-          </svg>
-          <div class="bb-cluster controls">
-            <button id="start" class="bb-btn" data-primary type="button">Start</button>
-            <button id="stop" class="bb-btn" type="button" disabled>Stop</button>
-            <button id="clear" class="bb-btn bb-btn-ghost" type="button">Clear</button>
+          <p id="status" class="bb-subhead">Ready</p>
+          <div id="live" class="live" hidden>
+            <dl class="stats">
+              <div><dt class="bb-labelMono">Time</dt><dd class="bb-title2" id="time">0:00</dd></div>
+              <div><dt class="bb-labelMono">Pace per km</dt><dd class="bb-title2" id="pace"></dd></div>
+            </dl>
+            <svg id="map" class="map" viewBox="0 0 300 300" role="img" aria-label="Your route"></svg>
           </div>
-          <p class="bb-footnote hint">Press Start, then lock the phone or leave the app. Recording goes on with a notification until you press Stop.</p>
+          <button id="start" class="bb-btn bb-btn-lg" data-primary type="button">Start run</button>
+          <button id="stop" class="bb-btn bb-btn-lg" type="button" hidden>Stop and save</button>
+          <p class="bb-footnote hint" id="hint">Press Start, then lock the phone or leave the app. Recording goes on with a notification until you press Stop.</p>
         </div>
-        <pre id="log" class="bb-mono" data-wrap></pre>
+        <section id="past" aria-labelledby="pastTitle" hidden>
+          <h2 class="bb-labelMono" id="pastTitle">Your runs</h2>
+          <div class="bb-group" id="runs"></div>
+        </section>
+        <div class="bb-group">
+          <label class="bb-cell"><span class="bb-cell-body"><span class="bb-body bb-cell-title">Show a map</span><span class="bb-footnote bb-cell-sub map-note">Loads pictures from OpenStreetMap, which can then see the area you run in</span></span><input class="bb-switch" type="checkbox" id="useMap" role="switch" /></label>
+        </div>
       </section>
     </main>
   </div>
+  <dialog class="bb-sheet" id="sheet" data-detents="large" aria-labelledby="runTitle">
+    <header class="bb-sheet-head"><h2 class="bb-sheet-title" id="runTitle">Run</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Done</button></header>
+    <div class="run">
+      <dl class="stats">
+        <div><dt class="bb-labelMono">Distance</dt><dd class="bb-title2" id="runDistance"></dd></div>
+        <div><dt class="bb-labelMono">Time</dt><dd class="bb-title2" id="runTime"></dd></div>
+        <div><dt class="bb-labelMono">Pace per km</dt><dd class="bb-title2" id="runPace"></dd></div>
+      </dl>
+      <svg id="runMap" class="map" viewBox="0 0 300 300" role="img" aria-label="The route of this run"></svg>
+      <button class="bb-btn" data-tone="destructive" type="button" id="delete"><bb-icon name="trash-2" aria-hidden="true"></bb-icon>Delete run</button>
+    </div>
+  </dialog>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

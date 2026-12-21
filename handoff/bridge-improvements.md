@@ -55,7 +55,7 @@ for `files.saveAs`. Electron moves binary data with structured clone and Message
 - `samples/deft-bridge.js` (`send` / `onMessage`) uses `JSON.stringify` / `JSON.parse` only.
 - base64 args/results are used in: files (saveAs, write, read), sms.sendMms, keystore (sign/encrypt/decrypt),
   nfc (transceive, hceRespond, paymentRespond), usb (control/bulk/interrupt), bluetooth serial, media, apps, push.
-  Samples that use them: `samples/gallery`, `samples/sms`, `samples/three-tps/lib/bt.js`.
+  Samples that use them: `samples/sms`, `samples/three-tps/lib/bt.js`.
 - androidx.webkit is 1.14.0, so `WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER`
   (`WebMessageCompat` with `ArrayBuffer`, `JavaScriptReplyProxy.postMessage(ByteArray)`) is available
   when the device WebView supports it.

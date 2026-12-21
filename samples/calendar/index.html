@@ -28,10 +28,7 @@
         <div class="bb-cluster">
           <button class="bb-btn bb-btn-soft" id="prev" type="button" aria-label="Previous month"><bb-icon name="chevron-left" aria-hidden="true"></bb-icon></button>
           <button class="bb-btn bb-btn-soft" id="next" type="button" aria-label="Next month"><bb-icon name="chevron-right" aria-hidden="true"></bb-icon></button>
-        </div>
-        <div class="bb-alert" data-tone="error" id="err" data-bb-text hidden>
-          <bb-icon name="circle-alert" aria-hidden="true"></bb-icon>
-          <span class="bb-body" id="errText"></span>
+          <button class="bb-btn bb-btn-soft" id="today" type="button" hidden>Today</button>
         </div>
         <div class="bb-cal-grid" id="grid"></div>
         <h2 class="bb-labelMono" id="dayLabel">Today</h2>
@@ -41,19 +38,24 @@
     <button class="bb-fab" data-primary data-float id="add" type="button" aria-label="Add event"><bb-icon name="plus" aria-hidden="true"></bb-icon></button>
   </div>
   <dialog class="bb-sheet" id="sheet" data-detents="large" aria-labelledby="formTitle">
-<header class="bb-sheet-head"><h2 class="bb-sheet-title" id="formTitle">New event</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Done</button></header>
+<header class="bb-sheet-head"><h2 class="bb-sheet-title" id="formTitle">New event</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Cancel</button></header>
     <form id="form" class="bb-stack">
+      <p class="bb-footnote" id="note" hidden></p>
       <label class="bb-subhead" for="fTitle">Title</label>
       <input class="bb-input" id="fTitle" required />
+      <div class="bb-stack" id="calendarRow" hidden>
+        <label class="bb-subhead" for="fCalendar">Calendar</label>
+        <select class="bb-select" id="fCalendar"></select>
+      </div>
+      <label class="bb-cell"><span class="bb-cell-body"><span class="bb-body bb-cell-title">All day</span></span><input class="bb-switch" type="checkbox" id="fAllDay" role="switch" /></label>
       <label class="bb-subhead" for="fStart">Starts</label>
       <input class="bb-input" id="fStart" type="datetime-local" required />
       <label class="bb-subhead" for="fEnd">Ends</label>
       <input class="bb-input" id="fEnd" type="datetime-local" required />
       <label class="bb-subhead" for="fDesc">Notes</label>
       <textarea class="bb-textarea" id="fDesc" rows="2"></textarea>
-      <div class="bb-card-actions">
-        <button class="bb-btn bb-btn-ghost" type="button" id="cancel">Cancel</button>
-        <button class="bb-btn" data-primary type="submit">Save</button>
+      <div class="bb-card-actions" id="saveRow">
+        <button class="bb-btn" data-primary type="submit" id="save">Save</button>
       </div>
       <div class="bb-card-actions" id="deleteRow" hidden>
         <button class="bb-btn" data-tone="destructive" type="button" id="del"><bb-icon name="trash-2" aria-hidden="true"></bb-icon>Delete</button>

@@ -17,6 +17,8 @@
   <link rel="modulepreload" href="/_barebone/v1/sheet.js" />
   <link rel="modulepreload" href="/_barebone/v1/bridge.js" />
   <link rel="modulepreload" href="./view.js" />
+  <link rel="modulepreload" href="./names.js" />
+  <link rel="modulepreload" href="./shared.js" />
   <link rel="modulepreload" href="/_barebone/v1/dom.js" />
   <link rel="modulepreload" href="/_barebone/v1/core.js" />
   <link rel="modulepreload" href="./form.js" />
@@ -33,25 +35,16 @@
       <section class="bb-page" id="listView" data-large-title aria-labelledby="listTitle">
         <h1 id="listTitle" class="bb-largeTitle">Contacts</h1>
         <input class="bb-input" id="q" type="search" placeholder="Search contacts" aria-label="Search contacts" autocomplete="off" />
-        <div class="bb-alert" id="err" data-tone="error" role="alert" hidden>
-          <bb-icon name="circle-alert" aria-hidden="true"></bb-icon>
-          <span class="bb-body">Something went wrong.</span>
-        </div>
         <div id="list"></div>
-        <div id="empty"></div>
       </section>
       <section class="bb-page" id="detailView" hidden>
-        <div class="bb-alert" id="detailErr" data-tone="error" role="alert" hidden>
-          <bb-icon name="circle-alert" aria-hidden="true"></bb-icon>
-          <span class="bb-body">Something went wrong.</span>
-        </div>
         <div id="detail"></div>
       </section>
     </main>
     <button class="bb-fab" data-float id="add" data-primary type="button" aria-label="Add contact"><bb-icon name="user-plus" aria-hidden="true"></bb-icon></button>
   </div>
   <dialog class="bb-sheet" id="sheet" data-detents="large" aria-labelledby="formTitle">
-<header class="bb-sheet-head"><h2 class="bb-sheet-title" id="formTitle">New contact</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Done</button></header>
+<header class="bb-sheet-head"><h2 class="bb-sheet-title" id="formTitle">New contact</h2><button class="bb-btn bb-btn-ghost" type="button" data-sheet-close>Cancel</button></header>
     <form id="form" class="bb-stack">
       <div class="bb-stack">
         <label class="bb-subhead" for="fName">Name</label>
@@ -69,9 +62,9 @@
         <label class="bb-subhead" for="fOrg">Organization</label>
         <input id="fOrg" class="bb-input" autocomplete="organization" />
       </div>
+      <p class="bb-footnote" id="more" hidden></p>
       <div class="bb-card-actions">
-        <button class="bb-btn bb-btn-ghost" type="button" id="cancel">Cancel</button>
-        <button class="bb-btn" data-primary type="submit">Save</button>
+        <button class="bb-btn" data-primary type="submit" id="save">Save</button>
       </div>
       <div class="bb-stack" id="deleteRow" hidden>
         <button class="bb-btn" data-tone="destructive" type="button" id="del"><bb-icon name="trash-2" aria-hidden="true"></bb-icon>Delete</button>

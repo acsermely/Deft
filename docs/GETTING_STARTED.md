@@ -68,10 +68,10 @@ Make it the Home app: tap **Set as home app** when Barebone opens, press **Home*
 
 The samples in `samples/` are plain websites with a web app manifest and a `barebone` member. They are hosted at `https://<sample>.app.acsermely.hu/`; nothing is built into the APK.
 
-1. On the home screen, tap **Add website** at the end of the list and type a sample's address, such as `https://clock.app.acsermely.hu/`.
+1. On the home screen, tap **Add website** at the end of the list and type a sample's address, such as `https://calendar.app.acsermely.hu/`.
 2. Open it. The first time it uses a phone feature (contacts, files, calendar…), Barebone asks, right after your tap. Tap **Allow** and accept the Android dialogs:
    - **Files**: pick a folder (`files.pickTree`).
-   - **Calendar** / **Clock**: calendar and reminders.
+   - **Calendar**: calendar.
 3. To make your own app, ask the Agent (tap **Build something...** at the bottom of the home screen; the first time, it takes you to the Store to install it).
 
 What to try:
@@ -81,7 +81,6 @@ What to try:
 | Contacts | List, search, create, edit, delete; Call and Message open the phone's own dialer and messages app; revoke the grant in Settings and the list fails |
 | Files | Pick a folder; browse, open with, share, rename, copy, delete; photo picker |
 | Calendar | Month grid, create/edit/delete events |
-| Clock | One-shot reminders that fire after the app is closed |
 | Three TPS | Three.js touch game |
 | Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: each change shows an approval card; ask for a change to an app: it goes live by itself and **Undo** takes it back; leave the app mid-answer and get a notification when it finishes |
 

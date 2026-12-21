@@ -1,2 +1,2 @@
 <!-- doc: calendar-alerts -->
-- calendar: times are epoch ms; `listEvents` gives at most 100 instances between `start` and `end`.
+- calendar: times are epoch ms; `listEvents` gives at most 100 instances between `start` and `end`. An all-day event (`allDay`) starts and ends at UTC midnights (the end is the day after the last one): read its dates in UTC, and pass the same to `create` and `update`. A `recurring` event gives one row per repeat, all with the same `eventId`: `update` changes the title and description of every repeat and refuses new times (`invalid_args`), and `delete` removes them all. Only calendars with `writable` take changes.

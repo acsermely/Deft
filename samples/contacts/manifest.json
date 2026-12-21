@@ -20,11 +20,11 @@
       },
       {
         "id": "share.receive",
-        "reason": "Save shared text as a contact"
+        "reason": "Save a contact another app shares with you"
       },
       {
         "id": "android.intents.open",
-        "reason": "Call or text a contact with your phone's own apps"
+        "reason": "Call, text or email a contact with your phone's own apps"
       }
     ]
   }

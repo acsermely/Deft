@@ -1,11 +1,10 @@
 export const site = {
 	title: 'Barebone',
 	tagline: 'Limitless creation is back.',
-	description: 'Web apps with real Android powers. Build them with an agent, share them with one link. Each app is sandboxed and gets only what you allow, so your phone stays secure.',
+	description: 'Web apps with real Android powers. Build them with an agent, share them with one link. Each app is secure and only touches what you allow.',
 	version: '0.1.0',
 	android: 'Android 11+',
-	downloadHref: '/deft.apk',
-	samplesHost: 'app.acsermely.hu'
+	downloadHref: '/deft.apk'
 };
 
 export const steps = [
@@ -36,17 +35,6 @@ export const capabilities = [
 	{ title: 'Secure keys', note: 'Kept in the phone’s hardware' }
 ];
 
-export const samples = [
-	{ id: 'three-tps', name: 'Fireball Duel' },
-	{ id: 'calendar', name: 'Calendar' },
-	{ id: 'clock', name: 'Clock' },
-	{ id: 'contacts', name: 'Contacts' }
-];
-
-export function sampleUrl(id: string): string {
-	return `https://${id}.${site.samplesHost}/`;
-}
-
 export const tryApps = [
 	{
 		id: 'localchat',
@@ -54,5 +42,12 @@ export const tryApps = [
 		line: 'Chat with nearby phones over Bluetooth, no internet needed.',
 		asks: ['Bluetooth (scan and advertise)', 'Run in the background', 'Notifications'],
 		installHref: 'https://deft.fyi/i#src=https%3A%2F%2Flocalchat.app.acsermely.hu%2F'
+	},
+	{
+		id: 'three-tps',
+		name: 'Fireball Duel',
+		line: 'A 3D fireball duel between two phones over Bluetooth.',
+		asks: ['Bluetooth (scan and advertise)'],
+		installHref: 'https://deft.fyi/i#src=https%3A%2F%2Fthree-tps.app.acsermely.hu%2F'
 	}
 ];

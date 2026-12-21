@@ -3,7 +3,20 @@
   .bb-page { padding-block-end: calc(var(--bb-tap) + 3 * var(--bb-space-m)); }
   #list:empty { display: none; }
   #empty:empty { display: none; }
-  #err[hidden] { display: none; }
+  .file-row { padding-block: 0; padding-inline-start: 0; }
+  .file-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--bb-space-s);
+    min-inline-size: 0;
+    min-block-size: var(--bb-tap);
+    padding: var(--bb-space-s) 0 var(--bb-space-s) var(--bb-space-m);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: start;
+  }
   #sheet .bb-stack > .bb-btn { inline-size: 100%; justify-content: flex-start; }
   #crumb:empty { display: none; }
 }

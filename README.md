@@ -16,7 +16,7 @@ These aren't toys. Apps in Barebone can read your contacts and calendar, talk to
 - **Still your Android phone.** Your regular apps are all there, in one searchable list with your web apps.
 - **Nothing to hack.** It's one ordinary app. No rooting, no custom software, no voided warranty.
 - **Share what you build.** Host an app as a plain website and share the link. Anyone with Barebone can install it from there.
-- **Sample apps to start with.** Install the Store from `https://store.app.acsermely.hu/` and add the sample apps (clock, contacts, calendar, weather and more) from it.
+- **Sample apps to start with.** Install the Store from `https://store.app.acsermely.hu/` and add the sample apps (calendar, contacts, files, a run tracker and a game) from it.
 
 ## Learn more
 

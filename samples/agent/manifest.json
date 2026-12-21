@@ -1,7 +1,7 @@
 {
   "name": "Agent",
   "short_name": "Agent",
-  "description": "An assistant for your files and for building apps. You approve every change.",
+  "description": "An assistant for your files and for building apps. You can undo recent app changes.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

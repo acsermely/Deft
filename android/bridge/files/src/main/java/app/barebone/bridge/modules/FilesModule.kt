@@ -713,7 +713,7 @@ class FilesModule(
         val dst = runCatching { resolveFile(to, app.id) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
-        src.renameTo(dst)
+        if (!src.renameTo(dst)) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not move or rename")
         return BridgeOutcome.Ok()
     }
 
@@ -722,13 +722,14 @@ class FilesModule(
         if (access.mode == AccessMode.SAF) {
             val doc = resolveSaf(access.treeUri!!, path)
                 ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "path not in granted tree")
-            doc.delete()
+            if (!doc.delete()) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not delete")
             return BridgeOutcome.Ok()
         }
         val file = runCatching { resolveFile(path, app.id) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
-        file.deleteRecursively()
+        if (!file.exists()) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not found")
+        if (!file.deleteRecursively()) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not delete")
         return BridgeOutcome.Ok()
     }
 

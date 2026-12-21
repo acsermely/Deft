@@ -1,7 +1,7 @@
 {
   "name": "Files",
   "short_name": "Files",
-  "description": "Browse a folder you pick: open, share, rename, copy or delete files.",
+  "description": "Browse a folder you pick: open, share, copy, rename or delete what is in it.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

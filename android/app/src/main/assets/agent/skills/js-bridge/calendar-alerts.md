@@ -10,11 +10,11 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
   - `alarms.list` `{}` → `{id, triggerAt, title, body, url?}[]`
   - event `alarms.fired` `{id, title, body, url?, triggerAt: number}`
 - `calendar.read` (high): Read calendar.
-  - `calendar.listCalendars` `{}` → `{id, name}[]`
-  - `calendar.listEvents` `{start: number, end: number, calendarId?: string|number, limit?: number}` → `{eventId, title, dtStart, dtEnd, calendarId, description}[]`
+  - `calendar.listCalendars` `{}` → `{id, name, writable}[]`
+  - `calendar.listEvents` `{start: number, end: number, calendarId?: string|number, limit?: number}` → `{eventId, title, dtStart, dtEnd, calendarId, description, allDay, recurring}[]`
 - `calendar.write` (high): Change calendar.
-  - `calendar.create` `{calendarId: string|number, title, dtStart: number, dtEnd: number, description?}` → `{eventId}`
-  - `calendar.update` `{eventId: string|number, title?, dtStart?: number, dtEnd?: number, description?}` → `{eventId}`
+  - `calendar.create` `{calendarId: string|number, title, dtStart: number, dtEnd: number, description?, allDay?: boolean}` → `{eventId}`
+  - `calendar.update` `{eventId: string|number, title?, dtStart?: number, dtEnd?: number, description?, allDay?: boolean}` → `{eventId}`
   - `calendar.delete` `{eventId: string|number}`
 - `notifications.post` (medium): Post notifications with channels, actions and replies.
   - `notifications.post` `{title, body, id?, channel?, url?, actions?: {id, title, open?}[], reply?: {actionId?, label?, title?}, progress?: {value?, max?, indeterminate?}, ongoing?: boolean, silent?: boolean, group?, image?: bytes, live?: {chip?, countdown?, chronometer?, progress?: {value, max?, segments?}}}` → `{id, promoted?}`
@@ -40,7 +40,7 @@ Complete shapes: any other argument fails with `invalid_args`, and payloads have
 
 Errors and events: `docs_read path=js-bridge/basics`. Arguments and payloads are listed above.
 
-- calendar: times are epoch ms; `listEvents` gives at most 100 instances between `start` and `end`.
+- calendar: times are epoch ms; `listEvents` gives at most 100 instances between `start` and `end`. An all-day event (`allDay`) starts and ends at UTC midnights (the end is the day after the last one): read its dates in UTC, and pass the same to `create` and `update`. A `recurring` event gives one row per repeat, all with the same `eventId`: `update` changes the title and description of every repeat and refuses new times (`invalid_args`), and `delete` removes them all. Only calendars with `writable` take changes.
 - alarms: `schedule` `triggerAt` is epoch ms and `url` same origin; it fires even if the app is closed (`exact` false means Android allowed only an inexact alarm)
 - notify (`notifications.post`): `post` (`image` is the image bytes; at most 3 `actions`) and `update` (same, `id` required). Channels show under the app's name in Android settings: `createChannel` `importance` is `min`, `low`, `default` or `high`. Taps, buttons, inline replies and dismissals arrive as `notifications.action`, `action` being `tap`, `dismiss` or the button's id (queued if the app is closed; `open: true` buttons open the app first).
 - Live Updates (`live` on `post` / `update`): `live: {chip?, countdown?, chronometer?, progress?: {value, max?, segments?}}` asks Android 16+ to promote an ongoing notification to a Live Update, shown as a chip in the status bar (and in the lock-screen Now Bar on Samsung phones). `chip` is up to 16 characters of status-bar text (keep it about 7, like `"5m"` or `"ETA 3"`); `countdown` is an end time and `chronometer` a start time, both in epoch ms (`Date.now() + 300000`), one or the other, ticking in the chip and the notification by themselves (a `countdown` notification removes itself at the end time, so post the "done" notice separately; do not repeat the remaining time in `body`, it would not update: the header already counts); `progress` draws a bar split into `segments` equal parts (default 1, at most 20), and replaces top-level `progress`. A `live` notification is always ongoing; keep updating it with `update` and the same `id`, and `cancel` it when done. The result is `{id, promoted}`: `promoted` is false before Android 16, when the user turned off live notifications for the launcher, or on a `min` channel, and the same notification is then posted as a plain ongoing one with the timer and a single progress bar. Example timer: `call('notifications.post', {id: 'tea', title: 'Tea', body: 'Steeping', live: {chip: '4m', countdown: Date.now() + 240000}})`.

@@ -17,12 +17,24 @@
     min-height: var(--bb-tap);
   }
   .bb-cal-day {
+    position: relative;
     min-height: var(--bb-tap);
     padding: 0;
     border: 0;
     border-radius: var(--bb-radius-full);
     background: transparent;
     color: var(--bb-label);
+  }
+  .bb-cal-day.busy::after {
+    content: "";
+    position: absolute;
+    inset-block-end: var(--bb-space-2xs);
+    inset-inline: 0;
+    margin-inline: auto;
+    inline-size: var(--bb-space-2xs);
+    block-size: var(--bb-space-2xs);
+    border-radius: var(--bb-radius-full);
+    background: currentColor;
   }
   .bb-cal-day.today {
     box-shadow: inset 0 0 0 2px var(--bb-label-3);

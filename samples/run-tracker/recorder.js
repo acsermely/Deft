@@ -1,84 +1,57 @@
-// Run Tracker recorder: starts and stops the foreground service and the location watch, and adds
-// each accepted fix to the track. Fixes and the service stop arrive as bridge events (see main.js).
+// Run Tracker recorder: starts and stops the foreground service and the location watch, and adds each fix to the run.
+// Fixes and the end of the service arrive as bridge events (see main.js).
 import { call, inLauncher } from '/_barebone/v1/bridge.js';
-import { load, save, metres, totalMetres } from './track.js';
-import { draw, show, log, showNotice } from './view.js';
+import { newRun, addFix, kmText, timeText } from './track.js';
+import { saveCurrent, finishRun } from './runs.js';
 
-const MAX_ACCURACY_M = 50;
-const MAX_POINTS = 5000;
+export const state = { phase: 'idle', run: null, watchId: null, note: '' };
+let changed = () => undefined;
+export const onChange = (fn) => { changed = fn; };
 
-export const state = { track: load(), watchId: null, running: false };
-
-// The bridge object exists only inside the launcher; outside it the app shows a hint.
-export const hasBridge = inLauncher;
-
-function persist() {
-  try { save(state.track); } catch (e) { log('save FAIL ' + e.message); }
-}
-
-export function onFix(p) {
-  if (!p || p.watchId !== state.watchId) return;
-  if (Number.isFinite(p.accuracy) && p.accuracy > MAX_ACCURACY_M) return;
-  const point = { lat: p.lat, lng: p.lng, time: p.time };
-  const last = state.track[state.track.length - 1];
-  // Ignore jitter while standing still.
-  if (last && metres(last, point) < 3) return;
-  state.track.push(point);
-  if (state.track.length > MAX_POINTS) state.track.shift();
-  persist();
-  draw(state.track);
-  const km = (totalMetres(state.track) / 1000).toFixed(2);
-  call('foreground.update', { text: km + ' km' }).catch(() => {});
-}
+const REASONS = {
+  not_granted: 'Location is off for Run Tracker. Allow it in Barebone settings, under Run Tracker.',
+  os_permission_missing: "Allow Location and Notifications for Barebone in Android's settings.",
+};
+const set = (values) => { Object.assign(state, values); changed(); };
 
 export async function start() {
-  if (state.running || !hasBridge()) return;
+  if (state.phase !== 'idle' || !inLauncher()) return;
+  set({ phase: 'starting', note: '' });
   try {
     await call('foreground.start', { type: 'location', title: 'Recording your run', text: '0.00 km' });
-    log('foreground.start OK');
+    const { watchId } = await call('location.watchBackground', { intervalMs: 10000, minDistanceM: 5 });
+    const run = newRun(Date.now());
+    saveCurrent(run);
+    set({ phase: 'running', run, watchId });
   } catch (e) {
-    log('foreground.start FAIL ' + (e.code || '') + ' ' + e.message);
-    return;
+    call('foreground.stop').catch(() => undefined);
+    set({ phase: 'idle', run: null, watchId: null, note: REASONS[e.code] || e.message || 'Could not start' });
   }
-  let notice = null;
+}
+
+export function onFix(fix) {
+  if (state.phase !== 'running' || fix?.watchId !== state.watchId) return;
+  const run = addFix(state.run, fix);
+  if (run === state.run) return;
+  let note = '';
+  try { saveCurrent(run); } catch (e) { note = 'The phone is out of space for this run. Stop to keep what is recorded.'; }
+  set({ run, note });
+  call('foreground.update', { text: `${kmText(run.metres)} km · ${timeText(Date.now() - run.startedAt)}` }).catch(() => undefined);
+}
+
+// Ends the run once, whoever asks first: the Stop button here, or Stop in the notification.
+function finish(why) {
+  if (state.phase !== 'running') return;
+  let note = why;
   try {
-    const r = await call('location.watchBackground', { intervalMs: 10000, minDistanceM: 5 });
-    state.watchId = r.watchId;
-    state.running = true;
-    log('watch ' + state.watchId);
-  } catch (e) {
-    if (e.code === 'not_granted') {
-      notice = "Location is off. Allow Location for Run Tracker in the launcher dashboard (Run Tracker's card > Permissions).";
-    } else if (e.code === 'os_permission_missing') {
-      notice = "Location is off. In Android settings, allow Location for Barebone.";
-    }
-    log('watchBackground FAIL ' + (e.code || '') + ' ' + e.message);
-    call('foreground.stop').catch(() => {});
-  }
-  show(state.track, state.running);
-  if (notice) showNotice(notice);
+    if (!finishRun(state.run, Date.now())) note = 'No distance was recorded, so the run was not saved.';
+  } catch (e) { note = 'Could not save the run: the phone is out of space.'; }
+  set({ phase: 'idle', run: null, watchId: null, note });
 }
-
-export async function stop() {
-  if (!hasBridge()) return;
-  if (state.watchId) call('location.watchStop', { watchId: state.watchId }).catch(() => {});
-  state.watchId = null;
-  state.running = false;
-  try { await call('foreground.stop'); } catch (e) { log('foreground.stop FAIL ' + e.message); }
-  show(state.track, state.running);
+export function stop() {
+  const { watchId } = state;
+  finish('');
+  if (watchId) call('location.watchStop', { watchId }).catch(() => undefined);
+  call('foreground.stop').catch(() => undefined);
 }
-
-export function clear() {
-  state.track = [];
-  persist();
-  draw(state.track);
-  show(state.track, state.running);
-}
-
-// The watch ends with the service (Stop in the notification, or a grant turned off).
-export function onStopped(p) {
-  state.watchId = null;
-  state.running = false;
-  log('foreground.stopped ' + (p && p.reason));
-  show(state.track, state.running);
-}
+export const onStopped = (p) => finish(p?.reason === 'revoked' ? 'Recording ended because a permission was turned off.' : '');

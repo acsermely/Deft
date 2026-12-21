@@ -35,7 +35,7 @@ JS tools (each has its own `bun test`; pass a file path or `-t <name>` to run on
 cd tools/barebone-lint && bun test                 # lint rules (test/rules.test.js)
 cd tools/barebone-runtime && bun test              # /_barebone/v1 runtime tests
 cd tools/barebone-design && bun test
-bun tools/barebone-lint/cli.js samples/clock [--profile app|theme] [] [--json]   # lint one app like the device does
+bun tools/barebone-lint/cli.js samples/calendar [--profile app|theme] [] [--json]   # lint one app like the device does
 ```
 
 Regenerators (`check.ts` runs each with `--check` and fails if output is stale):
@@ -55,7 +55,7 @@ cd web && bun run dev / bun run deploy                     # SvelteKit landing p
 bun scripts/build-samples-site.ts && bun scripts/wrangler.ts deploy  # samples + runtime -> Worker deft-samples (*.app.acsermely.hu)
 ```
 
-Node and `npx` are not required. Deploy only through `bun scripts/wrangler.ts …`: it refuses unless wrangler is logged in to the `account_id` in the root `wrangler.toml`. Run other wrangler commands as `bunx --bun wrangler …`, or `bun --bun web/node_modules/wrangler/bin/wrangler.js …` from the repo root for the samples Worker. The Worker serves assets other than HTML and manifest.json with a 7-day `max-age` (`workers/samples.js`), so runtime CSS changes need a Cloudflare cache purge to show up right away.
+Node and `npx` are not required. Deploy only through `bun scripts/wrangler.ts …`: it refuses unless wrangler is logged in to the `account_id` in the root `wrangler.toml`. Run other wrangler commands as `bunx --bun wrangler …`, or `bun --bun web/node_modules/wrangler/bin/wrangler.js …` from the repo root for the samples Worker. The Worker makes browsers revalidate every asset (`no-cache` with ETags, `workers/samples.js`), so a deploy shows at the next load.
 
 ## Sources of truth (do not edit the copies)
 

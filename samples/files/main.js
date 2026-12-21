@@ -1,75 +1,76 @@
-// Files: browse the picked folder through the files bridge; actions on one file.
+// Files: browse the picked folder (or Downloads) through the files bridge; actions on one file or folder.
 import '/_barebone/v1/motion.js';
 import { ready, call, inLauncher } from '/_barebone/v1/bridge.js';
-import { toast } from '/_barebone/v1/app.js';
+import { back, toast } from '/_barebone/v1/app.js';
 import { paintList } from './view.js';
-import { wireSheet } from './sheet.js';
+import { openSheet, wireSheet, askName } from './sheet.js';
+import { sorted, join } from './names.js';
 
 const $ = (id) => document.getElementById(id);
-const err = (m) => { const box = $('err'); box.querySelector('span').textContent = m || ''; box.hidden = !m; };
-function asList(v) { return Array.isArray(v) ? v : []; }
-const state = { bridge: true, rows: [], noteTitle: '', note: '', pick: false };
-let path = '';
-let target = null;
+const state = { bridge: inLauncher(), rows: [], note: '', top: true, loading: true };
+// The folders from the top to the open one. Paths come from the phone and are never taken apart here.
+let trail = [{ name: 'Files', path: '' }];
+let asked = 0;
 let shown = false;
 
-async function awaitBridge() {
-  if (!inLauncher()) return false;
-  try { await ready(); return true; } catch (e) { return false; }
-}
-function parentPath(p) {
-  const parts = p.split('/').filter(Boolean);
-  parts.pop();
-  return parts.join('/');
-}
+const here = () => trail[trail.length - 1];
+const act = { open: (r) => show([...trail, r]), more: openSheet, pick };
+
 function paint() {
-  const filled = paintList(state, act);
-  if (filled && !shown) { shown = true; bb.enter($('list')); }
+  $('title').textContent = here().name;
+  $('up').hidden = trail.length < 2;
+  $('crumb').textContent = trail.length > 2 ? trail.slice(1, -1).map((f) => f.name).join(' / ') : '';
+  $('mkdir').hidden = !state.bridge || state.top || !!state.note;
+  if (paintList(state, act) && !shown) { shown = true; bb.enter($('list')); }
 }
-async function listDir(next) {
-  err('');
-  path = next ?? path;
-  $('up').hidden = !path;
-  $('crumb').textContent = path ? path : 'Folder';
+
+async function show(next) {
+  // Only the newest request paints: a slow folder the user has left is dropped.
+  const mine = ++asked;
   try {
-    state.rows = asList(await call('files.listDir', { path }));
-    Object.assign(state, { noteTitle: '', note: '', pick: false });
-    paint();
+    const rows = await call('files.listDir', { path: next[next.length - 1].path });
+    if (mine !== asked) return;
+    const list = sorted(Array.isArray(rows) ? rows : []);
+    // Without a picked folder the top lists the phone's shared folders, by full path.
+    Object.assign(state, { rows: list, note: '', top: next.length === 1 && list.some((r) => r.path.startsWith('/')) });
   } catch (e) {
-    state.rows = [];
-    Object.assign(state, { noteTitle: "Can't open files", note: e.message || 'Pick a folder. Without one, files stay in Downloads.', pick: true });
-    paint();
-    err(e.message);
+    if (mine !== asked) return;
+    Object.assign(state, { rows: [], note: e.message || 'Pick a folder to browse.', top: false });
   }
+  state.loading = false;
+  trail = next;
+  paint();
 }
-function openSheet(r) {
-  target = r;
-  $('sheetName').textContent = r.name;
-  $('sheet').showModal();
-}
-async function pickFolder() {
-  err('');
+const reload = () => show(trail);
+const up = () => show(trail.slice(0, -1));
+
+async function pick() {
   try {
     await call('files.pickTree', {});
-    path = '';
-    await listDir('');
-  } catch (e) { err(e.message); }
+    await show(trail.slice(0, 1));
+  } catch (e) { if (e.code !== 'cancelled') toast(e.message, { tone: 'error' }); }
 }
-const act = { open: (r) => listDir(r.path), file: openSheet, pick: pickFolder };
-// The file sheet is modal and covers the banner, so its failures also toast.
-wireSheet({ target: () => target, dir: () => path, reload: listDir, err: (m) => { err(m); if (m) toast(m, { tone: 'error' }); } });
-$('folder').onclick = pickFolder;
-$('up').onclick = () => listDir(parentPath(path));
-$('photo').onclick = async () => {
-  err('');
-  try { await call('files.pickMedia', { mime: 'image/*' }); }
-  catch (e) { err(e.message); }
-};
-(async () => {
-  if (!(await awaitBridge())) {
-    state.bridge = false;
-    paint();
-    return;
-  }
-  await listDir('');
-})();
+async function newFolder() {
+  const name = await askName('New folder', '', state.rows);
+  if (!name) return;
+  try {
+    await call('files.mkdir', { path: join(here().path, name) });
+    await reload();
+  } catch (e) { toast(e.message, { tone: 'error' }); }
+}
+
+wireSheet({ rows: () => state.rows, dir: () => here().path, reload });
+$('folder').addEventListener('click', pick);
+$('up').addEventListener('click', up);
+$('mkdir').addEventListener('click', newFolder);
+back(() => {
+  if (trail.length < 2 || document.querySelector('dialog[open]')) return false;
+  up();
+  return true;
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.bridge && !state.loading) reload(); });
+paint();
+if (state.bridge) ready().then(reload, reload);
+else { state.loading = false; paint(); }
+// Opens without the internet too: see sw.js.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => undefined);

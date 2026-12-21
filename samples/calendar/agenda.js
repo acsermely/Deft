@@ -1,4 +1,6 @@
 // Day agenda: the selected day's events as tappable cells, and the empty states.
+import { startOfDay, addDays } from './events.js';
+
 function el(tag, cls, text) {
   const node = document.createElement(tag);
   node.className = cls;
@@ -20,12 +22,22 @@ export function emptyState(iconName, title, text) {
   return box;
 }
 
-const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+// What the event's time is on this day: an event over several days only starts on its first and ends on its last.
+export function timeOn(e, day) {
+  const from = startOfDay(day).getTime();
+  const to = addDays(day, 1).getTime();
+  if (e.allDay || (e.start < from && e.end >= to)) return 'All day';
+  if (e.start < from) return `Until ${clock(e.end)}`;
+  if (e.end > to) return `From ${clock(e.start)}`;
+  return e.end > e.start ? `${clock(e.start)} – ${clock(e.end)}` : clock(e.start);
+}
 
 // Fills box with a group of rows, one per event. Returns the group, or null when empty.
-export function renderAgenda(box, rows, onOpen) {
+export function renderAgenda(box, day, rows, onOpen) {
   if (!rows.length) {
-    box.replaceChildren(emptyState('calendar', 'Nothing today', 'Tap + to add an event.'));
+    box.replaceChildren(emptyState('calendar', 'No events', 'Tap + to add one.'));
     return null;
   }
   const group = el('div', 'bb-group');
@@ -34,8 +46,10 @@ export function renderAgenda(box, rows, onOpen) {
     b.type = 'button';
     b.setAttribute('data-bb-press', '');
     const body = el('span', 'bb-cell-body');
-    body.append(el('span', 'bb-body bb-cell-title', e.title || '(No title)'), el('span', 'bb-footnote bb-cell-sub', e.description || ''));
-    b.append(body, el('span', 'bb-subhead bb-cell-value', timeOf(e.dtStart)), icon('chevron-right', 'bb-chevron'));
+    body.append(el('span', 'bb-body bb-cell-title', e.title || '(No title)'), el('span', 'bb-footnote bb-cell-sub', timeOn(e, day)));
+    b.append(body);
+    if (e.recurring) b.append(icon('refresh-cw'));
+    b.append(icon('chevron-right', 'bb-chevron'));
     b.addEventListener('click', () => onOpen(e));
     group.append(b);
   });
