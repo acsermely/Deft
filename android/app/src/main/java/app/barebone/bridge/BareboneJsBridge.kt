@@ -75,6 +75,7 @@ class BareboneJsBridge(
     private var reply: JavaScriptReplyProxy? = null
     private val lockedOrigin = canonicalOrigin(app.origin)
     private val subscribers = ConcurrentHashMap<String, MutableSet<String>>()
+    private val MAX_PENDING = 500
     private val pendingEvents = ArrayDeque<Pair<String, String>>()
     private val serviceWaiters = ArrayDeque<CompletableDeferred<BridgeService?>>()
 
@@ -186,7 +187,11 @@ class BareboneJsBridge(
     override fun dispatchEvent(event: String, payloadJson: String) {
         if (detached) return
         if (reply == null || subscribers[event].isNullOrEmpty()) {
-            synchronized(pendingEvents) { pendingEvents.addLast(event to payloadJson) }
+            synchronized(pendingEvents) {
+                pendingEvents.addLast(event to payloadJson)
+                // An app that never subscribes must not fill the memory; the newest stay, as in the stored queue.
+                while (pendingEvents.size > MAX_PENDING) pendingEvents.removeFirst()
+            }
             return
         }
         emit(event, payloadJson)

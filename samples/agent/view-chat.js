@@ -1,11 +1,11 @@
 // The transcript, painted by message index so a streamed reply only touches its own node. It follows the end of the
 // chat until the user scrolls up; the jump button brings them back. Markdown is rendered without raw HTML.
-import { renderMarkdown } from './markdown.js?v=20';
-import { state, current, emit } from './state.js?v=20';
+import { renderMarkdown } from './markdown.js?v=23';
+import { state, current, emit } from './state.js?v=23';
 import { confirm } from '/_barebone/v1/app.js';
-import { run, noteUndone } from './run.js?v=20';
-import { undoable, undoNow } from './develop.js?v=20';
-import { copy } from './clip.js?v=20';
+import { run, noteUndone } from './run.js?v=23';
+import { undoable, undoNow } from './develop.js?v=23';
+import { copy } from './clip.js?v=23';
 
 const D = document;
 const transcript = D.getElementById('transcript');
@@ -180,6 +180,8 @@ export function sync() {
 
 export function init() {
   transcript.addEventListener('scroll', () => { follow = atEnd(); jump.hidden = follow; }, { passive: true });
+  // The keyboard makes the transcript shorter: the newest message stays in view.
+  new ResizeObserver(() => { if (follow) pin(); }).observe(transcript);
   jump.addEventListener('click', () => { follow = true; pin(); jump.hidden = true; });
 }
 export const followNow = () => { follow = true; };

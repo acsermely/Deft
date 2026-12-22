@@ -1,24 +1,8 @@
 /* bitchat — IRC-style offline BLE mesh chat */
 
-/* Keyboard lockout — unlayered on purpose (must beat base.css):
-   the document never scrolls; the keyboard resizes the dvh viewport and
-   each screen scrolls internally instead of the whole UI shifting up. */
-html, body {
-  height: 100%;
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-.bb-app {
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.bb-app > main.bb-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
+/* Each screen fills .bb-app's middle and scrolls inside it; unlayered to beat base.css. */
+.bb-app > main.bb-scroll { overflow: hidden; }
+#screen-list, #screen-settings { overflow-y: auto; }
 
 /* Status line must never take part in the chat layout: absolutely position
    it over the log's top edge so it can't push the log or composer around. */
@@ -48,18 +32,14 @@ html, body {
   width: 100%;
   min-width: 0;
   gap: var(--bb-space-s);
-  margin-bottom: max(var(--bb-space-xs), env(safe-area-inset-bottom));
   /* keep the focused input's outline inside the viewport instead of clipping */
   padding-inline: var(--bb-space-2xs);
   box-sizing: border-box;
-  /* stay above the gesture bar; with 100dvh the keyboard shrinks the
-     viewport and the composer rides on top of it */
-  padding-bottom: max(var(--bb-space-s), env(safe-area-inset-bottom));
 }
 
 @layer bb.components {
   #screen-list, #screen-chat, #screen-settings {
-    height: 100dvh;
+    height: 100%;
     width: 100%;
     min-width: 0;
     display: flex;

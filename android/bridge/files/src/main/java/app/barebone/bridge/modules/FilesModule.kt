@@ -188,6 +188,11 @@ class FilesModule(
         return file
     }
 
+    /** The shared folder itself (Downloads, or the folder the user picked): only what is in it can be moved or deleted. */
+    private fun isRoot(access: FileAccess, path: String, webAppId: String): Boolean =
+        if (access.mode == AccessMode.SAF) path.split('/').all { it.isBlank() }
+        else runCatching { File(path).canonicalFile in roots(webAppId) }.getOrDefault(false)
+
     private fun resolveSaf(treeUri: String, path: String): DocumentFile? {
         val root = DocumentFile.fromTreeUri(context, treeUri.toUri()) ?: return null
         if (path.isBlank()) return root
@@ -681,6 +686,8 @@ class FilesModule(
         val dst = runCatching { resolveFile(to, app.id) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
+        // copyTo deletes the target first, which would be the source.
+        if (src == dst) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from and to are the same file")
         src.copyTo(dst, overwrite = true)
         return BridgeOutcome.Ok()
     }
@@ -688,6 +695,7 @@ class FilesModule(
     private fun move(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val from = jsonArg(request.args, "from") ?: jsonArg(request.args, "path")
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from required")
+        if (isRoot(access, from, app.id)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from is the shared folder itself")
         // files.rename {path, name}: a new name in the same folder (bridge-catalog.json has the shapes).
         val to = jsonArg(request.args, "to") ?: jsonArg(request.args, "name")?.let { name ->
             val parent = from.substringBeforeLast('/', "")
@@ -719,6 +727,7 @@ class FilesModule(
 
     private fun delete(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
+        if (isRoot(access, path, app.id)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path is the shared folder itself")
         if (access.mode == AccessMode.SAF) {
             val doc = resolveSaf(access.treeUri!!, path)
                 ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "path not in granted tree")

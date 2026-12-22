@@ -39,6 +39,17 @@ class LinkRouterTest {
     }
 
     @Test
+    fun anAppIsOnlyApprovedForItsOwnHosts() {
+        val hosts = setOf("github.com", "*.ghe.com")
+        assertTrue(LinkRouter.coversHost(hosts, "GitHub.com"))
+        assertTrue(LinkRouter.coversHost(hosts, "team.ghe.com"))
+        assertFalse(LinkRouter.coversHost(hosts, "ghe.com"))
+        assertFalse(LinkRouter.coversHost(hosts, "evilghe.com"))
+        assertFalse(LinkRouter.coversHost(hosts, "github.com.example"))
+        assertFalse(LinkRouter.coversHost(emptySet(), "maps.google.com"))
+    }
+
+    @Test
     fun browsersAndTheLauncherAreNeverTheNativeApp() {
         val handlers = listOf(
             Handler("org.mozilla.firefox", "Main", declaresHost = true),

@@ -35,7 +35,7 @@ class WapPushDeliverReceiver : BroadcastReceiver() {
         val pending = goAsync()
         try {
             val data = intent.getByteArrayExtra("data") ?: ByteArray(0)
-            val parsed = MmsPdu.parseNotification(data)
+            val parsed = runCatching { MmsPdu.parseNotification(data) }.getOrNull()
             val from = parsed?.from?.ifBlank { extractSender(intent, data) } ?: extractSender(intent, data)
             val subject = parsed?.subject.orEmpty()
             if (parsed != null && parsed.contentLocation.isNotBlank()) {

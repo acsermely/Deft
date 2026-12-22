@@ -76,9 +76,13 @@ The colours come from the launcher theme (`theme.toml`). `shell.toml` sets the d
 
 The setup screen goes one step at a time: make Barebone the home app, then the default browser, then add the Store (`https://store.app.acsermely.hu/`, which lists the sample apps) through the install sheet. Each step can be skipped. It stays open after each Android prompt and moves on to the next step, even when becoming the home app brings the home screen up (the home screen sends you straight back), until you tap **Done** or **Not now**.
 
+### The keyboard
+
+When the on-screen keyboard opens, a web app's page gets only the space above it, like a native app. Its top bar stays where it is, and a text box at the bottom sits right above the keyboard.
+
 ### Link routing
 
-As the default browser, Barebone routes every web link it receives in this order: a native app that claims the link's address (not a browser), then the installed website whose scope contains the link (the narrowest scope wins), then the web app that holds the browser role, if any, and last the fallback browser. The fallback browser is Chrome when it is installed, else another installed browser; `links.toml` (`fallback_browser`, `open_in = "tab"` or `"browser"`) picks another one and whether it opens as a Custom Tab. Barebone opens it by its package name, so the link never comes back to Barebone. Links that Android verified for a native app never reach Barebone at all. Inside an app, a link within its own origin stays in the app, and anything else goes through the same order.
+As the default browser, Barebone routes every web link it receives in this order: a native app that Android approved for the link's address (verified, or turned on by you in the app's **Open by default** settings; on Android 11, any app that claims the address; never a browser), then the installed website whose scope contains the link (the narrowest scope wins), then the web app that holds the browser role, if any, and last the fallback browser. The fallback browser is Chrome when it is installed, else another installed browser; `links.toml` (`fallback_browser`, `open_in = "tab"` or `"browser"`) picks another one and whether it opens as a Custom Tab. Barebone opens it by its package name, so the link never comes back to Barebone. Links that Android verified for a native app never reach Barebone at all. Inside an app, a link within its own origin stays in the app, and anything else goes through the same order.
 
 ## The agent
 

@@ -74,12 +74,13 @@ function gradle(): string {
   return existsSync(wrapper) ? wrapper : "gradle";
 }
 
-run("unit tests", [gradle(), ":app:testDebugUnitTest"], android);
+run("unit tests", [gradle(), "testDebugUnitTest"], android);
 const lintDir = join(root, "tools/barebone-lint");
 run("barebone-lint dependencies", ["bun", "install", "--frozen-lockfile"], lintDir);
 run("barebone-lint", ["bun", "test"], lintDir);
 checkLintBundle(lintDir);
 run("runtime", ["bun", "test"], join(root, "tools/barebone-runtime"));
+run("app unit tests", ["bun", "scripts/app-tests.ts"], root);
 run("barebone-design generated files", ["bun", "tools/barebone-design/build.js", "--check"], root);
 run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);

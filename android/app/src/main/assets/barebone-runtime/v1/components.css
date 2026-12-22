@@ -198,6 +198,9 @@
     box-shadow: var(--bb-material-rim);
   }
   .bb-appbar, .bb-topbar { padding-block-start: calc(var(--bb-space-s) + env(safe-area-inset-top)); }
+  :is(.bb-bar, .bb-toolbar, .bb-appbar, .bb-topbar) > :is(h1, h2, h3) { margin: 0; }
+  /* .bb-app has the safe area as its own padding already. */
+  .bb-app > :is(.bb-appbar, .bb-topbar) { padding-block-start: var(--bb-space-s); }
   .bb-tabbar {
     position: sticky; inset-block-end: calc(var(--bb-space-s) + env(safe-area-inset-bottom)); z-index: 2;
     display: flex; align-items: stretch; gap: 2px; width: max-content; max-inline-size: calc(100% - 2 * var(--bb-space-s));
@@ -261,7 +264,8 @@
   }
   /* The one sheet header: title left, actions (Done) right, one tap-sized row, directly inside the dialog. */
   .bb-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-xs); min-block-size: var(--bb-tap); margin-block-end: var(--bb-space-xs); }
-  .bb-sheet-head > .bb-btn { margin: 0; }
+  .bb-sheet-head > .bb-btn { margin: 0; position: relative; } /* above .bb-grab, which reaches into this row */
+  [data-detents] > .bb-sheet-head { touch-action: none; }
   .bb-sheet-title { margin: 0; padding-inline: var(--bb-space-xs); font: var(--bb-type-title3-weight) var(--bb-type-title3-size) / var(--bb-type-title3-leading) var(--bb-type-title3-family); letter-spacing: var(--bb-type-title3-tracking); }
   /* Full-screen modal (call screen, camera, onboarding takeover): dialog.bb-dialog.bb-fullscreen, open with showModal(). Centred stack, safe-area padding. */
   dialog.bb-fullscreen {

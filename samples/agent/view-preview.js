@@ -1,7 +1,7 @@
 // Preview: the draft of an app, running in the sandboxed frame over the whole page (sandbox.js).
 import { toast } from '/_barebone/v1/app.js';
-import { showDraft } from './sandbox.js?v=20';
-import { forget } from './draft.js?v=20';
+import { showDraft } from './sandbox.js?v=23';
+import { forget } from './draft.js?v=23';
 
 const D = document;
 const sheet = D.getElementById('sheet-preview');

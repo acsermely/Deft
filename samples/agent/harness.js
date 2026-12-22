@@ -1,15 +1,16 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
 // (approval first for anything that changes files), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=20';
-import * as T from './tools.js?v=20';
-import { EXEC, preview, clip } from './fs-tools.js?v=20';
-import { DEV_EXEC } from './develop-tools.js?v=20';
-import { explain } from './develop.js?v=20';
-import { contextWindow } from './models.js?v=20';
-import * as X from './context.js?v=20';
-import { RepeatGuard } from './repeat-guard.js?v=20';
-import { apiMessages } from './prompt.js?v=20';
-import { MAX_TOKENS, FAST, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=20';
+import { complete, ApiError } from './api.js?v=23';
+import * as T from './tools.js?v=23';
+import { EXEC, preview, clip } from './fs-tools.js?v=23';
+import { DEV_EXEC } from './develop-tools.js?v=23';
+import { explain } from './develop.js?v=23';
+import { contextWindow } from './models.js?v=23';
+import * as X from './context.js?v=23';
+import { mayOpen, siteOf } from './web-access.js?v=23';
+import { RepeatGuard } from './repeat-guard.js?v=23';
+import { apiMessages } from './prompt.js?v=23';
+import { MAX_TOKENS, FAST, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=23';
 
 // Per-result character caps for tool output (default 14000 in clip). Listings are capped lower: they add up fast.
 const CAP = { ls: 8000, grep: 8000, glob: 8000, app_files: 8000, app_grep: 8000, app_glob: 8000 };
@@ -30,6 +31,14 @@ async function runTool(chat, call, env) {
       const card = { id: call.id, tool: def.name, args: rec._args, preview: await preview(def.name, rec._args) };
       env.attention('approval');
       if (!(await env.approve(card))) return Object.assign(rec, { content: 'The user denied this change. Do not retry it; ask what they want instead.', _status: 'denied' });
+    }
+    // Opening an address sends it out, so one the user did not name themselves is asked for, whatever else is allowed.
+    // An address that is not https goes on to the tool, which refuses it.
+    if (def.name === 'web_fetch' && siteOf(rec._args.url) && !mayOpen(chat, rec._args.url)) {
+      env.attention('approval');
+      const said = await env.approveSite({ id: call.id, tool: def.name, args: rec._args, site: siteOf(rec._args.url) });
+      if (!said) return Object.assign(rec, { content: 'The user did not allow opening this address. Do not retry it or put its contents in another address; go on without it or ask.', _status: 'denied' });
+      if (said === 'chat') (chat.sites ||= []).push(siteOf(rec._args.url));
     }
     if (def.kind === 'ask') {
       env.attention('approval');

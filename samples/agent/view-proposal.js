@@ -3,10 +3,10 @@
 // found errors, or the change adds a permission. Never while the agent runs: only part of its changes is staged then.
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm } from '/_barebone/v1/app.js';
-import { state, current, emit, saveNow } from './state.js?v=20';
-import { openPreview } from './view-preview.js?v=20';
-import { run, markApplied } from './run.js?v=20';
-import { stagedFor, applyNow, discardNow, staged, held } from './develop.js?v=20';
+import { state, current, emit, saveNow } from './state.js?v=23';
+import { openPreview } from './view-preview.js?v=23';
+import { run, markApplied } from './run.js?v=23';
+import { stagedFor, applyNow, discardNow, staged, held } from './develop.js?v=23';
 
 const D = document;
 const bar = D.getElementById('proposal');

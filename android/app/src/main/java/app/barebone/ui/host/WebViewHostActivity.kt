@@ -65,6 +65,7 @@ import app.barebone.data.originMatches
 import app.barebone.data.canonicalOrigin
 import app.barebone.webview.BareboneNavigation
 import app.barebone.webview.BareboneWebViewConfig
+import app.barebone.webview.KeyboardSpace
 import app.barebone.webview.CspPolicy
 import app.barebone.webview.LocalPageHook
 import app.barebone.webview.LocalPagePolicies
@@ -475,6 +476,7 @@ class WebViewHostActivity : ComponentActivity() {
         applyRendererPolicy()
         WebViewHostRuntime.attach(view)
         setContentView(view)
+        KeyboardSpace.apply(this)
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {

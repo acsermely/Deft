@@ -1,10 +1,10 @@
 // The cards that wait for the user above the composer: a file change to approve or deny (with a diff for write and
-// edit), or a button for the actions that need a real tap (granting a folder, copying text).
+// edit), a web address the user did not name, or a button for the actions that need a real tap (granting a folder, copying text).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { call } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { run, answer } from './run.js?v=20';
-import { copy } from './clip.js?v=20';
+import { run, answer } from './run.js?v=23';
+import { copy } from './clip.js?v=23';
 
 const el = document.getElementById('pending');
 const icon = (n) => html`<bb-icon name=${n} aria-hidden="true"></bb-icon>`;
@@ -43,6 +43,19 @@ function writeCard(card) {
   </div>`;
 }
 
+function siteCard(card) {
+  return html`<div class="bb-card ag-change">
+    <h2 class="bb-headline">Open ${card.site}?</h2>
+    <p class="bb-footnote">You did not mention this site. Its owner sees the whole address:</p>
+    <p class="bb-footnote bb-mono ag-wrap ag-address" tabindex="0">${String(card.args.url)}</p>
+    <div class="ag-pend-actions ag-halves">
+      <button class="bb-btn" type="button" @click=${() => answer(card, false)}>Deny</button>
+      <button class="bb-btn" type="button" data-primary @click=${() => answer(card, 'once')}>Open once</button>
+    </div>
+    <button class="bb-btn bb-btn-ghost" type="button" @click=${() => answer(card, 'chat')}>Always open this site in this chat</button>
+  </div>`;
+}
+
 function questionCard(card) {
   const a = card.args || {};
   const options = (Array.isArray(a.options) ? a.options : []).map(String).filter(Boolean).slice(0, 8);
@@ -76,7 +89,7 @@ export function sync() {
   el.hidden = !card;
   if (card !== shown) {
     shown = card;
-    render(el, card ? (card.kind === 'write' ? writeCard(card) : askCard(card)) : html``);
+    render(el, card ? (card.kind === 'write' ? writeCard(card) : card.kind === 'site' ? siteCard(card) : askCard(card)) : html``);
   }
   return !!card;
 }

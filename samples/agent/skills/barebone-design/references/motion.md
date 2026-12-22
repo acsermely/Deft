@@ -70,7 +70,7 @@ bb.haptic('success');
 
 ## Sheets with detents: `dialog.bb-sheet`
 
-A sheet is a `<dialog>`. It opens with `showModal()` and closes with `close()` or a `data-close` button. Add `data-detents` to get drag detents. `motion.js` adds a grabber (`.bb-grab`) automatically.
+A sheet is a `<dialog>`. It opens with `showModal()` and closes with `close()` or a `data-close` button. Add `data-detents` to get drag detents. `motion.js` adds a grabber (`.bb-grab`) automatically. The whole sheet is the handle: the title row drags both ways, a swipe up on the content grows the sheet first and scrolls the content once it is at full height, and a swipe down moves the sheet when the content is at its top. An element with `touch-action: none` keeps its own gestures.
 
 ```html
 <dialog class="bb-sheet" data-detents="medium large" aria-labelledby="share-title">

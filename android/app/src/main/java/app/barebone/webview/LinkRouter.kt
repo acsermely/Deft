@@ -4,7 +4,8 @@ import app.barebone.registry.WebScope
 
 /**
  * Where an http(s) link goes, in this order:
- * 1. a native app that declares the link's host (not a browser, not the launcher),
+ * 1. a native app that names the link's host and that Android approved for it: verified, or turned on by the user
+ *    (not a browser, not the launcher). A name in an app's filter alone proves nothing, any app can claim any site,
  * 2. the installed Barebone app whose `scope` contains the link (the most specific scope wins),
  * 3. the web app holding `android.role.browser`, else the fallback browser, by explicit package so the link never
  *    comes back to the launcher.
@@ -12,7 +13,7 @@ import app.barebone.registry.WebScope
  * done by [LinkRouting] and passed in.
  */
 object LinkRouter {
-    /** One `ACTION_VIEW` handler of the link, from `queryIntentActivities`. */
+    /** One `ACTION_VIEW` handler of the link, from `queryIntentActivities`; [declaresHost] only when approved too. */
     data class Handler(val packageName: String, val activityName: String, val declaresHost: Boolean)
 
     data class ScopedApp(val id: String, val scope: String)
@@ -59,6 +60,15 @@ object LinkRouter {
         val own = WebScope.origin(origin) ?: return false
         if (scope != null && WebScope.inScope(url, scope)) return true
         return WebScope.origin(url) == own
+    }
+
+    /** Whether [hosts], the ones an app is approved for (`example.com`, or `*.example.com` for subdomains), cover [host]. */
+    fun coversHost(hosts: Set<String>, host: String): Boolean {
+        val name = host.lowercase()
+        return hosts.any { h ->
+            val approved = h.lowercase()
+            if (approved.startsWith("*.")) name.endsWith(approved.drop(1)) else name == approved
+        }
     }
 
     /** The first handler that is not a browser, not the launcher, and names the host in its filter. */

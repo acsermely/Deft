@@ -14,7 +14,7 @@ Every app page links the runtime in this order. Lint (FL603) rejects any other o
 <link rel="stylesheet" href="./app.css" />  <!-- optional, last -->
 ```
 
-- The page wraps everything in `<div class="bb-app">`. Scrolling content goes in `<main class="bb-scroll">`.
+- The page wraps everything in `<div class="bb-app">`. Scrolling content goes in `<main class="bb-scroll">`, a direct child.
 - Preload the modules the page loads, in the `<head>` after the stylesheets. Without them each import level waits for the one above it (main.js, then motion.js, then app.js and its siblings). Every template and sample preloads the motion chain: `<link rel="modulepreload" href="/_barebone/v1/motion.js" />`, `app.js`, `elements.js`, `sheet.js`. Add every other module you import, directly or through another module (for example `dom.js`, `core.js`, `bridge.js`, `store.js`, and your own `./view.js`). Preload only what the page uses; lint does not check preloads (FL603 reads stylesheets only).
 - `main.js` is a `//` header comment, then `import '/_barebone/v1/motion.js';` (FL503 wants the comment first). The import enables enter stagger, haptics, sheets, `<bb-number>`, `<bb-icon>` and `bb.toast`. Keep your own code below it under 80 lines (FL502); split into modules beyond that (example in `references/recipes/persistence.md`).
 - `manifest.json`: example in `references/recipes/bridge.md`. Templates are single pages: copy them to `index.html`.
@@ -22,6 +22,7 @@ Every app page links the runtime in this order. Lint (FL603) rejects any other o
 
 ## 3. Screen structure
 
+- **Bars stay, the middle scrolls.** `.bb-app` is exactly as tall as the screen, and only `.bb-scroll` inside it scrolls. Put what must stay on screen beside it as direct children of `.bb-app`: a `.bb-topbar` before, a `.bb-tabbar` or a `.bb-bar` with a text box after (`templates/chat.html`). When the keyboard opens the launcher makes the page shorter, so the bars stay and the bottom one sits right above the keyboard: no `position: fixed`, no `visualViewport` code, no `100vh`. Pages do not scroll the window, so use the `.bb-scroll` element's `scrollTop`. A chat that shows its newest message keeps it in view with a `ResizeObserver` on the scroller.
 - **Tab bar** (`.bb-tabbar`) only for 2 to 5 peer sections. One section or a drill-down flow: no tab bar. Use a `.bb-page` with a large title and, if it needs actions, a `.bb-toolbar`.
 - **Single screen: no top bar.** `.bb-page[data-large-title]` with an `<h1 class="bb-largeTitle">` is the title. A toolbar only for actions that must stay visible while scrolling.
 - **Lists: `.bb-group` holding `.bb-cell` rows.** Tappable rows are `a.bb-cell[href]` or `button.bb-cell`. Detail in `references/recipes/layout.md`.

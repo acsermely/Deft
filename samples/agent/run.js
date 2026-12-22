@@ -1,13 +1,13 @@
 // Running a turn: send, stop, retry, the approval cards, keeping the page alive in the background (foreground
 // service) and telling the user when it finished or needs them while the app is hidden (notification).
 import { call } from '/_barebone/v1/bridge.js';
-import { runTurn } from './harness.js?v=20';
-import { compact } from './compaction.js?v=20';
-import { ApiError } from './api.js?v=20';
-import { loadKey } from './keys.js?v=20';
-import { state, current, emit, save, saveNow } from './state.js?v=20';
-import { hasVision } from './models.js?v=20';
-import { autoApply, held } from './develop.js?v=20';
+import { runTurn } from './harness.js?v=23';
+import { compact } from './compaction.js?v=23';
+import { ApiError } from './api.js?v=23';
+import { loadKey } from './keys.js?v=23';
+import { state, current, emit, save, saveNow } from './state.js?v=23';
+import { hasVision } from './models.js?v=23';
+import { autoApply, held } from './develop.js?v=23';
 
 /** run.cards: approval and ask cards waiting for the user, { id, tool, args, preview?, kind, resolve }. */
 export const run = { chatId: null, busy: false, ctrl: null, cards: [], error: null, compacting: false };
@@ -40,6 +40,8 @@ function env(chat, key, ctrl) {
     attention: async (what) => { if (await away()) post('Agent needs you', what === 'approval' ? `Approve or deny a step in "${chat.title}".` : 'Open the app to continue.'); },
     compacting: (on) => { run.compacting = on; emit(); },
     approve: (card) => new Promise((resolve) => { run.cards.push({ ...card, kind: 'write', resolve }); emit(); }),
+    // false, 'once' or 'chat' (every page of this site, for this chat).
+    approveSite: (card) => new Promise((resolve) => { run.cards.push({ ...card, kind: 'site', resolve }); emit(); }),
     ask: (card) => new Promise((resolve) => { run.cards.push({ ...card, kind: 'ask', resolve }); emit(); }),
   };
 }

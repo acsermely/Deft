@@ -47,7 +47,8 @@ object BareboneWebViewConfig {
         view.settings.mediaPlaybackRequiresUserGesture = true
         view.settings.textZoom = (view.resources.configuration.fontScale * 100).toInt().coerceAtLeast(1)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
-            androidx.webkit.WebSettingsCompat.setSafeBrowsingEnabled(view.settings, false)
+            // Websites get Google's warning page for known phishing and malware, as in a browser.
+            androidx.webkit.WebSettingsCompat.setSafeBrowsingEnabled(view.settings, remote)
         }
         view.setDownloadListener { _, _, _, _, _ -> }
         blockServiceWorkers(android.webkit.ServiceWorkerController.getInstance())

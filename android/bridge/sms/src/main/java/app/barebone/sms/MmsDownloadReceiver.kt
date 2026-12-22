@@ -11,6 +11,7 @@ import android.telephony.SmsManager
 import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
+import kotlin.concurrent.thread
 
 class MmsDownloadReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -19,15 +20,26 @@ class MmsDownloadReceiver : BroadcastReceiver() {
         val fallbackFrom = intent.getStringExtra(EXTRA_FROM).orEmpty()
         val fallbackSubject = intent.getStringExtra(EXTRA_SUBJECT).orEmpty()
         val file = File(path)
-        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return
-        file.delete()
-        val parsed = MmsPdu.parseRetrieve(bytes)
-        val from = parsed?.from?.ifBlank { fallbackFrom } ?: fallbackFrom
-        val subject = parsed?.subject?.ifBlank { fallbackSubject } ?: fallbackSubject
-        if (parsed != null) {
-            insertInbox(context, from, subject, parsed)
+        // Off the main thread: a message can carry hundreds of kilobytes of pictures.
+        val pending = goAsync()
+        thread(name = "mms-download") {
+            try {
+                val bytes = runCatching { file.readBytes() }.getOrNull() ?: return@thread
+                file.delete()
+                // A message that cannot be read or stored is still announced.
+                val parsed = runCatching { MmsPdu.parseRetrieve(bytes) }
+                    .onFailure { Log.w("MmsDownload", "message not readable", it) }.getOrNull()
+                val from = parsed?.from?.ifBlank { fallbackFrom } ?: fallbackFrom
+                val subject = parsed?.subject?.ifBlank { fallbackSubject } ?: fallbackSubject
+                if (parsed != null) {
+                    runCatching { insertInbox(context, from, subject, parsed) }
+                        .onFailure { Log.w("MmsDownload", "message not stored", it) }
+                }
+                app.barebone.bridge.SmsEvents.incomingMms(context, from, subject)
+            } finally {
+                pending.finish()
+            }
         }
-        app.barebone.bridge.SmsEvents.incomingMms(context, from, subject)
     }
 
     companion object {

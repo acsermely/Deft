@@ -15,7 +15,7 @@ Docs are for people: `README.md`, `docs/GETTING_STARTED.md`, `docs/how-it-works.
 Tooling is **Bun** for every repo script and JS tool. Gradle needs **JDK 17 or 21** (newer JDKs can break Gradle 8.9) and `android/local.properties` with `sdk.dir=` (git-ignored).
 
 ```bash
-bun scripts/check.ts            # the local gate: Kotlin unit tests, barebone-lint tests, runtime tests, barebone-design and bridge-doc generated-file checks, sample manifests, lint bundle
+bun scripts/check.ts            # the local gate: Kotlin unit tests (app and bridge modules), app unit tests, barebone-lint tests, runtime tests, barebone-design and bridge-doc generated-file checks, sample manifests, lint bundle
 bun scripts/check.ts --device   # also instrumented tests on the connected phone (can wipe app.barebone.debug data)
 bun scripts/web-runtime.ts <site-folder>   # copy /_barebone/v1 (with a static theme.css) into a folder to host it as a website
 ```

@@ -8,6 +8,7 @@ import {
   encodePacket, encodePacketAsync, decodePacket, decompressPayload,
   signPacket, verifyPacket, T, PT, bytes, MAX_TTL,
 } from './lib/packet.js';
+import { peerIdOf, readAnnounce } from './lib/identity.js';
 import { HandshakeState, initCrypto } from './lib/noise.js';
 import { ed as _ed, x25519 } from './lib/crypto.js';
 // Sign/verify need the async paths on the loaded ed25519 module; the
@@ -35,13 +36,6 @@ const { concat, utf8, deutf8, b64, unB64 } = bytes;
 const db = store('bc', { nick: '', noisePriv: null, signPriv: null, signPub: null, noisePub: null, peerId: null, fp: null, log: [], notifyMesh: false }, { version: 2 });
 let me = { peerId: null, name: '', noisePriv: null, signPriv: null, signPub: null, fp: null };
 
-// Original bitchat derives the mesh peer ID as the first 8 bytes of
-// SHA-256(noise static public key), shown as 16 lowercase hex chars.
-async function derivePeerIdHex(noisePub) {
-  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', noisePub));
-  return [...h.slice(0, 8)].map(x => x.toString(16).padStart(2, '0')).join('');
-}
-
 async function initIdentity() {
   const v = db.value;
   me.name = v.nick;
@@ -51,7 +45,7 @@ async function initIdentity() {
     // X25519 public key = DH(priv, base point u=9)
     const noisePub = x25519.getPublicKey(np);
     const signPub = await ed.getPublicKeyAsync(sp);
-    const peerIdHex = await derivePeerIdHex(noisePub);
+    const peerIdHex = await peerIdOf(noisePub);
     const fp = [...new Uint8Array(await crypto.subtle.digest('SHA-256', noisePub)).slice(0, 4)].map(x => x.toString(16).padStart(2, '0')).join('');
     me.peerIdHex = peerIdHex;
     me.peerId = Uint8Array.from(peerIdHex.match(/../g).map(h => parseInt(h, 16)));
@@ -270,6 +264,8 @@ function broadcast(frame, exceptDeviceId) {
 }
 
 // ---- packet handling ----
+// Anyone in range can send fragments: how much of them is held is limited.
+const MAX_FRAGMENTS = 2048, MAX_ASSEMBLIES = 32;
 function handleFrame(frame, fromDeviceId) {
   if (!seenCheck(frame)) return;
   const pkt = decodePacket(frame);
@@ -285,8 +281,9 @@ function handleFrame(frame, fromDeviceId) {
     const total = dv.getUint16(10, false);
     const index = dv.getUint16(8, false);
     const ftype = p[12];
-    if (!total || index >= total) return;
+    if (!total || index >= total || total > MAX_FRAGMENTS) return;
     const key = peerKey(pkt.sender) + ':' + peerKey(p.slice(0, 8));
+    if (!fragRx[key] && Object.keys(fragRx).length >= MAX_ASSEMBLIES) delete fragRx[Object.keys(fragRx)[0]]; // the oldest
     const st = fragRx[key] || (fragRx[key] = { total, type: ftype, parts: {}, ts: Date.now() });
     if (st.total !== total || st.type !== ftype) return;
     st.parts[index] = p.slice(13);
@@ -320,29 +317,22 @@ function handleFrame(frame, fromDeviceId) {
   }
 }
 
-function handleAnnounce(pkt, fromDeviceId) {
+async function handleAnnounce(pkt, fromDeviceId) {
   try {
-    // TLV decode per the original: 0x01 nickname, 0x02 noiseKey, 0x03 signKey.
-    // Unknown TLVs (e.g. iPhone 0x05) are kept in the payload but ignored here.
-    const d = pkt.payload;
-    let o = 0, name = null, noisePub = null, signPub = null;
-    while (o + 2 <= d.length) {
-      const t = d[o], len = d[o + 1], v = d.slice(o + 2, o + 2 + len);
-      if (t === 0x01) name = deutf8(v);
-      else if (t === 0x02) noisePub = v;
-      else if (t === 0x03) signPub = v;
-      o += 2 + len;
-    }
-    if (!name || !noisePub) return;
     const sid = peerKey(pkt.sender);
+    const pin = () => peers[sid]?.signPubB64 || db.value.pins?.[sid];
+    const a = await readAnnounce(pkt, pin());
+    // the pin is read again: another announce for this ID may have been checked meanwhile
+    if (!a || (pin() && pin() !== b64(a.signPub))) { showStatus('ignored an announce that is not genuine'); return; }
     peerDevice[sid] = fromDeviceId;
     const p = peers[sid] || (peers[sid] = {});
-    p.name = name;
     // raw keys are read by the crypto paths (verifyPacket, Noise handshake,
     // peer list fingerprint); B64 copies are for display only.
-    if (noisePub) { p.noisePub = noisePub; p.noisePubB64 = b64(noisePub); }
-    if (signPub) { p.signPub = signPub; p.signPubB64 = b64(signPub); }
-    p.last = Date.now();
+    Object.assign(p, { name: a.name, noisePub: a.noisePub, noisePubB64: b64(a.noisePub), signPub: a.signPub, signPubB64: b64(a.signPub), last: Date.now() });
+    if (!db.value.pins?.[sid]) {
+      // kept across restarts, the newest 500
+      db.value = { ...db.value, pins: Object.fromEntries([...Object.entries(db.value.pins || {}), [sid, p.signPubB64]].slice(-500)) };
+    }
     // messages that arrived before this announce, queued in handlePlaintextMessage
     flushPendingQueue(sid);
     updateStatus();
@@ -375,9 +365,8 @@ function handleNoiseHandshake(pkt, fromDeviceId) {
 }
 
 async function noiseStep(msg, sid, fromDeviceId) {
-  peerDevice[sid] = fromDeviceId;
   if (msg.length === 32) {
-    delete sessions[sid];
+    // Anyone can send a msg1 with this ID, so the session and the link in use stay until the handshake is proven.
     const hs = new HandshakeState('responder', me.noisePriv);
     pendingHandshakes[sid] = hs;
     await hs.readMessage(msg);
@@ -396,7 +385,10 @@ async function noiseStep(msg, sid, fromDeviceId) {
   } else {
     throw new Error('unexpected ' + msg.length + '-byte handshake message');
   }
+  // The handshake proves which key the other side holds; the ID it claims must be that key's.
+  if ((await peerIdOf(hs.remoteStatic())) !== sid) throw new Error('the key does not belong to ' + (peers[sid]?.name || 'this peer'));
   const { send, receive } = await hs.transportCiphers();
+  peerDevice[sid] = fromDeviceId;
   sessions[sid] = { send, receive, established: true, remoteStatic: hs.remoteStatic() };
   delete pendingHandshakes[sid];
   showStatus('secure session with ' + (peers[sid]?.name || 'peer') + ' established');
@@ -417,11 +409,12 @@ async function startHandshake(sid) {
 
 function handleNoiseEncrypted(pkt, fromDeviceId) {
   const sid = peerKey(pkt.sender);
-  peerDevice[sid] = fromDeviceId;
+  peerDevice[sid] ||= fromDeviceId; // to answer on; an established link moves only with a message that decrypts
   const s = sessions[sid];
   if (!s || !s.established) { rehandshake(sid, 'no secure session'); return; }
   try {
     const pt = s.receive.decrypt(pkt.payload);
+    peerDevice[sid] = fromDeviceId;
     handlePrivatePayload(pt, sid);
   } catch (e) { rehandshake(sid, 'could not decrypt (' + e.message + ')'); }
 }
@@ -661,6 +654,14 @@ function renderLog() {
   }
   el.replaceChildren(frag);
   el.scrollTop = el.scrollHeight;
+}
+
+// The keyboard makes the log shorter: a chat that shows its newest message keeps it in view.
+{
+  const log = $('#chat-log');
+  let atEnd = true;
+  log.addEventListener('scroll', () => { atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 48; }, { passive: true });
+  new ResizeObserver(() => { if (atEnd) log.scrollTop = log.scrollHeight; }).observe(log);
 }
 
 function openRoom(room, sidB64) {

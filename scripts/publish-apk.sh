@@ -11,12 +11,13 @@ DEBUG="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 
 if [[ -f "$RELEASE" ]]; then
   FILE="$RELEASE"
-elif [[ -f "$DEBUG" ]]; then
+elif [[ -f "$DEBUG" && "${1:-}" == "--debug" ]]; then
+  # A debug build is signed with another key, so phones cannot update to or from it: only when asked for.
   FILE="$DEBUG"
-  echo "Using debug APK (no release build found): $FILE"
+  echo "Using the debug APK: $FILE"
 else
-  echo "No APK found. Build one first:" >&2
-  echo "  cd android && ./gradlew :app:assembleRelease   (or :app:assembleDebug)" >&2
+  echo "No release APK found. Build one first:" >&2
+  echo "  cd android && ./gradlew :app:assembleRelease   (or pass --debug to upload a debug build)" >&2
   exit 1
 fi
 

@@ -1,19 +1,20 @@
 // Agent: an assistant for your documents and files whose whole harness runs here in JavaScript on the public bridge.
 import '/_barebone/v1/motion.js';
 import { call, inLauncher } from '/_barebone/v1/bridge.js';
-import { state, current, load, onChange, newChat } from './state.js?v=20';
-import { hasStoredKey } from './keys.js?v=20';
-import { run } from './run.js?v=20';
-import * as chat from './view-chat.js?v=20';
-import * as composer from './composer.js?v=20';
-import * as pending from './view-pending.js?v=20';
-import * as signin from './view-signin.js?v=20';
-import * as alerts from './alerts.js?v=20';
-import * as workspaces from './view-workspaces.js?v=20';
-import * as proposal from './view-proposal.js?v=20';
-import { refreshStaged } from './develop.js?v=20';
-import { openPreview } from './view-preview.js?v=20';
-import { openSessions, openAccount, initSheets } from './sheets.js?v=20';
+import { state, current, load, onChange, newChat } from './state.js?v=23';
+import { hasStoredKey } from './keys.js?v=23';
+import { run } from './run.js?v=23';
+import * as chat from './view-chat.js?v=23';
+import * as composer from './composer.js?v=23';
+import * as pending from './view-pending.js?v=23';
+import * as signin from './view-signin.js?v=23';
+import * as alerts from './alerts.js?v=23';
+import * as workspaces from './view-workspaces.js?v=23';
+import * as proposal from './view-proposal.js?v=23';
+import { reveal } from './reveal.js?v=23';
+import { refreshStaged } from './develop.js?v=23';
+import { openPreview } from './view-preview.js?v=23';
+import { openSessions, openAccount, initSheets } from './sheets.js?v=23';
 
 const $ = (id) => document.getElementById(id);
 let queued = false;
@@ -70,8 +71,10 @@ function fromBar() {
 addEventListener('hashchange', fromBar);
 
 (async () => {
-  state.signedIn = await hasStoredKey();
-  await load();
+  try {
+    state.signedIn = await hasStoredKey();
+    await load();
+  } finally { reveal(paint); }
   fromBar();
   if (state.ws !== 'home') refreshStaged(state.ws);
 })();

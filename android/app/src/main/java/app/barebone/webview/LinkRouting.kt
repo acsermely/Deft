@@ -4,7 +4,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
@@ -19,8 +22,9 @@ import kotlinx.coroutines.withContext
 
 // Checked on an SM-A165F through the BrowserView alias (adb am start, Barebone not the default browser): a link inside
 // an installed site's scope opens that site's app at the link's own path, cold and with the app already open.
-// DEVICE-UNCHECKED (link-routing): with Barebone as the default browser, tap a link in another app and check: a host a
-// native app claims (unverified) opens that app; anything else opens Chrome (Custom Tab by default, full browser with
+// DEVICE-UNCHECKED (link-routing): with Barebone as the default browser, tap a link in another app and check: a host the
+// user turned on for a native app (its Open by default screen) opens that app; anything else, a host an app merely
+// claims included, opens Chrome (Custom Tab by default, full browser with
 // open_in = "browser") and never loops back. Sign-in flows that hop to another origin (OAuth) leave the app's WebView
 // for the browser.
 /**
@@ -54,9 +58,8 @@ object LinkRouting {
     }
 
     suspend fun decide(context: Context, repo: AppRepository, url: String, fromAppId: String?): LinkRouter.Route {
-        val pm = context.packageManager
-        val handlers = handlersFor(pm, url)
-        val browsers = handlersFor(pm, PROBE_URL).map { it.packageName }.toSet()
+        val handlers = handlersFor(context, url)
+        val browsers = handlersFor(context, PROBE_URL).map { it.packageName }.toSet()
         val apps = repo.scopedApps()
         val holder = Capability.ROLE_BROWSER.exclusiveGroup?.let { repo.specialHolder(it) }
         val links = BareboneApp.instance.configStore.config.value.links
@@ -75,13 +78,15 @@ object LinkRouting {
 
     /** The browser [LinkRouter.Route.Browser] would use: never Barebone itself. Null when none is installed. */
     fun fallbackBrowser(context: Context): String? {
-        val browsers = handlersFor(context.packageManager, PROBE_URL).map { it.packageName }.toSet()
+        val browsers = handlersFor(context, PROBE_URL).map { it.packageName }.toSet()
         val setting = BareboneApp.instance.configStore.config.value.links.fallbackBrowser
         return LinkRouter.pickBrowser(setting, browsers, context.packageName)
     }
 
-    private fun handlersFor(pm: PackageManager, url: String): List<LinkRouter.Handler> {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+    private fun handlersFor(context: Context, url: String): List<LinkRouter.Handler> {
+        val pm = context.packageManager
+        val uri = Uri.parse(url)
+        val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
         val flags = PackageManager.MATCH_ALL or PackageManager.GET_RESOLVED_FILTER
         val found = runCatching { pm.queryIntentActivities(intent, flags) }.getOrDefault(emptyList())
         return found.mapNotNull { ri ->
@@ -90,9 +95,24 @@ object LinkRouting {
                 packageName = info.packageName,
                 activityName = info.name,
                 // An app that names hosts in its filter claims those sites; a browser names none.
-                declaresHost = (ri.filter?.countDataAuthorities() ?: 0) > 0,
+                declaresHost = (ri.filter?.countDataAuthorities() ?: 0) > 0 &&
+                    approved(context, info.packageName, uri.host.orEmpty()),
             )
         }
+    }
+
+    /**
+     * Whether Android lets [packageName] open links to [host]: verified, or turned on by the user. Android 11 has no
+     * way to ask, so there a host in the app's filter is enough.
+     */
+    private fun approved(context: Context, packageName: String, host: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val state = runCatching {
+            context.getSystemService(DomainVerificationManager::class.java).getDomainVerificationUserState(packageName)
+        }.getOrNull() ?: return false
+        if (!state.isLinkHandlingAllowed) return false
+        val hosts = state.hostToStateMap.filterValues { it != DomainVerificationUserState.DOMAIN_STATE_NONE }.keys
+        return LinkRouter.coversHost(hosts, host)
     }
 
     private suspend fun launch(context: Context, url: String, route: LinkRouter.Route) {

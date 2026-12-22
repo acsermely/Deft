@@ -3,10 +3,10 @@
 // no tool for apply, undo, preview or discard. An apply that adds a permission must start from a real tap.
 import { call } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { emit } from './state.js?v=20';
-import * as U from './undo.js?v=20';
-import { forget } from './draft.js?v=20';
-import { lintDraft } from './lint.js?v=20';
+import { emit } from './state.js?v=23';
+import * as U from './undo.js?v=23';
+import { forget } from './draft.js?v=23';
+import { lintDraft } from './lint.js?v=23';
 
 /** Slugs are 1-40 characters of a-z 0-9 and dashes (the bridge checks again and answers invalid_args). */
 export const SLUG = /^[a-z0-9-]{1,40}$/;

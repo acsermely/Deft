@@ -122,7 +122,8 @@ describe("haptics", () => {
 
 describe("budgets", () => {
   // motion.js and elements.js grew with the bb- rename (fl- to bb- is 2 bytes per name): 4096 to 4224, 3584 to 3712.
-  const budgets = { "motion.js": 4224, "sheet.js": 5120, "elements.js": 3712 };
+  // sheet.js grew when a drag began to slide the sheet instead of resizing it: 5120 to 5760; to 6656 when all of it became a handle.
+  const budgets = { "motion.js": 4224, "sheet.js": 6656, "elements.js": 3712 };
   for (const [name, max] of Object.entries(budgets)) {
     test(`${name} stays under ${max} bytes`, () => {
       expect(statSync(join(DIR, name)).size).toBeLessThanOrEqual(max);

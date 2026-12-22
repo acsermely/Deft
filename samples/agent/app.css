@@ -1,7 +1,10 @@
 /* Agent app styles (adapted from the launcher's agent page). Layered so the runtime components and the launcher theme keep control. */
 @layer bb.components {
-  .ag-app { block-size: 100dvh; min-block-size: 0; overflow: hidden; }
+  /* Shown in one piece, once the open chat is painted (reveal.js). Transparent, not hidden: the message box can already take the focus. */
+  .ag-app { block-size: 100dvh; min-block-size: 0; overflow: hidden; opacity: 0; transition: opacity var(--bb-duration-m) var(--bb-ease-enter); }
+  .ag-app[data-ready] { opacity: 1; }
   .ag-wrap { overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
+  .ag-address { max-block-size: 8rem; overflow-y: auto; }
   .ag-muted { color: var(--bb-label-3); margin: 0; }
   .ag-grow { flex: 1 1 auto; min-inline-size: 0; }
 
@@ -106,7 +109,7 @@
     padding-block: max(var(--bb-space-2xs), calc((var(--bb-tap) - 1lh) / 2)); }
   .ag-input:disabled { opacity: .6; }
   .ag-attach, .ag-action { flex: none; inline-size: var(--bb-tap); block-size: var(--bb-tap); padding: 0; }
-  .ag-action { border-radius: var(--bb-radius-full); }
+  .ag-action { border-radius: var(--bb-radius-full); margin-inline-start: var(--bb-space-2xs); }
   .ag-action[data-mode=wait-mic] { opacity: .6; }
   .ag-staged { display: flex; gap: var(--bb-space-xs); overflow-x: auto; padding-block: var(--bb-space-3xs); }
   .ag-stg { position: relative; flex: none; border-radius: var(--bb-radius-md); overflow: hidden; background-color: var(--bb-fill); }

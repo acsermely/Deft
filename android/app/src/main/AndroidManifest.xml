@@ -156,7 +156,8 @@
             android:documentLaunchMode="intoExisting"
             android:exported="false"
             android:launchMode="standard"
-            android:supportsPictureInPicture="true" />
+            android:supportsPictureInPicture="true"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- The launcher's own Apply screen for apps a web page builds (develop.apply). -->
         <activity

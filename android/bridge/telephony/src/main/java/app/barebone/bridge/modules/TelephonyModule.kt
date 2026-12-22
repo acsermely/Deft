@@ -236,23 +236,23 @@ class TelephonyModule(
     }
 
     private fun end(): BridgeOutcome {
-        val call = CallsState.pick()
+        val call = CallsState.ongoing()
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "no active call")
         call.disconnect()
         return BridgeOutcome.Ok()
     }
 
     private fun hold(request: BridgeRequest): BridgeOutcome {
-        val call = CallsState.pick()
-            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "no active call")
         val hold = request.args["hold"]?.jsonPrimitive?.content?.toBooleanStrictOrNull()
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "hold required")
+        val call = CallsState.ongoing(held = !hold)
+            ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "no active call")
         if (hold) call.hold() else call.unhold()
         return BridgeOutcome.Ok()
     }
 
     private suspend fun dtmf(request: BridgeRequest): BridgeOutcome {
-        val call = CallsState.pick()
+        val call = CallsState.ongoing()
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "no active call")
         val digit = jsonArg(request.args, "digit")
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "digit required")

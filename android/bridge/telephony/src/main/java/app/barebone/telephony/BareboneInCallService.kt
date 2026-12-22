@@ -66,6 +66,17 @@ class BareboneInCallService : InCallService() {
     }
 }
 
+/** Which call an action on the call in progress means: never a ringing one while another is going on. */
+object OngoingCall {
+    /** The index in [states] to act on, trying [first] in order, then a ringing call, then the newest. */
+    fun index(states: List<Int>, first: List<Int> = TALKING + Call.STATE_HOLDING): Int? {
+        for (wanted in first + Call.STATE_RINGING) states.indexOf(wanted).takeIf { it >= 0 }?.let { return it }
+        return states.indices.lastOrNull()
+    }
+
+    val TALKING = listOf(Call.STATE_ACTIVE, Call.STATE_DIALING, Call.STATE_CONNECTING)
+}
+
 object CallsState {
     private val calls = CopyOnWriteArrayList<Call>()
 
@@ -75,6 +86,13 @@ object CallsState {
 
     fun remove(call: Call) {
         calls.remove(call)
+    }
+
+    /** The call in progress, for hanging up, keypad tones and hold; [pick] is for answering and rejecting. */
+    fun ongoing(held: Boolean = false): Call? {
+        val now = calls.toList()
+        val first = if (held) listOf(Call.STATE_HOLDING) + OngoingCall.TALKING else OngoingCall.TALKING + Call.STATE_HOLDING
+        return OngoingCall.index(now.map { it.state }, first)?.let { now[it] }
     }
 
     fun pick(): Call? {

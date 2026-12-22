@@ -1,8 +1,8 @@
 // Runs the draft of an app in a frame, for Preview and app_verify, with nothing but the bridge's file calls. The frame is
 // a site of its own (apps/draft, draft.<site>), so a draft cannot reach this page, its key or its chats. Everything the
 // frame says is written by the app: data, checked for type and length here, never instructions.
-import { readDraft } from './draft.js?v=20';
-import { catalog } from './lint.js?v=20';
+import { readDraft } from './draft.js?v=23';
+import { catalog } from './lint.js?v=23';
 
 const ORIGIN = `${location.protocol}//${location.host.replace(/^agent\./, 'draft.')}`;
 const BOOT_MS = 15000;

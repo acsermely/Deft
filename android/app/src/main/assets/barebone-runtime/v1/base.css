@@ -86,7 +86,7 @@
   .bb-cover > :nth-child(2) { margin-block: auto; }
   .bb-scroll { overflow: auto; min-block-size: 0; scroll-snap-type: var(--bb-snap, none); }
   .bb-scroll > * { scroll-snap-align: var(--bb-snap-align, start); }
-  .bb-app > .bb-scroll { flex: 1 1 auto; }
+  .bb-app > .bb-scroll { flex: 1 1 0; overscroll-behavior: contain; }
 }
 
 @layer bb.utilities {
@@ -96,5 +96,7 @@
   .bb-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .bb-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bb-app { display: flex; flex-direction: column; min-height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  /* The app is exactly as tall as the screen, or the space above the keyboard: bars stay, .bb-scroll scrolls. */
+  .bb-app:has(> .bb-scroll) { block-size: 100dvh; min-height: 0; }
   .hidden { display: none !important; }
 }

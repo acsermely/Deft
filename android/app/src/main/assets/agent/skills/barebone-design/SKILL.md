@@ -23,6 +23,7 @@ Read other references only when the index below says you need them. Do not read 
    - `dashboard-tiles.html`: tiles, Doto number, sparkline.
    - `player.html`: hero, scrubber, transport, volume.
    - `compose-form.html`: top bar with send, fields, segmented control.
+   - `chat.html`: top bar, scrolling middle, text box fixed above the keyboard.
    - `onboarding.html`: cover, one primary action.
 2. None fits? Closest template plus components (`references/components.md`), not new CSS.
 3. Still a gap? A semantic token in `@layer bb.components { }` in `app.css`. Layout glue only.
@@ -30,7 +31,7 @@ Read other references only when the index below says you need them. Do not read 
 5. Should it also work in a browser, wide screens, or sharing the app? `references/recipes/web.md`.
 6. A hosted website, or an app that loads CDN libraries? Offline mode is handled by the app's own service worker: `references/recipes/offline.md`.
 
-Page skeleton: link order `base.css`, `tokens.css`, `components.css`, `theme.css`, then `./app.css` (FL603). Wrap in `<div class="bb-app">`, scroll in `<main class="bb-scroll">`. `main.js` starts with a `//` comment, then `import '/_barebone/v1/motion.js';`. Add `modulepreload` links for the modules `main.js` loads (`references/structure.md` section 2) so they fetch in parallel.
+Page skeleton: link order `base.css`, `tokens.css`, `components.css`, `theme.css`, then `./app.css` (FL603). Wrap in `<div class="bb-app">`, scroll in `<main class="bb-scroll">`; bars go beside it, never inside it, so they stay on screen with the keyboard open (`references/structure.md` section 3). `main.js` starts with a `//` comment, then `import '/_barebone/v1/motion.js';`. Add `modulepreload` links for the modules `main.js` loads (`references/structure.md` section 2) so they fetch in parallel.
 
 ## Accent map
 

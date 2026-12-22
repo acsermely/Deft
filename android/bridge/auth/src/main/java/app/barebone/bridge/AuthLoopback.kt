@@ -117,11 +117,23 @@ object AuthLoopback {
                 val target = matchTarget(line, nonce)
                 val claimed = target != null && target.length <= AuthSpec.MAX_URL && claim()
                 val reply = if (claimed) response("200 OK", page(appName)) else response("404 Not Found", "Not found.")
-                runCatching { it.getOutputStream().apply { write(reply); flush() } }
+                runCatching { it.getOutputStream().apply { write(reply); flush() }; it.shutdownOutput() }
                 if (claimed) {
                     close()
                     onHit(target!!)
                 }
+                // Closing with the request's headers unread resets the connection, and the browser loses the page.
+                runCatching { drain(it.getInputStream()) }
+            }
+        }
+
+        private fun drain(input: InputStream) {
+            val buffer = ByteArray(4096)
+            var left = 64 * 1024
+            while (left > 0) {
+                val n = input.read(buffer)
+                if (n < 0) return
+                left -= n
             }
         }
 

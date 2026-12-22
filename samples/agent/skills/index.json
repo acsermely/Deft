@@ -2,12 +2,12 @@
  {
   "path": "barebone-design/SKILL.md",
   "title": "barebone-design",
-  "bytes": 6669
+  "bytes": 6870
  },
  {
   "path": "barebone-design/references/components.md",
   "title": "Components",
-  "bytes": 9212
+  "bytes": 9301
  },
  {
   "path": "barebone-design/references/components/screens.md",
@@ -27,7 +27,7 @@
  {
   "path": "barebone-design/references/motion.md",
   "title": "Motion",
-  "bytes": 9026
+  "bytes": 9313
  },
  {
   "path": "barebone-design/references/recipes.md",
@@ -72,12 +72,17 @@
  {
   "path": "barebone-design/references/structure.md",
   "title": "Structure, type, icons, motion",
-  "bytes": 6100
+  "bytes": 6772
  },
  {
   "path": "barebone-design/references/tokens.md",
   "title": "Design tokens",
   "bytes": 4545
+ },
+ {
+  "path": "barebone-design/templates/chat.html",
+  "title": "chat.html",
+  "bytes": 1995
  },
  {
   "path": "barebone-design/templates/compose-form.html",

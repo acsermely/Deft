@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- Template: chat, or any list with a text box at the bottom. Runtime classes and tokens only. Copy as index.html with a main.js (header comment, then import '/_barebone/v1/motion.js';) and a manifest.json (example in references/recipes/bridge.md). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="stylesheet" href="/_barebone/v1/base.css" />
+  <link rel="stylesheet" href="/_barebone/v1/tokens.css" />
+  <link rel="stylesheet" href="/_barebone/v1/components.css" />
+  <link rel="stylesheet" href="/_barebone/v1/theme.css" />
+  <link rel="modulepreload" href="/_barebone/v1/motion.js" />
+  <link rel="modulepreload" href="/_barebone/v1/app.js" />
+  <link rel="modulepreload" href="/_barebone/v1/elements.js" />
+  <link rel="modulepreload" href="/_barebone/v1/sheet.js" />
+  <title>Notes to self</title>
+</head>
+<body>
+  <!-- The bars stay put and only the middle scrolls, also with the keyboard open. -->
+  <div class="bb-app">
+    <header class="bb-topbar">
+      <button class="bb-btn bb-btn-ghost" type="button" aria-label="Back"><bb-icon name="arrow-left" aria-hidden="true"></bb-icon></button>
+      <h1 class="bb-headline">Notes to self</h1>
+    </header>
+    <main class="bb-scroll" id="log">
+      <div class="bb-page" id="feed" aria-live="polite">
+        <article class="bb-card"><p class="bb-body">Call the plumber about the tap.</p><p class="bb-footnote">09:12</p></article>
+        <article class="bb-card"><p class="bb-body">Tickets are in the blue folder.</p><p class="bb-footnote">11:40</p></article>
+      </div>
+    </main>
+    <form class="bb-bar" id="composer">
+      <input class="bb-input" id="text" type="text" placeholder="Write a note" aria-label="Write a note" autocomplete="off" />
+      <button class="bb-btn" data-primary type="submit">Add</button>
+    </form>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

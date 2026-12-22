@@ -55,7 +55,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
 
     override suspend fun allApps(): List<InstalledWebApp> = db.webApps().all().map { it.toModel() }
 
-    override suspend fun getApp(id: String): InstalledWebApp? = db.webApps().get(id)?.toModel()
+    override suspend fun getApp(id: String): InstalledWebApp? = db.webApps().get(id)?.let(::modelOf)
 
     /**
      * Installed apps by id, refreshed by [startSnapshot] whenever the web_apps table changes. The host activity opens
@@ -789,6 +789,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
         runCatching { app.barebone.ui.handlers.HandlerDefaults(ctx).removeApp(id) }
         runCatching { WebsiteApps.iconFile(ctx, id).delete() }
         websiteReasons.remove(id)
+        models.remove(id)
         db.webApps().delete(id)
         syncRoles()
         syncHandlers()
@@ -873,6 +874,14 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     private class WebsiteSpec(val triggers: List<String>, val page: String, val handles: app.barebone.registry.BareboneHandles?)
 
     private val websiteBarebone = java.util.concurrent.ConcurrentHashMap<String, WebsiteSpec>()
+
+    /** Every bridge call looks its app up. The row is read each time, but parsed again only when it changed. */
+    private fun modelOf(row: WebAppEntity): InstalledWebApp {
+        models[row.id]?.let { (known, model) -> if (known == row) return model }
+        return row.toModel().also { models[row.id] = row to it }
+    }
+
+    private val models = java.util.concurrent.ConcurrentHashMap<String, Pair<WebAppEntity, InstalledWebApp>>()
 
     private fun WebAppEntity.toModel(): InstalledWebApp {
         if (tier == WebsiteApps.TIER) {

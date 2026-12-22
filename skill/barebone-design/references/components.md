@@ -6,7 +6,7 @@ More classes in `references/components/screens.md`: read it for lists and cells 
 
 ## Layout (base.css)
 
-- `.bb-app`: the page root. `<div class="bb-app">...</div>`
+- `.bb-app`: the page root, as tall as the screen above the keyboard. Bars and `.bb-scroll` are its direct children. `<div class="bb-app">...</div>`
 - `.bb-scroll`: the scrolling region. `<main class="bb-scroll">...</main>`
 - `.bb-stack`: vertical stack with the standard gap. `<div class="bb-stack"><p class="bb-body">A</p><p class="bb-body">B</p></div>`
 - `.bb-cluster`: wrapping row with gap. `<div class="bb-cluster"><button class="bb-btn">Save</button><button class="bb-btn bb-btn-ghost">Cancel</button></div>`

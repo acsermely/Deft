@@ -222,6 +222,7 @@ object MmsPdu {
         val len = r.valueLength()
         if (len <= 0) return ""
         val start = r.pos
+        val end = r.endOf(len)
         val token = r.u8()
         val addr = if (token == INSERT_ADDRESS) {
             ""
@@ -231,7 +232,7 @@ object MmsPdu {
             }
             r.text()
         }
-        r.pos = start + len
+        r.pos = end
         return addr.substringBefore("/TYPE")
     }
 
@@ -276,6 +277,7 @@ object MmsPdu {
         val data: ByteArray,
     )
 
+    /** Anyone can send an MMS, so every length is a claim: it never moves [pos] back or past the end. */
     private class Reader(private val data: ByteArray) {
         var pos = 0
         fun hasRemaining() = pos < data.size
@@ -284,11 +286,13 @@ object MmsPdu {
             if (pos >= data.size) return 0
             return data[pos++].toInt() and 0xFF
         }
+        /** Where [n] more bytes end, kept inside the data. */
+        fun endOf(n: Int): Int = pos + n.coerceIn(0, data.size - pos)
         fun skip(n: Int) {
-            pos = (pos + n).coerceAtMost(data.size)
+            pos = endOf(n)
         }
         fun bytes(n: Int): ByteArray {
-            val end = (pos + n).coerceAtMost(data.size)
+            val end = endOf(n)
             val out = data.copyOfRange(pos, end)
             pos = end
             return out
