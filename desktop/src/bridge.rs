@@ -1,0 +1,711 @@
+//! The bridge protocol for one open page (peer of BareboneJsBridge.kt and BridgeService.invoke).
+use crate::{
+    catalog::Catalog,
+    modules::{Call, Modules},
+    store::{Grant, Store},
+    types::{App, BridgeError, Declared, Outcome, Ui, PLATFORM},
+};
+use serde_json::{json, Map, Value};
+use std::collections::{HashMap, HashSet};
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+const MAX_MESSAGE_BYTES: usize = 24 * 1024 * 1024;
+const MAX_RUNNING_CALLS: usize = 32;
+const MAX_SUBSCRIPTIONS: usize = 200;
+const MAX_METHOD_CHARS: usize = 100;
+
+/// What every page shares.
+pub struct Shared {
+    pub catalog: Catalog,
+    pub store: Store,
+    pub modules: Modules,
+    pub ui: Arc<dyn Ui>,
+}
+
+/// Where a message came from, as the webview (not the page) reports it.
+#[derive(Clone, Debug)]
+pub struct Sender {
+    pub origin: String,
+    pub main_frame: bool,
+}
+
+pub struct Session {
+    app: App,
+    backend: Arc<dyn Backend>,
+    reply: Arc<dyn Fn(Value) + Send + Sync>,
+    /// Checked and set under this lock, so nothing is posted after `close`.
+    closed: Mutex<bool>,
+    /// Subscription ids per event name.
+    subs: Mutex<HashMap<String, HashSet<String>>>,
+    running: AtomicUsize,
+    /// One question to the user at a time: parallel calls wait here instead of asking again.
+    question: Mutex<()>,
+}
+
+/// Everything a session needs from the catalog, store, modules and UI. `Live` is the real one.
+trait Backend: Send + Sync {
+    fn capabilities(&self) -> Vec<String>;
+    fn methods(&self) -> Vec<String>;
+    fn events(&self) -> Vec<String>;
+    fn capability_for(&self, method: &str) -> Option<String>;
+    fn methods_of(&self, capability: &str) -> Vec<String>;
+    fn summary(&self, capability: &str) -> String;
+    fn validate(&self, method: &str, args: &Map<String, Value>) -> Result<(), BridgeError>;
+    fn grant(&self, capability: &str) -> Option<Grant>;
+    fn set_grant(&self, capability: &str, grant: Grant) -> Result<(), String>;
+    fn ask(&self, capability: &str, summary: &str, reason: &str) -> bool;
+    fn log(&self, capability: &str, method: &str, outcome: &str);
+    fn run(&self, method: &str, args: &Map<String, Value>) -> Outcome;
+}
+
+/// The shared state seen through one app.
+struct Live {
+    shared: Arc<Shared>,
+    app: App,
+}
+
+impl Backend for Live {
+    fn capabilities(&self) -> Vec<String> { self.shared.catalog.capabilities() }
+    fn methods(&self) -> Vec<String> { self.shared.catalog.methods() }
+    fn events(&self) -> Vec<String> { self.shared.catalog.events() }
+    fn capability_for(&self, method: &str) -> Option<String> {
+        self.shared.catalog.capability_for(method).map(str::to_string)
+    }
+    fn methods_of(&self, capability: &str) -> Vec<String> { self.shared.catalog.methods_of(capability) }
+    fn summary(&self, capability: &str) -> String { self.shared.catalog.summary(capability).to_string() }
+    fn validate(&self, method: &str, args: &Map<String, Value>) -> Result<(), BridgeError> {
+        self.shared.catalog.validate(method, args)
+    }
+    fn grant(&self, capability: &str) -> Option<Grant> { self.shared.store.grant(&self.app.id, capability) }
+    fn set_grant(&self, capability: &str, grant: Grant) -> Result<(), String> {
+        self.shared.store.set_grant(&self.app.id, capability, grant)
+    }
+    fn ask(&self, capability: &str, summary: &str, reason: &str) -> bool {
+        self.shared.ui.ask_grant(&self.app, capability, summary, reason)
+    }
+    fn log(&self, capability: &str, method: &str, outcome: &str) {
+        self.shared.store.log(&self.app.id, capability, method, outcome);
+    }
+    fn run(&self, method: &str, args: &Map<String, Value>) -> Outcome {
+        self.shared.modules.invoke(&Call {
+            app: &self.app,
+            method,
+            args,
+            store: &self.shared.store,
+            ui: &*self.shared.ui,
+        })
+    }
+}
+
+/// Holds one running-call slot until its call ends, even if the call panics.
+struct Slot(Arc<Session>);
+
+impl Slot {
+    fn session(&self) -> &Arc<Session> { &self.0 }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.running.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+impl Session {
+    /// `reply` posts one JSON message to the page; it may be called from any thread.
+    pub fn new(app: App, shared: Arc<Shared>, reply: Arc<dyn Fn(Value) + Send + Sync>) -> Arc<Self> {
+        let backend = Arc::new(Live { shared, app: app.clone() });
+        Self::with_backend(app, backend, reply)
+    }
+
+    fn with_backend(app: App, backend: Arc<dyn Backend>, reply: Arc<dyn Fn(Value) + Send + Sync>) -> Arc<Self> {
+        Arc::new(Self {
+            app,
+            backend,
+            reply,
+            closed: Mutex::new(false),
+            subs: Mutex::new(HashMap::new()),
+            running: AtomicUsize::new(0),
+            question: Mutex::new(()),
+        })
+    }
+
+    /// One raw message from the page. Returns at once; calls run on their own thread.
+    pub fn on_message(self: &Arc<Self>, raw: &str, from: &Sender) {
+        if self.is_closed() || !from.main_frame || from.origin != self.app.origin {
+            return;
+        }
+        if raw.len() > MAX_MESSAGE_BYTES {
+            return;
+        }
+        let msg = match serde_json::from_str::<Value>(raw) {
+            Ok(Value::Object(msg)) => msg,
+            _ => return,
+        };
+        match text(&msg, "type") {
+            Some("hello") => self.hello(),
+            Some("ping") => {
+                let id = text(&msg, "id").unwrap_or("");
+                self.post(result(id, Ok(json!(true))));
+            }
+            Some("subscribe") => self.subscribe(&msg),
+            Some("unsubscribe") => self.unsubscribe(&msg),
+            Some("invoke") => self.invoke(&msg),
+            _ => {}
+        }
+    }
+
+    /// The page is gone: no replies after this.
+    pub fn close(&self) {
+        *lock(&self.closed) = true;
+        lock(&self.subs).clear();
+    }
+
+    fn is_closed(&self) -> bool {
+        *lock(&self.closed)
+    }
+
+    /// Posts unless closed. The lock is held during the post so `close` cannot overlap it.
+    fn post(&self, msg: Value) {
+        let closed = lock(&self.closed);
+        if !*closed {
+            (self.reply)(msg);
+        }
+    }
+
+    fn hello(&self) {
+        lock(&self.subs).clear();
+        let build = json!({
+            "platform": PLATFORM,
+            "capabilities": self.backend.capabilities(),
+            "methods": self.backend.methods(),
+            "events": self.backend.events(),
+        });
+        let mut msg = self.state_fields();
+        msg["type"] = json!("ready");
+        msg["v"] = json!(1);
+        msg["appId"] = json!(self.app.id);
+        msg["build"] = build;
+        self.post(msg);
+    }
+
+    fn subscribe(&self, msg: &Map<String, Value>) {
+        let (Some(id), Some(event)) = (text(msg, "id"), text(msg, "event")) else { return };
+        let mut subs = lock(&self.subs);
+        let total: usize = subs.values().map(HashSet::len).sum();
+        if total >= MAX_SUBSCRIPTIONS {
+            return;
+        }
+        subs.entry(event.to_string()).or_default().insert(id.to_string());
+    }
+
+    fn unsubscribe(&self, msg: &Map<String, Value>) {
+        let (Some(id), Some(event)) = (text(msg, "id"), text(msg, "event")) else { return };
+        let mut subs = lock(&self.subs);
+        if let Some(ids) = subs.get_mut(event) {
+            ids.remove(id);
+            if ids.is_empty() {
+                subs.remove(event);
+            }
+        }
+    }
+
+    fn invoke(self: &Arc<Self>, msg: &Map<String, Value>) {
+        let id = match text(msg, "id") {
+            Some(id) if !id.is_empty() => id.to_string(),
+            _ => return,
+        };
+        // The page picks this text and refusals log it, so a huge one must not fill the audit log.
+        let method: String = text(msg, "method").unwrap_or("").chars().take(MAX_METHOD_CHARS).collect();
+        let args = msg.get("args").cloned().unwrap_or(Value::Null);
+        if self.running.fetch_add(1, Ordering::SeqCst) >= MAX_RUNNING_CALLS {
+            self.running.fetch_sub(1, Ordering::SeqCst);
+            let err = self.refuse("", &method, BridgeError::new("rate_limited", "Too many calls at once"));
+            return self.post(result(&id, err));
+        }
+        let slot = Slot(Arc::clone(self));
+        let job_id = id.clone();
+        let spawned = std::thread::Builder::new().name("bridge-call".into()).spawn(move || {
+            let outcome = slot.session().call_guarded(&method, &args);
+            slot.session().post(result(&job_id, outcome));
+        });
+        if spawned.is_err() {
+            // The failed closure is dropped, which releases the slot.
+            self.post(result(&id, Err(BridgeError::new("failed", "Could not start the call"))));
+        }
+    }
+
+    /// Runs one call; a panic anywhere in it becomes a `failed` error, never a missing reply.
+    fn call_guarded(&self, method: &str, args: &Value) -> Outcome {
+        match catch_unwind(AssertUnwindSafe(|| self.call(method, args))) {
+            Ok(outcome) => outcome,
+            Err(_) => self.refuse("", method, BridgeError::new("failed", "The module crashed")),
+        }
+    }
+
+    fn call(&self, method: &str, args: &Value) -> Outcome {
+        let args = match args {
+            Value::Null => Map::new(),
+            Value::Object(args) => args.clone(),
+            _ => return self.refuse("", method, BridgeError::new("invalid_args", "args must be an object")),
+        };
+        let Some(cap) = self.backend.capability_for(method) else {
+            return self.refuse("", method, BridgeError::new("unsupported", format!("No method {method}")));
+        };
+        let Some(declared) = self.declared(&cap) else {
+            return self.refuse(&cap, method, not_granted(format!("{cap} is not declared")));
+        };
+        if let Err(err) = self.backend.validate(method, &args) {
+            return self.refuse(&cap, method, err);
+        }
+        match self.backend.grant(&cap) {
+            Some(Grant::Granted) => {}
+            Some(Grant::Denied) => {
+                return self.refuse(&cap, method, not_granted(format!("{cap} is revoked")));
+            }
+            None => {
+                if let Err(err) = self.ask_user(&cap, &declared.reason) {
+                    return self.refuse(&cap, method, err);
+                }
+            }
+        }
+        if self.is_closed() {
+            return self.refuse(&cap, method, BridgeError::new("failed", "The page is closed"));
+        }
+        let outcome = self.backend.run(method, &args);
+        let code = match &outcome {
+            Ok(_) => "ok",
+            Err(err) => err.code,
+        };
+        self.backend.log(&cap, method, code);
+        outcome
+    }
+
+    /// Asks the user about a capability nobody has decided yet. Ok = granted.
+    fn ask_user(&self, cap: &str, reason: &str) -> Result<(), BridgeError> {
+        let _turn = lock(&self.question);
+        // A call that waited here may find the answer already stored.
+        match self.backend.grant(cap) {
+            Some(Grant::Granted) => return Ok(()),
+            Some(Grant::Denied) => return Err(not_granted(format!("{cap} was refused"))),
+            None => {}
+        }
+        let allowed = self.backend.ask(cap, &self.backend.summary(cap), reason);
+        // The window closed with the question open: nobody answered, so nothing is stored.
+        if self.is_closed() {
+            return Err(not_granted(format!("{cap} was not decided")));
+        }
+        let grant = if allowed { Grant::Granted } else { Grant::Denied };
+        self.backend.set_grant(cap, grant).map_err(|e| BridgeError::new("failed", e))?;
+        self.post(json!({ "type": "grants", "v": 1 }).merged(self.state_fields()));
+        if allowed {
+            Ok(())
+        } else {
+            Err(not_granted(format!("{cap} was refused")))
+        }
+    }
+
+    fn refuse(&self, cap: &str, method: &str, err: BridgeError) -> Outcome {
+        self.backend.log(cap, method, err.code);
+        Err(err)
+    }
+
+    fn declared(&self, cap: &str) -> Option<&Declared> {
+        self.app.capabilities.iter().find(|d| d.id == cap)
+    }
+
+    /// The grant fields of `ready` and `grants`: what the page may call, and each capability's state.
+    fn state_fields(&self) -> Value {
+        let mut allowed = Vec::new();
+        let mut askable = Vec::new();
+        let mut caps = Vec::new();
+        for d in &self.app.capabilities {
+            let grant = self.backend.grant(&d.id);
+            if grant != Some(Grant::Denied) {
+                askable.extend(self.backend.methods_of(&d.id));
+            }
+            if grant == Some(Grant::Granted) {
+                caps.push(d.id.clone());
+                allowed.extend(self.backend.methods_of(&d.id));
+            }
+        }
+        let mut states = Map::new();
+        for cap in self.backend.capabilities() {
+            let state = if self.declared(&cap).is_none() {
+                "undeclared"
+            } else {
+                match self.backend.grant(&cap) {
+                    Some(Grant::Granted) => "granted",
+                    Some(Grant::Denied) => "denied",
+                    None => "prompt",
+                }
+            };
+            states.insert(cap, json!(state));
+        }
+        json!({ "allowed": allowed, "askable": askable, "caps": caps, "states": states })
+    }
+}
+
+/// Merges `extra`'s fields into `base` (both JSON objects).
+trait Merged {
+    fn merged(self, extra: Value) -> Value;
+}
+
+impl Merged for Value {
+    fn merged(mut self, extra: Value) -> Value {
+        if let (Value::Object(base), Value::Object(extra)) = (&mut self, extra) {
+            base.extend(extra);
+        }
+        self
+    }
+}
+
+fn result(id: &str, outcome: Outcome) -> Value {
+    match outcome {
+        Ok(value) => json!({ "type": "result", "v": 1, "id": id, "ok": true, "value": value }),
+        Err(err) => json!({ "type": "result", "v": 1, "id": id, "ok": false, "error": err.to_json() }),
+    }
+}
+
+fn not_granted(message: String) -> BridgeError {
+    BridgeError::new("not_granted", message)
+}
+
+fn text<'a>(msg: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+    msg.get(key)?.as_str()
+}
+
+/// A poisoned lock (a panic while held) must not break later calls.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    type Run = fn(&str, &Map<String, Value>) -> Outcome;
+
+    /// A backend with two build capabilities that use the catalog's shape, a sleep in `ask` so parallel
+    /// calls overlap, and a `run` that tests can make return errors or panic.
+    struct Fake {
+        grants: Mutex<HashMap<String, Grant>>,
+        asks: AtomicUsize,
+        answer: bool,
+        ask_ms: u64,
+        logs: Mutex<Vec<String>>,
+        run: Run,
+    }
+
+    impl Fake {
+        fn new(answer: bool, grants: &[(&str, Grant)]) -> Self {
+            Self {
+                grants: Mutex::new(grants.iter().map(|(c, g)| (c.to_string(), *g)).collect()),
+                asks: AtomicUsize::new(0),
+                answer,
+                ask_ms: 0,
+                logs: Mutex::new(Vec::new()),
+                run: |method, _| Ok(json!(format!("ran {method}"))),
+            }
+        }
+    }
+
+    impl Backend for Fake {
+        fn capabilities(&self) -> Vec<String> {
+            ["camera", "clipboard", "files", "notifications"].map(String::from).to_vec()
+        }
+        fn methods(&self) -> Vec<String> {
+            ["camera.snap", "clipboard.read", "clipboard.write", "files.read", "notifications.show"]
+                .map(String::from)
+                .to_vec()
+        }
+        fn events(&self) -> Vec<String> { vec!["clipboard.changed".into()] }
+        fn capability_for(&self, method: &str) -> Option<String> {
+            let cap = match method {
+                "camera.snap" => "camera",
+                "clipboard.read" | "clipboard.write" => "clipboard",
+                "files.read" => "files",
+                "notifications.show" => "notifications",
+                _ => return None,
+            };
+            Some(cap.to_string())
+        }
+        fn methods_of(&self, capability: &str) -> Vec<String> {
+            self.methods().into_iter().filter(|m| self.capability_for(m).as_deref() == Some(capability)).collect()
+        }
+        fn summary(&self, capability: &str) -> String { format!("summary of {capability}") }
+        fn validate(&self, method: &str, args: &Map<String, Value>) -> Result<(), BridgeError> {
+            if method == "clipboard.write" && args.get("text").and_then(Value::as_str).is_none() {
+                return Err(BridgeError::new("invalid_args", "text is required"));
+            }
+            Ok(())
+        }
+        fn grant(&self, capability: &str) -> Option<Grant> {
+            lock(&self.grants).get(capability).copied()
+        }
+        fn set_grant(&self, capability: &str, grant: Grant) -> Result<(), String> {
+            lock(&self.grants).insert(capability.to_string(), grant);
+            Ok(())
+        }
+        fn ask(&self, _capability: &str, _summary: &str, _reason: &str) -> bool {
+            self.asks.fetch_add(1, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(self.ask_ms));
+            self.answer
+        }
+        fn log(&self, capability: &str, method: &str, outcome: &str) {
+            lock(&self.logs).push(format!("{capability} {method} {outcome}"));
+        }
+        fn run(&self, method: &str, args: &Map<String, Value>) -> Outcome {
+            (self.run)(method, args)
+        }
+    }
+
+    struct Rig {
+        session: Arc<Session>,
+        rx: mpsc::Receiver<Value>,
+        fake: Arc<Fake>,
+    }
+
+    fn app(declared: &[&str]) -> App {
+        App {
+            id: "app1".into(),
+            name: "Test".into(),
+            start_url: "https://app.example/".into(),
+            scope: "https://app.example/".into(),
+            origin: "https://app.example".into(),
+            capabilities: declared
+                .iter()
+                .map(|c| Declared { id: c.to_string(), reason: format!("needs {c}") })
+                .collect(),
+        }
+    }
+
+    fn rig(declared: &[&str], fake: Fake) -> Rig {
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        let reply: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |v| {
+            let _ = lock(&tx).send(v);
+        });
+        let fake = Arc::new(fake);
+        let backend: Arc<dyn Backend> = fake.clone();
+        let session = Session::with_backend(app(declared), backend, reply);
+        Rig { session, rx, fake }
+    }
+
+    fn from(origin: &str, main_frame: bool) -> Sender {
+        Sender { origin: origin.into(), main_frame }
+    }
+
+    fn page(r: &Rig, raw: &str) {
+        r.session.on_message(raw, &from("https://app.example", true));
+    }
+
+    fn next(r: &Rig) -> Value {
+        r.rx.recv_timeout(Duration::from_secs(5)).expect("a reply")
+    }
+
+    fn silent(r: &Rig) {
+        assert!(r.rx.recv_timeout(Duration::from_millis(150)).is_err(), "unexpected reply");
+    }
+
+    fn error_code(v: &Value) -> &str {
+        assert_eq!(v["ok"], json!(false), "{v}");
+        v["error"]["code"].as_str().unwrap()
+    }
+
+    #[test]
+    fn wrong_origin_is_dropped() {
+        let r = rig(&["clipboard"], Fake::new(true, &[]));
+        r.session.on_message(r#"{"type":"hello","v":1}"#, &from("https://evil.example", true));
+        r.session.on_message(r#"{"type":"ping","id":"a"}"#, &from("https://evil.example", true));
+        silent(&r);
+    }
+
+    #[test]
+    fn sub_frame_is_dropped() {
+        let r = rig(&["clipboard"], Fake::new(true, &[]));
+        r.session.on_message(r#"{"type":"hello","v":1}"#, &from("https://app.example", false));
+        silent(&r);
+    }
+
+    #[test]
+    fn bad_messages_are_dropped() {
+        let r = rig(&["clipboard"], Fake::new(true, &[]));
+        page(&r, "not json");
+        page(&r, "[1,2]");
+        page(&r, r#""hello""#);
+        page(&r, r#"{"type":"nope"}"#);
+        silent(&r);
+    }
+
+    #[test]
+    fn hello_reports_each_state() {
+        let r = rig(
+            &["clipboard", "files", "notifications"],
+            Fake::new(true, &[("clipboard", Grant::Granted), ("files", Grant::Denied), ("camera", Grant::Granted)]),
+        );
+        page(&r, r#"{"type":"hello","v":1}"#);
+        let ready = next(&r);
+        assert_eq!(ready["type"], "ready");
+        assert_eq!(ready["v"], 1);
+        assert_eq!(ready["appId"], "app1");
+        assert_eq!(ready["states"]["clipboard"], "granted");
+        assert_eq!(ready["states"]["files"], "denied");
+        assert_eq!(ready["states"]["notifications"], "prompt");
+        // Granted in the store but not declared by the app: undeclared, and not allowed.
+        assert_eq!(ready["states"]["camera"], "undeclared");
+        assert_eq!(ready["caps"], json!(["clipboard"]));
+        assert_eq!(ready["allowed"], json!(["clipboard.read", "clipboard.write"]));
+        assert_eq!(ready["askable"], json!(["clipboard.read", "clipboard.write", "notifications.show"]));
+        assert_eq!(ready["build"]["platform"], PLATFORM);
+        assert_eq!(ready["build"]["capabilities"], json!(["camera", "clipboard", "files", "notifications"]));
+        assert_eq!(ready["build"]["events"], json!(["clipboard.changed"]));
+    }
+
+    #[test]
+    fn ping_replies_true() {
+        let r = rig(&[], Fake::new(true, &[]));
+        page(&r, r#"{"type":"ping","id":"p1"}"#);
+        assert_eq!(next(&r), json!({"type":"result","v":1,"id":"p1","ok":true,"value":true}));
+    }
+
+    #[test]
+    fn subscriptions_send_no_reply() {
+        let r = rig(&[], Fake::new(true, &[]));
+        page(&r, r#"{"type":"subscribe","v":1,"id":"s1","event":"clipboard.changed"}"#);
+        page(&r, r#"{"type":"unsubscribe","v":1,"id":"s1","event":"clipboard.changed"}"#);
+        silent(&r);
+    }
+
+    #[test]
+    fn undeclared_capability_is_refused() {
+        let r = rig(&["clipboard"], Fake::new(true, &[("files", Grant::Granted)]));
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"files.read","args":{}}"#);
+        let v = next(&r);
+        assert_eq!(error_code(&v), "not_granted");
+        assert_eq!(v["error"]["message"], "files is not declared");
+        assert_eq!(v["error"]["name"], "NotAllowedError");
+        assert_eq!(r.fake.asks.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn unknown_method_is_unsupported() {
+        let r = rig(&["clipboard"], Fake::new(true, &[]));
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"gps.read"}"#);
+        assert_eq!(error_code(&next(&r)), "unsupported");
+    }
+
+    #[test]
+    fn revoked_capability_is_refused_without_asking() {
+        let r = rig(&["clipboard"], Fake::new(true, &[("clipboard", Grant::Denied)]));
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
+        let v = next(&r);
+        assert_eq!(error_code(&v), "not_granted");
+        assert_eq!(v["error"]["message"], "clipboard is revoked");
+        assert_eq!(r.fake.asks.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn granted_call_runs_and_logs_ok() {
+        let r = rig(&["clipboard"], Fake::new(true, &[("clipboard", Grant::Granted)]));
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":null}"#);
+        assert_eq!(next(&r), json!({"type":"result","v":1,"id":"c1","ok":true,"value":"ran clipboard.read"}));
+        assert_eq!(*lock(&r.fake.logs), vec!["clipboard clipboard.read ok".to_string()]);
+    }
+
+    #[test]
+    fn ask_allowed_is_stored_and_asked_once_for_parallel_calls() {
+        let mut fake = Fake::new(true, &[]);
+        fake.ask_ms = 150;
+        let r = rig(&["clipboard"], fake);
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
+        page(&r, r#"{"type":"invoke","v":1,"id":"c2","method":"clipboard.read","args":{}}"#);
+        let mut seen = Vec::new();
+        for _ in 0..3 {
+            seen.push(next(&r));
+        }
+        let grants: Vec<_> = seen.iter().filter(|v| v["type"] == "grants").collect();
+        assert_eq!(grants.len(), 1);
+        assert_eq!(grants[0]["allowed"], json!(["clipboard.read", "clipboard.write"]));
+        for id in ["c1", "c2"] {
+            let v = seen.iter().find(|v| v["id"] == id).expect("result");
+            assert_eq!(v["ok"], json!(true), "{v}");
+        }
+        assert_eq!(r.fake.asks.load(Ordering::SeqCst), 1);
+        assert_eq!(r.fake.grant("clipboard"), Some(Grant::Granted));
+    }
+
+    #[test]
+    fn ask_refused_is_stored_and_asked_once_for_parallel_calls() {
+        let mut fake = Fake::new(false, &[]);
+        fake.ask_ms = 150;
+        let r = rig(&["clipboard"], fake);
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
+        page(&r, r#"{"type":"invoke","v":1,"id":"c2","method":"clipboard.read","args":{}}"#);
+        let mut seen = Vec::new();
+        for _ in 0..3 {
+            seen.push(next(&r));
+        }
+        assert_eq!(seen.iter().filter(|v| v["type"] == "grants").count(), 1);
+        let grants = seen.iter().find(|v| v["type"] == "grants").unwrap();
+        assert_eq!(grants["states"]["clipboard"], "denied");
+        for id in ["c1", "c2"] {
+            let v = seen.iter().find(|v| v["id"] == id).expect("result");
+            assert_eq!(error_code(v), "not_granted");
+        }
+        assert_eq!(r.fake.asks.load(Ordering::SeqCst), 1);
+        assert_eq!(r.fake.grant("clipboard"), Some(Grant::Denied));
+    }
+
+    #[test]
+    fn invalid_args_are_refused_before_asking() {
+        let r = rig(&["clipboard"], Fake::new(true, &[]));
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.write","args":{}}"#);
+        assert_eq!(error_code(&next(&r)), "invalid_args");
+        page(&r, r#"{"type":"invoke","v":1,"id":"c2","method":"clipboard.read","args":"text"}"#);
+        assert_eq!(error_code(&next(&r)), "invalid_args");
+        assert_eq!(r.fake.asks.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn module_error_is_returned_with_its_code() {
+        let mut fake = Fake::new(true, &[("clipboard", Grant::Granted)]);
+        fake.run = |_, _| Err(BridgeError::new("unavailable", "no clipboard here"));
+        let r = rig(&["clipboard"], fake);
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
+        let v = next(&r);
+        assert_eq!(error_code(&v), "unavailable");
+        assert_eq!(v["error"]["message"], "no clipboard here");
+        assert_eq!(*lock(&r.fake.logs), vec!["clipboard clipboard.read unavailable".to_string()]);
+    }
+
+    #[test]
+    fn module_panic_becomes_failed_and_later_calls_still_work() {
+        let mut fake = Fake::new(true, &[("clipboard", Grant::Granted), ("files", Grant::Granted)]);
+        fake.run = |method, _| {
+            if method == "files.read" {
+                panic!("module bug");
+            }
+            Ok(json!(method))
+        };
+        let r = rig(&["clipboard", "files"], fake);
+        page(&r, r#"{"type":"invoke","v":1,"id":"f1","method":"files.read","args":{}}"#);
+        assert_eq!(error_code(&next(&r)), "failed");
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
+        assert_eq!(next(&r), json!({"type":"result","v":1,"id":"c1","ok":true,"value":"clipboard.read"}));
+    }
+
+    #[test]
+    fn close_stops_replies() {
+        let r = rig(&["clipboard"], Fake::new(true, &[("clipboard", Grant::Granted)]));
+        r.session.close();
+        page(&r, r#"{"type":"hello","v":1}"#);
+        page(&r, r#"{"type":"ping","id":"p"}"#);
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
+        silent(&r);
+        assert!(lock(&r.fake.logs).is_empty(), "a closed session runs nothing");
+    }
+}

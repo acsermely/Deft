@@ -57,6 +57,12 @@ bun scripts/build-samples-site.ts && bun scripts/wrangler.ts deploy  # samples +
 
 Node and `npx` are not required. Deploy only through `bun scripts/wrangler.ts …`: it refuses unless wrangler is logged in to the `account_id` in the root `wrangler.toml`. Run other wrangler commands as `bunx --bun wrangler …`, or `bun --bun web/node_modules/wrangler/bin/wrangler.js …` from the repo root for the samples Worker. The Worker makes browsers revalidate every asset (`no-cache` with ETags, `workers/samples.js`), so a deploy shows at the next load.
 
+Desktop prototype (`desktop/`, Rust; see `desktop/README.md`; not part of `scripts/check.ts`):
+
+```bash
+cd desktop && cargo test && cargo run      # the macOS service; methods need "macos": true in their catalog.json
+```
+
 ## Sources of truth (do not edit the copies)
 
 | Edit | Generated or copied into |

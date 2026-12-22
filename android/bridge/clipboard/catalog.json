@@ -6,7 +6,7 @@
   "methods": {
     "clipboard.watchStart": { "args": {}, "returns": "null", "platforms": { "android": true } },
     "clipboard.watchStop": { "args": {}, "returns": "null", "platforms": { "android": true } },
-    "clipboard.readText": { "args": {}, "returns": "{text}", "platforms": { "android": true } }
+    "clipboard.readText": { "args": {}, "returns": "{text}", "platforms": { "android": true, "macos": true } }
   },
   "events": {
     "clipboard.changed": { "payload": { "text": "string|null" }, "platforms": { "android": true } }

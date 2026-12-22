@@ -1,0 +1,36 @@
+[package]
+name = "barebone"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Barebone for the desktop: web apps in system webviews, with the native bridge"
+
+[dependencies]
+wry = "0.58.2"
+tao = "0.38.0"
+tray-icon = "0.28"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+base64 = "0.22"
+sha2 = "0.10"
+regex = "1"
+globset = "0.4"
+ureq = "3"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+trash = "5"
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+objc2-web-kit = "0.3"
+objc2-user-notifications = "0.3"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

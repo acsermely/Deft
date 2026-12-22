@@ -1,0 +1,73 @@
+//! Types shared by every part.
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+/// The platform key in catalog.json.
+pub const PLATFORM: &str = if cfg!(target_os = "macos") { "macos" } else { "linux" };
+
+/// An installed web app.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct App {
+    /// Stable id: hex of the first 16 bytes of sha256(scope URL). Also names its storage profile.
+    pub id: String,
+    pub name: String,
+    pub start_url: String,
+    /// Every page the app may show starts with this URL.
+    pub scope: String,
+    /// `scheme://host[:port]`, as `Url::origin().ascii_serialization()` gives it.
+    pub origin: String,
+    pub capabilities: Vec<Declared>,
+}
+
+/// A capability the manifest declares, with its reason for the user.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Declared {
+    pub id: String,
+    pub reason: String,
+}
+
+/// A failed bridge call. Codes and names match `BridgeErrors` in android/bridge/core.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BridgeError {
+    pub code: &'static str,
+    pub message: String,
+}
+
+pub type Outcome = Result<Value, BridgeError>;
+
+impl BridgeError {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self { code, message: message.into() }
+    }
+
+    /// The `err.name` a page sees.
+    pub fn name(&self) -> &'static str {
+        match self.code {
+            "unsupported" => "NotSupportedError",
+            "not_granted" | "os_permission_missing" | "origin_mismatch" | "denied" => "NotAllowedError",
+            "unavailable" | "bridge_not_ready" | "network_error" => "UnavailableError",
+            "invalid_args" => "InvalidArgumentError",
+            "cancelled" => "AbortError",
+            _ => "OperationError",
+        }
+    }
+
+    pub fn to_json(&self) -> Value {
+        json!({ "name": self.name(), "code": self.code, "message": self.message })
+    }
+}
+
+/// Native questions to the user. Each call blocks its (worker) thread until the user answers; never call it from
+/// the main thread, which has to show the dialog.
+pub trait Ui: Send + Sync {
+    /// Asks whether `app` may use a capability. True = allowed.
+    fn ask_grant(&self, app: &App, capability: &str, summary: &str, reason: &str) -> bool;
+    /// Asks whether to install `app`, listing what it declares.
+    fn ask_install(&self, app: &App) -> bool;
+    /// Folder picker; None = cancelled.
+    fn pick_folder(&self, app: &App) -> Option<PathBuf>;
+    /// Save dialog with a suggested file name; None = cancelled.
+    fn save_file(&self, app: &App, name: &str) -> Option<PathBuf>;
+    /// Runs `job` on the main thread and waits for it (AppKit calls that need it).
+    fn on_main(&self, job: Box<dyn FnOnce() + Send>);
+}

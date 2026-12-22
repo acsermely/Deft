@@ -1,0 +1,520 @@
+//! Installing websites and remembering them.
+use crate::{
+    catalog::Catalog,
+    store::{read_optional, write_private},
+    types::{App, Declared},
+};
+use regex::Regex;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::{
+    path::PathBuf,
+    sync::{Mutex, MutexGuard},
+    time::Duration,
+};
+use url::Url;
+
+const MAX_BODY: u64 = 2 * 1024 * 1024;
+const TIMEOUT: Duration = Duration::from_secs(15);
+const MAX_REDIRECTS: usize = 10;
+const MAX_NAME: usize = 60;
+const MAX_REASON: usize = 200;
+
+pub struct Registry {
+    path: PathBuf,
+    apps: Mutex<Vec<App>>,
+}
+
+impl Registry {
+    /// Reads `<data_dir>/apps.json` (missing = no apps).
+    pub fn open(data_dir: PathBuf) -> Result<Self, String> {
+        std::fs::create_dir_all(&data_dir)
+            .map_err(|e| format!("Could not create {}: {e}", data_dir.display()))?;
+        let path = data_dir.join("apps.json");
+        let apps: Vec<App> = match read_optional(&path)? {
+            None => Vec::new(),
+            Some(text) => serde_json::from_str(&text)
+                .map_err(|e| format!("{} is corrupt: {e}", path.display()))?,
+        };
+        Ok(Self { path, apps: Mutex::new(apps) })
+    }
+
+    pub fn list(&self) -> Vec<App> {
+        let mut list = self.lock().clone();
+        list.sort_by(|a, b| a.name.cmp(&b.name));
+        list
+    }
+
+    pub fn get(&self, id: &str) -> Option<App> {
+        self.lock().iter().find(|a| a.id == id).cloned()
+    }
+
+    /// Adds or replaces the app with the same id, and saves.
+    pub fn save(&self, app: App) -> Result<(), String> {
+        self.change(|apps| match apps.iter_mut().find(|a| a.id == app.id) {
+            Some(slot) => *slot = app,
+            None => apps.push(app),
+        })
+    }
+
+    pub fn remove(&self, id: &str) -> Result<(), String> {
+        self.change(|apps| apps.retain(|a| a.id != id))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Vec<App>> {
+        self.apps.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Applies `edit` to a copy, writes it, and keeps it only if the write worked.
+    fn change(&self, edit: impl FnOnce(&mut Vec<App>)) -> Result<(), String> {
+        let mut apps = self.lock();
+        let mut next = apps.clone();
+        edit(&mut next);
+        let text = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
+        write_private(&self.path, &text)?;
+        *apps = next;
+        Ok(())
+    }
+}
+
+/// Fetches the page at `address`, finds its web app manifest and reads the app from it. Installs nothing.
+pub fn fetch_app(address: &str, catalog: &Catalog) -> Result<App, String> {
+    fetch_app_with(address, &|id| catalog.is_known(id))
+}
+
+/// `fetch_app` without the catalog, so tests can run it against a local server.
+fn fetch_app_with(address: &str, is_known: &dyn Fn(&str) -> bool) -> Result<App, String> {
+    let start = normalize_address(address)?;
+    let (page, html) = fetch_text(&start)?;
+    let href = manifest_href(&html).ok_or("This site has no web app manifest")?;
+    let manifest_url = page
+        .join(&href)
+        .map_err(|_| "The web app manifest address is not valid".to_string())?;
+    let (manifest_final, text) = fetch_text(&manifest_url)?;
+    app_from_manifest(&page, &manifest_final, &text, is_known)
+}
+
+/// Trims the address, adds https:// when there is no scheme, and checks the result.
+fn normalize_address(address: &str) -> Result<Url, String> {
+    let trimmed = address.trim();
+    if trimmed.is_empty() {
+        return Err("Enter a web address".into());
+    }
+    let full = if trimmed.contains("://") { trimmed.to_string() } else { format!("https://{trimmed}") };
+    let url = Url::parse(&full).map_err(|e| format!("Not a valid address: {e}"))?;
+    check_url(&url)?;
+    Ok(url)
+}
+
+/// https everywhere; plain http only to this machine.
+fn check_url(url: &Url) -> Result<(), String> {
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("Addresses with a username or password are refused".into());
+    }
+    let host = url.host_str().unwrap_or("");
+    match url.scheme() {
+        "https" => Ok(()),
+        "http" if host == "localhost" || host == "127.0.0.1" || host.ends_with(".localhost") => Ok(()),
+        other => Err(format!("Only https addresses can be installed (got {other}: {url})")),
+    }
+}
+
+/// GETs `start`, following redirects itself so each hop is checked before it is requested.
+/// Returns the final URL and the body text.
+fn fetch_text(start: &Url) -> Result<(Url, String), String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(TIMEOUT))
+        .max_redirects(0)
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let mut url = start.clone();
+    for _ in 0..=MAX_REDIRECTS {
+        check_url(&url)?;
+        let mut response = agent
+            .get(url.as_str())
+            .call()
+            .map_err(|e| format!("Could not load {url}: {e}"))?;
+        let status = response.status().as_u16();
+        if (300..400).contains(&status) {
+            let location = response
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok())
+                .ok_or_else(|| format!("{url} redirects without a location"))?;
+            url = url.join(location).map_err(|_| "A redirect goes to an invalid address".to_string())?;
+            continue;
+        }
+        if !(200..300).contains(&status) {
+            return Err(format!("{url} answered with HTTP {status}"));
+        }
+        let bytes = response
+            .body_mut()
+            .with_config()
+            .limit(MAX_BODY)
+            .read_to_vec()
+            .map_err(|e| format!("Could not read {url}: {e}"))?;
+        return Ok((url, String::from_utf8_lossy(&bytes).into_owned()));
+    }
+    Err("Too many redirects".into())
+}
+
+/// The href of the first `<link>` whose rel holds the word `manifest`.
+fn manifest_href(html: &str) -> Option<String> {
+    let link = Regex::new(r"(?is)<link\s([^>]*)>").unwrap();
+    let found = link.captures_iter(html).find_map(|caps| {
+        let attrs = caps.get(1)?.as_str();
+        let rel = attr(attrs, "rel")?;
+        let href = attr(attrs, "href").filter(|h| !h.is_empty())?;
+        rel.split_ascii_whitespace()
+            .any(|word| word.eq_ignore_ascii_case("manifest"))
+            .then_some(href)
+    });
+    found
+}
+
+/// Value of one attribute in a tag's attribute text, quoted in either style or bare.
+fn attr(attrs: &str, name: &str) -> Option<String> {
+    let re = Regex::new(&format!(r#"(?is)(?:^|\s){name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"#)).unwrap();
+    let caps = re.captures(attrs)?;
+    caps.get(1)
+        .or(caps.get(2))
+        .or(caps.get(3))
+        .map(|m| m.as_str().trim().to_string())
+}
+
+/// Builds the app from the page it was linked from and the manifest text. No network, no catalog.
+fn app_from_manifest(
+    page: &Url,
+    manifest_url: &Url,
+    text: &str,
+    is_known: &dyn Fn(&str) -> bool,
+) -> Result<App, String> {
+    if origin(manifest_url) != origin(page) {
+        return Err("The web app manifest must be on the same site as the page".into());
+    }
+    let json: Value =
+        serde_json::from_str(text).map_err(|_| "The web app manifest is not valid JSON".to_string())?;
+    let obj = json.as_object().ok_or("The web app manifest is not a JSON object")?;
+
+    let text_field = |key: &str| {
+        obj.get(key)
+            .and_then(Value::as_str)
+            .map(|s| clean_text(s, MAX_NAME))
+            .filter(|s| !s.is_empty())
+    };
+    let host = page.host_str().unwrap_or("").to_string();
+    let name = text_field("short_name").or_else(|| text_field("name")).unwrap_or(host);
+
+    let start_url = match non_empty_str(obj.get("start_url")) {
+        Some(s) => manifest_url.join(s).map_err(|_| "start_url is not a valid address".to_string())?,
+        None => page.clone(),
+    };
+    if origin(&start_url) != origin(page) {
+        return Err("start_url is on another site than the page".into());
+    }
+
+    // Default scope: the start URL's folder, without its query or fragment.
+    let mut folder = start_url.clone();
+    folder.set_query(None);
+    folder.set_fragment(None);
+    let default_scope = folder.join("./").map_err(|e| e.to_string())?;
+    // A scope on another site, or one the start URL is not inside, is ignored.
+    let scope = non_empty_str(obj.get("scope"))
+        .and_then(|s| manifest_url.join(s).ok())
+        .filter(|s| origin(s) == origin(page) && start_url.as_str().starts_with(s.as_str()))
+        .unwrap_or(default_scope);
+
+    let capabilities = declared_capabilities(obj.get("barebone"), is_known)?;
+
+    Ok(App {
+        id: app_id(scope.as_str()),
+        name,
+        start_url: start_url.to_string(),
+        scope: scope.to_string(),
+        origin: origin(&start_url),
+        capabilities,
+    })
+}
+
+fn declared_capabilities(barebone: Option<&Value>, is_known: &dyn Fn(&str) -> bool) -> Result<Vec<Declared>, String> {
+    let Some(list) = barebone.and_then(|b| b.get("capabilities")) else {
+        return Ok(Vec::new());
+    };
+    let items = list.as_array().ok_or("barebone.capabilities must be a list")?;
+    let mut out: Vec<Declared> = Vec::new();
+    for item in items {
+        let id = item.get("id").and_then(Value::as_str).unwrap_or("").trim();
+        if !is_known(id) {
+            return Err(format!("This app asks for an unknown capability: {id:?}"));
+        }
+        let reason = clean_text(item.get("reason").and_then(Value::as_str).unwrap_or(""), MAX_REASON);
+        if reason.is_empty() {
+            return Err(format!("The capability {id} needs a reason"));
+        }
+        if out.iter().any(|d| d.id == id) {
+            continue;
+        }
+        out.push(Declared { id: id.to_string(), reason });
+    }
+    Ok(out)
+}
+
+/// Removes control characters, trims, and cuts to `max` characters.
+fn clean_text(s: &str, max: usize) -> String {
+    let kept: String = s.chars().filter(|c| !c.is_control()).collect();
+    kept.trim().chars().take(max).collect()
+}
+
+fn non_empty_str(value: Option<&Value>) -> Option<&str> {
+    value.and_then(Value::as_str).filter(|s| !s.trim().is_empty())
+}
+
+fn origin(url: &Url) -> String {
+    url.origin().ascii_serialization()
+}
+
+/// Hex of the first 16 bytes of sha256(scope).
+fn app_id(scope: &str) -> String {
+    let digest = Sha256::digest(scope.as_bytes());
+    digest[..16].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        thread,
+    };
+
+    fn app(id: &str, name: &str) -> App {
+        App {
+            id: id.into(),
+            name: name.into(),
+            start_url: "https://a.test/".into(),
+            scope: "https://a.test/".into(),
+            origin: "https://a.test".into(),
+            capabilities: vec![],
+        }
+    }
+
+    fn known(id: &str) -> bool {
+        id.starts_with("files.")
+    }
+
+    fn page() -> Url {
+        Url::parse("https://apps.example/files/index.html").unwrap()
+    }
+
+    fn manifest_url() -> Url {
+        Url::parse("https://apps.example/files/manifest.json").unwrap()
+    }
+
+    fn read(json: &str) -> Result<App, String> {
+        app_from_manifest(&page(), &manifest_url(), json, &known)
+    }
+
+    #[test]
+    fn registry_saves_replaces_and_reloads() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = Registry::open(dir.path().join("data")).unwrap();
+        registry.save(app("b", "Beta")).unwrap();
+        registry.save(app("a", "Alpha")).unwrap();
+        registry.save(app("b", "Beta 2")).unwrap();
+        drop(registry);
+
+        let registry = Registry::open(dir.path().join("data")).unwrap();
+        let names: Vec<String> = registry.list().into_iter().map(|a| a.name).collect();
+        assert_eq!(names, vec!["Alpha", "Beta 2"]);
+        assert_eq!(registry.get("b").unwrap().name, "Beta 2");
+        registry.remove("a").unwrap();
+        assert!(registry.get("a").is_none());
+        let mode = std::fs::metadata(dir.path().join("data/apps.json")).unwrap().permissions();
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(mode.mode() & 0o777, 0o600);
+    }
+
+    #[test]
+    fn corrupt_apps_file_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("apps.json"), "[oops").unwrap();
+        assert!(Registry::open(dir.path().to_path_buf()).is_err());
+        assert_eq!(std::fs::read_to_string(dir.path().join("apps.json")).unwrap(), "[oops");
+    }
+
+    #[test]
+    fn address_gets_https_and_local_http_is_allowed() {
+        assert_eq!(normalize_address("  example.com/app ").unwrap().as_str(), "https://example.com/app");
+        assert!(normalize_address("http://localhost:8080/").is_ok());
+        assert!(normalize_address("http://127.0.0.1/").is_ok());
+        assert!(normalize_address("http://files.localhost/").is_ok());
+        assert!(normalize_address("http://example.com/").is_err());
+        assert!(normalize_address("http://localhost.example.com/").is_err());
+        assert!(normalize_address("ftp://example.com/").is_err());
+        assert!(normalize_address("https://user:pw@example.com/").is_err());
+        assert!(normalize_address("https://user@example.com/").is_err());
+        assert!(normalize_address("   ").is_err());
+    }
+
+    #[test]
+    fn finds_manifest_link_in_any_attribute_order() {
+        let html = r#"<head><link href="icon.png" rel="icon">
+            <LINK type='x' rel='alternate  manifest' href='/m.json'></head>"#;
+        assert_eq!(manifest_href(html).as_deref(), Some("/m.json"));
+        let bare = "<link rel=manifest href=m.json>";
+        assert_eq!(manifest_href(bare).as_deref(), Some("m.json"));
+        assert_eq!(manifest_href("<link data-href=x rel=manifest href=y>").as_deref(), Some("y"));
+        assert_eq!(manifest_href("<link rel=icon href=x>"), None);
+        assert_eq!(manifest_href("<link rel=manifest href=>"), None);
+    }
+
+    #[test]
+    fn name_comes_from_short_name_then_name_then_host() {
+        assert_eq!(read(r#"{"short_name":"S","name":"Long"}"#).unwrap().name, "S");
+        assert_eq!(read(r#"{"name":"  Long\u0007 name  "}"#).unwrap().name, "Long name");
+        assert_eq!(read(r#"{}"#).unwrap().name, "apps.example");
+        let long = "x".repeat(80);
+        assert_eq!(read(&format!(r#"{{"name":"{long}"}}"#)).unwrap().name.chars().count(), 60);
+    }
+
+    #[test]
+    fn start_url_and_scope_defaults() {
+        let a = read(r#"{}"#).unwrap();
+        assert_eq!(a.start_url, "https://apps.example/files/index.html");
+        assert_eq!(a.scope, "https://apps.example/files/");
+        assert_eq!(a.origin, "https://apps.example");
+
+        let a = read(r#"{"start_url":"./main.html?x=1#top","scope":"./"}"#).unwrap();
+        assert_eq!(a.start_url, "https://apps.example/files/main.html?x=1#top");
+        assert_eq!(a.scope, "https://apps.example/files/");
+
+        // Scope on another origin, or one the start URL is outside of: default is used.
+        let a = read(r#"{"start_url":"./a/b.html","scope":"https://other.example/"}"#).unwrap();
+        assert_eq!(a.scope, "https://apps.example/files/a/");
+        let a = read(r#"{"start_url":"./a/b.html","scope":"../elsewhere/"}"#).unwrap();
+        assert_eq!(a.scope, "https://apps.example/files/a/");
+        // A narrower scope that still contains the start URL is kept.
+        let a = read(r#"{"start_url":"./a/b.html","scope":"./a/"}"#).unwrap();
+        assert_eq!(a.scope, "https://apps.example/files/a/");
+    }
+
+    #[test]
+    fn start_url_must_stay_on_the_page_site() {
+        assert!(read(r#"{"start_url":"https://other.example/"}"#).is_err());
+        assert!(read(r#"{"start_url":"http://apps.example/"}"#).is_err());
+    }
+
+    #[test]
+    fn manifest_must_be_on_the_page_site() {
+        let other = Url::parse("https://cdn.example/manifest.json").unwrap();
+        assert!(app_from_manifest(&page(), &other, "{}", &known).is_err());
+    }
+
+    #[test]
+    fn id_is_hex_of_sha256_of_scope() {
+        let a = read(r#"{}"#).unwrap();
+        let digest = Sha256::digest(b"https://apps.example/files/");
+        let expected: String = digest[..16].iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(a.id, expected);
+        assert_eq!(a.id.len(), 32);
+    }
+
+    #[test]
+    fn capabilities_are_checked_and_deduplicated() {
+        let a = read(r#"{"barebone":{"capabilities":[
+            {"id":"files.read","reason":"  Read files  "},
+            {"id":"files.read","reason":"again"},
+            {"id":"files.write","reason":"Write"}]}}"#)
+        .unwrap();
+        let ids: Vec<(&str, &str)> = a.capabilities.iter().map(|d| (d.id.as_str(), d.reason.as_str())).collect();
+        assert_eq!(ids, vec![("files.read", "Read files"), ("files.write", "Write")]);
+
+        let err = read(r#"{"barebone":{"capabilities":[{"id":"nope.x","reason":"r"}]}}"#).unwrap_err();
+        assert!(err.contains("nope.x"), "{err}");
+        let err = read(r#"{"barebone":{"capabilities":[{"id":"files.read","reason":"  "}]}}"#).unwrap_err();
+        assert!(err.contains("files.read"), "{err}");
+        assert!(read(r#"{"barebone":{"capabilities":"files.read"}}"#).is_err());
+        assert!(read(r#"{"barebone":{}}"#).unwrap().capabilities.is_empty());
+    }
+
+    #[test]
+    fn long_reasons_are_cut_to_200_characters() {
+        let long = "r".repeat(300);
+        let a = read(&format!(r#"{{"barebone":{{"capabilities":[{{"id":"files.read","reason":"{long}"}}]}}}}"#)).unwrap();
+        assert_eq!(a.capabilities[0].reason.chars().count(), 200);
+    }
+
+    #[test]
+    fn invalid_manifest_json_is_an_error() {
+        assert!(read("not json").is_err());
+        assert!(read("[1,2]").is_err());
+    }
+
+    /// Serves `routes` (path, raw response) to the next requests, one per connection.
+    fn serve(routes: Vec<(&'static str, String)>) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        thread::spawn(move || {
+            for stream in listener.incoming().take(routes.len()) {
+                let Ok(mut stream) = stream else { continue };
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut request = String::new();
+                reader.read_line(&mut request).unwrap();
+                loop {
+                    let mut line = String::new();
+                    if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                        break;
+                    }
+                }
+                let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
+                let reply = routes
+                    .iter()
+                    .find(|(p, _)| *p == path)
+                    .map(|(_, r)| r.clone())
+                    .unwrap_or_else(|| raw("404 Not Found", "", ""));
+                let _ = stream.write_all(reply.as_bytes());
+            }
+        });
+        base
+    }
+
+    fn raw(status: &str, headers: &str, body: &str) -> String {
+        format!("HTTP/1.1 {status}\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    }
+
+    #[test]
+    fn fetch_reads_page_then_manifest_from_a_local_server() {
+        let html = "<html><head><link rel=\"icon\" href=\"i.png\">\
+                    <link href=\"m.json\" rel=\"manifest\"></head></html>";
+        let manifest = r#"{"name":"Demo","barebone":{"capabilities":[{"id":"files.read","reason":"Read"}]}}"#;
+        let base = serve(vec![
+            ("/", raw("200 OK", "Content-Type: text/html\r\n", html)),
+            ("/m.json", raw("200 OK", "Content-Type: application/json\r\n", manifest)),
+        ]);
+        let app = fetch_app_with(&format!("{base}/"), &known).unwrap();
+        assert_eq!(app.name, "Demo");
+        assert_eq!(app.origin, base);
+        assert_eq!(app.start_url, format!("{base}/"));
+        assert_eq!(app.scope, format!("{base}/"));
+        assert_eq!(app.capabilities, vec![Declared { id: "files.read".into(), reason: "Read".into() }]);
+    }
+
+    #[test]
+    fn fetch_refuses_a_redirect_to_plain_http_before_requesting_it() {
+        let base = serve(vec![(
+            "/start",
+            raw("302 Found", "Location: http://example.com/\r\n", ""),
+        )]);
+        let err = fetch_app_with(&format!("{base}/start"), &known).unwrap_err();
+        assert!(err.contains("Only https"), "{err}");
+    }
+
+    #[test]
+    fn fetch_reports_a_page_without_manifest() {
+        let base = serve(vec![("/", raw("200 OK", "", "<html></html>"))]);
+        let err = fetch_app_with(&format!("{base}/"), &known).unwrap_err();
+        assert_eq!(err, "This site has no web app manifest");
+    }
+}
