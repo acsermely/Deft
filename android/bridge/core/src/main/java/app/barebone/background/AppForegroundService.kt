@@ -32,7 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 // Remove this note once checked.
 /**
  * One typed foreground service for every app that called `foreground.start`. Each app gets its
- * own ongoing notification ("<App>: <title>", tap opens it, Stop ends it); the first one is the
+ * own ongoing notification ("<App>: <title>", tap opens it, Stop ends it except for `dataSync`); the first one is the
  * service's own notification. While an app is listed here its host activity keeps its page running
  * when it leaves the screen (the launcher's WebViewHostRuntime listens, see [addListener]).
  *
@@ -171,7 +171,8 @@ class AppForegroundService : Service() {
             .setContentIntent(open)
             .setDeleteIntent(again)
         if (media == null) {
-            builder.addAction(0, "Stop", stop)
+            // A `dataSync` app is in the middle of a job (the Agent building): it is stopped in the app, which the tap opens.
+            if (s.type != FgsType.DATA_SYNC) builder.addAction(0, "Stop", stop)
         } else {
             // A media notification tied to the app's session; the app's name stays visible.
             val buttons = MediaSessionSpec.notificationButtons(media.actions, media.state)

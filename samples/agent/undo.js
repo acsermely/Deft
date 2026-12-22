@@ -1,12 +1,12 @@
 // Undo for app workspaces, kept entirely here: the bridge only reads, writes and applies files. Before the agent first
 // changes a file, its live text is noted; when the changes go live, the old and new text of each become one snapshot.
 // Undo writes the old text back through the same bridge calls. Kept small: MAX snapshots per app, MAX_AGE old.
-import { getKv, setKv } from './db.js?v=23';
+import { getKv, setKv } from './db.js?v=34';
 
 const MAX = 10;
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
-// slug -> { base: { path: text }, list: [{ id, at, files: { path: { before, after } } }] }, newest first. A text of null
+// slug -> { base: { path: text }, web: whether staged changes were written after a web page was read, held: why they wait for the user, list: [{ id, at, files: { path: { before, after } } }] }, newest first. A text of null
 // means no such file; undefined means it could not be read as text, so that change cannot be undone.
 let all = null;
 const load = () => (all ||= getKv('undo').then((v) => {
@@ -38,9 +38,38 @@ export async function noteBefore(dev, slug, path) {
   await persist(await load());
 }
 
+/** The text that is live now, also while the file has staged changes. Undefined when it is not known. */
+export async function liveText(dev, slug, path) {
+  const e = await entry(slug);
+  if (path in e.base) return e.base[path];
+  const r = await text(dev, slug, path);
+  return r.staged ? undefined : r.data;
+}
+
+/** Notes that this app's staged changes come from a chat that read a web page. Kept until they are applied or discarded. */
+export async function markWeb(slug) {
+  const e = await entry(slug);
+  if (e.web) return;
+  e.web = true;
+  await persist(await load());
+}
+export const fromWeb = async (slug) => !!(await entry(slug)).web;
+
+/** Why the staged changes wait for the user ('' when they do not). Stored, because the page may be closed before the user answers. */
+export async function setHeld(slug, why) {
+  const e = await entry(slug);
+  if ((e.held || '') === why) return;
+  e.held = why;
+  await persist(await load());
+}
+export const heldFor = async (slug) => (await entry(slug)).held || '';
+
 /** Forgets the noted texts: the staged changes were discarded. */
 export async function forgetBefore(slug) {
-  (await entry(slug)).base = {};
+  const e = await entry(slug);
+  e.base = {};
+  e.web = false;
+  e.held = '';
   await persist(await load());
 }
 
@@ -52,6 +81,8 @@ export async function record(dev, slug, changes) {
   const whole = Object.values(files).every((f) => f.before !== undefined && f.after !== undefined);
   const id = crypto.randomUUID();
   e.base = {};
+  e.web = false;
+  e.held = '';
   // Undo goes back in order, so nothing before a change that cannot be undone can be undone either.
   e.list = whole ? fresh([{ id, at: Date.now(), files }, ...e.list]) : [];
   await persist(await load());
@@ -86,5 +117,7 @@ export async function undo(dev, slug, id) {
   }
   e.list = e.list.slice(at + 1);
   e.base = {};
+  e.web = false;
+  e.held = '';
   await persist(await load());
 }

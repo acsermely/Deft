@@ -1,37 +1,37 @@
 package app.barebone.ui.setup
 
 /**
- * Which setup step is current. Pure, so the order is unit-tested. Steps go home app, then default browser, then the
- * Store; the current one is the first that is neither done nor skipped. A role step is done when Barebone holds its
- * role, the Store step when the Store website is installed. Null means every step is through and setup shows Done.
+ * Which setup step is current. Pure, so the order is unit-tested. Steps go home app, then default browser, then building
+ * the first app; the current one is the first that is neither done nor skipped. A role step is done when Barebone holds
+ * its role. Building is the end of setup: it is never done here, its button leaves setup for the Agent.
  */
 object SetupSteps {
-    enum class Step { HOME, BROWSER, STORE }
+    enum class Step { HOME, BROWSER, BUILD }
+
+    /** The Store sample (samples/store), which lists the other samples with an Install link for each ([StarterApps]). */
+    const val STORE_ORIGIN = "https://store.app.acsermely.hu"
 
     /**
-     * The Store sample (samples/store), which lists the other samples with an Install link for each. Setup installs it
-     * through the install sheet like any website, so the user sees what it is before it is stored.
+     * What the Agent needs to sign in and build, asked together on the last step so the first app is not interrupted by
+     * one question after another. The rest it declares (files, photos, dictation) is asked when first used.
      */
-    const val STORE_ORIGIN = "https://store.app.acsermely.hu"
-    const val STORE_INSTALL_LINK = "https://deft.fyi/i#src=https%3A%2F%2Fstore.app.acsermely.hu%2F"
+    val BUILD_CAPABILITIES = listOf("apps.develop", "auth.session", "keystore", "foreground", "notifications.post")
 
     data class Status(
         val home: Boolean,
         val browser: Boolean,
         /** The browser role exists on this phone; without it the step is a link to Default apps, which we can't read back. */
         val browserAvailable: Boolean,
-        /** The Store website is installed. */
-        val store: Boolean = false,
     )
 
     fun done(step: Step, s: Status): Boolean = when (step) {
         Step.HOME -> s.home
         Step.BROWSER -> s.browser
-        Step.STORE -> s.store
+        Step.BUILD -> false
     }
 
-    fun current(s: Status, skipped: Set<Step>): Step? =
-        Step.entries.firstOrNull { !done(it, s) && it !in skipped }
+    fun current(s: Status, skipped: Set<Step>): Step =
+        Step.entries.first { it == Step.BUILD || (!done(it, s) && it !in skipped) }
 
     fun visible(): List<Step> = Step.entries
 }
@@ -47,7 +47,6 @@ data class SetupReturn(val until: Long = 0L) {
     fun armed(now: Long): SetupReturn = SetupReturn(now + PROMPT_OPEN_MS)
     fun resultArrived(now: Long): SetupReturn = if (until == 0L) this else SetupReturn(maxOf(now + AFTER_RESULT_MS, 0L))
     fun shouldReturn(now: Long): Boolean = until != 0L && now <= until
-    fun disarmed(): SetupReturn = SetupReturn(0L)
 
     companion object {
         /** A role prompt left open longer than this no longer pulls setup back. */

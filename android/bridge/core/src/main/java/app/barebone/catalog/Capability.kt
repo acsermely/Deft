@@ -789,20 +789,5 @@ enum class Capability(
         val supported: List<Capability> by lazy { entries.filter { it.id in BridgeModules.capabilityIds } }
 
         fun fromId(id: String): Capability? = supported.find { it.id == id }
-
-        fun parseManifestList(ids: List<String>): Result<List<Capability>> {
-            val out = mutableListOf<Capability>()
-            for (id in ids) {
-                val cap = fromId(id) ?: return Result.failure(
-                    IllegalArgumentException(
-                        "Unknown capability '$id'. Allowed: ${supported.joinToString { it.id }}",
-                    ),
-                )
-                out += cap
-            }
-            return Result.success(out)
-        }
     }
 }
-
-fun Capability.methodPrefix(): String = id.substringBefore('.')

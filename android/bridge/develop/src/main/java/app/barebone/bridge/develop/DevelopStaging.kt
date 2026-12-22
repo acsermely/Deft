@@ -72,9 +72,6 @@ class DevelopStaging(liveRoot: File, private val stageDir: File) {
         return out
     }
 
-    /** True when [path] exists in the live app. */
-    fun inLive(path: String): Boolean = liveFiles().containsKey(path)
-
     /** Stages [bytes] as [path]. True when the file is new to the staged version. Throws when it would clash with a folder or a file. */
     fun write(path: String, bytes: ByteArray): Boolean {
         val now = merged()

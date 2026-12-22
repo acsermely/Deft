@@ -1,11 +1,11 @@
 {
   "name": "Agent",
   "short_name": "Agent",
-  "description": "An assistant for your files and for building apps. You can undo recent app changes.",
+  "description": "Describe an app and it builds it on your phone. Works on your files too.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }],
+  "icons": [{ "src": "mark.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }],
   "barebone": {
     "capabilities": [
       { "id": "files.read", "reason": "Let the assistant list, search and read the files you share with it" },

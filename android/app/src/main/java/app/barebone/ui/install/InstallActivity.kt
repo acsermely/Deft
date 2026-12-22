@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -25,7 +24,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import app.barebone.bridge.BridgeService
 import app.barebone.catalog.Risk
-import app.barebone.permissions.OsPermissionHelper
+import app.barebone.permissions.AndroidAsk
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,7 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The sheet for `https://deft.fyi/i#src=<url>`, `barebone://install?src=<url>`, `web+barebone:install?src=<url>`, a plain
+ * The sheet for `https://barebone.dev/i#src=<url>`, `barebone://install?src=<url>`, `web+barebone:install?src=<url>`, a plain
  * https address, or no address at all (the launcher's "Add website": a field to type one). The site installs as a
  * website ([WebsiteApps]): its W3C manifest (or page title and icon) is read and it runs from its own origin.
  *
@@ -76,8 +75,8 @@ import kotlinx.coroutines.withContext
 class InstallActivity : ComponentActivity() {
     companion object {
         /**
-         * True: close the sheet once installed instead of opening the app, back to whatever asked: setup's Store step,
-         * or an app whose install link was tapped (the Store), as an app store does.
+         * True: close the sheet once installed instead of opening the app, back to the app whose
+         * install link was tapped (the Store), as an app store does.
          */
         const val EXTRA_STAY = "app.barebone.install.STAY"
     }
@@ -108,11 +107,7 @@ class InstallActivity : ComponentActivity() {
     }
 
     private var done: State.WebsiteDone? = null
-    private var askedRuntime = false
-    private var askedSmsRole = false
-    private var askedDialerRole = false
-    private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { askAndroid() }
-    private val roleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { askAndroid() }
+    private val androidAsk = AndroidAsk(this) { askAndroid() }
 
     /**
      * After Install: Android's runtime permissions for every granted capability in one dialog, then the SMS and
@@ -122,20 +117,7 @@ class InstallActivity : ComponentActivity() {
     private fun askAndroid() {
         val s = done ?: return
         val caps = s.granted
-        val missing = OsPermissionHelper.missingRuntime(this, caps)
-        if (missing.isNotEmpty() && !askedRuntime) {
-            askedRuntime = true
-            permLauncher.launch(missing.toTypedArray())
-            return
-        }
-        if (OsPermissionHelper.needsSmsRole(this, caps) && !askedSmsRole) {
-            askedSmsRole = true
-            OsPermissionHelper.smsRoleIntent(this)?.let { roleLauncher.launch(it); return }
-        }
-        if (OsPermissionHelper.needsDialerRole(this, caps) && !askedDialerRole) {
-            askedDialerRole = true
-            OsPermissionHelper.dialerRoleIntent(this)?.let { roleLauncher.launch(it); return }
-        }
+        if (androidAsk.next(caps)) return
         done = null
         if (caps.isNotEmpty()) BridgeService.start(this)
         if (!intent.getBooleanExtra(EXTRA_STAY, false)) {

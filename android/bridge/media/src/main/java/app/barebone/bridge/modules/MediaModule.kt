@@ -12,7 +12,6 @@ import android.os.Build
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.MediaStore
-import android.util.Base64
 import android.util.Size
 import androidx.core.content.ContextCompat
 import app.barebone.bridge.OsPermissions

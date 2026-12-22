@@ -21,7 +21,7 @@ object GrantPrompt {
         biometric: Boolean = false,
     ): ConfirmChoice {
         val id = UUID.randomUUID().toString()
-        val deferred = BridgeConfirms.register(id, owner = app.id)
+        val deferred = BridgeConfirms.register(id)
         val intent = Intent(context, ConfirmActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(ConfirmActivity.EXTRA_REQUEST_ID, id)

@@ -1,14 +1,12 @@
 // Workspaces: the tab strip under the header (Home, one tab per open app, a + for the picker) and the picker sheet
 // ("Open a workspace": create a new app, open an installed one, import a folder from Documents/myapps).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
-import { toast } from '/_barebone/v1/app.js';
-import { state, openWorkspace, closeWorkspace } from './state.js?v=23';
-import { run } from './run.js?v=23';
-import { dev, explain, SLUG, SLUG_HINT, stagedFor, refreshStaged } from './develop.js?v=23';
+import { state, openWorkspace, closeWorkspace, showChat } from './state.js?v=34';
+import { busyIn, statusIn, askingIn } from './runs.js?v=34';
+import { mark } from './mark.js?v=34';
+import { dev, explain, SLUG, SLUG_HINT, stagedFor, refreshStaged } from './develop.js?v=34';
 
 const D = document;
-// The Barebone mark (the launcher's notification icon): Home is the launcher's own workspace.
-const homeMark = () => html`<svg class="ag-mark" viewBox="0 0 60 60" aria-hidden="true" fill="currentColor"><g transform="translate(6 6)"><path d="M2,6 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z M20,6 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z M38,6 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z M2,24 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z M20,24 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z M38,24 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z M2,42 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z M20,42 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z"/><path fill-rule="evenodd" d="M32,42 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 Z M38.792,38.545 A1.555,1.555 0 0,1 40.99,36.346 L45.545,40.901 A1.555,1.555 0 0,1 45.545,43.099 L40.99,47.654 A1.555,1.555 0 0,1 38.792,45.455 L42.247,42 Z"/></g></svg>`;
 const strip = D.getElementById('wtabs');
 // The Apps button sits in the top row's fixed end, next to the gear, so it never moves with the tabs.
 D.getElementById('apps').addEventListener('click', () => openPicker());
@@ -27,25 +25,53 @@ let noteFlash = false;
 let noteError = '';
 let working = false;
 
-/** Switching is blocked while a turn runs: its approval cards and tools belong to one chat. */
 function go(ws) {
-  if (run.busy && ws !== state.ws) { toast('Wait for the agent to finish, or stop it first'); return; }
-  openWorkspace(ws);
+  // A tab that says "Needs you" leads to the chat that asks, not to the one shown there last.
+  const asking = askingIn(ws);
+  if (asking) showChat(asking); else openWorkspace(ws);
   if (ws !== 'home') refreshStaged(ws);
 }
 
+// What the dot on a tab says.
+const MARKS = { ask: { ask: true, label: 'Needs you' }, busy: { busy: true, label: 'Working' }, staged: { label: 'Has changes to apply' } };
 let tabsSig = '';
+let placed = '';
+
+// A chevron over a faded end of the strip: there are more tabs that way, and a tap slides there.
+const before = D.getElementById('wtabs-before');
+const after = D.getElementById('wtabs-after');
+const slide = (way) => strip.scrollBy({ left: way * strip.clientWidth * .7, behavior: 'smooth' });
+before.addEventListener('click', () => slide(-1));
+after.addEventListener('click', () => slide(1));
+
+/** Marks the end of the strip that has more tabs beyond it: the fade (app.css) and the chevron. */
+function markEdges() {
+  const left = strip.scrollLeft;
+  before.hidden = !strip.toggleAttribute('data-more-before', left > 2);
+  after.hidden = !strip.toggleAttribute('data-more-after', left + strip.clientWidth < strip.scrollWidth - 2);
+}
+strip.addEventListener('scroll', markEdges, { passive: true });
+new ResizeObserver(markEdges).observe(strip);
+
 export function syncTabs() {
-  const sig = `${state.open.join()}|${state.ws}|${state.open.map((s) => stagedFor(s).length).join()}`;
+  const sig = `${state.open.join()}|${state.ws}|${state.open.map((s) => statusIn(s) || stagedFor(s).length).join()}`;
   if (sig === tabsSig) return;
   tabsSig = sig;
   const tab = (ws) => {
     const sel = ws === state.ws;
-    const dot = ws !== 'home' && stagedFor(ws).length ? html`<span class="ag-wdot" aria-label="Has changes to apply"></span>` : null;
-    return html`<div class="ag-wtab" data-selected=${sel ? 'true' : null}><button class="ag-wtab-main" type="button" role="tab" aria-label=${ws === 'home' ? 'Home' : ws} aria-selected=${sel ? 'true' : 'false'} data-bb-press @click=${() => go(ws)}>${ws === 'home' ? homeMark() : html`<span class="bb-subhead ag-wtab-name">${ws}</span>`}${dot}</button>${ws === 'home' ? null : html`<button class="ag-wtab-x" type="button" aria-label=${`Close ${ws}`} @click=${() => { if (run.busy && sel) toast('Wait for the agent to finish, or stop it first'); else closeWorkspace(ws); }}>${icon('x')}</button>`}</div>`;
+    const status = statusIn(ws);
+    const say = MARKS[status || (ws !== 'home' && stagedFor(ws).length ? 'staged' : '')];
+    const dot = say ? html`<span class=${`ag-wdot${say.busy ? ' bb-skeleton' : ''}`} data-live=${say.ask ? 'true' : null} role="img" aria-label=${say.label}></span>` : null;
+    // Only the tab on screen can be closed, so the others need no room for an X and a tap on them cannot hit it.
+    // While the agent works here the dot stands where the X was, as part of the tab: a slip of the finger must not close it.
+    const busy = sel && ws !== 'home' && !!status;
+    return html`<div class="ag-wtab" data-selected=${sel ? 'true' : null}><button class="ag-wtab-main" type="button" role="tab" aria-label=${ws === 'home' ? 'Home' : ws} aria-selected=${sel ? 'true' : 'false'} data-bb-press @click=${() => go(ws)}>${ws === 'home' ? mark('ag-mark') : html`<span class="bb-footnote ag-wtab-name">${ws}</span>`}${busy ? html`<span class="ag-wtab-slot">${dot}</span>` : dot}</button>${ws === 'home' || busy || !sel ? null : html`<button class="ag-wtab-x" type="button" aria-label=${`Close ${ws}`} @click=${() => { if (!busyIn(ws)) closeWorkspace(ws); }}>${icon('x')}</button>`}</div>`;
   };
   render(strip, html`${repeat(state.open, (s) => s, tab)}`);
-  strip.querySelector('[data-selected]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  // Only when the tabs or the open one changed: a dot that changes must not pull the strip back while the user looks along it.
+  const at = `${state.open.join()}|${state.ws}`;
+  if (at !== placed) { placed = at; strip.querySelector('[data-selected]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
+  markEdges();
 }
 
 async function load() {
@@ -132,7 +158,7 @@ function paint() {
       <p class="bb-footnote" id="ws-hint" data-error=${slugError ? 'true' : null}>${slugError || SLUG_HINT}</p>
     </form>
     ${failure ? html`<div class="bb-alert" role="alert"><span class="bb-body ag-alert-body">${failure}</span><button class="bb-btn" type="button" @click=${load}>Try again</button></div>` : null}
-        ${loading ? html`<p class="bb-footnote">Loading apps…</p>` : null}
+    ${loading ? html`<p class="bb-footnote">Loading apps…</p>` : null}
     ${recent.length ? html`<span class="bb-subhead">Recent</span><div class="bb-group">${repeat(recent, (a) => a.slug, row)}</div>` : null}
     ${rest.length ? html`<span class="bb-subhead">${recent.length ? 'All' : 'Apps'}</span><div class="bb-group">${repeat(rest, (a) => a.slug, row)}</div>` : null}
     ${pending.length ? html`<span class="bb-subhead">In Documents/myapps</span>

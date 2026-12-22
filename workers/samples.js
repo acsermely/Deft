@@ -18,8 +18,10 @@ const APPS = {
   localchat: "localchat", // apps/localchat, the landing page's "try" app
 };
 
-// Not an app: the frame the Agent runs drafts in (apps/draft). Only its own origin will do, so there is no path form.
+// Not apps: the frames the Agent runs drafts in (apps/draft), one origin for Preview and one for its checks, so neither
+// wipes the other's files. Only their own origins will do, so there is no path form.
 const DRAFT = "draft";
+const DRAFT_HOSTS = [DRAFT, "check"];
 
 export default {
   async fetch(request, env) {
@@ -33,7 +35,7 @@ export default {
       return withAssetCache(await env.ASSETS.fetch(request), url.pathname);
     }
 
-    if (url.hostname.toLowerCase().split(".")[0] === DRAFT) {
+    if (DRAFT_HOSTS.includes(url.hostname.toLowerCase().split(".")[0])) {
       const res = await serveApp(env, request, url, DRAFT);
       if (url.pathname !== "/__boot/sw.js") return res;
       const headers = new Headers(res.headers);
@@ -82,7 +84,7 @@ function withAssetCache(res, pathname = "") {
   const headers = new Headers(res.headers);
   if (pathname.endsWith("/manifest.json")) {
     headers.set("content-type", "application/manifest+json; charset=utf-8");
-    // deft.fyi/i reads the manifest from the browser to preview an install link, so it must be readable cross-origin.
+    // barebone.dev/i reads the manifest from the browser to preview an install link, so it must be readable cross-origin.
     headers.set("Access-Control-Allow-Origin", "*");
   }
   // Read the type after the manifest rewrite, so manifest.json is never cached either.

@@ -79,7 +79,7 @@ Set these in your `app.css` layer on a component or its container; lint (FL614) 
 - `data-live`: accent on slider, progress or tab bar signals (recording, live).
 - `data-large-title`: on `.bb-page`, collapses the title on scroll.
 - `data-primary`: marks the one accent button.
-- `data-detents`: sheet detents, one or two of `medium large`. One value pins the sheet to that height.
+- `data-detents`: sheet detents, one or two of `medium large`. A `medium` sheet still grows to `large` when its content does not fit.
 - `data-segments`, `data-segs`: stepped progress.
 
 ## Focus, links and text

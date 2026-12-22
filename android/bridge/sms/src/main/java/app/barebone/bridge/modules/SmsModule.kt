@@ -8,7 +8,6 @@ import android.os.Build
 import android.provider.Telephony
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
-import android.util.Base64
 import androidx.core.content.FileProvider
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BulkRows
@@ -19,7 +18,6 @@ import app.barebone.bridge.jsonArg
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive

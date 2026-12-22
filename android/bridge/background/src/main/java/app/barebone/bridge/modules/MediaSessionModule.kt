@@ -3,7 +3,6 @@ package app.barebone.bridge.modules
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import app.barebone.background.AppForegroundService
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.HostRuntime

@@ -4,9 +4,7 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
-import android.content.pm.PackageManager
 import android.provider.CalendarContract
-import androidx.core.content.ContextCompat
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeModule
 import app.barebone.bridge.BridgeOutcome

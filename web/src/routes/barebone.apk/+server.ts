@@ -5,6 +5,7 @@ import type { RequestHandler } from './$types';
 
 export const prerender = false;
 
+// The object's name in R2, as scripts/publish-apk.sh uploads it.
 const KEY = 'deft.apk';
 
 export const GET: RequestHandler = async ({ platform }) => {

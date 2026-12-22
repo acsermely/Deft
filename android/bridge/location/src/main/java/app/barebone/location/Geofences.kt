@@ -11,7 +11,6 @@ import android.net.Uri
 import android.util.Log
 import androidx.core.content.ContextCompat
 import app.barebone.bridge.GeofenceSpec
-import app.barebone.catalog.Capability
 
 // DEVICE-UNCHECKED (background location and geofences): built and unit-tested, but the developer
 // has not checked it on a real device yet. Check: a run tracker records with the screen off; the notification stays visible.
@@ -171,7 +170,4 @@ object Geofences {
             (if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE)
         return PendingIntent.getBroadcast(ctx, 0, intent, flags)
     }
-
-    /** Grants an app needs for its geofences to stay. */
-    val NEEDED: Set<Capability> = setOf(Capability.LOCATION, Capability.LOCATION_BACKGROUND)
 }

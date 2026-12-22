@@ -3,7 +3,6 @@ package app.barebone.registry
 import app.barebone.TestProviders
 import app.barebone.catalog.Capability
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,12 +55,5 @@ class ManifestDiffTest {
         assertTrue(Capability.CONTACTS_READ in caps)
         assertEquals(1, caps.count { it == Capability.CAMERA })
         assertEquals(listOf("no.such.capability"), unknown)
-    }
-
-    @Test
-    fun metaChange() {
-        val a = ManifestDiff.Meta("A", "https://e.com/", "https://e.com/", null, null, null, "standalone")
-        assertFalse(ManifestDiff.metaChanged(a, a.copy()))
-        assertTrue(ManifestDiff.metaChanged(a, a.copy(name = "B")))
     }
 }

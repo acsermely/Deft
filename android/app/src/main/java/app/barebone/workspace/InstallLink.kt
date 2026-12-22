@@ -40,7 +40,7 @@ object InstallLink {
     }
 
     /**
-     * The address an install link carries, as given (not cut to its folder): the `src` of a `deft.fyi/i`,
+     * The address an install link carries, as given (not cut to its folder): the `src` of a `barebone.dev/i`,
      * `barebone://install` or `web+barebone:install` link, or the link itself when it is a plain https address.
      * Checked with [requireSafeUrl].
      */
@@ -60,7 +60,7 @@ object InstallLink {
         val scheme = uri.scheme?.lowercase()
         val host = uri.host?.lowercase()
         val src = when {
-            scheme == "https" && host == "deft.fyi" && (uri.path == "/i" || uri.path == "/i/") -> param(uri.rawFragment, "src")
+            scheme == "https" && host == "barebone.dev" && (uri.path == "/i" || uri.path == "/i/") -> param(uri.rawFragment, "src")
             scheme == "barebone" && host == "install" -> param(uri.rawQuery, "src")
             scheme == "https" || scheme == "http" -> trimmed
             else -> throw IllegalArgumentException("not a Barebone install link")
@@ -69,7 +69,7 @@ object InstallLink {
     }
 
     /**
-     * True for an explicit install link that arrives as an ordinary web link (`https://deft.fyi/i#src=...`).
+     * True for an explicit install link that arrives as an ordinary web link (`https://barebone.dev/i#src=...`).
      * InstallActivity has no https filter of its own (a second one made Android list Barebone twice), so such a
      * link reaches Barebone through the browser entry, and link routing hands it to the install sheet first. Plain
      * https addresses are not install links here: they are pages to open.
@@ -77,7 +77,7 @@ object InstallLink {
     fun isInstallLink(link: String): Boolean {
         if (link.length > MAX_URL) return false
         val uri = runCatching { URI(link.trim()) }.getOrNull() ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) && uri.host.equals("deft.fyi", ignoreCase = true) &&
+        return uri.scheme.equals("https", ignoreCase = true) && uri.host.equals("barebone.dev", ignoreCase = true) &&
             (uri.path == "/i" || uri.path == "/i/")
     }
 

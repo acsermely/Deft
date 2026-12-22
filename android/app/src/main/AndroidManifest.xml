@@ -180,7 +180,7 @@
             android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
 
-        <!-- https deft.fyi/i links reach the sheet through the browser entry (BrowserView -> LinkRouting), not through
+        <!-- https barebone.dev/i links reach the sheet through the browser entry (BrowserView -> LinkRouting), not through
              a filter here: a second https filter in the same app made Android list Barebone twice in the chooser. -->
         <activity
             android:name=".ui.install.InstallActivity"

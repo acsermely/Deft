@@ -2,7 +2,7 @@
 
 A Barebone app is a web app. There are two ways to make one:
 
-- **A website.** Host it anywhere on `https`, give it a standard web app manifest, and add a `barebone` member that lists the phone features it wants. Anyone with Barebone installs it from its address. The samples in `samples/` are made this way; `samples/files` is a small one. `samples/store` lists the others: `scripts/build-samples-site.ts` writes its `catalog.json` (name, `description` and icon from each sample's manifest) and each entry's Install button is an install link, `https://deft.fyi/i#src=<address>`, which opens the launcher's install sheet. With the `apps.web` capability it asks which of its apps are installed (`apps.webInstalled`) and shows Open for those, a plain link to the app's address that opens the installed app.
+- **A website.** Host it anywhere on `https`, give it a standard web app manifest, and add a `barebone` member that lists the phone features it wants. Anyone with Barebone installs it from its address. The samples in `samples/` are made this way; `samples/files` is a small one. `samples/store` lists the others: `scripts/build-samples-site.ts` writes its `catalog.json` (name, `description` and icon from each sample's manifest) and each entry's Install button is an install link, `https://barebone.dev/i#src=<address>`, which opens the launcher's install sheet. With the `apps.web` capability it asks which of its apps are installed (`apps.webInstalled`) and shows Open for those, a plain link to the app's address that opens the installed app.
 - **An app made with the agent.** The hosted Agent writes a folder of plain web files on the phone, with a Barebone manifest, and the launcher serves it. You can edit those folders by hand too.
 
 Both use the same bridge, capabilities and grants.
@@ -43,13 +43,13 @@ Barebone adds the bridge client (`window.barebone`) and the theme variables (`--
 
 ### Sharing a site
 
-Send the site's address, or an install link that takes it after `#`, URL-encoded, so deft.fyi never receives it:
+Send the site's address, or an install link that takes it after `#`, URL-encoded, so barebone.dev never receives it:
 
 ```html
-<a href="https://deft.fyi/i#src=https%3A%2F%2Fnotes.example.com%2F">Install in Barebone</a>
+<a href="https://barebone.dev/i#src=https%3A%2F%2Fnotes.example.com%2F">Install in Barebone</a>
 ```
 
-If Barebone is on the phone, the link opens its install sheet. Tapped in a browser or another app's link, installing then opens the new app; tapped inside an installed site, such as a store, it leaves the user in that site. If not, deft.fyi shows a preview (read from the site's `manifest.json`) with a **Get Barebone** button. The same link works as `barebone://install?src=…`. Barebone installs only from public `https` addresses. A store is just a page of these links.
+If Barebone is on the phone, the link opens its install sheet. Tapped in a browser or another app's link, installing then opens the new app; tapped inside an installed site, such as a store, it leaves the user in that site. If not, barebone.dev shows a preview (read from the site's `manifest.json`) with a **Get Barebone** button. The same link works as `barebone://install?src=…`. Barebone installs only from public `https` addresses. A store is just a page of these links.
 
 In a desktop browser there is no bridge, so bridge calls fail with `bridge_not_ready`. Check `inLauncher()` or `has(prefix)` from `bridge.js` and offer a web fallback.
 
@@ -117,7 +117,7 @@ A capability is one kind of access, such as reading contacts or opening files. A
 
 Roughly, there are capabilities for people (contacts), messages and calls, files and media, calendar, alarms and notifications, opening other apps, device features (sensors, torch, haptics, clipboard, keys in the phone's secure hardware, speech), radios (NFC, Bluetooth, USB, local network, Wi-Fi), the system (installed apps, accounts, sign-in, passkeys, push, usage stats, accessibility, the keyboard), and running in the background.
 
-`apps.develop` lets an installed web app (such as the hosted agent) build the agent-made apps on the phone: `develop.list`, `create`, `import` (a folder from Documents/myapps, after `allowImport` turns on All files access), `files`, `read`, `grep`, `glob`, then `write`, `edit` and `delete` into a staging copy, and `apply` (make the staged version live). Linting, previewing and undoing are up to the app that builds. Applying asks the user only when the change adds a capability, and it grants the app nothing. See `develop` in the bridge reference.
+`apps.develop` lets an installed web app (such as the hosted agent) build the agent-made apps on the phone: `develop.list`, `create`, `import` (a folder from Documents/myapps, after `allowImport` turns on All files access), `files`, `read`, `grep`, `glob`, then `write`, `edit` and `delete` into a staging copy, `apply` (make the staged version live) and `open` (start the live app, from a tap). Linting, previewing and undoing are up to the app that builds. Applying asks the user only when the change adds a capability, and it grants the app nothing. See `develop` in the bridge reference.
 
 Location, camera and microphone are capabilities too, but your code uses the normal web APIs for them: `navigator.geolocation` and `navigator.mediaDevices.getUserMedia`.
 

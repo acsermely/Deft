@@ -11,11 +11,13 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 // DEVICE-UNCHECKED (accessibility service): built and unit-tested, but the developer
-// has not checked it on a real device yet. Check: an automation sample taps a button in another app; grant screens stay unreadable.
+// has not checked it on a real device yet. Check: an automation sample taps a button in another app; grant screens stay unreadable,
+// and so does the Agent while other web apps stay readable.
 // Remove this note once checked.
 /**
  * Knows when a guarded launcher screen ([A11ySpec.guardedLauncherActivity]: consent,
- * confirm, special grant, handler picker, keystore unlock, dashboard, pickers) is started, so
+ * confirm, special grant, handler picker, keystore unlock, dashboard, pickers), or a web app window
+ * that must not be driven ([GuardedWindow]: an app that builds apps, like the Agent), is started, so
  * the accessibility service can leave every launcher window out and refuse to act while it shows.
  * The service runs in the launcher's process, so this is read directly.
  *
@@ -33,7 +35,7 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
     }
 
     /** True while a guarded launcher screen is started (visible or about to be). */
-    fun guardedVisible(): Boolean = synchronized(started) { started.isNotEmpty() }
+    fun guardedVisible(): Boolean = synchronized(started) { started.any(::guarded) }
 
     /** A holder's gesture of [durationMs] begins now. */
     fun gestureStarted(durationMs: Long) {
@@ -46,20 +48,22 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
 
     private fun gestureInFlight(): Boolean = SystemClock.uptimeMillis() < gestureUntil
 
-    private fun guarded(activity: Activity) = A11ySpec.guardedLauncherActivity(activity.javaClass.name)
+    private fun guarded(activity: Activity) =
+        A11ySpec.guardedWindow(activity.javaClass.name, (activity as? GuardedWindow)?.a11yGuarded == true)
 
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
 
     override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
-        if (!guarded(activity)) return
+        // A window whose answer may change gets the touch guard too; it asks at each touch.
+        if (!guarded(activity) && activity !is GuardedWindow) return
         val window = activity.window ?: return
         val current = window.callback ?: return
-        if (current !is TouchGuard) window.callback = TouchGuard(current)
+        if (current !is TouchGuard) window.callback = TouchGuard(current) { guarded(activity) }
     }
 
     override fun onActivityStarted(activity: Activity) {
-        if (guarded(activity)) started += activity
+        started += activity
     }
 
     override fun onActivityResumed(activity: Activity) = Unit
@@ -76,9 +80,9 @@ object A11yGuard : Application.ActivityLifecycleCallbacks {
         started -= activity
     }
 
-    private class TouchGuard(private val inner: Window.Callback) : Window.Callback by inner {
+    private class TouchGuard(private val inner: Window.Callback, private val on: () -> Boolean) : Window.Callback by inner {
         override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
-            if (gestureInFlight()) return true
+            if (gestureInFlight() && on()) return true
             return inner.dispatchTouchEvent(event)
         }
     }

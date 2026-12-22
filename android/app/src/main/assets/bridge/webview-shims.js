@@ -28,31 +28,32 @@
     });
   }
 
+  // Back closes the dialog in front, and otherwise leaves the app. Only open dialogs count, and they are really closed:
+  // a modal one that is merely hidden still blocks every tap on the page. Views are the page's own business (back() in app.js).
   function installDefaultBack() {
     if (typeof global.__bareboneOnBack === 'function') return;
+    // The one in front is the modal one opened last, wherever it stands in the page, and only showModal() tells when.
+    var opened = new WeakMap();
+    var count = 0;
+    var proto = global.HTMLDialogElement && global.HTMLDialogElement.prototype;
+    if (proto && proto.showModal) {
+      var showModal = proto.showModal;
+      proto.showModal = function () {
+        var wasOpen = this.open;
+        var r = showModal.apply(this, arguments);
+        if (!wasOpen) opened.set(this, ++count);
+        return r;
+      };
+    }
     global.__bareboneOnBack = function () {
-      var sheet = document.querySelector('.bb-sheet:not(.hidden)');
-      if (sheet) { sheet.classList.add('hidden'); return true; }
-      var chat = document.getElementById('chat');
-      var inbox = document.getElementById('inbox');
-      if (chat && inbox && !chat.classList.contains('hidden')) {
-        var back = document.getElementById('back');
-        if (back) back.click();
-        else {
-          chat.classList.add('hidden');
-          inbox.classList.remove('hidden');
-        }
-        return true;
+      var open = document.querySelectorAll('dialog[open]');
+      var top = null;
+      for (var i = 0; i < open.length; i++) {
+        if (!top || (opened.get(open[i]) || 0) >= (opened.get(top) || 0)) top = open[i];
       }
-      var detail = document.getElementById('detailView');
-      var list = document.getElementById('listView');
-      if (detail && list && !detail.classList.contains('hidden')) {
-        var back = document.getElementById('back');
-        if (back) back.click();
-        else {
-          detail.classList.add('hidden');
-          list.classList.remove('hidden');
-        }
+      if (top) {
+        // As Esc does: the page hears `cancel` first and may keep the dialog open.
+        if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
         return true;
       }
       return false;

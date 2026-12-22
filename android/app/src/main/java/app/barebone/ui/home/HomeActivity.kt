@@ -24,6 +24,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,7 @@ class HomeActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        app.barebone.ui.setup.StarterApps.resume(this)
         val opened = app.barebone.ui.setup.OpenTracker.consumeHomeOpen()
         when {
             // A role prompt from setup just returned (becoming the home app starts home over setup): back to setup,
@@ -156,8 +158,8 @@ class HomeActivity : ComponentActivity() {
                 var query by remember { mutableStateOf("") }
                 var searchOpen by remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
-                // The bar, the mic and a swipe up from the dock open the web Agent, or the way to install it.
-                fun showAgent(action: String? = null) {
+                // The bar and the mic open the web Agent, or the way to install it.
+                fun showAgent(action: String) {
                     scope.launch { AgentLink.open(this@HomeActivity, repo, action) }
                 }
                 val nativeApps by NativeDrawer.apps.collectAsState()
@@ -192,7 +194,7 @@ class HomeActivity : ComponentActivity() {
                 val openPx = with(density) { cfg.home.searchOpenDp.dp.toPx() }
                 val searchSnapPx = openPx * cfg.home.searchSnap
                 // Commit distance follows agentOpenDp, same scale as search (~100dp).
-                // The sheet still tracks the finger across its full height.
+                // A swipe up only shows the hints, so nothing tracks the finger.
                 val agentCommitPx = with(density) { cfg.home.agentOpenDp.dp.toPx() } * cfg.home.agentSnap
                 val agentFlingPx = with(density) { 32.dp.toPx() }
                 val searchSpringIn = remember { spring<Float>(dampingRatio = 0.82f, stiffness = 900f) }
@@ -203,6 +205,8 @@ class HomeActivity : ComponentActivity() {
                 val agentSpanRef = rememberUpdatedState(agentSpanPx)
                 val agentCommitRef = rememberUpdatedState(agentCommitPx)
                 val agentFlingRef = rememberUpdatedState(agentFlingPx)
+                // Counts swipes up and to the right, which lead nowhere; each plays the hints once (SwipeHints), 0 hides them.
+                var hints by remember { mutableIntStateOf(0) }
                 var peekUp by remember { mutableFloatStateOf(0f) }
                 var peekUpVelocity by remember { mutableFloatStateOf(0f) }
                 var peekSampleAt by remember { mutableLongStateOf(0L) }
@@ -253,7 +257,10 @@ class HomeActivity : ComponentActivity() {
                 }
 
                 fun armSearch(pullPx: Float) {
-                    if (pullPx > 0.5f && !searchShown) searchShown = true
+                    if (pullPx > 0.5f && !searchShown) {
+                        searchShown = true
+                        hints = 0
+                    }
                     if (!imeWanted && pullPx >= searchSnapPx) {
                         allowIme = true
                         imeWanted = true
@@ -287,7 +294,7 @@ class HomeActivity : ComponentActivity() {
                 fun finishHomePeek() {
                     if (peekUp > 0.5f && pull.value <= 0f && !searchOpenRef.value) {
                         val flung = peekUpVelocity > 800f && peekUp >= agentFlingRef.value
-                        if (peekUp >= agentCommitRef.value || flung) showAgent()
+                        if (peekUp >= agentCommitRef.value || flung) hints++
                     } else if (pull.value > 0f) {
                         scope.launch { snapPull() }
                     }
@@ -351,7 +358,8 @@ class HomeActivity : ComponentActivity() {
                             available: Offset,
                             source: NestedScrollSource,
                         ): Offset {
-                            if (searchGesturesReady && !searchOpen && available.y > 0f && pagerState.currentPage == 0) {
+                            // The app list at its top. Only the finger pulls: a fling that reaches the top just stops there.
+                            if (searchGesturesReady && !searchOpen && available.y > 0f && source == NestedScrollSource.UserInput) {
                                 val next = (pull.value + available.y).coerceAtMost(openPx * 1.15f)
                                 val consumedY = next - pull.value
                                 scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(next) }
@@ -362,7 +370,7 @@ class HomeActivity : ComponentActivity() {
                         }
 
                         override suspend fun onPreFling(available: Velocity): Velocity {
-                            if (searchGesturesReady && pull.value > 0f && pagerState.currentPage == 0) {
+                            if (searchGesturesReady && !searchOpen && pull.value > 0f) {
                                 snapPull()
                                 return available
                             }
@@ -408,18 +416,21 @@ class HomeActivity : ComponentActivity() {
                                 scaleX = 1f - 0.08f * p
                                 scaleY = 1f - 0.08f * p
                                 translationY = 48f * p
-                                alpha = 1f - 0.5f * p
+                                // The results are a list drawn where the app list is, so that one goes away; the home page only dims.
+                                alpha = if (pagerState.currentPage == 0) 1f - 0.5f * p else 1f - p
                             },
                     ) { page ->
                         if (page == 0) {
                             HomeScreen(
                                 recents = recents,
+                                hints = hints,
                                 onOpen = ::open,
                                 onAskAi = { showAgent(AgentLink.ASK) },
                                 onDictate = { showAgent(AgentLink.LISTEN) },
                                 modifier = Modifier.fillMaxSize(),
                                 peekEnabled = searchGesturesReady && !searchOpen,
                                 onPeekDelta = ::onHomePeekDelta,
+                                onSwipeRight = { hints++ },
                                 onPeekEnd = ::onHomePeekFinished,
                                 onPeekCancel = ::onHomePeekFinished,
                                 chromeModifier = Modifier.pointerInput(Unit) {

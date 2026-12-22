@@ -74,7 +74,6 @@ object BarebonePaths {
         val fileName: String,
     ) {
         val ext: String get() = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-        val isBare: Boolean get() = '.' !in fileName
         val isBinary: Boolean get() = ext in BINARY_EXT
         val maxBytes: Long get() = if (isBinary) active.maxBinaryBytes else active.maxTextBytes
     }
@@ -111,15 +110,6 @@ object BarebonePaths {
         return Rel(normalized = parts.joinToString("/"), segments = parts, fileName = fileName)
     }
 
-    fun parseExisting(relative: String): Rel {
-        val trimmed = relative.trim().replace('\\', '/').trimStart('/')
-        if (trimmed.isEmpty() || trimmed == ".") {
-            return Rel(normalized = "", segments = emptyList(), fileName = "")
-        }
-        if (trimmed.contains("..")) throw IllegalArgumentException("invalid path")
-        return parse(trimmed.lowercase())
-    }
-
     fun isAllowedFileName(name: String): Boolean {
         val lower = name.lowercase()
         if (lower in BARE_NAMES && '.' !in name) return true
@@ -130,12 +120,6 @@ object BarebonePaths {
     /** `.wasm` files reach barebone-lint by path only; their bytes are never text. */
     fun isWasmFileName(name: String): Boolean = name.lowercase().endsWith(".wasm")
 
-    fun isTextFileName(name: String): Boolean {
-        val lower = name.lowercase()
-        if (lower in BARE_NAMES) return true
-        return lower.substringAfterLast('.', "") in TEXT_EXT
-    }
-
     fun requireContentSize(rel: Rel, bytes: Long) = requireContentSize(rel, bytes, active.maxBinaryBytes)
 
     /** [binaryCap] replaces the live binary cap; text files always use the live text cap. */
@@ -145,19 +129,6 @@ object BarebonePaths {
             val kind = if (rel.isBinary) "binary asset" else "text file"
             throw IllegalArgumentException("$kind exceeds $cap bytes: ${rel.normalized}")
         }
-    }
-
-    fun requireFileBudget(currentFiles: Int, addingNew: Boolean) {
-        if (addingNew && currentFiles >= active.maxFiles) {
-            throw IllegalArgumentException("app has ${active.maxFiles} files already")
-        }
-    }
-
-    fun countFiles(root: java.io.File): Int {
-        if (!root.isDirectory) return 0
-        var n = 0
-        root.walkTopDown().forEach { if (it.isFile) n++ }
-        return n
     }
 
     fun allowedList(): String =

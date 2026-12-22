@@ -1,8 +1,5 @@
 package app.barebone.bluetooth
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * One origin may scan, advertise, or run a GATT server at a time.
@@ -21,24 +18,17 @@ class BluetoothRadioLock {
 
     private val flags = mutableSetOf<Flag>()
     private val gattOwners = LinkedHashMap<String, String>()
-    private val ownerState = MutableStateFlow<Pair<String, String>?>(null)
-
-    val owner: StateFlow<Pair<String, String>?> = ownerState.asStateFlow()
 
     @Synchronized
     fun tryAcquire(webAppId: String, flag: Flag, name: String): Boolean {
         if (ownerId == null) {
             ownerId = webAppId
             ownerName = name
-            publish()
         }
         if (ownerId != webAppId) return false
         flags.add(flag)
         return true
     }
-
-    @Synchronized
-    fun canUseRadio(webAppId: String): Boolean = ownerId == null || ownerId == webAppId
 
     fun isRadioOwner(webAppId: String): Boolean = ownerId == webAppId
 
@@ -49,7 +39,6 @@ class BluetoothRadioLock {
         if (flags.isEmpty()) {
             ownerId = null
             ownerName = null
-            publish()
         }
     }
 
@@ -91,7 +80,6 @@ class BluetoothRadioLock {
             flags.clear()
             ownerId = null
             ownerName = null
-            publish()
         }
         return AppRelease(heldRadio = held, gattDevices = devices)
     }
@@ -102,7 +90,6 @@ class BluetoothRadioLock {
         ownerId = null
         ownerName = null
         gattOwners.clear()
-        publish()
     }
 
     @Synchronized
@@ -113,17 +100,5 @@ class BluetoothRadioLock {
         return out
     }
 
-    private fun publish() {
-        val id = ownerId
-        val snap = if (id == null) null else id to (ownerName ?: id)
-        ownerState.value = snap
-        publishedOwner.value = snap
-    }
-
     data class AppRelease(val heldRadio: Boolean, val gattDevices: Set<String>)
-
-    companion object {
-        private val publishedOwner = MutableStateFlow<Pair<String, String>?>(null)
-        val ownerFlow: StateFlow<Pair<String, String>?> = publishedOwner.asStateFlow()
-    }
 }

@@ -21,7 +21,7 @@ else
   exit 1
 fi
 
-# Deployed bucket and key, kept from the project's old name.
+# Internal names of the deployed bucket and key; nobody downloading sees them.
 BUCKET="deft-apk"
 KEY="deft.apk"
 
@@ -36,4 +36,4 @@ bun "$ROOT/scripts/wrangler.ts" r2 bucket create "$BUCKET" 2>/dev/null || true
 echo "Uploading $(basename "$FILE") → r2://$BUCKET/$KEY"
 bun "$ROOT/scripts/wrangler.ts" r2 object put "$BUCKET/$KEY" --file "$FILE" --remote
 
-echo "Done. The landing page serves it at /deft.apk"
+echo "Done. The landing page serves it at /barebone.apk"

@@ -173,14 +173,6 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
             row.scope?.takeIf { row.tier == WebsiteApps.TIER }?.let { app.barebone.webview.LinkRouter.ScopedApp(row.id, it) }
         }
 
-    private suspend fun urlAppByOrigin(origin: String): WebAppEntity? {
-        val want = canonicalOrigin(origin)
-        if (want.isEmpty()) return null
-        return db.webApps().all().firstOrNull {
-            it.workspaceSlug == null && canonicalOrigin(it.origin) == want
-        }
-    }
-
     private suspend fun revokeCapsNotRequired(webAppId: String, required: List<Capability>) {
         val keep = required.map { it.id }.toSet()
         var removed = false
@@ -510,14 +502,10 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     /** The one app granted NFC card emulation. */
     override suspend fun hceHolderId(): String? = holderOfGroup("nfc.hce")
 
-        suspend fun replaceSmsHolder(newHolderId: String) = replaceGroupHolder("sms", newHolderId)
-
     override suspend fun smsHolderId(): String? = holderOfGroup("sms")
 
     /** The one app granted payment card emulation. */
     override suspend fun paymentHolderId(): String? = Capability.NFC_HCE_PAYMENT.exclusiveGroup?.let { holderOfGroup(it) }
-
-    suspend fun replaceTelephonyHolder(newHolderId: String) = replaceGroupHolder("calls", newHolderId)
 
     override suspend fun telephonyHolderId(): String? = holderOfGroup("calls")
 

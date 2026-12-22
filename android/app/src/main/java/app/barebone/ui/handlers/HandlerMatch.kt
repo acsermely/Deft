@@ -29,7 +29,6 @@ enum class HandlerAlias(
 
     companion object {
         fun forClassName(name: String?): HandlerAlias? = entries.firstOrNull { it.className == name }
-        fun forKey(key: String?): HandlerAlias? = entries.firstOrNull { it.key == key }
     }
 }
 

@@ -76,15 +76,6 @@ class FgsTypeTest {
     }
 
     @Test
-    fun whileInUseTypesNeedAndroidPermissions() {
-        assertTrue(FgsType.LOCATION.whileInUse)
-        assertTrue(FgsType.MICROPHONE.whileInUse)
-        assertFalse(FgsType.MEDIA_PLAYBACK.whileInUse)
-        assertFalse(FgsType.CONNECTED_DEVICE.whileInUse)
-        assertFalse(FgsType.DATA_SYNC.whileInUse)
-    }
-
-    @Test
     fun revokingEndsTheService() {
         val all = setOf(Capability.FOREGROUND, Capability.LOCATION, Capability.USB, Capability.BLUETOOTH_SERIAL)
         assertTrue(FgsType.stillAllowed(FgsType.LOCATION, all))

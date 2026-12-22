@@ -370,8 +370,6 @@ class BlePeripheral(
 
     fun hasServices(): Boolean = server?.services?.isNotEmpty() == true
 
-    fun isAdvertising(): Boolean = advertising
-
     /** The centrals subscribed to [service]/[characteristic], for bleServerNotify without a deviceId. */
     fun subscribersOf(service: String, characteristic: String): List<String> {
         val su = parseUuid(service)?.toString() ?: return emptyList()

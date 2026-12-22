@@ -16,14 +16,15 @@ class DevelopProvider : BridgeModuleProvider {
         "develop" to DevelopModule(),
     )
 
-    // No background run changes a live app, and it may open the launcher's Apply screen.
-    override val uiMethods = setOf("develop.apply")
+    // No background run changes a live app, and the launcher's Apply screen and an app open only for the user.
+    override val uiMethods = setOf("develop.apply", "develop.open")
 
     override val argSchemas: Map<String, ArgSchema> = run {
         val slug = 64
         val path = 512
         mapOf(
             "develop.list" to ArgSchema(),
+            "develop.open" to ArgSchema(stringMax = mapOf("slug" to slug)),
             "develop.create" to ArgSchema(stringMax = mapOf("name" to slug)),
             "develop.import" to ArgSchema(stringMax = mapOf("slug" to slug)),
             "develop.files" to ArgSchema(stringMax = mapOf("slug" to slug)),

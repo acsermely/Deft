@@ -18,17 +18,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.barebone.bridge.DevelopFinding
@@ -40,8 +40,8 @@ import app.barebone.ui.theme.AppBareboneTheme
 
 /**
  * The launcher's own Apply screen for changes a web app staged with `develop.write` that make an app declare a new
- * capability (other changes go live without it): the files that change (each with
- * its diff), the lint result on exactly those files, and the capabilities the app declares, new ones marked. Only the
+ * capability (other changes go live without it). It shows the new capabilities and whether the lint found errors; the
+ * files with their diffs, the lint result and the other capabilities are folded under Details. Only the
  * Apply button here lets such a `develop.apply` write anything; Back, Cancel or leaving the screen is a no. Applying gives
  * the app no capability.
  */
@@ -96,57 +96,70 @@ class DevelopApplyActivity : ComponentActivity() {
     }
 }
 
+/** The user decides on two things: the new permissions, and whether to take a version with known problems. The rest is under Details. */
 @Composable
 private fun ReviewContent(review: DevelopReview, onApply: () -> Unit, onCancel: () -> Unit) {
     val errors = review.findings.count { it.severity == "error" }
-    val warnings = review.findings.size - errors
-    val added = review.changes.sumOf { it.added }
-    val removed = review.changes.sumOf { it.removed }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("${review.developerName} wants to change ${review.appName}", style = MaterialTheme.typography.titleLarge)
+    var details by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text("Update ${review.appName}?", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "${review.changes.size} file${if (review.changes.size == 1) "" else "s"} change (+$added, -$removed). " +
-                    "Nothing has changed in the app yet.",
-                style = MaterialTheme.typography.bodyMedium,
+                "${review.developerName} changed this app" + if (review.newCapabilities.isEmpty()) "." else ". It now also wants to use:",
+                style = MaterialTheme.typography.bodyLarge,
             )
-            Section("Permissions the app declares")
-            if (review.declaredCapabilities.isEmpty()) {
-                Text("None.", style = MaterialTheme.typography.bodyMedium)
-            }
-            for (id in review.declaredCapabilities) {
+            for (id in review.newCapabilities) {
                 val cap = Capability.fromId(id)
-                val isNew = id in review.newCapabilities
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(cap?.title ?: id, style = MaterialTheme.typography.titleMedium)
+                    cap?.let { Text(it.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+            if (review.newCapabilities.isNotEmpty()) {
                 Text(
-                    (if (isNew) "NEW  " else "") + (cap?.title ?: id) + " (" + id + ")",
+                    "The app still asks you when it first uses " + if (review.newCapabilities.size == 1) "it." else "them.",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = if (isNew) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isNew) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                cap?.let { Text(it.description, style = MaterialTheme.typography.bodySmall) }
             }
-            for (id in review.removedCapabilities) {
-                Text("Removed: ${Capability.fromId(id)?.title ?: id} ($id)", style = MaterialTheme.typography.bodyMedium)
+            if (errors > 0) {
+                Text(
+                    "The checks found $errors problem${if (errors == 1) "" else "s"}, so it may not work properly.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
+            // A plain row, not a TextButton: that centres a short label and pushes it out of line with the text above.
             Text(
-                "Applying does not give the app any of these. It asks you when it first uses one.",
-                style = MaterialTheme.typography.bodySmall,
+                if (details) "Hide details" else "Details",
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { details = !details }.padding(vertical = 14.dp),
+                style = MaterialTheme.typography.labelLarge,
             )
-            Section("Lint")
-            Text(
-                if (review.findings.isEmpty()) "No problems found." else "$errors error${if (errors == 1) "" else "s"}, $warnings warning${if (warnings == 1) "" else "s"}.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (errors > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            )
-            for (f in review.findings.sortedBy { if (it.severity == "error") 0 else 1 }.take(10)) FindingRow(f)
-            Section("Files")
-            for (c in review.changes) ChangeRow(c.path, c.state, c.added, c.removed, c.diff)
+            if (details) Details(review)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onCancel) { Text("Cancel") }
-            Button(onClick = onApply) { Text("Apply changes") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Cancel") }
+            Button(onClick = onApply, modifier = Modifier.weight(1f)) { Text("Apply") }
         }
     }
+}
+
+@Composable
+private fun Details(review: DevelopReview) {
+    val kept = review.declaredCapabilities - review.newCapabilities.toSet()
+    if (kept.isNotEmpty() || review.removedCapabilities.isNotEmpty()) {
+        Section("Other permissions")
+        for (id in kept) Text(Capability.fromId(id)?.title ?: id, style = MaterialTheme.typography.bodyMedium)
+        for (id in review.removedCapabilities) {
+            Text("Removed: ${Capability.fromId(id)?.title ?: id}", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (review.findings.isNotEmpty()) {
+        Section("Problems and warnings")
+        for (f in review.findings.sortedBy { if (it.severity == "error") 0 else 1 }.take(10)) FindingRow(f)
+    }
+    Section("Files")
+    for (c in review.changes) ChangeRow(c.path, c.state, c.added, c.removed, c.diff)
 }
 
 @Composable

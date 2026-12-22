@@ -27,7 +27,8 @@ for (const name of ["localchat"]) {
 }
 writeWebRuntime(join(out, "_barebone/v1"));
 
-// The frame the Agent runs unfinished apps in: draft.app.acsermely.hu, an origin of its own (see apps/draft).
+// The frame the Agent runs unfinished apps in: draft.app.acsermely.hu for Preview and check.app.acsermely.hu for its
+// checks, origins of their own (see apps/draft).
 cpSync(join(root, "apps/draft"), join(out, "draft"), { recursive: true });
 // The Agent lints in the page, with the launcher's own linter bundle and bridge catalog.
 const assets = join(root, "android/app/src/main/assets");

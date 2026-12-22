@@ -20,7 +20,8 @@ sealed class Launchable {
     data class Web(val app: WebAppEntity) : Launchable() {
         override val key: String get() = "web:${app.id}"
         override val label: String get() = app.name
-        override val subtitle: String get() = app.origin
+        /** A website's address. An app made with the agent only has a made-up internal one, which says nothing to anyone. */
+        override val subtitle: String? get() = app.origin.takeIf { app.workspaceSlug == null }
     }
 
     data class Native(val app: NativeApp) : Launchable() {

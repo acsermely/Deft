@@ -9,7 +9,8 @@ export const snapDetent=(hs,h,v,fling=.5)=>{if(v>=fling){const i=hs.findIndex(x=
 export const detentPx=(name,vh)=>Math.round(vh*(FR[name]||.5));
 /** Starts the sheets. haptic is called with 'selection' when a detent changes. */
 export function initSheets(D,haptic){
-  const names=d=>d.dataset.detents.split(' ').sort((a,b)=>detentPx(a,innerHeight)-detentPx(b,innerHeight)),setH=(d,h)=>d.style.setProperty('--bb-sheet-h',h+'px');
+  /** The sheet's detents, lowest first. One whose content does not fit gets `large` too, so it always grows before it scrolls. */
+  const names=d=>{const n=d.dataset.detents.split(' ').sort((a,b)=>detentPx(a,innerHeight)-detentPx(b,innerHeight));if(!n.includes('large')&&d.scrollHeight>detentPx(n.at(-1),innerHeight))n.push('large');return n},setH=(d,h)=>d.style.setProperty('--bb-sheet-h',h+'px');
   const grab=d=>{if(!d.querySelector(':scope>.bb-grab'))d.prepend(Object.assign(D.createElement('div'),{className:'bb-grab','aria-hidden':'true'}))};
   const all='dialog.bb-sheet',sel=all+'[data-detents]';let drag=null,pend=null,raf=0,snap=null;
   /** A drag sizes the sheet once, to its tallest detent, and then only slides it: a new height each frame would lay out and repaint all of it. */

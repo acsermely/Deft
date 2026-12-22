@@ -1,6 +1,5 @@
 package app.barebone.bluetooth
 
-import android.util.Base64
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull

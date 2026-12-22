@@ -60,7 +60,6 @@
   #composer { width: 100%; min-width: 0; }
   #composer .bb-input { min-width: 0; flex: 1; }
 
-  .chat-scroll { flex: 1; min-height: 0; }
   .chat-line {
     display: flex;
     gap: var(--bb-space-2xs);
@@ -92,12 +91,5 @@
     font-family: var(--bb-font-mono);
     font-size: var(--bb-type-label-mono-size);
     word-break: break-all;
-  }
-
-  .icon-btn.ghost {
-    background: none;
-    border: none;
-    font-size: var(--bb-type-subhead-size);
-    opacity: .7;
   }
 }

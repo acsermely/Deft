@@ -82,7 +82,6 @@ class HandlerMatchTest {
     fun aliasLookupAndLinkUrls() {
         assertEquals(HandlerAlias.VIEW_PDF, HandlerAlias.forClassName("app.barebone.ui.handlers.ViewPdf"))
         assertNull(HandlerAlias.forClassName("app.barebone.ui.handlers.HandlerPickerActivity"))
-        assertEquals(HandlerAlias.SENDTO_MAILTO, HandlerAlias.forKey("sendto-mailto"))
         assertTrue(HandlerMatch.validLinkUrl("mailto:a@b.example?subject=Hi", "mailto"))
         assertTrue(HandlerMatch.validLinkUrl("web+barebone:open/note/1", "web+barebone"))
         assertFalse(HandlerMatch.validLinkUrl("https://a.example", "mailto"))

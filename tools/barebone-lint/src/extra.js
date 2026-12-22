@@ -583,7 +583,8 @@ function scanSvg(path, source, out) {
   }
 }
 
-function indexAt(source) {
+/** Turns an index into { line, col }, both from 1. */
+export function indexAt(source) {
   const starts = [0];
   for (let i = 0; i < source.length; i++) if (source[i] === "\n") starts.push(i + 1);
   return function at(index) {

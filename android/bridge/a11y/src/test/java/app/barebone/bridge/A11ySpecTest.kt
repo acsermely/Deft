@@ -66,6 +66,14 @@ class A11ySpecTest {
     }
 
     @Test
+    fun aWebAppWindowIsGuardedOnlyWhileItsAppIs() {
+        val host = "$ns.ui.host.WebViewHostActivity"
+        assertTrue(S.guardedWindow(host, appGuarded = true))
+        assertFalse(S.guardedWindow(host, appGuarded = false))
+        assertTrue(S.guardedWindow("$ns.ui.consent.ConsentActivity", appGuarded = false))
+    }
+
+    @Test
     fun readableActivitiesExistAndEveryOtherManifestActivityIsGuarded() {
         // The launcher's own manifest and every bridge module's (they merge into one APK).
         val manifests = listOf(File("../../app/src/main/AndroidManifest.xml")) +

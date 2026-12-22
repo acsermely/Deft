@@ -18,6 +18,22 @@ render(document.getElementById('list'), view);   // a function view re-renders w
 - `render(el, view)`: `view` is a template (painted once, returns a no-op) or a function returning a template (re-run by an effect; returns `dispose`). Each paint replaces all children of `el`, so listeners added by hand to inner nodes are lost: use `@event` bindings, or delegate from `el` with `on()`. Focus (by element `id`, with caret), `el.scrollTop` and the scroll of `.bb-scroll` children with an `id` are restored.
 - `classes({ a: true, b: false })` returns `'a'`. `ref()` returns `{ current, set }`.
 
+### Keeping the screen in step with the data
+
+Nothing repaints by itself when a plain variable, array or object changes. Pick one way per app:
+
+- **Signals (the default).** Keep the data in `signal()` or `store()` and pass `render` a function. Every list that shows it follows, open sheets included. Assign a new value; changing it in place repaints nothing.
+
+```js
+const chats = store('chats', [], { version: 1 });
+render(document.getElementById('history'), () => html`${repeat(chats.value, (c) => c.id, row)}`);
+const drop = (id) => { chats.value = chats.value.filter((c) => c.id !== id); };   // not chats.value.splice(...)
+```
+
+- **Your own state with a change notifier.** Then every view, sheet and dialog that can be open while the data changes must subscribe to it. A sheet painted only when it opens keeps showing deleted and renamed rows.
+- After every add, edit and delete, check the list the user is looking at, not only the screen behind it.
+- A paint replaces the elements. Do not repaint a slider or a drag target from its own `input` or pointer events: the drag ends. Put the parts that follow it in their own `render` target and leave the control alone.
+
 ## app.js: `dialog`, `confirm`, `prompt`, `toast`, `back`, `interval`, `frame`, `share`
 
 ```js

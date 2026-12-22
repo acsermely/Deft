@@ -1,12 +1,13 @@
 // The tools the model may call. Each maps to bridge calls (fs-tools.js, web.js). `kind` decides the safety path:
 // read runs at once, write waits for the user's approval card, ask shows a card with a button because the call
-// needs a real tap (picking a folder, copying to the clipboard).
-import { DEV_TOOLS } from './develop-tools.js?v=23';
+// needs a real tap (picking a folder, copying to the clipboard), build starts a new app and ends the turn (new-app.js).
+import { DEV_TOOLS } from './develop-tools.js?v=34';
 
 const str = (description) => ({ type: 'string', description });
 const obj = (properties, required = []) => ({ type: 'object', properties, required });
 
 export const TOOLS = [
+  { name: 'build_app', kind: 'build', description: 'Start a new app on this phone. Creates it, opens its own tab and hands the user\'s messages to the agent that builds it there; your turn ends. Call it as soon as the user asks for a new app, tool, game or widget.', parameters: obj({ name: str('Name people see, 1-3 words, e.g. Water Tracker'), messages: { type: 'number', description: 'How many of the user\'s latest messages describe the app, 1 to 6. Default 1.' } }, ['name']) },
   { name: 'places', kind: 'read', description: 'List the places (folders) the user has granted: Downloads and any picked folder. Start here to find a path.', parameters: obj({}) },
   { name: 'ls', kind: 'read', description: 'List the files and folders in a directory.', parameters: obj({ path: str('Directory path') }, ['path']) },
   { name: 'read', kind: 'read', description: 'Read a text file with line numbers. Long files come in pages: use offset (1-based line) and limit (lines, default 400).', parameters: obj({ path: str('File path'), offset: { type: 'number' }, limit: { type: 'number' } }, ['path']) },

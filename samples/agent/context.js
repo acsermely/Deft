@@ -55,7 +55,11 @@ export function estimateRequest(messages, tools, system = '') {
   return tokens + estChars(chars);
 }
 
-export const overBudget = (used, windowTokens, maxTokens) => used + Math.max(maxTokens, MIN_RESERVE_TOKENS) + BUFFER_TOKENS > windowTokens;
+/** The longest reply to ask for: `cap`, or a quarter of a small model's window, which could not hold more. */
+export const replyTokens = (windowTokens, cap) => Math.min(cap, Math.floor(windowTokens / 4));
+
+/** True when the reply no longer fits. A small window keeps less room free, or it would always be over. */
+export const overBudget = (used, windowTokens, maxTokens) => used + Math.max(maxTokens, Math.min(MIN_RESERVE_TOKENS, windowTokens / 4)) + Math.min(BUFFER_TOKENS, windowTokens / 16) > windowTokens;
 
 /** True when the next request would pass COMPACT_SHARE of the window, or leave no room for the reply. */
 export function shouldCompact(used, windowTokens, maxTokens) {

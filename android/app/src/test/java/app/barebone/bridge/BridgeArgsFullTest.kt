@@ -3,10 +3,8 @@ package app.barebone.bridge
 import app.barebone.TestProviders
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The parts of BridgeArgsTest about capabilities only the full build has. */

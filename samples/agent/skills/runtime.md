@@ -15,6 +15,7 @@ effect(() => { document.title = String(doubled.value); });
 import { html, render } from '/_barebone/v1/dom.js';
 render(document.querySelector('#app'), () => html`<input id="q" .value=${n.value} @input=${e => { n.value = e.target.value; }}>`);
 ```
+Nothing repaints by itself when a plain variable changes. Keep what the screen shows in `signal()` or `store()`, pass `render` a function, and assign a new value (`list.value = list.value.filter(...)`, never `splice` or `push`). Then a list follows a delete at once, also in an open sheet. A paint replaces the elements, so do not repaint a slider from its own `input` event: the drag ends.
 
 ## events.js
 ```js

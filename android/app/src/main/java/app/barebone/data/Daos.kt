@@ -58,8 +58,6 @@ interface WebAppDao {
 
 @Dao
 interface GrantDao {
-    @Query("SELECT * FROM grants WHERE webAppId = :webAppId")
-    fun observeForApp(webAppId: String): Flow<List<GrantEntity>>
 
     @Query("SELECT * FROM grants")
     fun observeAll(): Flow<List<GrantEntity>>

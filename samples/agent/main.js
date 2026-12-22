@@ -1,20 +1,21 @@
 // Agent: an assistant for your documents and files whose whole harness runs here in JavaScript on the public bridge.
 import '/_barebone/v1/motion.js';
-import { call, inLauncher } from '/_barebone/v1/bridge.js';
-import { state, current, load, onChange, newChat } from './state.js?v=23';
-import { hasStoredKey } from './keys.js?v=23';
-import { run } from './run.js?v=23';
-import * as chat from './view-chat.js?v=23';
-import * as composer from './composer.js?v=23';
-import * as pending from './view-pending.js?v=23';
-import * as signin from './view-signin.js?v=23';
-import * as alerts from './alerts.js?v=23';
-import * as workspaces from './view-workspaces.js?v=23';
-import * as proposal from './view-proposal.js?v=23';
-import { reveal } from './reveal.js?v=23';
-import { refreshStaged } from './develop.js?v=23';
-import { openPreview } from './view-preview.js?v=23';
-import { openSessions, openAccount, initSheets } from './sheets.js?v=23';
+import { inLauncher } from '/_barebone/v1/bridge.js';
+import { state, current, load, onChange, newChat } from './state.js?v=34';
+import { hasStoredKey } from './keys.js?v=34';
+import { init as initRuns, clearNotices } from './run.js?v=34';
+import { runOf, busyIn } from './runs.js?v=34';
+import * as chat from './view-chat.js?v=34';
+import * as composer from './composer.js?v=34';
+import * as pending from './view-pending.js?v=34';
+import * as signin from './view-signin.js?v=34';
+import * as alerts from './alerts.js?v=34';
+import * as workspaces from './view-workspaces.js?v=34';
+import * as proposal from './view-proposal.js?v=34';
+import { reveal } from './reveal.js?v=34';
+import { refreshStaged } from './develop.js?v=34';
+import { openPreview } from './view-preview.js?v=34';
+import { openSessions, openAccount, initSheets } from './sheets.js?v=34';
 
 const $ = (id) => document.getElementById(id);
 let queued = false;
@@ -28,6 +29,7 @@ function paint() {
   $('dock').hidden = mode !== 'chat';
   $('wtabs').hidden = mode !== 'chat';
   $('title').textContent = mode === 'chat' && c ? c.title : 'Agent';
+  $('title').disabled = mode !== 'chat';
   if (mode === 'signin') signin.sync();
   if (mode !== 'chat' || !c) return;
   workspaces.syncTabs();
@@ -38,9 +40,9 @@ function paint() {
   composer.sync();
   const app = state.ws !== 'home';
   $('preview').hidden = !app;
-  $('preview').disabled = run.busy;
+  $('preview').disabled = busyIn(state.ws);
   if (app) $('preview').setAttribute('aria-label', `Preview ${state.ws}`);
-  $('title').dataset.busy = run.busy ? 'true' : 'false';
+  $('title').dataset.busy = runOf(c) ? 'true' : 'false';
 }
 
 function schedule() {
@@ -52,11 +54,12 @@ composer.init();
 initSheets();
 onChange(schedule);
 $('history').addEventListener('click', openSessions);
+$('title').addEventListener('click', openSessions);
 $('settings').addEventListener('click', openAccount);
-$('preview').addEventListener('click', () => { if (!run.busy && state.ws !== 'home') openPreview(state.ws); });
-$('new').addEventListener('click', () => { if (!run.busy) newChat(); });
+$('preview').addEventListener('click', () => { if (!busyIn(state.ws) && state.ws !== 'home') openPreview(state.ws); });
+$('new').addEventListener('click', () => newChat());
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && inLauncher()) call('notifications.cancel', { id: 'agent-turn' }).catch(() => undefined);
+  if (document.visibilityState === 'visible' && inLauncher()) clearNotices();
   schedule();
 });
 
@@ -74,6 +77,7 @@ addEventListener('hashchange', fromBar);
   try {
     state.signedIn = await hasStoredKey();
     await load();
+    initRuns();
   } finally { reveal(paint); }
   fromBar();
   if (state.ws !== 'home') refreshStaged(state.ws);

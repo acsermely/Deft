@@ -3,8 +3,6 @@ package app.barebone.ui.setup
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -37,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import app.barebone.BareboneApp
+import app.barebone.ui.consent.ConsentActivity
+import app.barebone.ui.home.AgentLink
 import app.barebone.ui.theme.AppBareboneTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,8 +44,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Setup, one step at a time ([SetupSteps]): make Barebone the home app, then the default browser, then add the Store
- * (the sample apps' website) through the install sheet. The home screen opens it each time the user opens Barebone while
+ * Setup, one step at a time ([SetupSteps]): make Barebone the home app, then the default browser, then build the first
+ * app with the Agent. The Store and the Agent are added in the background meanwhile ([StarterApps]). The home screen opens it each time the user opens Barebone while
  * another app is the home app ([OpenTracker]); the dashboard opens it on demand. It stays open until Done, Not now
  * or Back: after each role prompt it moves on to the next step.
  *
@@ -65,6 +65,9 @@ class SetupActivity : ComponentActivity() {
         SetupFlow.resultArrived(this)
         refresh()
     }
+
+    /** Allowed or not, the Agent opens: what was not allowed it asks again when it needs it. */
+    private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { openAgent() }
     private val state = MutableStateFlow(State())
     private val skipped = MutableStateFlow<Set<SetupSteps.Step>>(emptySet())
 
@@ -73,9 +76,9 @@ class SetupActivity : ComponentActivity() {
         val home: Boolean = false,
         val browser: Boolean = false,
         val browserAvailable: Boolean = false,
-        val store: Boolean = false,
+        val agent: Boolean = false,
     ) {
-        val status get() = SetupSteps.Status(home, browser, browserAvailable, store)
+        val status get() = SetupSteps.Status(home, browser, browserAvailable)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +89,8 @@ class SetupActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = close()
         })
+        StarterApps.want(this)
+        lifecycleScope.launch { StarterApps.status.collect { refresh() } }
         setContent { AppBareboneTheme { Screen() } }
     }
 
@@ -116,7 +121,7 @@ class SetupActivity : ComponentActivity() {
         val s by state.collectAsState()
         val skip by skipped.collectAsState()
         val status = s.status
-        val current = if (s.loaded) SetupSteps.current(status, skip) else null
+        val current = SetupSteps.current(status, skip)
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -127,11 +132,7 @@ class SetupActivity : ComponentActivity() {
                 StepCard(step, s, done = SetupSteps.done(step, status), isCurrent = step == current, skippedStep = step in skip)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (current == null) {
-                    Button(onClick = { close() }) { Text("Done") }
-                } else {
-                    TextButton(onClick = { close() }) { Text("Not now") }
-                }
+                TextButton(onClick = { close() }) { Text(if (current == SetupSteps.Step.BUILD) "Done" else "Not now") }
             }
         }
     }
@@ -141,7 +142,7 @@ class SetupActivity : ComponentActivity() {
         val title = when (step) {
             SetupSteps.Step.HOME -> "Home app"
             SetupSteps.Step.BROWSER -> "Browser"
-            SetupSteps.Step.STORE -> "Sample apps"
+            SetupSteps.Step.BUILD -> "Your first app"
         }
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,8 +162,11 @@ class SetupActivity : ComponentActivity() {
                 isCurrent -> {
                     StepBody(step, s)
                     // Without the browser role there is nothing to read back, so moving on is the user's call.
-                    TextButton(onClick = { skipped.value = skipped.value + step }) {
-                        Text(if (step == SetupSteps.Step.BROWSER && !s.browserAvailable) "Next" else "Skip")
+                    // The last step has nothing after it to skip to; Done closes setup.
+                    if (step != SetupSteps.Step.BUILD) {
+                        TextButton(onClick = { skipped.value = skipped.value + step }) {
+                            Text(if (step == SetupSteps.Step.BROWSER && !s.browserAvailable) "Next" else "Skip")
+                        }
                     }
                 }
                 skippedStep -> {
@@ -177,7 +181,7 @@ class SetupActivity : ComponentActivity() {
     private fun doneText(step: SetupSteps.Step): String = when (step) {
         SetupSteps.Step.HOME -> "Barebone is your home app."
         SetupSteps.Step.BROWSER -> "Barebone is your default browser: web links open in the site you installed, else in your browser."
-        SetupSteps.Step.STORE -> "The Store is in your apps. Open it to add more sample apps."
+        SetupSteps.Step.BUILD -> ""
     }
 
     @Composable
@@ -194,13 +198,22 @@ class SetupActivity : ComponentActivity() {
                 Text("Pick Barebone as the browser in Android's default apps so web links can open in the sites you installed.")
                 OutlinedButton(onClick = { startSettings(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }) { Text("Open default apps") }
             }
-            SetupSteps.Step.STORE -> {
-                Text("Add the Store to browse the sample apps, such as a clock, contacts and weather, and install the ones you want. Each asks before it is added.")
-                Button(onClick = { installStore() }) { Text("Add the Store") }
+            SetupSteps.Step.BUILD -> {
+                val adding by StarterApps.status.collectAsState()
+                Text("Describe an app and the Agent makes it, right on this phone. Barebone comes with the Agent and with the Store, which has more apps to add.")
+                when {
+                    // Removed by the user, so not coming by itself: the button leads to the Store or the install sheet.
+                    s.agent || AgentLink.ORIGIN !in StarterApps.pending(this) ->
+                        Button(onClick = { build() }) { Text("Build your first app") }
+                    adding == StarterApps.Status.FAILED -> {
+                        Text("Could not get the Agent. Check the internet connection.", color = MaterialTheme.colorScheme.error)
+                        OutlinedButton(onClick = { StarterApps.resume(this) }) { Text("Try again") }
+                    }
+                    else -> Button(onClick = {}, enabled = false) { Text("Getting the Agent…") }
+                }
             }
         }
     }
-
 
     private fun refresh() {
         val roles = getSystemService(RoleManager::class.java)
@@ -209,29 +222,41 @@ class SetupActivity : ComponentActivity() {
             home = isDefaultHome(this),
             browser = roles?.isRoleHeld(RoleManager.ROLE_BROWSER) == true,
             browserAvailable = roles?.isRoleAvailable(RoleManager.ROLE_BROWSER) == true,
-            store = state.value.store,
+            agent = state.value.agent,
         )
         lifecycleScope.launch {
-            val store = withContext(Dispatchers.IO) {
-                runCatching { BareboneApp.instance.repository.byOrigin(SetupSteps.STORE_ORIGIN) != null }.getOrDefault(false)
+            val agent = withContext(Dispatchers.IO) {
+                runCatching { BareboneApp.instance.repository.byOrigin(AgentLink.ORIGIN) != null }.getOrDefault(false)
             }
-            state.value = state.value.copy(store = store)
+            state.value = state.value.copy(agent = agent)
         }
     }
 
     /**
-     * Opens the install sheet for the Store, as a tapped install link would; the sheet asks before anything is stored
-     * and then closes without opening the Store, so setup ([onResume]) is back on top with the step done.
-     * DEVICE-UNCHECKED (setup-store): tap Add the Store: the install sheet shows the Store; install it: the sheet
-     * closes onto setup, the step shows done and the Store is in all apps. Offline, the sheet's error leaves the step to Skip.
+     * One consent sheet for what building needs, then the Agent with the cursor in its message box.
+     * DEVICE-UNCHECKED (setup-build): tap Build your first app: one sheet lists building apps, sign-in, keys, running on
+     * and notifications; Allow asks Android for notifications, then the Agent opens on its sign-in and neither signing
+     * in nor building asks for any of them again. Not now opens the Agent too, and it asks when it needs one.
      */
-    private fun installStore() {
-        runCatching {
-            startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(SetupSteps.STORE_INSTALL_LINK))
-                    .setClass(this, app.barebone.ui.install.InstallActivity::class.java)
-                    .putExtra(app.barebone.ui.install.InstallActivity.EXTRA_STAY, true),
-            )
+    private fun build() {
+        lifecycleScope.launch {
+            val ask = withContext(Dispatchers.IO) {
+                runCatching {
+                    val repo = BareboneApp.instance.repository
+                    val agent = repo.byOrigin(AgentLink.ORIGIN) ?: return@runCatching null
+                    val granted = repo.grantedCapabilities(agent.id)
+                    val missing = agent.requiredCapabilities.filter { it.id in SetupSteps.BUILD_CAPABILITIES && it !in granted }
+                    ConsentActivity.pointOfUseIntent(this@SetupActivity, agent, missing, java.util.UUID.randomUUID().toString())
+                }.getOrNull()
+            }
+            if (ask != null) consent.launch(ask) else openAgent()
+        }
+    }
+
+    private fun openAgent() {
+        lifecycleScope.launch {
+            AgentLink.open(this@SetupActivity, BareboneApp.instance.repository, AgentLink.ASK)
+            close()
         }
     }
 
@@ -273,10 +298,11 @@ class SetupActivity : ComponentActivity() {
         /** False once Barebone is the home app, however it got there (this screen, Settings, the Home chooser). */
         fun needed(context: Context): Boolean = !isDefaultHome(context)
 
-        private fun isDefaultHome(context: Context): Boolean {
-            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            return context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)
-                ?.activityInfo?.packageName == context.packageName
-        }
+        /**
+         * The role, not PackageManager.resolveActivity: Android hides a launcher this app has no `<queries>` match for (the
+         * Pixel's has no app icon), and then the home intent resolves to Barebone itself and setup never showed.
+         */
+        private fun isDefaultHome(context: Context): Boolean =
+            context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_HOME) == true
     }
 }

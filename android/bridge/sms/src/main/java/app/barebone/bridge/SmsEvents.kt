@@ -6,8 +6,6 @@ import app.barebone.background.BackgroundTriggers
 import app.barebone.catalog.Capability
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Incoming SMS and MMS and compose requests (a "send to" link or a quick reply). The receivers and services start

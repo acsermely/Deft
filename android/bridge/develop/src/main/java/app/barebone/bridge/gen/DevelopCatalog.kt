@@ -7,7 +7,7 @@ import app.barebone.bridge.ModuleCatalog
 object DevelopCatalog {
     val catalog = ModuleCatalog(
         capabilities = mapOf(
-            "apps.develop" to ModuleCatalog.Cap(listOf("develop.list", "develop.create", "develop.import", "develop.importAccess", "develop.allowImport", "develop.files", "develop.read", "develop.grep", "develop.glob", "develop.write", "develop.edit", "develop.delete", "develop.staged", "develop.discard", "develop.apply"), listOf()),
+            "apps.develop" to ModuleCatalog.Cap(listOf("develop.list", "develop.create", "develop.import", "develop.importAccess", "develop.allowImport", "develop.files", "develop.read", "develop.grep", "develop.glob", "develop.write", "develop.edit", "develop.delete", "develop.staged", "develop.discard", "develop.apply", "develop.open"), listOf()),
         ),
         methods = mapOf(
             "develop.list" to ModuleCatalog.method("", "", "slug name updatedAt installed", true),
@@ -25,6 +25,7 @@ object DevelopCatalog {
             "develop.staged" to ModuleCatalog.method("slug", "slug", "changes truncated", false),
             "develop.discard" to ModuleCatalog.method("slug", "slug", "discarded", false),
             "develop.apply" to ModuleCatalog.method("slug", "slug", "applied changes newCapabilities", false),
+            "develop.open" to ModuleCatalog.method("slug", "slug", "opened", false),
         ),
         events = mapOf(),
     )

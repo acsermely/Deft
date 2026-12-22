@@ -12,7 +12,7 @@
  {
   "path": "barebone-design/references/components/screens.md",
   "title": "Components: lists, cards, bars, sheets, inputs, hooks",
-  "bytes": 10449
+  "bytes": 10479
  },
  {
   "path": "barebone-design/references/icons.md",
@@ -27,7 +27,7 @@
  {
   "path": "barebone-design/references/motion.md",
   "title": "Motion",
-  "bytes": 9313
+  "bytes": 9350
  },
  {
   "path": "barebone-design/references/recipes.md",
@@ -57,7 +57,7 @@
  {
   "path": "barebone-design/references/recipes/web.md",
   "title": "Recipe: the app outside Barebone",
-  "bytes": 4806
+  "bytes": 4814
  },
  {
   "path": "barebone-design/references/recipes/widgets.md",
@@ -67,7 +67,7 @@
  {
   "path": "barebone-design/references/runtime-api.md",
   "title": "Runtime JS API",
-  "bytes": 6610
+  "bytes": 7781
  },
  {
   "path": "barebone-design/references/structure.md",
@@ -137,12 +137,12 @@
  {
   "path": "js-bridge/background.md",
   "title": "JS bridge: background runs, keep-running, wallpaper and keyboard pages",
-  "bytes": 14434
+  "bytes": 14507
  },
  {
   "path": "js-bridge/basics.md",
   "title": "JS bridge: basics, errors, events",
-  "bytes": 9107
+  "bytes": 9186
  },
  {
   "path": "js-bridge/calendar-alerts.md",
@@ -172,12 +172,12 @@
  {
   "path": "js-bridge/special.md",
   "title": "JS bridge: special grants: notification listener, accessibility, roles, device admin, call screening",
-  "bytes": 14526
+  "bytes": 14601
  },
  {
   "path": "js-bridge/storage.md",
   "title": "JS bridge: files and media",
-  "bytes": 12033
+  "bytes": 12293
  },
  {
   "path": "js-bridge/system.md",
@@ -187,6 +187,6 @@
  {
   "path": "runtime.md",
   "title": "Runtime `/_barebone/v1/`",
-  "bytes": 2227
+  "bytes": 2618
  }
 ]

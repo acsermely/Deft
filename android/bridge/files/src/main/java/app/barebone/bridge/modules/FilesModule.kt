@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.os.Environment
-import android.util.Base64
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri

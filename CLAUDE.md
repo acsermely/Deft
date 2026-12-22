@@ -51,7 +51,7 @@ Web:
 
 ```bash
 cd web && bun run dev / bun run deploy                     # SvelteKit landing page on Cloudflare Pages (project deft)
-./scripts/publish-apk.sh                                    # uploads the APK (served by deft.fyi) to R2 bucket deft-apk
+./scripts/publish-apk.sh                                    # uploads the APK (served by barebone.dev) to R2 bucket deft-apk
 bun scripts/build-samples-site.ts && bun scripts/wrangler.ts deploy  # samples + runtime -> Worker deft-samples (*.app.acsermely.hu)
 ```
 

@@ -41,9 +41,6 @@ object BareboneFonts {
 
     /** Geist Mono, weights 400-500 only: micro-labels. */
     val mono: FontFamily = weighted(R.font.geist_mono, FontWeight.Normal to 400, FontWeight.Medium to 500)
-
-    /** Doto: dot numerals (digits, `: . - % ° /` and A-Z only; roundness pinned). */
-    val numeric: FontFamily = weighted(R.font.doto, FontWeight.Normal to 400)
 }
 
 val LocalBareboneConfig = staticCompositionLocalOf { app.barebone.config.ConfigStore.defaults() }

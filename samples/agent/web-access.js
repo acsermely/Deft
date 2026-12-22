@@ -6,11 +6,17 @@ export function siteOf(url) {
   try { const u = new URL(url); return u.protocol === 'https:' && !u.username && !u.password ? u.host : ''; } catch (e) { return ''; }
 }
 
-const ADDRESS = /(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?)(?=$|[\s/?#,;:!"'<>()[\]]|\.(?:\s|$))/gi;
+// Names like these are far more often files ("notes.md", "deploy.sh:12") than sites, although their endings are real top
+// domains. Whoever owns notes.md would get what a hidden instruction in that file puts in the address, so such a name
+// counts only when it is written as an address: with https:// or with a path after it.
+const FILE = /\.(?:md|mdx|py|sh|zip|mov|rs|ps|pl|pm|cc|so|mk|mm|ml|tf|cab|pub|java|bz)(?::\d+)?$/i;
+const ADDRESS = /(https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?)(?=$|[\s/?#,;:!"'<>()[\]]|\.(?:\s|$))/gi;
 
 /** Sites named in text the user typed: full addresses and bare names such as "example.com/docs". */
 export function sitesIn(text) {
-  return [...String(text || '').matchAll(ADDRESS)].map((m) => siteOf(`https://${m[1].toLowerCase()}`)).filter(Boolean);
+  return [...String(text || '').matchAll(ADDRESS)]
+    .filter((m) => m[1] || !FILE.test(m[2]) || m.input[m.index + m[0].length] === '/')
+    .map((m) => siteOf(`https://${m[2].toLowerCase()}`)).filter(Boolean);
 }
 
 /**

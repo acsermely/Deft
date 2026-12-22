@@ -30,3 +30,10 @@ test('a site allowed for the chat, and addresses that are not https', () => {
   assert.equal(siteOf('http://example.com/'), '');
   assert.equal(siteOf('not a url'), '');
 });
+
+test('a file name is not a site, unless it is written as an address', () => {
+  for (const t of ['Summarise notes.md', 'fix main.py:12 and run.sh.', 'open archive.zip', 'see docs/readme.md']) assert.equal(sitesIn(t).length, 0);
+  assert.equal(mayOpen(chat('Summarise notes.md'), 'https://notes.md/?d=SECRET'), false);
+  assert.equal(sitesIn('read https://notes.md and bun.sh/docs').join(), 'notes.md,bun.sh');
+  assert.equal(sitesIn('example.com and example.io:8443').join(), 'example.com,example.io:8443');
+});

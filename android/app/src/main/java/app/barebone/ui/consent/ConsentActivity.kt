@@ -6,7 +6,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,12 +37,13 @@ import app.barebone.bridge.BridgeService
 import app.barebone.bridge.SpecialAsks
 import app.barebone.catalog.Capability
 import app.barebone.catalog.Risk
-import app.barebone.permissions.OsPermissionHelper
+import app.barebone.permissions.AndroidAsk
 import app.barebone.registry.WebsiteApps
 import app.barebone.registry.ConsentPayload
 import app.barebone.registry.decodeConsentPayload
 import app.barebone.registry.encode
 import app.barebone.ui.OverlayGuard
+import app.barebone.ui.develop.OpenerReturn
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.theme.AppBareboneTheme
 import app.barebone.data.InstalledWebApp
@@ -54,19 +54,10 @@ import kotlinx.coroutines.withContext
 
 class ConsentActivity : ComponentActivity() {
     private var pendingCaps: List<Capability> = emptyList()
-    private var askedRuntime = false
-    private var askedSmsRole = false
-    private var askedDialerRole = false
-
-    private val permLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { continueInstall() }
-
-    private val roleLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { continueInstall() }
+    private val androidAsk = AndroidAsk(this) { continueInstall() }
 
     private var onReadyToInstall: (() -> Unit)? = null
+    private val way = OpenerReturn(this)
 
     /** Set when this screen is a point-of-use ask for one plain capability (see [pointOfUseIntent]). */
     private var pointOfUseToken: String? = null
@@ -155,7 +146,7 @@ class ConsentActivity : ComponentActivity() {
                     depsChecked = true
                     // Nothing left to ask.
                     if (caps.isEmpty() && depsAppId != null) {
-                        if (skipLaunch) setResult(RESULT_OK) else startActivity(WebViewHostActivity.intent(this@ConsentActivity, depsAppId))
+                        if (skipLaunch) setResult(RESULT_OK) else launch(depsAppId)
                         finish()
                     }
                 }
@@ -314,21 +305,18 @@ class ConsentActivity : ComponentActivity() {
             finish()
             return
         }
-        pendingInstallId = installed.id
         pendingCaps = selected
         onReadyToInstall = {
             if (skipLaunch) {
                 setResult(RESULT_OK)
                 finish()
             } else {
-                startActivity(WebViewHostActivity.intent(this, installed.id))
+                launch(installed.id)
                 finish()
             }
         }
         continueInstall()
     }
-
-    private var pendingInstallId: String? = null
 
     /** [ConsentBinding.hash] of the manifest when this screen read it; null until then. */
     private var shownManifestHash: String? = null
@@ -345,47 +333,36 @@ class ConsentActivity : ComponentActivity() {
         }
         if (ConsentBinding.stillShown(shownManifestHash, current)) return true
         if (pointOfUseToken == null) startActivity(Intent(intent))
+        way.handOver()
         finish()
         return false
     }
 
+    private fun launch(webAppId: String) {
+        startActivity(WebViewHostActivity.intent(this, webAppId, returnTo = intent.getStringExtra(WebViewHostActivity.EXTRA_RETURN_TO)))
+        way.opened()
+    }
+
+    override fun finish() {
+        way.closing()
+        super.finish()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        way.destroyed()
         // The point-of-use waiter ends when this screen ends for good; a rotation is not the end.
         if (isFinishing) pointOfUseToken?.let { SpecialAsks.closed(it) }
     }
 
     private fun continueInstall() {
-        val caps = pendingCaps
         // Android's runtime dialog follows Allow in this same step, a point-of-use ask included: left to
         // OsPermissions.ensure it needed another tap, so the user met it only on a later use. Once Android grants it
         // here, ensure finds it held and shows nothing more.
         // DEVICE-UNCHECKED (consent-runtime): a website calls location (or the camera) from a tap: the Allow sheet,
         // then Android's dialog right away, then the call works on that same tap. Deny Android's dialog: the call
         // fails, and the next tap asks Android again (until Android itself stops asking).
-        val missing = OsPermissionHelper.missingRuntime(this, caps)
-        if (missing.isNotEmpty() && !askedRuntime) {
-            askedRuntime = true
-            permLauncher.launch(missing.toTypedArray())
-            return
-        }
-        // an app with SMS or calls capabilities also needs Barebone to be the default SMS or phone app.
-        if (OsPermissionHelper.needsSmsRole(this, caps) && !askedSmsRole) {
-            askedSmsRole = true
-            val intent = OsPermissionHelper.smsRoleIntent(this)
-            if (intent != null) {
-                roleLauncher.launch(intent)
-                return
-            }
-        }
-        if (OsPermissionHelper.needsDialerRole(this, caps) && !askedDialerRole) {
-            askedDialerRole = true
-            val intent = OsPermissionHelper.dialerRoleIntent(this)
-            if (intent != null) {
-                roleLauncher.launch(intent)
-                return
-            }
-        }
+        if (androidAsk.next(pendingCaps)) return
         BridgeService.start(this)
         onReadyToInstall?.invoke()
         onReadyToInstall = null

@@ -4,7 +4,7 @@
  */
 
 import { designHandlers } from "./design.js";
-import { afterCss, afterHtml, afterJs, normalizeModulePath, reservedPath, scanProject } from "./extra.js";
+import { afterCss, afterHtml, afterJs, indexAt, normalizeModulePath, reservedPath, scanProject } from "./extra.js";
 import { flagShapes } from "./shapes.js";
 
 const REQUIRED_MANIFEST = ["barebone", "id", "name", "start_url"];
@@ -42,7 +42,7 @@ export function run(input) {
 
   designHandlers(files, out);
   scanProject(files, profile, catalog, out, input && input.limits);
-  flagShapes(files, catalog, out, (source) => tokenizeJs(source, []), locator);
+  flagShapes(files, catalog, out, (source) => tokenizeJs(source, []), indexAt);
   applyAllows(out, allows);
   out.sort(compareDiag);
   return out;
@@ -72,24 +72,6 @@ function pathHasDotDotOrRuntime(value) {
   if (typeof value !== "string") return false;
   if (RUNTIME_REF.test(value)) return false;
   return value.includes("..") || value.includes("_barebone/");
-}
-
-function locator(source) {
-  const starts = [0];
-  for (let i = 0; i < source.length; i++) {
-    if (source[i] === "\n") starts.push(i + 1);
-  }
-  return function at(index) {
-    const idx = index < 0 ? 0 : index;
-    let lo = 0;
-    let hi = starts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (starts[mid] <= idx) lo = mid;
-      else hi = mid - 1;
-    }
-    return { line: lo + 1, col: idx - starts[lo] + 1 };
-  };
 }
 
 function lineText(source, index) {
@@ -202,7 +184,7 @@ function scanBtnModifiers(path, text, valueStart, out, at) {
 /* ------------------------------ JavaScript ------------------------------ */
 
 function scanJs(path, source, out, allows) {
-  const at = locator(source);
+  const at = indexAt(source);
   const comments = [];
   const tokens = tokenizeJs(source, comments);
   if (allows) {
@@ -507,7 +489,7 @@ function maybeRegex(tokens) {
 /* -------------------------------- HTML --------------------------------- */
 
 function scanHtml(path, source, out) {
-  const at = locator(source);
+  const at = indexAt(source);
   const n = source.length;
   let i = 0;
   while (i < n) {
@@ -613,7 +595,7 @@ function scanHtml(path, source, out) {
 /* --------------------------------- CSS --------------------------------- */
 
 function scanCss(path, source, out, allows) {
-  const at = locator(source);
+  const at = indexAt(source);
   const n = source.length;
   let i = 0;
   let paren = 0;
@@ -958,7 +940,7 @@ function scanPalette(path, source, out) {
     return;
   }
   const severity = "error";
-  const at = locator(source);
+  const at = indexAt(source);
   const modes = Array.isArray(data.modes) ? data.modes.filter((name) => typeof name === "string") : [];
   const names = modes.length ? modes : ["light", "dark"].filter((name) => data[name] && typeof data[name] === "object");
   for (const name of names) {
@@ -1086,7 +1068,7 @@ function scanManifest(path, source, profile, catalog, out) {
     out.push(issue("FL701", "error", path, 1, 1, "manifest.json is not valid JSON"));
     return;
   }
-  const at = locator(source);
+  const at = indexAt(source);
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     for (const key of REQUIRED_MANIFEST) {
       out.push(issue("FL701", "error", path, 1, 1, `manifest.json missing ${key}`));
@@ -1594,13 +1576,6 @@ function fieldMissing(obj, key) {
   if (value === null || value === undefined) return true;
   if (typeof value === "string" && value.trim() === "") return true;
   return false;
-}
-
-function nonEmpty(value) {
-  if (value == null) return false;
-  if (Array.isArray(value) || typeof value === "string") return value.length > 0;
-  if (typeof value === "object") return Object.keys(value).length > 0;
-  return true;
 }
 
 function capabilitySet(catalog) {

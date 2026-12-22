@@ -1,16 +1,16 @@
-// Running a turn: send, stop, retry, the approval cards, keeping the page alive in the background (foreground
-// service) and telling the user when it finished or needs them while the app is hidden (notification).
-import { call } from '/_barebone/v1/bridge.js';
-import { runTurn } from './harness.js?v=23';
-import { compact } from './compaction.js?v=23';
-import { ApiError } from './api.js?v=23';
-import { loadKey } from './keys.js?v=23';
-import { state, current, emit, save, saveNow } from './state.js?v=23';
-import { hasVision } from './models.js?v=23';
-import { autoApply, held } from './develop.js?v=23';
-
-/** run.cards: approval and ask cards waiting for the user, { id, tool, args, preview?, kind, resolve }. */
-export const run = { chatId: null, busy: false, ctrl: null, cards: [], error: null, compacting: false };
+// Running turns, several chats at once (runs.js): send, stop, retry, the approval cards, keeping the page alive in the
+// background (foreground service) and telling the user when a chat they are not looking at finished or needs them.
+import { call, on } from '/_barebone/v1/bridge.js';
+import { toast } from '/_barebone/v1/app.js';
+import { runTurn } from './harness.js?v=34';
+import { compact } from './compaction.js?v=34';
+import { ApiError } from './api.js?v=34';
+import { loadKey } from './keys.js?v=34';
+import { state, current, emit, save, saveNow, showChat } from './state.js?v=34';
+import { hasVision } from './models.js?v=34';
+import { autoApply, held } from './develop.js?v=34';
+import { startBuild } from './new-app.js?v=34';
+import { runOf, allRuns, whyNot, begin, moveTo, end, abort, setError } from './runs.js?v=34';
 
 /**
  * Whether the user has really left the app. While the foreground service runs, the host reports the page as visible so
@@ -21,47 +21,84 @@ async function away() {
   try { return !(await call('foreground.visible')).visible; } catch (e) { return document.visibilityState === 'hidden' || !document.hasFocus(); }
 }
 
-async function post(title, body) {
-  try { await call('notifications.post', { title, body, id: 'agent-turn' }); } catch (e) { /* not granted or notifications off: the app still works */ }
+const PREFIX = 'chat-';
+const posted = new Set();
+
+async function post(chat, title, body) {
+  const id = PREFIX + chat.id;
+  posted.add(id);
+  try { await call('notifications.post', { title, body, id }); } catch (e) { /* not granted or notifications off: the app still works */ }
 }
 
-async function keepAlive(on, text) {
-  try {
-    if (on) await call('foreground.start', { type: 'dataSync', title: 'Agent is working', text: String(text).slice(0, 100) });
-    else await call('foreground.stop');
-  } catch (e) { /* the turn simply stops when the app is left */ }
+/** The user is back: takes the notifications of this visit away. */
+export function clearNotices() {
+  for (const id of posted) call('notifications.cancel', { id }).catch(() => undefined);
+  posted.clear();
 }
 
-function env(chat, key, ctrl) {
+/** Tells the user about a chat they are not looking at: a notification when they left the app, else a toast that leads there. */
+function tell(chat, gone, title, body, short) {
+  if (gone) post(chat, title, body);
+  else if (current() !== chat && state.chats.includes(chat)) toast(short, { action: { label: 'Show', run: () => showChat(chat) } });
+}
+
+// One foreground service keeps the page alive for every run: on with the first, off after the last. The calls go one
+// after the other, so a run that ends while another begins cannot switch it off.
+const alive = new Set();
+let service = Promise.resolve();
+let serviceOn = false;
+function keepAlive() {
+  service = service.then(async () => {
+    if (!alive.size) { if (serviceOn) { serviceOn = false; await call('foreground.stop'); } }
+    // Shown as "Agent: Working". No chat titles: the notification is readable on the lock screen.
+    else if (!serviceOn) { await call('foreground.start', { type: 'dataSync', title: 'Working', text: 'Tap to open the Agent.' }); serviceOn = true; }
+  }).catch(() => undefined); // the turn simply stops when the app is left
+  return service;
+}
+
+export function init() {
+  on('foreground.stopped', () => { serviceOn = false; });
+  on('notifications.action', (p) => {
+    const chat = p?.action === 'tap' && state.chats.find((c) => PREFIX + c.id === p.id);
+    if (chat) showChat(chat);
+  });
+}
+
+function env(chat, key, r) {
+  const wait = (card, kind) => new Promise((resolve) => { r.cards.push({ ...card, kind, run: r, resolve }); emit(); });
   return {
     key,
-    signal: ctrl.signal,
+    signal: r.ctrl.signal,
     update: () => { save(chat); emit(); },
-    attention: async (what) => { if (await away()) post('Agent needs you', what === 'approval' ? `Approve or deny a step in "${chat.title}".` : 'Open the app to continue.'); },
-    compacting: (on) => { run.compacting = on; emit(); },
-    approve: (card) => new Promise((resolve) => { run.cards.push({ ...card, kind: 'write', resolve }); emit(); }),
+    attention: async (what) => tell(chat, await away(), 'Agent needs you', what === 'approval' ? `Approve or deny a step in "${chat.title}".` : 'Open the app to continue.', `"${chat.title}" needs you`),
+    compacting: (is) => { r.compacting = is; emit(); },
+    approve: (card) => wait(card, 'write'),
     // false, 'once' or 'chat' (every page of this site, for this chat).
-    approveSite: (card) => new Promise((resolve) => { run.cards.push({ ...card, kind: 'site', resolve }); emit(); }),
-    ask: (card) => new Promise((resolve) => { run.cards.push({ ...card, kind: 'ask', resolve }); emit(); }),
+    approveSite: (card) => wait(card, 'site'),
+    ask: (card) => wait(card, 'ask'),
   };
-}
-
-function fail(e) {
-  if (e instanceof ApiError && e.kind === 'aborted') return;
-  run.error = { kind: e.kind || 'other', message: e.message || 'Something went wrong.' };
 }
 
 /**
  * One turn, then its changes go live if it finished cleanly. The reply it belongs to remembers the apply, so the chat
- * can offer Undo there. A turn that wrote nothing leaves changes that were already waiting alone.
+ * can offer Undo there. A turn that neither wrote nor checked anything leaves changes that were already waiting alone;
+ * one that checked them puts them live, so "continue" after a Stop finishes the job.
  */
-async function turn(chat, e, ctrl) {
+async function turn(chat, e, r, key) {
   const outcome = { wrote: false, problem: '' };
   const note = await runTurn(chat, { ...e, outcome });
+  if (outcome.newApp) {
+    // The same run goes on in the new app's chat: the foreground service that keeps it alive may not start again later.
+    await saveNow(chat);
+    const next = startBuild(chat, outcome.newApp);
+    moveTo(r, next);
+    emit();
+    return turn(next, env(next, key, r), r, key);
+  }
   const slug = chat.workspace || 'home';
-  if (slug === 'home' || !outcome.wrote) return note;
-  const r = await autoApply(slug, note ? 'The agent did not finish.' : outcome.problem, ctrl.signal);
-  if (r) markApplied(chat, r);
+  if (slug === 'home' || !(outcome.wrote || outcome.checked)) return note;
+  const applied = await autoApply(slug, note ? 'The agent did not finish.' : outcome.problem, r.ctrl.signal);
+  if (applied) markApplied(chat, applied);
   return note;
 }
 
@@ -77,32 +114,44 @@ export function noteUndone(chat) {
   saveNow(chat);
 }
 
-async function drive(chat, work) {
-  if (run.busy) return;
-  run.busy = true;
-  run.chatId = chat.id;
-  run.error = null;
-  const ctrl = new AbortController();
-  run.ctrl = ctrl;
+/** Runs `work` as the chat's turn, or says why it cannot start. Returns whether it started. */
+function drive(first, work, prepare) {
+  const why = whyNot(first);
+  if (why) { toast(why); return false; }
+  prepare?.();
+  const r = begin(first);
   emit();
-  await keepAlive(true, chat.title);
+  go(r, work);
+  return true;
+}
+
+async function go(r, work) {
+  alive.add(r);
+  await keepAlive();
   let note = null;
+  let error = null;
   try {
     const key = await loadKey();
-    note = await work(env(chat, key, ctrl), key, ctrl);
+    note = await work(env(r.chat, key, r), key);
   } catch (e) {
-    fail(e);
+    if (!(e instanceof ApiError && e.kind === 'aborted')) error = { kind: e.kind || 'other', message: e.message || 'Something went wrong.' };
   } finally {
-    for (const c of run.cards) c.resolve(c.kind === 'write' ? false : null);
-    Object.assign(run, { busy: false, ctrl: null, cards: [], compacting: false });
-    if (note) run.error = { kind: 'note', message: note };
+    const { chat } = r; // a turn that started a new app ended in that app's chat
+    if (note) error = { kind: 'note', message: note };
+    end(r);
+    setError(chat, error);
+    emit();
     // Decide whether the user is gone BEFORE the foreground service stops: with it running the page counts as visible.
     const gone = await away();
-    await keepAlive(false);
+    alive.delete(r);
+    await keepAlive();
     await saveNow(chat);
     emit();
-    if (gone && !run.error) post('Agent finished', held.has(chat.workspace) ? `The changes in "${chat.title}" wait for you.` : `Done in "${chat.title}".`);
-    else if (gone) post('Agent stopped', run.error.message);
+    if (error) tell(chat, gone, 'Agent stopped', error.message, `"${chat.title}" stopped`);
+    else if (!r.ctrl.signal.aborted) {
+      const waits = held.has(chat.workspace);
+      tell(chat, gone, 'Agent finished', waits ? `The changes in "${chat.title}" wait for you.` : `Done in "${chat.title}".`, waits ? `The changes in "${chat.title}" wait for you` : `"${chat.title}" is done`);
+    }
   }
 }
 
@@ -117,33 +166,35 @@ export function userMessage(text, atts, model) {
   return m;
 }
 
-export async function send(text, atts = []) {
+/** Sends a message in the shown chat. False when it cannot start now; nothing was taken then. */
+export function send(text, atts = []) {
   const chat = current();
-  if (!chat || run.busy) return;
-  chat.messages.push(userMessage(text, atts, chat.model));
-  if (chat.title === 'New chat') chat.title = (text || atts[0]?.name || 'New chat').replace(/\s+/g, ' ').slice(0, 40);
-  chat.draft = '';
-  await drive(chat, (e, key, ctrl) => turn(chat, e, ctrl));
+  if (!chat) return false;
+  return drive(chat, (e, key) => turn(chat, e, runOf(chat), key), () => {
+    chat.messages.push(userMessage(text, atts, chat.model));
+    if (chat.title === 'New chat') chat.title = (text || atts[0]?.name || 'New chat').replace(/\s+/g, ' ').slice(0, 40);
+    chat.draft = '';
+  });
 }
 
-export const retry = () => { const chat = current(); if (chat && !run.busy) drive(chat, (e, key, ctrl) => turn(chat, e, ctrl)); };
-export const stop = () => { run.ctrl?.abort(); for (const c of run.cards.splice(0)) c.resolve(c.kind === 'write' ? false : null); emit(); };
+export const retry = () => { const chat = current(); if (chat) drive(chat, (e, key) => turn(chat, e, runOf(chat), key)); };
+export const stop = (chat = current()) => { const r = runOf(chat); if (r) { abort(r); emit(); } };
+export const stopAll = () => { allRuns().forEach(abort); emit(); };
 
-export async function compactChat() {
+export function compactChat() {
   const chat = current();
-  if (!chat || run.busy) return;
-  run.compacting = true;
-  await drive(chat, async (e, key, ctrl) => { await compact(chat, key, ctrl.signal); return null; });
+  if (chat) drive(chat, async (e, key) => { await compact(chat, key, e.signal); return null; });
 }
 
-/** Resolves the first waiting card. `all` also switches on "allow file changes for this chat". */
+/** Resolves a waiting card. `all` also switches on "allow file changes" for its chat. */
 export function answer(card, value, all = false) {
-  const chat = current();
-  if (all && chat) chat.allowEdits = true;
-  run.cards = run.cards.filter((c) => c !== card);
+  const r = card.run;
+  r.cards = r.cards.filter((c) => c !== card);
   card.resolve(value);
-  if (all) for (const c of run.cards.splice(0).filter((x) => x.kind === 'write')) c.resolve(true);
+  if (all) {
+    r.chat.allowEdits = true;
+    for (const c of r.cards.filter((x) => x.kind === 'write')) c.resolve(true);
+    r.cards = r.cards.filter((x) => x.kind !== 'write');
+  }
   emit();
 }
-
-export const isSignedIn = () => state.signedIn;

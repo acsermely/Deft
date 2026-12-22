@@ -2,7 +2,6 @@ package app.barebone.bridge.modules
 
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 // DEVICE-UNCHECKED (USB transfers (claim/bulk/control/interrupt/release)): built and unit-tested, but the developer

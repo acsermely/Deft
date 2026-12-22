@@ -17,12 +17,12 @@ import app.barebone.ui.setup.SetupSteps
  * then stays on the open page, so tapping the bar never reloads an Agent that is in the middle of an answer.
  *
  * DEVICE-UNCHECKED (agent-bar): on a phone, with the Agent installed, tap the bar (the box is focused, the keyboard
- * opens), the mic (dictation starts) and swipe up; do each again while the Agent is answering (the answer goes on).
+ * opens) and the mic (dictation starts); do each again while the Agent is answering (the answer goes on).
  * Remove the Agent and tap the bar (the Store opens on the Agent's sheet); remove the Store too (the install sheet).
  */
 object AgentLink {
     const val ORIGIN = "https://agent.app.acsermely.hu"
-    const val INSTALL_LINK = "https://deft.fyi/i#src=https%3A%2F%2Fagent.app.acsermely.hu%2F"
+    const val INSTALL_LINK = "https://barebone.dev/i#src=https%3A%2F%2Fagent.app.acsermely.hu%2F"
 
     /** The Agent's id in the Store's catalog; `#agent` opens its details there. */
     const val STORE_ID = "agent"

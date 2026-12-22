@@ -11,13 +11,10 @@ import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Base64
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import app.barebone.bridge.bluetooth.R
 import app.barebone.bluetooth.BleAdapterHost
 import app.barebone.bluetooth.BleCentral
@@ -28,7 +25,6 @@ import app.barebone.bluetooth.bleMac
 import app.barebone.bluetooth.bool
 import app.barebone.bluetooth.fromBytes
 import app.barebone.bluetooth.int
-import app.barebone.bluetooth.str
 import app.barebone.bridge.OsPermissions
 import app.barebone.bridge.BridgeAccessoryPicks
 import app.barebone.bridge.BridgeErrors

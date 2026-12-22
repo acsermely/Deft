@@ -1,8 +1,6 @@
 package app.barebone.bridge
 
 import app.barebone.TestProviders
-import app.barebone.bridge.MediaSessionSpec.Action
-import app.barebone.bridge.MediaSessionSpec.State
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.JsonPrimitive

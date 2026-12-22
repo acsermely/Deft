@@ -12,13 +12,10 @@
   .set-app { border-radius: var(--bb-radius-xs); }
   .set-ctl { flex-wrap: wrap; }
   .set-ctl > .bb-slider { flex-basis: 100%; }
-  .set-row-end { display: flex; align-items: center; gap: var(--bb-space-s); }
   .set-swatches { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; gap: var(--bb-space-m); padding: var(--bb-space-m); }
   .set-swatch { inline-size: 3rem; block-size: 3rem; padding: 0; border: 0; border-radius: var(--bb-radius-full); background-color: var(--set-color, var(--bb-fill)); box-shadow: inset 0 0 0 1px var(--bb-separator); }
   .set-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bb-bg-grouped), 0 0 0 4px var(--bb-label); }
   .set-swatch:focus-visible { outline: 2px solid var(--bb-label); outline-offset: 3px; }
   .set-chip-color { flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: var(--bb-radius-full); background-color: var(--set-color, var(--bb-fill)); box-shadow: inset 0 0 0 1px var(--bb-separator); }
-  .set-check { flex: none; color: var(--bb-label); }
-  .set-check[hidden] { display: none; }
   .set-hl { background-color: var(--bb-fill-2); transition: background-color var(--bb-duration-m) var(--bb-ease); }
 }

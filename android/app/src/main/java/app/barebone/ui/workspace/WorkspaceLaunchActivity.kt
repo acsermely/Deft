@@ -6,7 +6,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +23,9 @@ import androidx.lifecycle.lifecycleScope
 import app.barebone.BareboneApp
 import app.barebone.bridge.BridgeService
 import app.barebone.catalog.Capability
-import app.barebone.permissions.OsPermissionHelper
+import app.barebone.permissions.AndroidAsk
 import app.barebone.ui.consent.ConsentActivity
+import app.barebone.ui.develop.OpenerReturn
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.theme.AppBareboneTheme
 import app.barebone.ui.theme.applyBareboneChrome
@@ -34,20 +34,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class WorkspaceLaunchActivity : ComponentActivity() {
-    private var askedRuntime = false
-    private var askedSmsRole = false
-    private var askedDialerRole = false
+    private val way = OpenerReturn(this)
+    private val androidAsk = AndroidAsk(this) { continueLaunch() }
     private var caps: List<Capability> = emptyList()
     private var webAppId: String? = null
     private var message by mutableStateOf("Opening…")
-
-    private val permLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { continueLaunch() }
-
-    private val roleLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { continueLaunch() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,8 +86,9 @@ class WorkspaceLaunchActivity : ComponentActivity() {
                         installed.manifestUrl,
                         pending,
                         newCapsOnly = existingGrants.isNotEmpty(),
-                    ),
+                    ).putExtra(WebViewHostActivity.EXTRA_RETURN_TO, intent.getStringExtra(WebViewHostActivity.EXTRA_RETURN_TO)),
                 )
+                way.handOver()
                 finish()
                 return@launch
             }
@@ -110,31 +102,19 @@ class WorkspaceLaunchActivity : ComponentActivity() {
         }
     }
 
+    override fun finish() {
+        way.closing()
+        super.finish()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        way.destroyed()
+    }
+
     private fun continueLaunch() {
         if (isFinishing) return
-        val missing = OsPermissionHelper.missingRuntime(this, caps)
-        if (missing.isNotEmpty() && !askedRuntime) {
-            askedRuntime = true
-            permLauncher.launch(missing.toTypedArray())
-            return
-        }
-        // an app with SMS or calls capabilities also needs Barebone to be the default SMS or phone app.
-        if (OsPermissionHelper.needsSmsRole(this, caps) && !askedSmsRole) {
-            askedSmsRole = true
-            val intent = OsPermissionHelper.smsRoleIntent(this)
-            if (intent != null) {
-                roleLauncher.launch(intent)
-                return
-            }
-        }
-        if (OsPermissionHelper.needsDialerRole(this, caps) && !askedDialerRole) {
-            askedDialerRole = true
-            val intent = OsPermissionHelper.dialerRoleIntent(this)
-            if (intent != null) {
-                roleLauncher.launch(intent)
-                return
-            }
-        }
+        if (androidAsk.next(caps)) return
         val id = webAppId ?: run {
             message = "Install did not finish."
             return
@@ -148,7 +128,10 @@ class WorkspaceLaunchActivity : ComponentActivity() {
         lifecycleScope.launch {
             val repo = BareboneApp.instance.repository
             withContext(Dispatchers.IO) { repo.touchWorkspaceOpened(id) }
-            startActivity(WebViewHostActivity.intent(this@WorkspaceLaunchActivity, id))
+            startActivity(
+                WebViewHostActivity.intent(this@WorkspaceLaunchActivity, id, returnTo = this@WorkspaceLaunchActivity.intent.getStringExtra(WebViewHostActivity.EXTRA_RETURN_TO)),
+            )
+            way.opened()
             finish()
         }
     }
@@ -156,7 +139,9 @@ class WorkspaceLaunchActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SLUG = "slug"
 
-        fun intent(context: Context, slug: String): Intent =
+        /** [returnTo] is the web app that Back from the opened app leads to; without it Back goes home. */
+        fun intent(context: Context, slug: String, returnTo: String? = null): Intent =
             Intent(context, WorkspaceLaunchActivity::class.java).putExtra(EXTRA_SLUG, slug)
+                .putExtra(WebViewHostActivity.EXTRA_RETURN_TO, returnTo)
     }
 }

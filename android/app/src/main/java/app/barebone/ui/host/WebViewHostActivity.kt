@@ -1,5 +1,6 @@
 package app.barebone.ui.host
 
+import app.barebone.a11y.GuardedWindow
 import app.barebone.bridge.BridgeModules
 import app.barebone.bridge.GrantedPrefixes
 import android.annotation.SuppressLint
@@ -88,9 +89,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class WebViewHostActivity : ComponentActivity() {
+class WebViewHostActivity : ComponentActivity(), GuardedWindow {
     private var webView: WebView? = null
-    private var app: InstalledWebApp? = null
+    @Volatile private var app: InstalledWebApp? = null
+
+    /** An app that builds apps could be driven to change them. Until the app is known the window counts as one. */
+    override val a11yGuarded: Boolean get() = app?.let { Capability.APPS_DEVELOP in it.requiredCapabilities } ?: true
     private var service: BridgeService? = null
     private var jsBridge: BareboneJsBridge? = null
     private var grantedPrefixes: Set<String> = emptySet()
@@ -487,6 +491,7 @@ class WebViewHostActivity : ComponentActivity() {
                     }
                     val wv = webView
                     if (wv == null) {
+                        returnToOpener()
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
                         isEnabled = true
@@ -503,9 +508,10 @@ class WebViewHostActivity : ComponentActivity() {
                         // Leaving an app that keeps running keeps its page; finishing would end it.
                         // Only after the page did not handle Back.
                         if (keepsRunning()) {
-                            moveTaskToBack(true)
+                            if (!returnToOpener()) moveTaskToBack(true)
                             return@evaluateJavascript
                         }
+                        returnToOpener()
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
                         isEnabled = true
@@ -850,6 +856,14 @@ class WebViewHostActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Brings back the web app this one was opened from (`develop.open`), once. This app's own task sits on home, so Back would skip it. */
+    private fun returnToOpener(): Boolean {
+        val opener = intent.getStringExtra(EXTRA_RETURN_TO) ?: return false
+        intent.removeExtra(EXTRA_RETURN_TO)
+        startActivity(intent(this, opener))
+        return true
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -1264,6 +1278,7 @@ class WebViewHostActivity : ComponentActivity() {
         private var lastRenderGone: Pair<String?, Long>? = null
         const val EXTRA_WEB_APP_ID = "webAppId"
         const val EXTRA_URL = "url"
+        const val EXTRA_RETURN_TO = "returnTo"
         private const val EXTRA_SHOW_KEYBOARD = "showKeyboard"
         private const val KEYBOARD_RETRY_MS = 100L
         private const val KEYBOARD_TRIES = 50
@@ -1280,12 +1295,13 @@ class WebViewHostActivity : ComponentActivity() {
             return if (canonicalOrigin(url) == canonicalOrigin(installed.origin)) url else null
         }
 
-        fun intent(context: Context, webAppId: String, url: String? = null, showKeyboard: Boolean = false): Intent {
+        fun intent(context: Context, webAppId: String, url: String? = null, showKeyboard: Boolean = false, returnTo: String? = null): Intent {
             val launch = Intent(context, WebViewHostActivity::class.java).apply {
                 data = Uri.parse("barebone://webapp/$webAppId")
                 putExtra(EXTRA_WEB_APP_ID, webAppId)
                 if (url != null) putExtra(EXTRA_URL, url)
                 if (showKeyboard) putExtra(EXTRA_SHOW_KEYBOARD, true)
+                if (returnTo != null) putExtra(EXTRA_RETURN_TO, returnTo)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
             }
             if (context !is Activity) {

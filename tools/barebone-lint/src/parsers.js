@@ -58,6 +58,30 @@ function typeofOperands(ast) {
   return found;
 }
 
+/**
+ * A template literal with no closing backtick swallows code up to the next backtick, so the parser only trips over the
+ * template after it, often many lines further down. Says where the open one starts, or '' when that is not the cause.
+ */
+function openTemplateHint(source, at) {
+  const stack = []; // template start tokens, or null for a brace
+  let closed = null;
+  try {
+    for (const t of acorn.tokenizer(source, { ecmaVersion: "latest", sourceType: "module", locations: true })) {
+      if (t.start >= at.pos) break;
+      if (t.type === acorn.tokTypes.backQuote) {
+        const from = stack.at(-1);
+        if (from) { stack.pop(); closed = { from: from.loc.start.line, to: t.loc.start.line, end: t.end }; } else stack.push(t);
+      } else if (t.type === acorn.tokTypes.braceL || t.type === acorn.tokTypes.dollarBraceL) stack.push(null);
+      else if (t.type === acorn.tokTypes.braceR) stack.pop();
+    }
+  } catch { /* the source ends inside a template or a string: what was read so far decides */ }
+  const open = stack.findLast(Boolean);
+  if (/^Unterminated template/.test(at.message) && open) return `: the template literal that starts on line ${open.loc.start.line} is never closed`;
+  // Text right after a closing backtick is where a template was meant to begin, not end.
+  if (!closed || closed.from === closed.to || at.loc.line - closed.to > 1 || !/^\s*[<\w]/.test(source.slice(closed.end))) return "";
+  return `. The mistake is higher up: the template literal that starts on line ${closed.from} has no closing backtick of its own, so it runs on to the backtick on line ${closed.to}. Look for a missing backtick between those lines`;
+}
+
 /** JS: FL505 undeclared names, FL506 unused imports, FL507 empty catch, FL508 syntax error. */
 export function checkJs(path, source, out) {
   let ast;
@@ -66,7 +90,7 @@ export function checkJs(path, source, out) {
   } catch (err) {
     if (!(err instanceof SyntaxError) || !err.loc) return;
     const reason = err.message.replace(/\s*\(\d+:\d+\)$/, "");
-    out.push(issue("FL508", "error", path, err.loc.line, err.loc.column + 1, `JavaScript syntax error: ${reason}`));
+    out.push(issue("FL508", "error", path, err.loc.line, err.loc.column + 1, `JavaScript syntax error: ${reason}${openTemplateHint(source, err)}`));
     return;
   }
 

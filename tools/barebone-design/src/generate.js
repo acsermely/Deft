@@ -63,7 +63,6 @@ export function springLinear(spec) {
 }
 
 const fmtPx = (n) => `${num(n)}px`;
-const quoteFamilies = (list) => list.map((f, i) => (i === list.length - 1 && /^(system-ui|sans-serif|serif|monospace|ui-monospace)$/.test(f) ? f : `"${f}"`)).join(", ");
 const cssFamilies = (list) => list.map((f) => (/^[a-z-]+$/.test(f) ? f : `"${f}"`)).join(", ");
 
 function typeLines(name, step) {

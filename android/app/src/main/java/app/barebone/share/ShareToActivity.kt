@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import app.barebone.BareboneApp
 import app.barebone.R
 import app.barebone.catalog.Capability
-import app.barebone.catalog.GrantLevel
 import app.barebone.catalog.isGranted
 import app.barebone.data.InstalledWebApp
 import app.barebone.ui.host.WebViewHostActivity

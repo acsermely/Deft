@@ -68,6 +68,8 @@ class FakeDevelopHost(val root: File) : HostDevelop {
     var accessRequests = 0
     override val importAvailable get() = importAvail
     override fun canImport() = importOk
+    val opened = mutableListOf<String>()
+    override suspend fun openApp(slug: String, from: String): Boolean { opened += slug; return true }
     override suspend fun requestImportAccess(): Boolean { accessRequests++; importOk = true; return importOk }
     override fun checkPath(normalized: String) {
         if (normalized.split('/').any { it != it.lowercase() }) throw IllegalArgumentException("lowercase only")
@@ -384,6 +386,18 @@ class DevelopModuleTest {
         host.importAvail = false
         assertEquals(false, ok(call("develop.importAccess")).jsonObject["available"]!!.jsonPrimitive.boolean)
         err(call("develop.allowImport"), BridgeErrors.UNAVAILABLE)
+    }
+
+    @Test fun openNeedsATapAndALiveApp() {
+        tap = false
+        err(call("develop.open", "slug" to s("clock")), BridgeErrors.DENIED)
+        tap = true; screen = false
+        err(call("develop.open", "slug" to s("clock")), BridgeErrors.UNAVAILABLE)
+        screen = true
+        err(call("develop.open", "slug" to s("docs-only")), BridgeErrors.INVALID_ARGS)
+        assertEquals(emptyList<String>(), host.opened)
+        ok(call("develop.open", "slug" to s("clock")))
+        assertEquals(listOf("clock"), host.opened)
     }
 
     @Test fun listShowsInstalledAndFolders() {

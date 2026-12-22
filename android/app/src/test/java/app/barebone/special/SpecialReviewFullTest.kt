@@ -1,13 +1,7 @@
 package app.barebone.special
 
 import app.barebone.catalog.Capability
-import app.barebone.catalog.GrantLevel
-import app.barebone.catalog.Risk
-import app.barebone.special.SpecialReview.Action
-import app.barebone.special.SpecialReview.DAY_MS
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 

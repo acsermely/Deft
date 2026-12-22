@@ -2,8 +2,8 @@
 // opens the app in its place. This origin is separate from the Agent's, so a draft can never reach the Agent's key or
 // chats, and it starts with empty storage every time.
 const CACHE = 'draft';
-// draft.<site> only ever talks to agent.<site>.
-const AGENT = `${location.protocol}//${location.host.replace(/^draft\./, 'agent.')}`;
+// draft.<site> (Preview) and check.<site> (app_verify) only ever talk to agent.<site>.
+const AGENT = `${location.protocol}//${location.host.replace(/^(draft|check)\./, 'agent.')}`;
 const TYPES = {
   html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
   json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',

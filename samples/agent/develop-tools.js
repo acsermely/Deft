@@ -1,12 +1,12 @@
 // The tools for an app workspace: the model reads and changes the STAGED copy of one app (the slug is the workspace's,
 // never an argument). A finished turn goes live by itself and can be undone, so writes need no approval card. There is deliberately
 // no apply, preview or discard tool: those are buttons only the user can press.
-import { dev, refreshSoon, beforeWrite } from './develop.js?v=23';
-import { forget } from './draft.js?v=23';
-import { lintDraft } from './lint.js?v=23';
-import { runChecks, previewFindings } from './sandbox.js?v=23';
-import { clip, EXEC } from './fs-tools.js?v=23';
-import { docsRead } from './docs.js?v=23';
+import { dev, refreshSoon, beforeWrite } from './develop.js?v=34';
+import { forget } from './draft.js?v=34';
+import { lintDraft } from './lint.js?v=34';
+import { runChecks, previewFindings } from './sandbox.js?v=34';
+import { clip, EXEC } from './fs-tools.js?v=34';
+import { docsRead } from './docs.js?v=34';
 
 const str = (description) => ({ type: 'string', description });
 const obj = (properties, required = []) => ({ type: 'object', properties, required });
@@ -47,11 +47,11 @@ const findingLine = (f) => `${String(f.level || 'error').toUpperCase()} ${f.sour
 
 export const VERIFY_PASS = 'PASS in the sandbox: the page loads and its tests pass. This does not show how the app behaves with real hardware or other devices; the user finds that out in the app itself.';
 
-async function verify(slug) {
+async function verify(slug, signal) {
   forget(slug); // read every file afresh
   const [lint, run] = await Promise.all([
     lintDraft(slug).catch(() => null),
-    runChecks(slug).then((r) => ({ r }), (e) => ({ e })),
+    runChecks(slug, signal).then((r) => ({ r }), (e) => ({ e })),
   ]);
   const errors = (lint?.findings || []).filter((f) => f.severity === 'error');
   const lintLines = errors.length ? `\n${errors.slice(0, 50).map(lineOf).join('\n')}` : '';
@@ -133,9 +133,9 @@ export const DEV_EXEC = {
   app_lint: async (a, slug) => {
     const r = await lintDraft(slug);
     if (!r.findings.length) return 'Lint clean: no errors, no warnings.';
-    return clip(`${r.errors} error(s), ${r.warnings} warning(s)\n${r.findings.map((f) => `${f.path}:${f.line}:${f.col} ${f.severity} ${f.id} ${f.message}`).join('\n')}${r.truncated ? '\n[more findings not shown]' : ''}`);
+    return clip(`${r.errors} error(s), ${r.warnings} warning(s)\n${r.findings.map(lineOf).join('\n')}${r.truncated ? '\n[more findings not shown]' : ''}`);
   },
-  app_verify: async (a, slug) => clip(await verify(slug)),
+  app_verify: async (a, slug, signal) => clip(await verify(slug, signal)),
   app_debug: async (a, slug) => {
     const list = previewFindings(slug);
     if (!list.length) return 'Nothing recorded: the last Preview had no errors, or this app was not previewed since the agent was opened.';

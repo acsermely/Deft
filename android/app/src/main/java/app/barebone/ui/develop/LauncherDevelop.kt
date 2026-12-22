@@ -1,6 +1,7 @@
 package app.barebone.ui.develop
 
 import android.content.Context
+import android.content.Intent
 import app.barebone.BareboneApp
 import app.barebone.bridge.DevelopFinding
 import app.barebone.bridge.DevelopReview
@@ -9,6 +10,7 @@ import app.barebone.bridge.HostDevelop
 import app.barebone.flavor.FlavorFeatures
 import app.barebone.registry.BareboneManifestParser
 import app.barebone.registry.InstallGate
+import app.barebone.ui.workspace.WorkspaceLaunchActivity
 import app.barebone.webview.BareboneLintEngine
 import app.barebone.webview.BareboneLintFormat
 import app.barebone.workspace.AppHistory
@@ -75,6 +77,16 @@ class LauncherDevelop(private val context: Context) : HostDevelop {
         val created = myApps.create(slug)
         runCatching { app.repository.ensureWorkspaceApp(created.slug) }
         created.slug
+    }
+
+    override suspend fun openApp(slug: String, from: String): Boolean {
+        val done = OpenerReturn.expect(from)
+        try {
+            context.startActivity(WorkspaceLaunchActivity.intent(context, slug, returnTo = from).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return done.await()
+        } finally {
+            OpenerReturn.forget(from, done)
+        }
     }
 
     override suspend fun importShared(slug: String): String = withContext(Dispatchers.IO) {

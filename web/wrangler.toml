@@ -1,12 +1,11 @@
 # Cloudflare Pages (SvelteKit adapter-cloudflare).
-# Landing is prerendered HTML; /deft.apk is an SSR function that
+# Landing is prerendered HTML; /barebone.apk is an SSR function that
 # streams the APK from R2 (Pages static assets cap files at 25 MB).
 #
 #   cd web && bun run deploy
 #   ./scripts/publish-apk.sh
 #
-# The project name, R2 bucket and /deft.apk path are the deployed ones, kept from the
-# project's old name (deft.fyi links point at them).
+# The Pages project and R2 bucket names are the deployed ones: renaming either creates a new, empty one.
 
 name = "deft"
 pages_build_output_dir = ".svelte-kit/cloudflare"

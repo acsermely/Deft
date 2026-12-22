@@ -2,7 +2,6 @@ package app.barebone.bridge.modules
 
 import app.barebone.bridge.BridgeBytes
 import android.content.Context
-import android.util.Base64
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeModule
 import app.barebone.bridge.BridgeOutcome

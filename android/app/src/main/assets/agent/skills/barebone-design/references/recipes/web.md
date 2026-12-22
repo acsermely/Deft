@@ -61,4 +61,4 @@ The agent cannot publish a site or run these steps. Explain them and let the use
 2. Give the folder a web app manifest: `name`, `start_url`, `display: "standalone"`, icons, and a `barebone` member that lists the capabilities with their reasons (`"barebone": { "capabilities": [ { "id": "sensors", "reason": "..." } ] }`). Link it from every page with `<link rel="manifest" href="manifest.json">`.
 3. In a Barebone checkout, `bun scripts/web-runtime.ts <folder>` adds the `/_barebone/v1/` runtime the pages import.
 4. Host the folder at the root of its own https origin, such as `https://notes.example.com/`. Any static host works.
-5. Send the site address, or `https://deft.fyi/i#src=https%3A%2F%2Fnotes.example.com%2F` (the address URL-encoded after `#src=`). With Barebone on the phone the link opens the install sheet; without it deft.fyi shows a preview with a Get Barebone button.
+5. Send the site address, or `https://barebone.dev/i#src=https%3A%2F%2Fnotes.example.com%2F` (the address URL-encoded after `#src=`). With Barebone on the phone the link opens the install sheet; without it barebone.dev shows a preview with a Get Barebone button.

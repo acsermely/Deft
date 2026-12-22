@@ -38,23 +38,6 @@ class BluetoothEventRouterTest {
     }
 
     @Test
-    fun bondedListFilteredWhenNotRadioOwner() {
-        val all = setOf("AA:AA", "BB:BB")
-        assertEquals(
-            all,
-            BluetoothEventRouter.bondedDeviceIdsFor("mesh", "mesh", emptySet(), all),
-        )
-        assertEquals(
-            setOf("BB:BB"),
-            BluetoothEventRouter.bondedDeviceIdsFor("hr", "mesh", setOf("BB:BB"), all),
-        )
-        assertEquals(
-            emptySet<String>(),
-            BluetoothEventRouter.bondedDeviceIdsFor("other", null, emptySet(), all),
-        )
-    }
-
-    @Test
     fun scanTargetsRadioOwnerOnly() {
         assertEquals(
             setOf("mesh"),

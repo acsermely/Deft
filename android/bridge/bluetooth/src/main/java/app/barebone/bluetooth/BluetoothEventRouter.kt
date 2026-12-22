@@ -39,16 +39,6 @@ object BluetoothEventRouter {
         }
     }
 
-    fun bondedDeviceIdsFor(
-        requesterId: String,
-        radioOwnerId: String?,
-        requesterGattMacs: Set<String>,
-        allBondedMacs: Set<String>,
-    ): Set<String> {
-        if (radioOwnerId == requesterId) return allBondedMacs
-        return allBondedMacs.intersect(requesterGattMacs)
-    }
-
     fun mayBondMac(
         requesterId: String,
         radioOwnerId: String?,

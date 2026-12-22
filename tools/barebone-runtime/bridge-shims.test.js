@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -23,12 +23,14 @@ function page() {
     get: (o) => { nativeCreds.push(["get", o]); return Promise.reject(Object.assign(new Error("native"), { name: "NotAllowedError" })); },
   };
   class PublicKeyCredential {}
+  class HTMLDialogElement extends EventTarget { open = false; showModal() { this.open = true; } close() { this.open = false; } }
   const docListeners = {};
   const document = {
     hidden: false,
     title: "Test",
     addEventListener: (name, fn) => { (docListeners[name] ||= []).push(fn); },
     querySelector: () => null,
+    querySelectorAll: () => [],
     getElementById: () => null,
   };
   const win = {
@@ -45,6 +47,7 @@ function page() {
     btoa: globalThis.btoa,
     atob: globalThis.atob,
     PublicKeyCredential,
+    HTMLDialogElement,
   };
   const prevDoc = globalThis.document;
   globalThis.document = document;
@@ -61,10 +64,59 @@ function page() {
       deliver({ type: "result", id: m.id, ok: true, value: { text: "pasted" } });
     }
   };
-  return { win, sent, deliver, answer, vibrated, nativeCreds };
+  return { win, document, sent, deliver, answer, vibrated, nativeCreds };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+
+describe("the default Back", () => {
+  const withDialogs = (p, dialogs) => {
+    globalThis.document = p.document;
+    p.document.querySelectorAll = (q) => { expect(q).toBe("dialog[open]"); return dialogs.filter((d) => d.open); };
+    return () => p.win.__bareboneOnBack();
+  };
+  const dialog = (open, keep = false) => {
+    const d = new EventTarget();
+    d.open = open;
+    d.close = () => { d.open = false; };
+    if (keep) d.addEventListener("cancel", (e) => e.preventDefault());
+    return d;
+  };
+  const prevDoc = globalThis.document;
+  afterEach(() => { globalThis.document = prevDoc; });
+
+  test("leaves the app when no dialog is open, whatever else the page has", () => {
+    const p = page();
+    p.document.getElementById = () => ({ classList: { contains: () => false } });
+    expect(withDialogs(p, [dialog(false), dialog(false)])()).toBe(false);
+  });
+
+  test("closes the dialog in front, one at a time, then leaves", () => {
+    const under = dialog(true), top = dialog(true);
+    const back = withDialogs(page(), [under, top, dialog(false)]);
+    expect([back(), under.open, top.open]).toEqual([true, true, false]);
+    expect([back(), under.open]).toEqual([true, false]);
+    expect(back()).toBe(false);
+  });
+
+  test("the dialog in front is the one opened last, wherever it stands in the page", () => {
+    const p = page();
+    const edit = new p.win.HTMLDialogElement(), list = new p.win.HTMLDialogElement();
+    const back = withDialogs(p, [edit, list]);
+    list.showModal();
+    edit.showModal();
+    expect([back(), edit.open, list.open]).toEqual([true, false, true]);
+    edit.showModal();
+    list.close();
+    list.showModal();
+    expect([back(), edit.open, list.open]).toEqual([true, true, false]);
+  });
+
+  test("a page can keep its dialog open", () => {
+    const d = dialog(true, true);
+    expect([withDialogs(page(), [d])(), d.open]).toEqual([true, true]);
+  });
+});
 
 describe("platform shims", () => {
   test("vibrate needs the haptics grant and cannot be bypassed", () => {

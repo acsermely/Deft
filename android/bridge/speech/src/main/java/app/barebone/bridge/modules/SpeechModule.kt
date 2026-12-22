@@ -5,7 +5,6 @@ import app.barebone.bridge.HostRuntime
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -13,7 +12,6 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import androidx.core.content.ContextCompat
 import app.barebone.bridge.OsPermissions
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeModule

@@ -53,12 +53,6 @@ enum class FgsType(
     /** True when [granted] (the app's granted capabilities) satisfy this type. */
     fun allowedWith(granted: Set<Capability>): Boolean = anyOf.isEmpty() || anyOf.any { it in granted }
 
-    /**
-     * Location and microphone count as "while in use" types: Android 14 starts them only while the
-     * launcher is in front, and fails on a missing runtime permission.
-     */
-    val whileInUse: Boolean get() = osPermissions.isNotEmpty()
-
     companion object {
         fun fromId(id: String?): FgsType? = entries.firstOrNull { it.id == id }
 

@@ -1,4 +1,4 @@
-const version = '0.3.0';
+const version = '0.3.3';
 
 export const site = {
 	title: 'Barebone',
@@ -7,7 +7,7 @@ export const site = {
 	version,
 	android: 'Android 11+',
 	// Cloudflare keeps a copy of each address for hours; the version makes a new release a new address.
-	downloadHref: `/deft.apk?v=${version}`
+	downloadHref: `/barebone.apk?v=${version}`
 };
 
 export const capabilities = [
@@ -28,12 +28,12 @@ export const tryApps = [
 		id: 'localchat',
 		name: 'localchat',
 		line: 'Chat with nearby phones over Bluetooth, no internet needed.',
-		installHref: 'https://deft.fyi/i#src=https%3A%2F%2Flocalchat.app.acsermely.hu%2F'
+		installHref: 'https://barebone.dev/i#src=https%3A%2F%2Flocalchat.app.acsermely.hu%2F'
 	},
 	{
 		id: 'three-tps',
 		name: 'Fireball Duel',
 		line: 'A 3D fireball duel between two phones over Bluetooth.',
-		installHref: 'https://deft.fyi/i#src=https%3A%2F%2Fthree-tps.app.acsermely.hu%2F'
+		installHref: 'https://barebone.dev/i#src=https%3A%2F%2Fthree-tps.app.acsermely.hu%2F'
 	}
 ];

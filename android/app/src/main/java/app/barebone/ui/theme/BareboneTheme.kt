@@ -1,7 +1,5 @@
 package app.barebone.ui.theme
 
-import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +27,6 @@ data class BareboneColors(val accent: Color, val onAccent: Color)
 
 private val LocalFlColors = staticCompositionLocalOf { BareboneColors(Color(BareboneTokens.defaultAccent.toArgb()), Color.White) }
 
-/** Motion specs from the style tokens (3.6). Use as `animateFloatAsState(animationSpec = BareboneMotion.snappy())`. */
-object BareboneMotion {
-    fun <T> snappy(): SpringSpec<T> = spring(BareboneTokens.springSnappy.dampingRatio, BareboneTokens.springSnappy.stiffness)
-    fun <T> smooth(): SpringSpec<T> = spring(BareboneTokens.springSmooth.dampingRatio, BareboneTokens.springSmooth.stiffness)
-    fun <T> bouncy(): SpringSpec<T> = spring(BareboneTokens.springBouncy.dampingRatio, BareboneTokens.springBouncy.stiffness)
-}
-
 /**
  * Hybrid style (8.1), one theme for every Compose screen: `BareboneTheme(accent, appearance)`.
  * [appearance] is light or dark (auto is resolved by the caller). [typeScale] is the user's shell scale.
@@ -53,38 +44,22 @@ fun BareboneTheme(
     val fitted = remember(accent) { Palette.fitAccent(accent) }
     val accentOklch = fitted.first
     val n = BareboneTokens.appearance(appearance)
-    val light = appearance == "light"
     val error = Color(Palette.shiftedError(n.error, accentOklch.h).toArgb())
     val label = Color(n.label)
     val label2 = Color(n.label2)
     val bg = Color(n.bg)
-    val scheme: ColorScheme = if (light) {
-        lightColorScheme(
-            primary = label, onPrimary = bg,
-            primaryContainer = Color(n.fill2), onPrimaryContainer = label,
-            secondary = label2, onSecondary = bg,
-            secondaryContainer = Color(n.fill), onSecondaryContainer = label,
-            tertiary = label2, onTertiary = bg,
-            background = bg, onBackground = label,
-            surface = Color(n.bgGrouped), onSurface = label,
-            surfaceVariant = Color(n.fill), onSurfaceVariant = label2,
-            outline = Color(n.label3), outlineVariant = Color(n.separator),
-            error = error, onError = bg,
-        )
-    } else {
-        darkColorScheme(
-            primary = label, onPrimary = bg,
-            primaryContainer = Color(n.fill2), onPrimaryContainer = label,
-            secondary = label2, onSecondary = bg,
-            secondaryContainer = Color(n.fill), onSecondaryContainer = label,
-            tertiary = label2, onTertiary = bg,
-            background = bg, onBackground = label,
-            surface = Color(n.bgGrouped), onSurface = label,
-            surfaceVariant = Color(n.fill), onSurfaceVariant = label2,
-            outline = Color(n.label3), outlineVariant = Color(n.separator),
-            error = error, onError = bg,
-        )
-    }
+    val scheme = (if (appearance == "light") lightColorScheme() else darkColorScheme()).copy(
+        primary = label, onPrimary = bg, surfaceTint = label,
+        primaryContainer = Color(n.fill2), onPrimaryContainer = label,
+        secondary = label2, onSecondary = bg,
+        secondaryContainer = Color(n.fill), onSecondaryContainer = label,
+        tertiary = label2, onTertiary = bg,
+        background = bg, onBackground = label,
+        surface = Color(n.bgGrouped), onSurface = label,
+        surfaceVariant = Color(n.fill), onSurfaceVariant = label2,
+        outline = Color(n.label3), outlineVariant = Color(n.separator),
+        error = error, onError = bg,
+    )
     val bareboneColors = BareboneColors(accent = Color(accentOklch.toArgb()), onAccent = Color(fitted.second.toArgb()))
     CompositionLocalProvider(LocalFlColors provides bareboneColors) {
         MaterialTheme(colorScheme = scheme, typography = bareboneTypography(typeScale), shapes = bareboneShapes()) {
@@ -110,7 +85,6 @@ fun bareboneShapes(): Shapes = Shapes(
 
 /**
  * Material text styles from the type scale. Display steps map onto the Material roles that fit them best.
- * labelMono has no Material role, so it is applied at call sites with `BareboneTypeStyles.labelMono`.
  */
 fun bareboneTypography(scale: Float = 1f): Typography {
     fun style(step: TypeStep, family: FontFamily = BareboneFonts.text) = TextStyle(
@@ -137,16 +111,4 @@ fun bareboneTypography(scale: Float = 1f): Typography {
         labelMedium = style(BareboneTokens.caption),
         labelSmall = style(BareboneTokens.labelMono, BareboneFonts.mono),
     )
-}
-
-/** Styles with no Material role: the labelMono micro-label and the Doto numeral. */
-object BareboneTypeStyles {
-    val labelMono: TextStyle
-        get() = TextStyle(
-            fontFamily = BareboneFonts.mono,
-            fontSize = BareboneTokens.labelMono.sizeSp.sp,
-            lineHeight = BareboneTokens.labelMono.leadingSp.sp,
-            fontWeight = FontWeight(BareboneTokens.labelMono.weight),
-            letterSpacing = BareboneTokens.labelMono.trackingSp.sp,
-        )
 }

@@ -1,6 +1,5 @@
 package app.barebone.nfc
 
-import android.util.Base64
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeOutcome
 import app.barebone.bridge.BridgeRequest

@@ -18,7 +18,6 @@ import android.nfc.tech.NfcB
 import android.nfc.tech.NfcF
 import android.nfc.tech.NfcV
 import android.nfc.tech.TagTechnology
-import android.util.Base64
 import app.barebone.bridge.BridgeAccessoryPicks
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeModule

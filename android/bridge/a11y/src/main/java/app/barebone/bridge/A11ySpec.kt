@@ -18,7 +18,8 @@ import kotlinx.serialization.json.put
  * - Never read or act on a screen that grants or confirms something: Android's permission
  *   dialogs, the package installer, the VPN dialog and all of Settings ([BLOCKED_PACKAGES]),
  *   every launcher screen except the home screen, the app list and the web app pages
- *   ([READABLE_LAUNCHER_ACTIVITIES]), including Settings and the agent app. An
+ *   ([READABLE_LAUNCHER_ACTIVITIES]), including Settings, and the page of any app that builds apps
+ *   (it declares `apps.develop`, like the Agent; [guardedWindow]). An
  *   accessibility holder must not be able to approve its own grants. Such screens are left out
  *   of events and trees, and `perform` / `gesture` are refused while one shows. SystemUI's own
  *   activity windows (screen recording consent, USB debugging, USB device access) are approval
@@ -98,6 +99,12 @@ object A11ySpec {
 
     /** True when [className] (an activity of the launcher) is a screen the holder must not see. */
     fun guardedLauncherActivity(className: String): Boolean = className !in READABLE_LAUNCHER_ACTIVITIES
+
+    /**
+     * True when a launcher window must not be read or touched: a guarded screen, or a window whose app is off limits
+     * ([appGuarded]). An app with `apps.develop` changes other apps, so whoever presses its buttons gets their grants.
+     */
+    fun guardedWindow(className: String, appGuarded: Boolean): Boolean = appGuarded || guardedLauncherActivity(className)
 
     /**
      * Whether a window or node of [pkg] may be read or acted on. [guardedVisible] is true while

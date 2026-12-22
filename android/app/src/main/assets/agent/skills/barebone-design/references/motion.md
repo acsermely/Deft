@@ -84,8 +84,8 @@ A sheet is a `<dialog>`. It opens with `showModal()` and closes with `close()` o
 document.getElementById('share').addEventListener('click', () => document.querySelector('dialog.bb-sheet').showModal());
 ```
 
-- Detents: `medium` is 50% of the viewport height and uses glass. `large` is 92% and opaque. `data-detents` takes one or two names. A single value (`data-detents="large"`) opens at that height and is not draggable between detents (the sheet can still be flung down to dismiss). Use `large` alone for forms: at `medium` with the keyboard open, the fields and Save are hidden.
-- Drag from the grabber area (the top 40 px), or swipe down anywhere on the sheet when its scrolled content is at the top (not from fields or sideways-scrolling areas; upward and horizontal drags still scroll). Snap goes to the nearest detent, or dismisses on a fast downward fling. Every `dialog.bb-sheet` gets the same grabber.
+- Detents: `medium` is 50% of the viewport height and uses glass. `large` is 92% and opaque. `data-detents` takes one or two names. `large` alone opens at that height. `medium` alone stays there while its content fits, and also gets `large` when it does not. Any sheet can be flung down to dismiss. Use `large` alone for forms: at `medium` with the keyboard open, the fields and Save are hidden.
+- Drag from the grabber area (the top 40 px), or swipe anywhere on the sheet (not from fields in use or sideways-scrolling areas): up grows it first and then scrolls its content, down shrinks it once the content is at its top. Snap goes to the nearest detent, or dismisses on a fast downward fling. Every `dialog.bb-sheet` gets the same grabber.
 - The runtime sets `data-detent` (the current detent) and `--bb-sheet-h`. Do not set them yourself.
 - A detent change fires `haptic('selection')`.
 - A plain `dialog.bb-dialog` (no detents) is a centred modal. It fades and scales in. Use it for confirmations.

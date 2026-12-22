@@ -7,7 +7,6 @@ import kotlinx.serialization.json.contentOrNull
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
-import java.util.Base64
 
 /**
  * Where a UnifiedPush message for a web app goes, and what it carries. Pure, unit

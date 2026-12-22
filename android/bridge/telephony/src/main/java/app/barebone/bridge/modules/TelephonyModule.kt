@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.role.RoleManager
 import android.content.ContentValues
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -15,7 +14,6 @@ import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
-import androidx.core.content.ContextCompat
 import app.barebone.bridge.OsPermissions
 import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BulkRows

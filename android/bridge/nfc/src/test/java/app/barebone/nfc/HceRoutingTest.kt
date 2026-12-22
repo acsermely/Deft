@@ -1,7 +1,5 @@
 package app.barebone.nfc
 
-import app.barebone.catalog.BridgeCatalog
-import app.barebone.catalog.Capability
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

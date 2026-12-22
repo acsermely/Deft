@@ -3,9 +3,12 @@
 import { html, render } from '/_barebone/v1/dom.js';
 import { inLauncher } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { signInWithOpenRouter } from './signin.js?v=23';
-import { saveKey } from './keys.js?v=23';
-import { state, emit } from './state.js?v=23';
+import { signInWithOpenRouter } from './signin.js?v=34';
+import { saveKey } from './keys.js?v=34';
+import { state, emit, useModel } from './state.js?v=34';
+import { DEFAULT_MODEL, FREE_MODEL } from './models.js?v=34';
+import { onlyFree } from './api.js?v=34';
+import { mark } from './mark.js?v=34';
 
 const el = document.getElementById('signin');
 let pasted = '';
@@ -14,6 +17,8 @@ let shown = '';
 
 async function finish(key) {
   await saveKey(key);
+  // Without credit the usual model would refuse the very first message. A model the user picked is left alone.
+  if (state.settings.model === DEFAULT_MODEL && await onlyFree(key.trim())) useModel(FREE_MODEL);
   state.signedIn = true;
   emit();
 }
@@ -34,11 +39,11 @@ async function paste(e) {
 
 function paint() {
   if (!inLauncher()) {
-    render(el, html`<div class="bb-empty ag-signin"><bb-icon name="sparkles" aria-hidden="true"></bb-icon><h1 class="bb-title3">Open in Barebone</h1><p class="bb-subhead">This agent runs on your phone, inside the Barebone launcher, because it reads and edits your files through Barebone. Install it from the Store.</p></div>`);
+    render(el, html`<div class="bb-empty ag-signin">${mark('ag-mark-lg')}<h1 class="bb-title3">Open in Barebone</h1><p class="bb-subhead">This agent runs on your phone, inside the Barebone launcher, because it builds apps and edits files there. Install it from the Store.</p></div>`);
     return;
   }
-  render(el, html`<div class="bb-empty ag-signin"><bb-icon name="sparkles" aria-hidden="true"></bb-icon><h1 class="bb-title3">Sign in to use the agent</h1>
-    <p class="bb-subhead">It talks to OpenRouter. Sign in there, or paste a key. The key is kept encrypted on this phone. The free model needs no credit.</p>
+  render(el, html`<div class="bb-empty ag-signin">${mark('ag-mark-lg')}<h1 class="bb-title3">Sign in to start building</h1>
+    <p class="bb-subhead">The Agent uses AI models from OpenRouter. An account is free, and without credit you start on free models, which may use your prompts for training. Your key stays encrypted on this phone.</p>
     <button class="bb-btn bb-btn-lg" data-primary type="button" ?disabled=${busy} @click=${web}>Sign in with OpenRouter</button>
     <form class="bb-stack ag-paste" @submit=${paste}><label class="bb-subhead" for="key">Or paste a key</label>
       <input class="bb-input" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…" .value=${pasted} @input=${(e) => { pasted = e.target.value; }} />

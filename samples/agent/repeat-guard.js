@@ -19,6 +19,7 @@ export class RepeatGuard {
     const times = prev && prev.result === result ? prev.times + 1 : 1;
     this.seen.set(key, { result, times });
     if (times >= this.stopAt) return { stop: `I stopped: \`${name}\` gave the same result ${times} times in a row, so retrying would not help. The findings above are still open; tell me how to continue.` };
+    if (times >= this.noteAt && name === 'app_write') return { note: `note: this is the same file you wrote before, character for character, so nothing changed (${times} times now). What is wrong is still in it, and may be well above the line an error names. Read the file from the top, or write that part differently.` };
     if (times >= this.noteAt) return { note: `note: ${name} returned exactly this result ${times} times in a row this turn; calling it again will not change it. If your edits are not changing a finding, the cause is not in the code you edited (it may be in the runtime or the launcher): stop retrying, make a different change, or tell the user what still fails.` };
     return {};
   }

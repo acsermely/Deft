@@ -11,11 +11,6 @@ import androidx.work.workDataOf
 import app.barebone.BareboneApp
 import app.barebone.bridge.BridgeService
 import app.barebone.data.AppRepository
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 // DEVICE-UNCHECKED (background triggers): built and unit-tested, but the developer
@@ -31,10 +26,6 @@ import java.util.concurrent.TimeUnit
  */
 object PeriodicTriggers {
     private const val TAG = "PeriodicTriggers"
-
-    private val scope = CoroutineScope(
-        SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, t -> Log.w(TAG, "periodic sync failed", t) },
-    )
 
     fun workName(webAppId: String): String = "background.periodic:$webAppId"
 
@@ -65,15 +56,6 @@ object PeriodicTriggers {
     suspend fun syncAll(context: Context, repository: AppRepository) {
         for (app in repository.allApps()) {
             runCatching { sync(context, repository, app.id) }.onFailure { Log.w(TAG, "sync failed", it) }
-        }
-    }
-
-    /** After a workspace manifest is written (agent or editor): sync the app of [slug], off the caller's thread. */
-    fun syncSlugSoon(context: Context, slug: String) {
-        scope.launch {
-            val repository = BareboneApp.instance.repository
-            val app = repository.bySlug(slug) ?: return@launch
-            sync(context, repository, app.id)
         }
     }
 }

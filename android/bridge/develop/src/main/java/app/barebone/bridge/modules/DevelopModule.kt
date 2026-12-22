@@ -97,6 +97,7 @@ class DevelopModule(
         "develop.staged" -> staged(h, r)
         "develop.discard" -> locked(h, r) { discard(r, it) }
         "develop.apply" -> apply(h, r)
+        "develop.open" -> openApp(h, r)
         else -> BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, r.method)
     }
 
@@ -134,6 +135,18 @@ class DevelopModule(
             return BridgeOutcome.Err(BridgeErrors.DENIED, "Allowing access starts only from a tap on the app: call it from a button the user just tapped")
         }
         return BridgeOutcome.Ok(buildJsonObject { put("granted", h.requestImportAccess()) })
+    }
+
+    /** Opens the live app the way the home screen does. It leaves the calling app, so it takes a tap there. */
+    private suspend fun openApp(h: HostDevelop, r: BridgeRequest): BridgeOutcome {
+        val slug = h.requireSlug(str(r, "slug"))
+        if (h.liveDir(slug) == null) throw IllegalArgumentException("no app $slug")
+        if (!onScreen(r)) return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, BridgeErrors.NOT_ON_SCREEN)
+        if (!gesture(r.webAppId)) {
+            return BridgeOutcome.Err(BridgeErrors.DENIED, "Opening an app starts only from a tap on the app: call it from a button the user just tapped")
+        }
+        val opened = h.openApp(slug, r.webAppId)
+        return BridgeOutcome.Ok(buildJsonObject { put("opened", opened) }, metadata = meta(slug))
     }
 
     private suspend fun create(h: HostDevelop, r: BridgeRequest): BridgeOutcome {

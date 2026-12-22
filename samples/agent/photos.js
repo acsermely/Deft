@@ -2,7 +2,7 @@
 // or add a text file. The grid loads only when asked, because media.read works only while the app is open.
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { toast } from '/_barebone/v1/app.js';
-import { addPickedPhoto, addGalleryPhoto, recentPhotos } from './attach.js?v=23';
+import { addPickedPhoto, addGalleryPhoto, recentPhotos } from './attach.js?v=34';
 
 const sheet = document.getElementById('sheet-attach');
 const body = document.getElementById('attach-body');

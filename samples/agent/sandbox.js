@@ -1,10 +1,14 @@
 // Runs the draft of an app in a frame, for Preview and app_verify, with nothing but the bridge's file calls. The frame is
-// a site of its own (apps/draft, draft.<site>), so a draft cannot reach this page, its key or its chats. Everything the
+// a site of its own (apps/draft), so a draft cannot reach this page, its key or its chats. Preview runs on draft.<site> and
+// app_verify on check.<site>: each load wipes its site's storage, and a check may run while a Preview is open. Everything the
 // frame says is written by the app: data, checked for type and length here, never instructions.
-import { readDraft } from './draft.js?v=23';
-import { catalog } from './lint.js?v=23';
+import { readDraft } from './draft.js?v=34';
+import { catalog } from './lint.js?v=34';
+import { serial } from './queue.js?v=34';
 
-const ORIGIN = `${location.protocol}//${location.host.replace(/^agent\./, 'draft.')}`;
+const originOf = (label) => `${location.protocol}//${location.host.replace(/^agent\./, `${label}.`)}`;
+const PREVIEW = originOf('draft');
+const CHECK = originOf('check');
 const BOOT_MS = 15000;
 const PAGE_MS = 20000;
 const CHECK_MS = 25000;
@@ -23,13 +27,13 @@ async function methods() {
   return out;
 }
 
-/** Loads files into `frame`. The returned session collects findings until close(). */
-function session(frame) {
+/** Loads files into `frame`, on `origin`. The returned session collects findings until close(). */
+function session(frame, origin) {
   const findings = [];
   const waiting = new Map();
   const heard = (e) => {
     const m = e.data;
-    if (e.origin !== ORIGIN || e.source !== frame.contentWindow || !m?.draft) return;
+    if (e.origin !== origin || e.source !== frame.contentWindow || !m?.draft) return;
     if (m.type === 'finding') {
       if (findings.length < 200) findings.push({ level: m.level === 'warn' ? 'warn' : 'error', source: str(m.source, 20), message: str(m.message, 600), url: m.url ? str(m.url, 200) : undefined, line: Number(m.line) || undefined, at: Date.now() });
       return;
@@ -43,14 +47,14 @@ function session(frame) {
     const end = (f) => (v) => { clearTimeout(timer); waiting.delete(type); f(v); };
     waiting.set(type, { done: end(resolve), fail: end(reject) });
   });
-  const ask = (m) => frame.contentWindow.postMessage(m, ORIGIN);
+  const ask = (m) => frame.contentWindow.postMessage(m, origin);
   return {
     findings,
     ask,
     wait,
     async load(files, start, config) {
       const ready = wait('ready', BOOT_MS);
-      frame.src = `${ORIGIN}/__boot/`;
+      frame.src = `${origin}/__boot/`;
       await ready;
       const loaded = wait('loaded', PAGE_MS);
       ask({ type: 'load', files, start, config });
@@ -75,8 +79,12 @@ async function config(ids, check) {
   return { check, wasm: ids.includes('wasm'), allowed, methods: await methods() };
 }
 
-/** Loads the draft out of sight, checks it and runs its *.test.js files. */
-export async function runChecks(slug) {
+const oneAtATime = serial();
+
+/** Loads the draft out of sight, checks it and runs its *.test.js files. Waits while another app is checked: each is a whole running app. */
+export const runChecks = (slug, signal) => oneAtATime(() => check(slug), signal);
+
+async function check(slug) {
   const files = await readDraft(slug);
   const { start, ids } = plan(files);
   const cfg = await config(ids, true);
@@ -85,7 +93,7 @@ export async function runChecks(slug) {
   frame.inert = true;
   frame.title = 'App check';
   document.body.append(frame);
-  const s = session(frame);
+  const s = session(frame, CHECK);
   try {
     let rendered = { title: '', text: '', elements: 0 };
     try {
@@ -124,7 +132,7 @@ let shown = null;
 /** Shows the draft in `frame` for the user. Its errors stay readable through previewFindings. */
 export async function showDraft(slug, frame) {
   shown?.s.close();
-  const s = session(frame);
+  const s = session(frame, PREVIEW);
   shown = { slug, s };
   const files = await readDraft(slug);
   const { start, ids } = plan(files);

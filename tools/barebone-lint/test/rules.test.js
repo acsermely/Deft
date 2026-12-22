@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { run, BACKGROUND_TRIGGERS } from "../src/index.js";
 import "../src/browser.js";
 
@@ -818,6 +817,27 @@ test("FL507 warns on an empty catch block but not one with a comment", () => {
   });
   expect(ofId(lint({ "main.js": "try { go(); } catch (e) { /* offline is fine */ }\n" }), "FL507")).toHaveLength(0);
   expect(ofId(lint({ "main.js": "try { go(); } catch (e) { report(e); }\n" }), "FL507")).toHaveLength(0);
+});
+
+test("FL508 names the template literal that lost its closing backtick", () => {
+  const src = [
+    "render(a, () => html`${repeat(list, (d) => d.id, (d) => html`",
+    "  <p>${d.name}</p>",
+    "`)});",
+    "function b() {",
+    "  render(c, () => html`",
+    '    <div class="x">${1}</div>',
+    "  `);",
+    "}",
+  ].join("\n");
+  const [d] = ofId(lint({ "main.js": src }), "FL508");
+  expect(d.line).toBe(6);
+  expect(d.message).toMatch(/starts on line 1 .* backtick on line 5/);
+  // A plain error after a whole template keeps the plain message.
+  const [plain] = ofId(lint({ "main.js": "const a = `x\ny`;\nconst = 1;" }), "FL508");
+  expect(plain.message).not.toMatch(/backtick/);
+  const [end] = ofId(lint({ "main.js": "const a = 1;\nconst b = `x\ny;" }), "FL508");
+  expect(end.message).toMatch(/starts on line 2 is never closed/);
 });
 
 test("FL508 reports a JavaScript syntax error once and skips the scope rules", () => {

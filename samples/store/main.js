@@ -1,5 +1,5 @@
-// Store: lists the sample apps from ./catalog.json (generated at build time). Install is a plain deft.fyi install link, which the launcher routes to its install sheet.
-// DEVICE-UNCHECKED (store): installed from store.app.acsermely.hu, tap Install on a sample: Barebone's install sheet opens (not Chrome or the deft.fyi page), names the app and its capabilities, and installing adds it to all apps and closes the sheet back onto the Store, whose button then reads Open and opens the app (apps.web asked once). Opened in an ordinary browser, Install goes to the deft.fyi install page.
+// Store: lists the sample apps from ./catalog.json (generated at build time). Install is a plain barebone.dev install link, which the launcher routes to its install sheet.
+// DEVICE-UNCHECKED (store): installed from store.app.acsermely.hu, tap Install on a sample: Barebone's install sheet opens (not Chrome or the barebone.dev page), names the app and its capabilities, and installing adds it to all apps and closes the sheet back onto the Store, whose button then reads Open and opens the app (apps.web asked once). Opened in an ordinary browser, Install goes to the barebone.dev install page.
 import '/_barebone/v1/motion.js';
 import { origin, installedOrigins } from './installed.js';
 

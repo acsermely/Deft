@@ -8,7 +8,6 @@ let nextId = 1;
 
 const native = self.bbSettings;
 /** True when the page runs without the native host (desktop preview). */
-export const isMock = !native;
 const transport = native || createMock();
 
 function parse(text) {

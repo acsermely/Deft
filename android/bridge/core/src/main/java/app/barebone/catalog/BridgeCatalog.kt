@@ -13,13 +13,7 @@ object BridgeCatalog {
         val confirmEach: Boolean = false,
     )
 
-    data class CatalogFile(
-        val minWebView: Int = 124,
-        val capabilities: Map<String, CapInfo> = emptyMap(),
-    )
-
     const val MIN_WEBVIEW_MAJOR = 124
-    const val ASSET_PATH = "agent/bridge-catalog.json"
 
     /**
      * Which capability owns each method: the merge of the module catalogs of the build ([BridgeModuleProvider.catalog]),

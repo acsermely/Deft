@@ -3,13 +3,14 @@
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { call, on, supports } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { state, current, save } from './state.js?v=23';
-import { run, send, stop } from './run.js?v=23';
-import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=23';
-import { labelOf } from './models.js?v=23';
-import { contextPercent } from './compaction.js?v=23';
-import { openSettings, openContext } from './sheets.js?v=23';
-import { openAttach } from './photos.js?v=23';
+import { state, current, save } from './state.js?v=34';
+import { send, stop } from './run.js?v=34';
+import { runOf } from './runs.js?v=34';
+import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=34';
+import { labelOf, effortFor, isGone } from './models.js?v=34';
+import { contextPercent } from './compaction.js?v=34';
+import { openSettings, openContext } from './sheets.js?v=34';
+import { openAttach } from './photos.js?v=34';
 
 const D = document;
 const input = D.getElementById('input');
@@ -18,6 +19,7 @@ const stagedEl = D.getElementById('staged');
 const line = D.getElementById('modelline');
 const icon = (n) => html`<bb-icon name=${n} aria-hidden="true"></bb-icon>`;
 let bound = null;
+let percent = {};
 // Dictation: null, or { ready, before, heard, chat }. `before` is the text the box held when it began.
 let mic = null;
 
@@ -25,10 +27,10 @@ const autosize = () => { input.style.blockSize = 'auto'; input.style.blockSize =
 const canSend = () => input.value.trim().length > 0 || staged.length > 0;
 
 function paintAction() {
-  const mode = run.busy ? 'stop' : mic ? (mic.ready ? 'stop-mic' : 'wait-mic') : canSend() ? 'send' : 'mic';
-  const name = { stop: 'square', 'stop-mic': 'square', 'wait-mic': 'mic', send: 'chevron-right', mic: 'mic' }[mode];
+  const mode = runOf(current()) ? 'stop' : mic ? (mic.ready ? 'stop-mic' : 'wait-mic') : canSend() ? 'send' : 'mic';
+  const name = { 'wait-mic': 'mic', send: 'chevron-right', mic: 'mic' }[mode];
   const label = { stop: 'Stop', 'stop-mic': 'Finish dictation', 'wait-mic': 'Starting the microphone', send: 'Send', mic: 'Dictate' }[mode];
-  render(action, icon(name));
+  render(action, name ? icon(name) : html`<span class="ag-stop" aria-hidden="true"></span>`);
   action.setAttribute('aria-label', label);
   action.dataset.mode = mode;
 }
@@ -76,11 +78,11 @@ async function onAction() {
   else if (mode === 'stop-mic') (supports('speech.finish') ? call('speech.finish') : call('speech.cancel')).catch(() => undefined);
   else if (mode === 'wait-mic') call('speech.cancel').catch(() => undefined);
   else if (mode === 'send') {
-    const text = input.value.trim();
-    const atts = takeStaged();
+    // What was typed stays in the box when the turn cannot start.
+    if (!send(input.value.trim(), [...staged])) return;
+    takeStaged();
     input.value = '';
     autosize();
-    send(text, atts);
   } else dictate();
 }
 
@@ -92,18 +94,20 @@ export function sync() {
   const chat = current();
   if (!chat) return;
   if (chat.id !== bound) { bound = chat.id; input.value = chat.draft || ''; autosize(); }
-  input.disabled = run.busy;
-  input.placeholder = mic?.ready ? 'Listening…' : state.ws === 'home' ? 'Ask about your files…' : 'Ask for a change…';
+  input.disabled = !!runOf(chat);
+  input.placeholder = mic?.ready ? 'Listening…' : state.ws === 'home' ? 'Describe an app to build…' : 'Ask for a change…';
   stagedEl.hidden = !staged.length;
   render(stagedEl, html`${repeat(staged, (s) => s.id, stagedItem)}`);
-  const pct = contextPercent(chat);
-  render(line, html`<div class="ag-ml"><button class="ag-ml-btn" type="button" aria-label="Chat settings" @click=${openSettings}>${icon('settings')}<span>${labelOf(chat.model)} · ${chat.effort}</span></button>${chat.contextTokens ? html`<button class="ag-ml-btn ag-ml-pct" type="button" aria-label="Context usage" data-hot=${pct >= 80 ? 'true' : 'false'} @click=${openContext}><span>${Math.max(pct, 1)}% context</span></button>` : null}</div>`);
+  // It adds up the whole chat, and this runs on every frame of a reply: once a second is enough then.
+  if (percent.chat !== chat || !runOf(chat) || Date.now() - percent.at > 1000) percent = { chat, at: Date.now(), pct: contextPercent(chat) };
+  const { pct } = percent;
+  render(line, html`<div class="ag-ml"><button class="ag-ml-btn" type="button" aria-label="Chat settings" @click=${openSettings}>${icon('settings')}<span>${[labelOf(chat.model), isGone(chat.model) ? 'not available' : effortFor(chat.model, chat.effort), chat.fast && 'fast'].filter(Boolean).join(' · ')}</span></button><button class="ag-ml-btn ag-ml-pct" type="button" aria-label="Context usage" data-hot=${pct >= 80 ? 'true' : 'false'} @click=${openContext}><span>${chat.contextTokens ? Math.max(pct, 1) : 0}% context</span></button></div>`);
   paintAction();
 }
 
 // What the launcher's agent bar asked for (`#ask` or `#listen` on the address): put the cursor in the box, or listen.
 export function start(what) {
-  if (what === 'listen' && !run.busy && !mic && supports('speech.recognize')) dictate();
+  if (what === 'listen' && !runOf(current()) && !mic && supports('speech.recognize')) dictate();
   else if (!input.disabled && !mic) input.focus();
 }
 
@@ -119,4 +123,3 @@ export function init() {
   on('speech.listening', () => { if (mic) { mic.ready = true; sync(); } });
   on('speech.partial', (p) => { if (mic && p?.text) heard(p.text); });
 }
-export const stateRef = state;

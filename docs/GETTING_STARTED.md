@@ -62,7 +62,7 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 The debug package is `app.barebone.debug`.
 
-Make it the Home app: tap **Set as home app** when Barebone opens, press **Home** and choose Barebone, or Settings → Apps → Default apps → Home app. Until it is the Home app, Barebone asks each time you open it; **Not now** skips it for that time. The same screen offers to make Barebone the default browser and to add the Store, from which you install the sample apps. The all-apps page (swipe left on home) still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
+Make it the Home app: tap **Set as home app** when Barebone opens, press **Home** and choose Barebone, or Settings → Apps → Default apps → Home app. Until it is the Home app, Barebone asks each time you open it; **Not now** skips it for that time. The same screen offers to make Barebone the default browser and ends with **Build your first app**, which opens the Agent. The Agent and the Store, from which you install the sample apps, are added by themselves while setup is open (this needs internet). The all-apps page (swipe left on home) still has Settings and every other Android app; to undo, pick the stock launcher in the same setting.
 
 ## 5. Install a sample
 
@@ -72,7 +72,7 @@ The samples in `samples/` are plain websites with a web app manifest and a `bare
 2. Open it. The first time it uses a phone feature (contacts, files, calendar…), Barebone asks, right after your tap. Tap **Allow** and accept the Android dialogs:
    - **Files**: pick a folder (`files.pickTree`).
    - **Calendar**: calendar.
-3. To make your own app, ask the Agent (tap **Build something...** at the bottom of the home screen; the first time, it takes you to the Store to install it).
+3. To make your own app, ask the Agent (tap **Build something...** at the bottom of the home screen) and describe the app.
 
 What to try:
 
@@ -82,7 +82,7 @@ What to try:
 | Files | Pick a folder; browse, open with, share, rename, copy, delete; photo picker |
 | Calendar | Month grid, create/edit/delete events |
 | Three TPS | Three.js touch game |
-| Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: each change shows an approval card; ask for a change to an app: it goes live by itself and **Undo** takes it back; leave the app mid-answer and get a notification when it finishes |
+| Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: each change shows an approval card; ask for a new app: it gets its own tab and **Open** starts it once it is live; ask for a change to an app: it goes live by itself and **Undo** takes it back; leave the app mid-answer and get a notification when it finishes |
 
 **Barebone settings** (in the all-apps list, or search for it) shows each app's grants, and under Privacy & activity a chronological log of bridge calls and WebView permission requests.
 

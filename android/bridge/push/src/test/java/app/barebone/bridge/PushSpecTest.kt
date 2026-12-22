@@ -2,14 +2,12 @@ package app.barebone.bridge
 
 import app.barebone.background.BackgroundTriggers
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Base64
 
 class PushSpecTest {
     private fun bytes(text: String) = text.toByteArray(Charsets.UTF_8)

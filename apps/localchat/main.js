@@ -5,8 +5,8 @@ import { call, on } from '/_barebone/v1/bridge.js';
 import { back } from '/_barebone/v1/app.js';
 import { store } from '/_barebone/v1/store.js';
 import {
-  encodePacket, encodePacketAsync, decodePacket, decompressPayload,
-  signPacket, verifyPacket, T, PT, bytes, MAX_TTL,
+  encodePacket, encodePacketAsync, decodePacket,
+  signPacket, verifyPacket, T, PT, bytes,
 } from './lib/packet.js';
 import { peerIdOf, readAnnounce } from './lib/identity.js';
 import { HandshakeState, initCrypto } from './lib/noise.js';
@@ -27,8 +27,6 @@ const SERVICE_UUID = 'F47B5E2D-4A9E-4C5A-9B3F-8E1D2C3A4B5C';
 const DEFAULT_MTU = 512; // iOS bleMaxMTU; a write/notification carries mtu-3 bytes
 const CHAR_WRITE = 'A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D';
 const CHAR_NOTIFY = 'A1B2C3D4-E5F6-4A5B-8C9D-0E1F2A3B4C5D';
-const DESC_UUID = '00002902-0000-1000-8000-00805f9b34fb';
-const ADV_NAME = 'bitchat';
 
 const { concat, utf8, deutf8, b64, unB64 } = bytes;
 

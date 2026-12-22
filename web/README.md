@@ -1,6 +1,6 @@
 # Barebone landing
 
-SvelteKit + Tailwind + daisyUI. The homepage is **prerendered** (SSR at build). `/deft.apk` is an **SSR** Pages Function that streams the package from R2.
+SvelteKit + Tailwind + daisyUI. The homepage is **prerendered** (SSR at build). `/barebone.apk` is an **SSR** Pages Function that streams the package from R2.
 
 ```sh
 cd web

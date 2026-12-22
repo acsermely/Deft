@@ -6,7 +6,6 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.ContentObserver
-import android.database.Cursor
 import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract

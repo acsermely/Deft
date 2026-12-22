@@ -125,9 +125,6 @@ class LocalOriginPathHandler(
         )
     }
 
-    private fun htmlPage(html: String): WebResourceResponse =
-        WebResourceResponse("text/html", "utf-8", 200, "OK", headers("text/html"), ByteArrayInputStream(html.toByteArray()))
-
     /**
      * A file this app picked with `files.pickMedia`, streamed from its content URI. Only this app's own tokens
      * resolve; the response keeps the app CSP so the page cannot run it as a script or document.

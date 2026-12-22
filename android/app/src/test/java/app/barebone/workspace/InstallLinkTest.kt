@@ -12,12 +12,12 @@ class InstallLinkTest {
 
     @Test
     fun parsesFragmentForm() {
-        assertEquals(site, InstallLink.source("https://deft.fyi/i#src=" + enc(site)))
+        assertEquals(site, InstallLink.source("https://barebone.dev/i#src=" + enc(site)))
     }
 
     @Test
     fun parsesFragmentFormWithTrailingSlash() {
-        assertEquals(site, InstallLink.source("https://deft.fyi/i/#src=" + enc(site)))
+        assertEquals(site, InstallLink.source("https://barebone.dev/i/#src=" + enc(site)))
     }
 
     @Test
@@ -27,14 +27,14 @@ class InstallLinkTest {
 
     @Test
     fun rejectsMissingSrc() {
-        assertThrows(IllegalArgumentException::class.java) { InstallLink.source("https://deft.fyi/i") }
+        assertThrows(IllegalArgumentException::class.java) { InstallLink.source("https://barebone.dev/i") }
         assertThrows(IllegalArgumentException::class.java) { InstallLink.source("barebone://install?other=1") }
     }
 
     @Test
     fun rejectsHttpSource() {
         assertThrows(IllegalArgumentException::class.java) {
-            InstallLink.source("https://deft.fyi/i#src=" + enc("http://example.com/apps/notes/"))
+            InstallLink.source("https://barebone.dev/i#src=" + enc("http://example.com/apps/notes/"))
         }
     }
 
@@ -78,18 +78,18 @@ class InstallLinkTest {
     @Test
     fun rejectsOversizeLink() {
         assertThrows(IllegalArgumentException::class.java) {
-            InstallLink.source("https://deft.fyi/i#src=" + "a".repeat(InstallLink.MAX_URL))
+            InstallLink.source("https://barebone.dev/i#src=" + "a".repeat(InstallLink.MAX_URL))
         }
     }
 
     @Test
     fun recognisesOnlyExplicitInstallLinksAsInstallLinks() {
-        org.junit.Assert.assertTrue(InstallLink.isInstallLink("https://deft.fyi/i#src=${enc(site)}"))
-        org.junit.Assert.assertTrue(InstallLink.isInstallLink("https://DEFT.fyi/i/#src=${enc(site)}"))
+        org.junit.Assert.assertTrue(InstallLink.isInstallLink("https://barebone.dev/i#src=${enc(site)}"))
+        org.junit.Assert.assertTrue(InstallLink.isInstallLink("https://BAREBONE.dev/i/#src=${enc(site)}"))
         org.junit.Assert.assertFalse(InstallLink.isInstallLink(site))
-        org.junit.Assert.assertFalse(InstallLink.isInstallLink("https://deft.fyi/"))
-        org.junit.Assert.assertFalse(InstallLink.isInstallLink("http://deft.fyi/i#src=${enc(site)}"))
-        org.junit.Assert.assertFalse(InstallLink.isInstallLink("https://deft.fyi.example.com/i#src=x"))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink("https://barebone.dev/"))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink("http://barebone.dev/i#src=${enc(site)}"))
+        org.junit.Assert.assertFalse(InstallLink.isInstallLink("https://barebone.dev.example.com/i#src=x"))
         org.junit.Assert.assertFalse(InstallLink.isInstallLink("not a link at all"))
     }
 }

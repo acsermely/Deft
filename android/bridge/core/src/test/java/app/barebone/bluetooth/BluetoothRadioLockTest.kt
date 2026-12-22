@@ -32,8 +32,6 @@ class BluetoothRadioLockTest {
         val lock = BluetoothRadioLock()
         assertTrue(lock.tryAcquire("a", BluetoothRadioLock.Flag.Scanning, "Mesh"))
         assertFalse(lock.tryAcquire("b", BluetoothRadioLock.Flag.Advertising, "Other"))
-        assertFalse(lock.canUseRadio("b"))
-        assertTrue(lock.canUseRadio("a"))
         lock.dropFlag("b", BluetoothRadioLock.Flag.Scanning)
         assertEquals("a", lock.ownerId)
         lock.dropFlag("a", BluetoothRadioLock.Flag.Scanning)

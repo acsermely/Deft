@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
 const apkCandidates = [
-	// The one Barebone build deft.fyi offers: the release APK if built, else the debug one.
+	// The one Barebone build barebone.dev offers: the release APK if built, else the debug one.
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/release/app-release.apk'),
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/debug/app-debug.apk')
 ];
@@ -16,7 +16,7 @@ function localApkDev(): Plugin {
 		name: 'barebone-local-apk',
 		configureServer(server) {
 			server.middlewares.use((req, res, next) => {
-				if (req.url?.split('?')[0] !== '/deft.apk') return next();
+				if (req.url?.split('?')[0] !== '/barebone.apk') return next();
 				const file = apkCandidates.find((path) => existsSync(path));
 				if (!file) {
 					res.statusCode = 404;
@@ -48,7 +48,7 @@ export default defineConfig({
 			}),
 			prerender: {
 				handleHttpError: ({ path, message }) => {
-					if (path === '/deft.apk') return;
+					if (path === '/barebone.apk') return;
 					throw new Error(message);
 				}
 			},

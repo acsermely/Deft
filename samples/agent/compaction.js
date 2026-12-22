@@ -1,14 +1,13 @@
 // Keeping the chat inside the model's window: how full it is, pruning old tool output, and folding the older part of
 // the chat into one checkpoint (automatically at 80%, after an overflow, or on the user's Compact).
-import { complete, ApiError } from './api.js?v=23';
-import * as T from './tools.js?v=23';
-import { contextWindow } from './models.js?v=23';
-import * as X from './context.js?v=23';
-import { systemPrompt } from './prompt.js?v=23';
+import { complete, ApiError } from './api.js?v=34';
+import * as T from './tools.js?v=34';
+import { contextWindow, maxContext, effortFor } from './models.js?v=34';
+import * as X from './context.js?v=34';
+import { systemPrompt } from './prompt.js?v=34';
 
-// Request settings: provider sort by throughput, 16k reply cap.
+// The longest reply to ask for.
 export const MAX_TOKENS = 16384;
-export const FAST = true;
 
 export function noteUsage(chat, usage) {
   if (!usage) return;
@@ -53,14 +52,15 @@ export async function fold(chat, key, signal) {
   const head = msgs.slice(0, tailAt);
   const tail = msgs.slice(tailAt);
   const sys = { role: 'system', content: systemPrompt(chat.workspace || 'home') };
-  const maxTokens = Math.min(MAX_TOKENS, X.SUMMARY_MAX_TOKENS);
+  const maxTokens = X.replyTokens(maxContext(chat.model), X.SUMMARY_MAX_TOKENS);
   const tools = toolDefs(chat);
   const live = [sys, ...head.map(plain), { role: 'user', content: X.COMPACT_PROMPT }];
-  const fallback = X.overBudget(X.estimateRequest(head, tools, sys.content) + 400, contextWindow(chat.model), maxTokens);
+  // Against what the model takes, not the user's limit: a chat over a limit that was just lowered still folds whole.
+  const fallback = X.overBudget(X.estimateRequest(head, tools, sys.content) + 400, maxContext(chat.model), maxTokens);
   const messages = fallback ? [sys, { role: 'user', content: `${X.serializeForSummary(head)}\n\n${X.COMPACT_PROMPT}` }] : live;
   let res;
   try {
-    res = await complete({ key, model: chat.model, effort: chat.effort, signal, messages, tools: fallback ? undefined : tools, noTools: true, maxTokens, fast: FAST, sessionId: fallback ? `${chat.id}-compact` : chat.id });
+    res = await complete({ key, model: chat.model, effort: effortFor(chat.model, chat.effort), signal, messages, tools: fallback ? undefined : tools, noTools: true, maxTokens, fast: !!chat.fast, sessionId: fallback ? `${chat.id}-compact` : chat.id });
   } catch (e) {
     if (e instanceof ApiError && e.kind === 'aborted') throw e;
     return false;

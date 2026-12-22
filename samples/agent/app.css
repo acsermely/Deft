@@ -5,23 +5,21 @@
   .ag-app[data-ready] { opacity: 1; }
   .ag-wrap { overflow-wrap: anywhere; white-space: pre-wrap; margin: 0; }
   .ag-address { max-block-size: 8rem; overflow-y: auto; }
-  .ag-muted { color: var(--bb-label-3); margin: 0; }
   .ag-grow { flex: 1 1 auto; min-inline-size: 0; }
 
   /* Plain buttons: transparent, no border, so a row or a tab can carry its own shape. */
-  .ag-tab-main, .ag-tab-x, .ag-sess-name, .ag-srow-main, .ag-ml-btn, .ag-other, .ag-sec-toggle, .ag-x {
+  .ag-srow-main, .ag-ml-btn, .ag-title-btn, .ag-x {
     appearance: none; border: 0; background-color: transparent; color: inherit; cursor: pointer; text-align: start;
   }
-  :is(.ag-tab-main, .ag-tab-x, .ag-sess-name, .ag-ml-btn, .ag-other, .ag-sec-toggle, .ag-x):disabled { opacity: .45; }
+  :is(.ag-ml-btn, .ag-x):disabled { opacity: .45; }
 
-  /* Session line */
-  .ag-session { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-xs); padding-inline: var(--bb-space-s) var(--bb-space-2xs); min-block-size: 2.25rem; }
-  .ag-sess-name { display: flex; align-items: center; gap: var(--bb-space-2xs); min-inline-size: 0; min-block-size: 2.25rem; padding: 0; color: var(--bb-label-3); }
-  .ag-sess-name > bb-icon { inline-size: 1rem; block-size: 1rem; flex: none; }
-  .ag-sess-name:disabled { opacity: 1; }
+  /* Chat list rows */
   .ag-srow { gap: var(--bb-space-xs); }
   .ag-srow-main { display: flex; flex-direction: column; flex: 1 1 auto; min-inline-size: 0; padding: 0; }
-  .ag-srow-title { display: flex; align-items: center; gap: var(--bb-space-xs); min-inline-size: 0; }
+  /* The X of a model pick stands exactly where the chosen model has its check mark, and does not make the row taller. */
+  .ag-pick { justify-content: center; margin-block: -.21875rem; }
+  .ag-pick > .bb-cell-body { flex: none; }
+  .ag-pick + .bb-btn { align-self: center; margin-inline-end: -.75rem; }
   .ag-srow-main[data-shown=true] .ag-srow-name { font-weight: 600; }
   /* The column is set without [open]: the sheet stays displayed while it slides out, after [open] is gone, and would turn into a row. */
   .ag-sheet { flex-direction: column; }
@@ -33,7 +31,7 @@
   .ag-chat { display: flex; flex: 1 1 auto; min-block-size: 0; position: relative; }
   .ag-chat[hidden] { display: none; }
   .ag-transcript { flex: 1 1 auto; min-inline-size: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-inline: var(--bb-space-s); }
-  .ag-feed { display: flex; flex-direction: column; gap: var(--bb-space-s); padding-block: var(--bb-space-s); }
+  .ag-feed { display: flex; flex-direction: column; gap: var(--bb-space-s); padding-block: var(--bb-space-s); min-block-size: 100%; box-sizing: border-box; }
   .ag-jump { position: absolute; inset-inline-end: var(--bb-space-s); inset-block-end: var(--bb-space-xs); z-index: 2; border-radius: var(--bb-radius-full); box-shadow: var(--bb-material-rim); background-color: var(--bb-bg-elevated); }
   .ag-center { display: grid; place-items: center; flex: 1 1 auto; padding: var(--bb-space-m); }
   .ag-signin { max-inline-size: 22rem; }
@@ -51,8 +49,6 @@
   .ag-chip > bb-icon { inline-size: 1rem; block-size: 1rem; flex: none; }
   .ag-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  .ag-others { display: flex; flex-direction: column; gap: var(--bb-space-3xs); }
-  .ag-other { min-block-size: 2rem; display: flex; align-items: center; color: var(--bb-label-3); min-inline-size: 0; }
   .ag-working { display: flex; align-items: center; gap: var(--bb-space-xs); color: var(--bb-label-3); }
 
   /* Collapsible reasoning and tool steps */
@@ -93,13 +89,10 @@
   .ag-alerts:empty { display: none; }
   .ag-alert-body { display: flex; flex-direction: column; gap: var(--bb-space-2xs); min-inline-size: 0; flex: 1 1 auto; }
   .ag-pending { display: flex; flex-direction: column; gap: var(--bb-space-xs); max-block-size: 60dvh; min-block-size: 0; }
-  .ag-pend-body { display: flex; flex-direction: column; gap: var(--bb-space-xs); overflow-y: auto; min-block-size: 0; flex: 1 1 auto; }
   .ag-pend-actions { display: flex; flex-wrap: wrap; gap: var(--bb-space-xs); flex: none; }
   .ag-halves > .bb-btn { flex: 1 1 0; }
   .ag-change { gap: var(--bb-space-2xs); }
   .ag-diff { margin: 0; overflow-x: auto; max-block-size: 18rem; overflow-y: auto; }
-  .ag-consent-text { max-block-size: 40dvh; overflow-y: auto; }
-  .ag-radio { flex: none; }
 
   .ag-composer { display: flex; flex-direction: column; gap: var(--bb-space-2xs); }
   .ag-composer[hidden] { display: none; }
@@ -111,6 +104,10 @@
   .ag-attach, .ag-action { flex: none; inline-size: var(--bb-tap); block-size: var(--bb-tap); padding: 0; }
   .ag-action { border-radius: var(--bb-radius-full); margin-inline-start: var(--bb-space-2xs); }
   .ag-action[data-mode=wait-mic] { opacity: .6; }
+  /* The button is the orange one in the Barebone mark (mark.js), so its icons are bolder than elsewhere. The mark's own proportions are too heavy at this size. */
+  .ag-action > bb-icon { inline-size: 1.375rem; block-size: 1.375rem; flex: none; --bb-icon-stroke: 2; }
+  .ag-action[data-mode=send] > bb-icon { inline-size: 1.75rem; block-size: 1.75rem; --bb-icon-stroke: 2.75; }
+  .ag-stop { flex: none; inline-size: .875rem; block-size: .875rem; border-radius: .1875rem; background-color: currentColor; }
   .ag-staged { display: flex; gap: var(--bb-space-xs); overflow-x: auto; padding-block: var(--bb-space-3xs); }
   .ag-stg { position: relative; flex: none; border-radius: var(--bb-radius-md); overflow: hidden; background-color: var(--bb-fill); }
   .ag-stg-img { inline-size: 3.5rem; block-size: 3.5rem; }
@@ -123,12 +120,23 @@
 
   /* The thin model line */
   .ag-ml { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-xs); }
-  .ag-ml-left { display: flex; align-items: center; min-inline-size: 0; flex: 1 1 auto; }
   .ag-ml-btn { min-block-size: 2rem; padding-inline: var(--bb-space-2xs); max-inline-size: 100%; min-inline-size: 0; color: var(--bb-label-3); font: var(--bb-type-caption-weight) var(--bb-type-caption-size) / var(--bb-type-caption-leading) var(--bb-type-caption-family); display: inline-flex; align-items: center; gap: var(--bb-space-2xs); }
   .ag-ml-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ag-ml-dot { color: var(--bb-label-4); }
   .ag-ml-pct { flex: none; }
+  .ag-kept { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-xs); }
+  /* The efforts share the whole row; a model that lists all seven scrolls sideways instead of running out of the sheet. */
+  .ag-efforts { inline-size: 100%; overflow-x: auto; }
+  .ag-efforts > * { flex: 1 0 auto; padding-inline: var(--bb-space-xs); }
   .ag-ctx-top { display: flex; align-items: baseline; gap: var(--bb-space-xs); }
+  .ag-ctx-head, .ag-ctx-steps { display: flex; align-items: baseline; justify-content: space-between; gap: var(--bb-space-xs); }
+  /* Compact is as small as the token text it stands next to, on the same baseline. The finger still gets a full-size target. */
+  .ag-ctx-head > .bb-btn { position: relative; flex: none; min-block-size: 1.75rem; padding-inline: var(--bb-space-s); font-size: var(--bb-type-footnote-size); line-height: var(--bb-type-footnote-leading); }
+  .ag-ctx-head > .bb-btn::after { content: ""; position: absolute; inset: -.5rem 0; }
+  .ag-ctx-steps > span { inline-size: 2.5rem; text-align: center; color: var(--bb-label-3); }
+  .ag-ctx-steps > :first-child { text-align: start; }
+  .ag-ctx-steps > :last-child { text-align: end; }
+  .ag-ctx-steps > [data-off=true] { color: var(--bb-label-4); text-decoration: line-through; }
+  .ag-ctx-steps > [data-on=true] { color: var(--bb-label); font-weight: 600; }
   .ag-row { display: flex; gap: var(--bb-space-xs); }
   .ag-err { color: var(--bb-error); }
   #models-list { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; margin-block-start: var(--bb-space-xs); }
@@ -140,6 +148,7 @@
   /* .bb-app already pads the safe-area top, so the header is a .bb-bar (no second inset), flat on the page. */
   .ag-head { gap: var(--bb-space-2xs); padding-block: var(--bb-space-2xs); padding-inline: var(--bb-space-s) var(--bb-space-2xs); background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .ag-title { flex: 1 1 auto; min-inline-size: 0; text-align: start; margin: 0; }
+  .ag-title-btn { display: block; inline-size: 100%; min-block-size: 2.75rem; padding: 0; border-radius: var(--bb-radius-md); }
   .ag-signin { max-inline-size: 22rem; }
   .ag-paste { inline-size: 100%; text-align: start; }
   .ag-step-out { color: var(--bb-label-4); margin: 0; }
@@ -150,26 +159,46 @@
   .ag-diff { padding: var(--bb-space-xs); border-radius: var(--bb-radius-sm); background-color: var(--bb-bg-grouped); }
   .ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--bb-space-2xs); }
   .ag-photo { appearance: none; border: 0; padding: 0; aspect-ratio: 1; overflow: hidden; border-radius: var(--bb-radius-md); background-color: var(--bb-fill); display: grid; place-items: center; cursor: pointer; }
-  .ag-sheet .bb-btn:not(.bb-sheet-head > .bb-btn) { margin-block-end: var(--bb-space-xs); }
+  .ag-sheet .bb-btn:not(.bb-sheet-head > .bb-btn, .ag-srow > .bb-btn) { margin-block-end: var(--bb-space-xs); }
   .bb-cell[aria-pressed="true"] .bb-cell-title { font-weight: 600; }
 
   /* Workspace tabs: one flat row of pills under the header, no bar chrome. */
   .ag-toprow { display: flex; align-items: center; padding-inline-end: var(--bb-space-2xs); }
   .ag-toprow #apps { margin-inline-start: auto; }
-  .ag-wtabs { flex: 1; min-inline-size: 0; display: flex; align-items: center; gap: var(--bb-space-2xs); padding-inline: var(--bb-space-s) var(--bb-space-2xs); padding-block: var(--bb-space-2xs) 0; overflow-x: auto; scrollbar-width: none; }
+  .ag-wstrip { flex: 1; min-inline-size: 0; position: relative; }
+  .ag-wtabs { display: flex; align-items: center; gap: var(--bb-space-3xs); padding-inline: var(--bb-space-s) var(--bb-space-2xs); padding-block: .5rem; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: 3rem;
+    --_before: 0rem; --_after: 0rem; mask-image: linear-gradient(to right, transparent calc(var(--_before) / 3), black var(--_before), black calc(100% - var(--_after)), transparent calc(100% - var(--_after) / 3)); }
+  /* More tabs beyond that end of the strip. */
+  .ag-wtabs[data-more-before] { --_before: 2.75rem; }
+  .ag-wtabs[data-more-after] { --_after: 2.75rem; }
+  .ag-wmore { appearance: none; border: 0; padding: 0; background-color: transparent; color: var(--bb-label-2); cursor: pointer; position: absolute; inset-block: 0; min-block-size: 0; inline-size: 2rem; display: flex; align-items: center; }
+  .ag-wmore[hidden] { display: none; }
+  .ag-wmore > bb-icon { inline-size: .875rem; block-size: .875rem; }
+  #wtabs-before { left: 0; padding-left: var(--bb-space-3xs); justify-content: flex-start; }
+  #wtabs-after { right: 0; justify-content: flex-end; }
   .ag-wtabs[hidden] { display: none; }
   .ag-wtab { display: inline-flex; align-items: center; flex: none; border-radius: var(--bb-radius-screen); box-shadow: inset 0 0 0 var(--bb-hairline) var(--bb-separator); color: var(--bb-label-2); }
   .ag-wtab[data-selected=true] { background-color: var(--bb-fill); color: var(--bb-label); box-shadow: none; }
-  .ag-wtab-main, .ag-wtab-x { appearance: none; border: 0; background-color: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: var(--bb-space-2xs); min-block-size: 2.25rem; border-radius: var(--bb-radius-screen); }
-  .ag-wtab-main { padding-inline: var(--bb-space-s); max-inline-size: 11rem; }
-  .ag-wtab-main:has(+ .ag-wtab-x) { padding-inline-end: var(--bb-space-2xs); }
+  .ag-wtab-main, .ag-wtab-x { appearance: none; border: 0; background-color: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: var(--bb-space-2xs); min-block-size: 1.75rem; border-radius: var(--bb-radius-screen); position: relative; }
+  /* The chip is small; the finger gets the whole height of the row. */
+  :is(.ag-wtab-main, .ag-wtab-x)::after { content: ''; position: absolute; inset: -.5rem 0; }
+  .ag-wtab-main { padding-inline: var(--bb-space-xs); max-inline-size: 8rem; }
+  .ag-wtab-main:has(+ .ag-wtab-x) { padding-inline-end: 0; }
   .ag-wtab-main > bb-icon { inline-size: 1rem; block-size: 1rem; flex: none; }
   .ag-wtab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; }
-  .ag-wtab-x { justify-content: center; inline-size: 2rem; padding: 0; color: var(--bb-label-3); }
+  .ag-wtab-x { padding: 0 .5rem 0 .1875rem; color: var(--bb-label-3); }
   .ag-wtab-x > bb-icon { inline-size: .875rem; block-size: .875rem; }
-  .ag-wdot { flex: none; inline-size: .375rem; block-size: .375rem; border-radius: var(--bb-radius-full); background-color: var(--bb-label-3); }
+  /* The dot in the X's place, as wide as the X, so the tab keeps its size when they swap. */
+  .ag-wtab-slot { flex: none; inline-size: .875rem; margin-inline: calc(.1875rem - var(--bb-space-2xs)) .5rem; display: flex; align-items: center; justify-content: center; }
+  .ag-wtab-main:has(.ag-wtab-slot) { padding-inline-end: 0; max-inline-size: 9.75rem; }
+  .ag-wdot { flex: none; inline-size: .375rem; block-size: .375rem; min-block-size: 0; border-radius: var(--bb-radius-full); background-color: var(--bb-label-3); }
+  .ag-wdot[data-live=true] { background-color: var(--bb-accent); }
+  /* The action of a toast ("Show"). */
+  .bb-toast > button { appearance: none; border: 0; background-color: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; min-block-size: 2.75rem; padding-inline: var(--bb-space-s); margin-inline-start: var(--bb-space-xs); cursor: pointer; }
   .ag-toprow > .bb-btn { flex: none; }
-  .ag-mark { inline-size: 1.375rem; block-size: 1.375rem; flex: none; }
+  .ag-mark-lg { display: block; inline-size: 3rem; block-size: 3rem; flex: none; color: var(--bb-label-2); }
+  .ag-ideas { display: flex; flex-direction: column; align-items: stretch; gap: var(--bb-space-2xs); margin-block-start: var(--bb-space-xl); }
+  .ag-mark { display: block; inline-size: 1.375rem; block-size: 1.375rem; flex: none; }
 
   /* Workspace picker and proposal bar */
   .ag-wsnote { align-items: center; }
@@ -183,7 +212,6 @@
   .ag-prop-head { display: flex; align-items: center; gap: var(--bb-space-xs); justify-content: space-between; }
   .ag-prop-head .bb-btn { flex: none; }
   .ag-thirds > .bb-btn { flex: 1 1 0; min-inline-size: 0; }
-  .ag-preview-note { text-align: center; }
   .ag-preview-box { flex: 1 1 auto; min-block-size: 0; }
   .ag-preview-frame { display: block; block-size: 100%; inline-size: 100%; border: 0; border-radius: var(--bb-radius-md); background-color: var(--bb-bg); }
   /* On screen but unseen: a frame outside the viewport gets no layout or animation frames. */

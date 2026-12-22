@@ -9,17 +9,6 @@ import app.barebone.catalog.Capability
 object ManifestDiff {
     data class Caps(val added: List<String>, val removed: List<String>, val kept: List<String>)
 
-    /** The fields shown by the launcher; a change updates the stored row. */
-    data class Meta(
-        val name: String,
-        val startUrl: String,
-        val scope: String,
-        val iconUrl: String?,
-        val themeColor: String?,
-        val backgroundColor: String?,
-        val display: String,
-    )
-
     fun capabilities(old: List<String>, new: List<String>): Caps {
         val before = old.distinct()
         val after = new.distinct()
@@ -29,8 +18,6 @@ object ManifestDiff {
             kept = after.filter { it in before },
         )
     }
-
-    fun metaChanged(old: Meta, new: Meta): Boolean = old != new
 
     /** The capability ids of a stored or fetched `barebone` member (null member: none). */
     fun ids(barebone: WebManifest.Barebone?): List<String> = barebone?.capabilities.orEmpty().map { it.id }

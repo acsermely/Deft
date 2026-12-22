@@ -3,7 +3,6 @@ package app.barebone.nfc
 import app.barebone.bridge.BridgeHost
 import android.nfc.cardemulation.HostApduService
 import android.os.Bundle
-import android.util.Base64
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

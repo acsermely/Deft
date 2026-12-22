@@ -215,6 +215,6 @@ fun filterLaunchables(query: String, web: List<Launchable.Web>, native: List<Lau
     val q = query.trim().lowercase()
     if (q.isEmpty()) return emptyList()
     return (web + native).filter { item ->
-        item.label.lowercase().contains(q) || (item.subtitle?.lowercase()?.contains(q) == true)
+        item.label.lowercase().contains(q) || (item.subtitle?.lowercase()?.removePrefix("https://")?.contains(q) == true)
     }
 }

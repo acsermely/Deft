@@ -29,7 +29,7 @@ data class ShellConfig(
 
 /**
  * home.toml: the home gestures. Pulling down [searchOpenDp] opens the search sheet, which snaps open past
- * [searchSnap] of that distance; swiping up on the dock opens the web Agent past [agentSnap] of [agentOpenDp].
+ * [searchSnap] of that distance; swiping up shows the hints (SwipeHints) past [agentSnap] of [agentOpenDp].
  */
 data class HomeConfig(
     val searchOpenDp: Float,

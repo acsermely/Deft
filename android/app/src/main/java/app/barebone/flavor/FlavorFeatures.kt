@@ -36,8 +36,6 @@ object FlavorFeatures {
     private const val OLD_FGS_CHANNEL = "hosting"
     private const val FGS_ID = 1
 
-    // ---- process and boot ----
-
     // ---- bridge ----
 
     /**

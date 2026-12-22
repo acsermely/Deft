@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import app.barebone.background.BackgroundTriggers
 import app.barebone.catalog.Capability
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 

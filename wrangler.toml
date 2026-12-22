@@ -9,6 +9,7 @@
 #   https://app.acsermely.hu/                  directory
 #   https://<sample>.app.acsermely.hu/         one website per sample; install it in Barebone by this address
 #   https://draft.app.acsermely.hu/            the frame the Agent runs unfinished apps in (apps/draft)
+#   https://check.app.acsermely.hu/            the same frame for its automatic checks
 #
 # Do not install more than one sample from a single hostname (path prefixes
 # share one origin and one grant neighborhood).
@@ -61,4 +62,7 @@ pattern = "localchat.app.acsermely.hu"
 custom_domain = true
 [[routes]]
 pattern = "draft.app.acsermely.hu"
+custom_domain = true
+[[routes]]
+pattern = "check.app.acsermely.hu"
 custom_domain = true

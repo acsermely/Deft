@@ -82,9 +82,6 @@ class ConfigStore(private val context: Context) {
         reload()
     }
 
-    /** Choices for the theme picker and theme.list: accent presets, then wallpaper. */
-    fun themeChoices(): List<String> = ThemeSettings.PRESETS.keys.toList() + ThemeSettings.WALLPAPER
-
     /** Sets the accent (preset name, wallpaper, #hex or oklch) and optionally the appearance. */
     fun setTheme(accent: String, appearance: String? = null) {
         val chosenAppearance = appearance?.trim()?.lowercase()

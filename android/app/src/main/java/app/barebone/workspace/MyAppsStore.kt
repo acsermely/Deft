@@ -169,12 +169,6 @@ class MyAppsStore(private val context: Context) {
         fun startUrl(slug: String): String = origin(slug) + "/"
 
         fun manifestUrl(slug: String): String = origin(slug) + "/manifest.json"
-
-        fun slugFromHost(host: String?): String? {
-            val h = host?.lowercase() ?: return null
-            if (!h.endsWith(HOST_SUFFIX)) return null
-            return h.removeSuffix(HOST_SUFFIX).takeIf { SLUG.matches(it) }
-        }
     }
 }
 

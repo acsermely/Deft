@@ -7,7 +7,7 @@ local.properties
 captures/
 *.apk
 # The landing page's APK download route is a folder named like an APK.
-!web/src/routes/deft.apk/
+!web/src/routes/barebone.apk/
 *.ap_
 *.aab
 *.dex
@@ -28,7 +28,7 @@ agent-pull/
 android/app/src/main/assets/bridge/barebone-bridge.js
 # Local preview servers (absolute paths on one machine).
 .claude/launch.json
-# Old generated copies for deft.fyi (apps as signed packages, plus the runtime); nothing writes them now.
+# Old generated copies for barebone.dev (apps as signed packages, plus the runtime); nothing writes them now.
 web/static/apps/
 web/static/_barebone/
 # Local working notes and plans, not part of the repo.

@@ -16,9 +16,9 @@ export type StoreEntry = {
   description: string;
   /** Relative to the store page: icons/<id>.<ext>. */
   icon: string;
-  /** The address the launcher installs, with a trailing slash (deft.fyi/i only previews folder addresses). */
+  /** The address the launcher installs, with a trailing slash (barebone.dev/i only previews folder addresses). */
   url: string;
-  /** https://deft.fyi/i#src=<url>: tapped in Barebone it opens the install sheet, elsewhere the install page. */
+  /** https://barebone.dev/i#src=<url>: tapped in Barebone it opens the install sheet, elsewhere the install page. */
   install: string;
   capabilities: { id: string; reason: string }[];
 };
@@ -60,7 +60,7 @@ export function storeCatalog(samplesDir: string): StoreCatalog {
       description,
       icon: as,
       url,
-      install: `https://deft.fyi/i#src=${encodeURIComponent(url)}`,
+      install: `https://barebone.dev/i#src=${encodeURIComponent(url)}`,
       capabilities: caps.map((c: any) => ({ id: String(c?.id ?? ""), reason: String(c?.reason ?? "") })),
     });
   }

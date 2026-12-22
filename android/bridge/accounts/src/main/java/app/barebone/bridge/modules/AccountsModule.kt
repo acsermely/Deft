@@ -12,7 +12,6 @@ import app.barebone.bridge.HostSurfaces
 import app.barebone.data.InstalledWebApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put

@@ -3,8 +3,10 @@
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { call } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { run, answer } from './run.js?v=23';
-import { copy } from './clip.js?v=23';
+import { answer } from './run.js?v=34';
+import { runOf } from './runs.js?v=34';
+import { current } from './state.js?v=34';
+import { copy } from './clip.js?v=34';
 
 const el = document.getElementById('pending');
 const icon = (n) => html`<bb-icon name=${n} aria-hidden="true"></bb-icon>`;
@@ -34,7 +36,7 @@ function writeCard(card) {
     <h2 class="bb-headline">${TITLES[card.tool] || card.tool}</h2>
     ${repeat(p.paths, (x) => x, (x) => html`<p class="bb-footnote bb-mono ag-wrap">${x}</p>`)}
     ${p.note ? html`<p class="bb-footnote">${p.note}</p>` : null}
-    ${p.rows ? html`<pre class="bb-mono ag-diff" tabindex="0" aria-label="Changes">${repeat(p.rows, (r) => r.t, diffRow)}</pre>` : null}
+    ${p.rows ? html`<pre class="bb-mono ag-diff" tabindex="0" aria-label="Changes">${repeat(p.rows, (_, i) => i, diffRow)}</pre>` : null}
     <div class="ag-pend-actions ag-halves">
       <button class="bb-btn" type="button" data-tone=${danger ? 'destructive' : null} @click=${() => answer(card, false)}>Deny</button>
       <button class="bb-btn" type="button" data-primary @click=${() => answer(card, true)}>Approve</button>
@@ -82,10 +84,10 @@ function askCard(card) {
   </div>`;
 }
 
-/** Shows the first waiting card; returns true when there is one (the composer hides then). */
+/** Shows the first waiting card of the shown chat; returns true when there is one (the composer hides then). */
 let shown = null;
 export function sync() {
-  const card = run.cards[0] || null;
+  const card = runOf(current())?.cards[0] || null;
   el.hidden = !card;
   if (card !== shown) {
     shown = card;

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 
@@ -27,18 +28,21 @@ fun HomeScreen(
     chromeModifier: Modifier = Modifier,
     modifier: Modifier = Modifier,
     peekEnabled: Boolean = true,
+    hints: Int = 0,
     onPeekDelta: (Float) -> Unit = {},
+    onSwipeRight: () -> Unit = {},
     onPeekEnd: () -> Unit = {},
     onPeekCancel: () -> Unit = {},
 ) {
     val enabled by rememberUpdatedState(peekEnabled)
     val delta by rememberUpdatedState(onPeekDelta)
+    val right by rememberUpdatedState(onSwipeRight)
     val end by rememberUpdatedState(onPeekEnd)
     val cancel by rememberUpdatedState(onPeekCancel)
     Box(modifier.fillMaxSize()) {
         DotWallpaper(Modifier.fillMaxSize())
         // The empty page behind the chrome: a vertical drag anywhere on it is the search pull (down)
-        // or the web Agent (up). The chrome below has its own detector for drags that start on it.
+        // or the hints (up). The chrome below has its own detector for drags that start on it.
         Box(
             Modifier
                 .fillMaxSize()
@@ -46,6 +50,7 @@ fun HomeScreen(
                     detectHomePeekGestures(
                         enabled = { enabled },
                         onPeekDelta = { delta(it) },
+                        onSwipeRight = { right() },
                         onPeekEnd = { end() },
                         onPeekCancel = { cancel() },
                     )
@@ -62,20 +67,24 @@ fun HomeScreen(
             RecentsDock(items = recents, onOpen = onOpen, modifier = Modifier.fillMaxWidth())
             HarnessBar(onAsk = onAskAi, onMic = onDictate, modifier = Modifier.fillMaxWidth())
         }
+        SwipeHints(hints)
     }
 }
 
 /**
  * Leaves sideways moves to the HorizontalPager: a gesture whose first move past slop is more
- * horizontal than vertical is dropped. Vertical past slop is consumed and reported as deltas.
+ * horizontal than vertical is only watched, never consumed. To the right there is no page, so [onSwipeRight] is told
+ * once the finger went far enough. Vertical past slop is consumed and reported as deltas.
  */
 private suspend fun PointerInputScope.detectHomePeekGestures(
     enabled: () -> Boolean,
     onPeekDelta: (Float) -> Unit,
+    onSwipeRight: () -> Unit,
     onPeekEnd: () -> Unit,
     onPeekCancel: () -> Unit,
 ) {
     val slop = viewConfiguration.touchSlop
+    val rightCommit = 64.dp.toPx()
     awaitEachGesture {
         var down = awaitPointerEvent().changes.firstOrNull { it.changedToDown() && !it.isConsumed }
         while (down == null) {
@@ -86,6 +95,7 @@ private suspend fun PointerInputScope.detectHomePeekGestures(
         val start = down.position
         var lastY = start.y
         var peeking = false
+        var sideways = false
         try {
             while (true) {
                 val event = awaitPointerEvent()
@@ -100,10 +110,19 @@ private suspend fun PointerInputScope.detectHomePeekGestures(
                     }
                     return@awaitEachGesture
                 }
+                if (sideways) {
+                    if (change.position.x - start.x < rightCommit) continue
+                    onSwipeRight()
+                    return@awaitEachGesture
+                }
                 if (!peeking) {
                     val fromStart = change.position - start
                     if (abs(fromStart.x) < slop && abs(fromStart.y) < slop) continue
-                    if (abs(fromStart.x) > abs(fromStart.y)) return@awaitEachGesture
+                    if (abs(fromStart.x) > abs(fromStart.y)) {
+                        if (fromStart.x < 0f) return@awaitEachGesture
+                        sideways = true
+                        continue
+                    }
                     peeking = true
                 }
                 val dy = change.position.y - lastY

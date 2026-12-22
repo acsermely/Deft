@@ -30,7 +30,6 @@ import kotlinx.serialization.json.buildJsonObject
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
-import java.net.NetworkInterface
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -241,15 +240,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
             ?: return BridgeOutcome.Err(BridgeErrors.FAILED, "Could not connect to $host:$port")
         val id = newId()
         val handle = Handle(webAppId, id, socket, null)
-        val accepted = synchronized(registerLock) {
-            if (countFor(webAppId) >= NetSpec.MAX_SOCKETS_PER_APP) {
-                false
-            } else {
-                handles[id] = handle
-                true
-            }
-        }
-        if (!accepted) {
+        if (!register(handle)) {
             runCatching { socket.close() }
             return tooManySockets()
         }
@@ -272,6 +263,13 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
                 BridgeOutcome.Ok()
             }.getOrElse { BridgeOutcome.Err(BridgeErrors.FAILED, "Send failed") }
         }
+    }
+
+    /** False when the app already holds as many sockets as it may. */
+    private fun register(handle: Handle): Boolean = synchronized(registerLock) {
+        if (countFor(handle.webAppId) >= NetSpec.MAX_SOCKETS_PER_APP) return false
+        handles[handle.id] = handle
+        true
     }
 
     private fun startTcpReader(handle: Handle, socket: Socket) {
@@ -328,15 +326,7 @@ class NetModule(private val service: BridgeHost) : BridgeModule {
             ?: return BridgeOutcome.Err(BridgeErrors.UNAVAILABLE, "Port $port is in use")
         val id = newId()
         val handle = Handle(webAppId, id, null, socket)
-        val accepted = synchronized(registerLock) {
-            if (countFor(webAppId) >= NetSpec.MAX_SOCKETS_PER_APP) {
-                false
-            } else {
-                handles[id] = handle
-                true
-            }
-        }
-        if (!accepted) {
+        if (!register(handle)) {
             runCatching { socket.close() }
             return tooManySockets()
         }

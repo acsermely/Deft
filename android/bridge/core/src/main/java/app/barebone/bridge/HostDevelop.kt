@@ -62,6 +62,9 @@ interface HostDevelop {
     /** Creates an empty workspace (the files `apps.create` writes) and registers it without grants; returns its slug. */
     suspend fun create(slug: String): String
 
+    /** Opens the live app [slug] as a tap on it on the home screen does (its consent screen first when it has asks). Back from it returns to [from], the web app that asked. Suspends until it opened (true) or the user cancelled its consent screen (false). */
+    suspend fun openApp(slug: String, from: String): Boolean
+
     /** Copies `Documents/myapps/<slug>` in as a workspace; returns its slug. Throws with a message the page can show. */
     suspend fun importShared(slug: String): String
 
