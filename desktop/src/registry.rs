@@ -94,6 +94,24 @@ fn fetch_app_with(address: &str, is_known: &dyn Fn(&str) -> bool) -> Result<App,
     app_from_manifest(&page, &manifest_final, &text, is_known)
 }
 
+/// The website an install link (`https://barebone.dev/i#src=<url>`) names; None when `link` is not one. A page wrote
+/// the link, so it must not make Barebone fetch from this machine or the local network.
+pub fn install_link(link: &str) -> Option<Result<String, String>> {
+    let url = Url::parse(link).ok()?;
+    if url.scheme() != "https" || url.host_str() != Some("barebone.dev") || !matches!(url.path(), "/i" | "/i/") {
+        return None;
+    }
+    let src = url::form_urlencoded::parse(url.fragment().unwrap_or("").as_bytes())
+        .find(|(key, _)| key == "src")
+        .map(|(_, value)| value.into_owned())
+        .unwrap_or_default();
+    let public = Url::parse(&src).is_ok_and(|u| {
+        u.scheme() == "https"
+            && u.domain().is_some_and(|d| d != "localhost" && !d.ends_with(".localhost") && !d.ends_with(".local"))
+    });
+    Some(if public { Ok(src) } else { Err("This install link has no valid https address".into()) })
+}
+
 /// Trims the address, adds https:// when there is no scheme, and checks the result.
 fn normalize_address(address: &str) -> Result<Url, String> {
     let trimmed = address.trim();
@@ -516,5 +534,16 @@ mod tests {
         let base = serve(vec![("/", raw("200 OK", "", "<html></html>"))]);
         let err = fetch_app_with(&format!("{base}/"), &known).unwrap_err();
         assert_eq!(err, "This site has no web app manifest");
+    }
+
+    #[test]
+    fn install_links_name_public_https_sites_only() {
+        let link = |src: &str| install_link(&format!("https://barebone.dev/i#src={src}"));
+        assert_eq!(link("https%3A%2F%2Fa.example%2F"), Some(Ok("https://a.example/".into())));
+        for bad in ["", "http%3A%2F%2Fa.example", "https%3A%2F%2Flocalhost", "https%3A%2F%2F192.168.1.1", "https%3A%2F%2Fnas.local"] {
+            assert!(matches!(link(bad), Some(Err(_))), "{bad}");
+        }
+        assert_eq!(install_link("https://barebone.dev/docs"), None);
+        assert_eq!(install_link("https://evil.example/i#src=https%3A%2F%2Fa.example"), None);
     }
 }

@@ -1,4 +1,4 @@
-const version = '0.3.4';
+const version = '0.3.5';
 
 export const site = {
 	title: 'Barebone',
@@ -12,7 +12,7 @@ export const site = {
 
 export const capabilities = [
 	{ title: 'Contacts', note: 'Read and edit' },
-	{ title: 'Files', note: 'Folders you pick' },
+	{ title: 'Files', note: 'One folder, or all' },
 	{ title: 'Calendar', note: 'Events on the device' },
 	{ title: 'Alarms', note: 'Ring when the app is closed' },
 	{ title: 'Camera & mic', note: 'Photos, video, voice' },

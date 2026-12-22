@@ -186,6 +186,14 @@ enum class Capability(
         defaultGrant = GrantLevel.WHILE_USING,
         risk = Risk.HIGH,
     ),
+    FILES_ALL(
+        id = "files.all",
+        kind = CapabilityKind.BRIDGE,
+        title = "Use all your files",
+        description = "Read, change and delete anything in the phone's shared storage, not just one folder.",
+        defaultGrant = GrantLevel.WHILE_USING,
+        risk = Risk.HIGH,
+    ),
     CALENDAR_READ(
         id = "calendar.read",
         kind = CapabilityKind.BRIDGE,

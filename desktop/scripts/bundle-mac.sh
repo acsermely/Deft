@@ -12,7 +12,7 @@ cargo build --release
 
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 app="$here/dist/Barebone.app"
-icon_src="$here/../samples/agent/mark.png"
+icon_src="$here/assets/icon.png"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -52,6 +52,10 @@ ${icon_line}
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Web apps you allow can read and change your calendar.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
   <key>NSCameraUsageDescription</key><string>Web apps you allow can use the camera.</string>
   <key>NSMicrophoneUsageDescription</key><string>Web apps you allow can use the microphone.</string>
   <key>NSAppTransportSecurity</key>

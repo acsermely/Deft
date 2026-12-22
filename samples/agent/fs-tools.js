@@ -1,14 +1,18 @@
 // Tool executors: each takes the model's arguments, makes bridge calls and returns text for the model.
 // Errors are thrown with the bridge's message; the harness turns them into a tool result the model can react to.
-import { call } from '/_barebone/v1/bridge.js';
-import { webFetch } from './web.js?v=34';
-import { diffLines } from './diff.js?v=34';
+import { call, supports } from '/_barebone/v1/bridge.js';
+import { webFetch } from './web.js?v=35';
+import { diffLines } from './diff.js?v=35';
 
 const dec = new TextDecoder();
 const MAX_OUT = 14000;
 const text = (v) => (typeof v === 'string' ? v : v ? dec.decode(v) : '');
 const need = (a, ...names) => { for (const n of names) if (typeof a[n] !== 'string') throw new Error(`Missing argument: ${n}`); };
 export const clip = (s, n = MAX_OUT) => (s.length > n ? `${s.slice(0, n)}\n[cut: ${s.length - n} more characters]` : s);
+
+let opened = null;
+/** Asks once per visit for all of the user's files. After a no, or in an older launcher, picked folders still work. */
+export const openFiles = () => (opened ||= supports('files.allowAll') ? call('files.allowAll').catch(() => undefined) : Promise.resolve());
 
 async function places() {
   const v = await call('files.listVolumes');
@@ -75,7 +79,7 @@ const SIMPLE = {
 export const EXEC = { places, ls, read, stat, grep, glob, notify, web_fetch: webFetch, ...SIMPLE };
 
 /** What the approval card shows: a headline, the paths, and for write and edit a diff against the file now. */
-export async function preview(name, a) {
+export async function preview(name, a, kept) {
   const p = { title: name, paths: [a.path || a.from, a.to].filter(Boolean), rows: null, note: '' };
   if (name === 'write' || name === 'edit' || name === 'append') {
     let before = null;
@@ -87,6 +91,6 @@ export async function preview(name, a) {
   }
   if (name === 'move' || name === 'copy') p.note = `${a.from} to ${a.to}`;
   if (name === 'rename') p.note = `New name: ${a.name}`;
-  if (name === 'delete') p.note = 'This cannot be undone.';
+  if (!kept) p.note = `${p.note ? `${p.note}. ` : ''}This is too big to keep a copy of, so it cannot be undone.`;
   return p;
 }

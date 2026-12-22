@@ -67,6 +67,8 @@ object OsPermissionHelper {
                         out += Manifest.permission.ACCESS_FINE_LOCATION
                     }
                 }
+                // All files access is a settings switch, not a runtime permission: AndroidAsk opens it.
+                Capability.FILES_ALL,
                 Capability.USB, Capability.FILES_PICK, Capability.FILES_READ, Capability.FILES_WRITE,
                 Capability.INTENTS_OPEN, Capability.INTENTS_START, Capability.SHARE_RECEIVE,
                 // VIBRATE is an install-time permission; the rest need none.

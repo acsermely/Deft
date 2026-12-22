@@ -1,13 +1,13 @@
-// The sheets: chat history (switch, rename, delete with confirm), chat settings (models, effort, file-change
-// approval), the model search, the context sheet (usage, cost, Compact) and the account (the key).
+// The sheets: chat history (switch, rename, delete with confirm), chat settings (models, effort, asking
+// first), the model search, the context sheet (usage, cost, Compact) and the account (the key).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm, prompt, toast } from '/_barebone/v1/app.js';
-import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=34';
-import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=34';
-import { compactChat, stop, stopAll } from './run.js?v=34';
-import { runOf } from './runs.js?v=34';
-import { contextPercent } from './compaction.js?v=34';
-import { clearKey, saveKey } from './keys.js?v=34';
+import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=35';
+import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=35';
+import { compactChat, stop, stopAll } from './run.js?v=35';
+import { runOf } from './runs.js?v=35';
+import { contextPercent } from './compaction.js?v=35';
+import { clearKey, saveKey } from './keys.js?v=35';
 
 const D = document;
 const sessionsSheet = D.getElementById('sheet-sessions');
@@ -79,8 +79,8 @@ function paintSettings() {
     ${find(chat.model).free ? html`<p class="bb-footnote">${FREE_NOTE}</p>` : null}
     <div class="bb-group"><label class="bb-cell"><span class="bb-cell-body"><span class="bb-body bb-cell-title">Fast mode</span><span class="bb-footnote bb-cell-sub">Uses the fastest provider. Can cost over 10 times more.</span></span>
       <input class="bb-switch" type="checkbox" role="switch" aria-label="Fast mode" .checked=${!!chat.fast} @change=${setFast} /></label>
-    <label class="bb-cell"><span class="bb-cell-body"><span class="bb-body bb-cell-title">Allow file changes for this chat</span><span class="bb-footnote bb-cell-sub">Skips the approval card. Deletes included.</span></span>
-      <input class="bb-switch" type="checkbox" role="switch" aria-label="Allow file changes for this chat" .checked=${chat.allowEdits} @change=${(e) => { chat.allowEdits = e.target.checked; save(chat); }} /></label></div>
+    <label class="bb-cell"><span class="bb-cell-body"><span class="bb-body bb-cell-title">Ask before changes</span><span class="bb-footnote bb-cell-sub">Shows each file change and each new website first. Off, you can undo file changes.</span></span>
+      <input class="bb-switch" type="checkbox" role="switch" aria-label="Ask before changes" .checked=${!!state.settings.askFirst} @change=${(e) => setSettings({ askFirst: e.target.checked })} /></label></div>
   </div>`);
 }
 

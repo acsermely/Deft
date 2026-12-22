@@ -10,8 +10,10 @@ object FilesCatalog {
             "files.pick" to ModuleCatalog.Cap(listOf("files.pickTree", "files.pickMedia"), listOf()),
             "files.read" to ModuleCatalog.Cap(listOf("files.listVolumes", "files.listDir", "files.stat", "files.read", "files.grep", "files.glob"), listOf()),
             "files.write" to ModuleCatalog.Cap(listOf("files.write", "files.edit", "files.append", "files.mkdir", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"), listOf()),
+            "files.all" to ModuleCatalog.Cap(listOf("files.allowAll"), listOf()),
         ),
         methods = mapOf(
+            "files.allowAll" to ModuleCatalog.method("", "", "granted", false),
             "files.pickTree" to ModuleCatalog.method("", "", "handle", false),
             "files.pickMedia" to ModuleCatalog.method("mime", "", "mime url", false),
             "files.listVolumes" to ModuleCatalog.method("", "", "path name handle", true),

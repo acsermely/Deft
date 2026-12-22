@@ -40,6 +40,8 @@ pub struct Session {
     /// Subscription ids per event name.
     subs: Mutex<HashMap<String, HashSet<String>>>,
     running: AtomicUsize,
+    /// Capabilities refused while this window is open. Not stored: a refusal must not lock the app out for good.
+    refused: Mutex<HashSet<String>>,
     /// One question to the user at a time: parallel calls wait here instead of asking again.
     question: Mutex<()>,
 }
@@ -60,6 +62,11 @@ trait Backend: Send + Sync {
     fn run(&self, method: &str, args: &Map<String, Value>) -> Outcome;
 }
 
+/// The file capabilities that reach only what the user picks. files.all is a real question.
+pub fn is_folder_only(capability: &str) -> bool {
+    capability.starts_with("files.") && capability != "files.all"
+}
+
 /// The shared state seen through one app.
 struct Live {
     shared: Arc<Shared>,
@@ -78,7 +85,11 @@ impl Backend for Live {
     fn validate(&self, method: &str, args: &Map<String, Value>) -> Result<(), BridgeError> {
         self.shared.catalog.validate(method, args)
     }
-    fn grant(&self, capability: &str) -> Option<Grant> { self.shared.store.grant(&self.app.id, capability) }
+    fn grant(&self, capability: &str) -> Option<Grant> {
+        // For files, choosing the folder is the question: without one these calls reach nothing.
+        let files = is_folder_only(capability).then_some(Grant::Granted);
+        self.shared.store.grant(&self.app.id, capability).or(files)
+    }
     fn set_grant(&self, capability: &str, grant: Grant) -> Result<(), String> {
         self.shared.store.set_grant(&self.app.id, capability, grant)
     }
@@ -127,6 +138,7 @@ impl Session {
             closed: Mutex::new(false),
             subs: Mutex::new(HashMap::new()),
             running: AtomicUsize::new(0),
+            refused: Mutex::new(HashSet::new()),
             question: Mutex::new(()),
         })
     }
@@ -259,7 +271,7 @@ impl Session {
         if let Err(err) = self.backend.validate(method, &args) {
             return self.refuse(&cap, method, err);
         }
-        match self.backend.grant(&cap) {
+        match self.grant(&cap) {
             Some(Grant::Granted) => {}
             Some(Grant::Denied) => {
                 return self.refuse(&cap, method, not_granted(format!("{cap} is revoked")));
@@ -286,7 +298,7 @@ impl Session {
     fn ask_user(&self, cap: &str, reason: &str) -> Result<(), BridgeError> {
         let _turn = lock(&self.question);
         // A call that waited here may find the answer already stored.
-        match self.backend.grant(cap) {
+        match self.grant(cap) {
             Some(Grant::Granted) => return Ok(()),
             Some(Grant::Denied) => return Err(not_granted(format!("{cap} was refused"))),
             None => {}
@@ -296,14 +308,21 @@ impl Session {
         if self.is_closed() {
             return Err(not_granted(format!("{cap} was not decided")));
         }
-        let grant = if allowed { Grant::Granted } else { Grant::Denied };
-        self.backend.set_grant(cap, grant).map_err(|e| BridgeError::new("failed", e))?;
+        if allowed {
+            self.backend.set_grant(cap, Grant::Granted).map_err(|e| BridgeError::new("failed", e))?;
+        } else {
+            lock(&self.refused).insert(cap.to_string());
+        }
         self.post(json!({ "type": "grants", "v": 1 }).merged(self.state_fields()));
         if allowed {
             Ok(())
         } else {
             Err(not_granted(format!("{cap} was refused")))
         }
+    }
+
+    fn grant(&self, cap: &str) -> Option<Grant> {
+        if lock(&self.refused).contains(cap) { Some(Grant::Denied) } else { self.backend.grant(cap) }
     }
 
     fn refuse(&self, cap: &str, method: &str, err: BridgeError) -> Outcome {
@@ -321,7 +340,7 @@ impl Session {
         let mut askable = Vec::new();
         let mut caps = Vec::new();
         for d in &self.app.capabilities {
-            let grant = self.backend.grant(&d.id);
+            let grant = self.grant(&d.id);
             if grant != Some(Grant::Denied) {
                 askable.extend(self.backend.methods_of(&d.id));
             }
@@ -335,7 +354,7 @@ impl Session {
             let state = if self.declared(&cap).is_none() {
                 "undeclared"
             } else {
-                match self.backend.grant(&cap) {
+                match self.grant(&cap) {
                     Some(Grant::Granted) => "granted",
                     Some(Grant::Denied) => "denied",
                     None => "prompt",
@@ -639,7 +658,7 @@ mod tests {
     }
 
     #[test]
-    fn ask_refused_is_stored_and_asked_once_for_parallel_calls() {
+    fn ask_refused_is_asked_once_for_parallel_calls() {
         let mut fake = Fake::new(false, &[]);
         fake.ask_ms = 150;
         let r = rig(&["clipboard"], fake);
@@ -657,7 +676,7 @@ mod tests {
             assert_eq!(error_code(v), "not_granted");
         }
         assert_eq!(r.fake.asks.load(Ordering::SeqCst), 1);
-        assert_eq!(r.fake.grant("clipboard"), Some(Grant::Denied));
+        assert_eq!(r.fake.grant("clipboard"), None, "a refusal lasts only while the window is open");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 // Starting a new app from the Home chat: Home has no app tools, so build_app creates the app and the same turn goes on in
 // that app's own workspace, with the user's words.
-import { dev } from './develop.js?v=34';
-import { state, openWorkspace, addChat, addTab, saveNow } from './state.js?v=34';
+import { dev } from './develop.js?v=35';
+import { state, openWorkspace, addChat, addTab, saveNow } from './state.js?v=35';
 
 const NAME_MAX = 40;
 const TRIES = 20;

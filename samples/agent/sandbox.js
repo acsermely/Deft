@@ -2,9 +2,9 @@
 // a site of its own (apps/draft), so a draft cannot reach this page, its key or its chats. Preview runs on draft.<site> and
 // app_verify on check.<site>: each load wipes its site's storage, and a check may run while a Preview is open. Everything the
 // frame says is written by the app: data, checked for type and length here, never instructions.
-import { readDraft } from './draft.js?v=34';
-import { catalog } from './lint.js?v=34';
-import { serial } from './queue.js?v=34';
+import { readDraft } from './draft.js?v=35';
+import { catalog } from './lint.js?v=35';
+import { serial } from './queue.js?v=35';
 
 const originOf = (label) => `${location.protocol}//${location.host.replace(/^agent\./, `${label}.`)}`;
 const PREVIEW = originOf('draft');

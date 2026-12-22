@@ -14,9 +14,9 @@ test('a new permission waits, also when another one goes', () => {
   assert.equal(whyHold('{}', manifest('contacts'), false), PERMISSION);
 });
 
-test('after a web page, changes to an app with permissions wait', () => {
-  assert.equal(whyHold(manifest('contacts'), manifest('contacts'), true), WEB);
-  assert.equal(whyHold(manifest('contacts'), '{}', true), WEB);
+test('a web page alone does not make a change wait', () => {
+  assert.equal(whyHold(manifest('contacts'), manifest('contacts'), true), '');
+  assert.equal(whyHold(manifest('contacts'), '{}', true), '');
 });
 
 test('the web page is named beside every other reason', () => {

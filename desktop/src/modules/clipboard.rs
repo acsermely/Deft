@@ -4,6 +4,9 @@ use crate::types::{BridgeError, Outcome};
 
 pub fn invoke(call: &Call) -> Outcome {
     match call.method {
+        "clipboard.readText" if !call.ui.recent_tap(call.app) => {
+            Err(BridgeError::new("not_granted", "Pasting needs a tap in the app first"))
+        }
         "clipboard.readText" => read_text(call),
         _ => Err(BridgeError::new("unsupported", format!("No clipboard method {}", call.method))),
     }

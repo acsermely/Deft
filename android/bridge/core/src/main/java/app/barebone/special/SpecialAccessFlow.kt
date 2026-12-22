@@ -94,6 +94,10 @@ object SpecialAccessFlow {
             SettingsTarget(access.action, packageData = true),
             SettingsTarget(access.action),
         )
+        SystemAccess.ALL_FILES -> listOf(
+            SettingsTarget(access.action, packageData = true),
+            SettingsTarget(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+        )
         SystemAccess.BACKGROUND_LOCATION -> listOf(SettingsTarget(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageData = true))
         else -> listOf(SettingsTarget(access.action))
     }

@@ -1,6 +1,10 @@
-//! Folder access for web apps: one folder the user picked. Every path from the page is relative to it.
+//! File access for web apps: one folder the user picked, or with files.all the home folder. Every path from the page is
+//! relative to it.
 use super::Call;
-use crate::types::{BridgeError, Outcome};
+use crate::{
+    store::Grant,
+    types::{BridgeError, Outcome},
+};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -23,15 +27,27 @@ pub fn invoke(call: &Call) -> Outcome {
     match method {
         "pickTree" => pick_tree(call),
         "saveAs" => save_as(call),
+        "allowAll" => {
+            ask_system();
+            Ok(json!({ "granted": true }))
+        }
         "listVolumes" | "listDir" | "stat" | "read" | "grep" | "glob" | "write" | "edit" | "append" | "mkdir"
         | "copy" | "move" | "rename" | "delete" => {
-            let root = call
-                .store
-                .folder(&call.app.id)
-                .ok_or_else(|| BridgeError::new("not_granted", "Pick a folder first"))?;
+            let all = call.store.grant(&call.app.id, "files.all") == Some(Grant::Granted);
+            let root = if all { home() } else { call.store.folder(&call.app.id) };
+            let root = root.ok_or_else(|| BridgeError::new("not_granted", "Pick a folder first"))?;
             run(&root, method, call.args)
         }
         _ => Err(BridgeError::new("unsupported", format!("No files method {method}"))),
+    }
+}
+
+/// macOS asks once for each of these folders. Listing them now brings its questions right after the user's own yes.
+pub fn ask_system() {
+    if let Some(home) = home() {
+        for folder in ["Desktop", "Documents", "Downloads"] {
+            let _ = fs::read_dir(home.join(folder));
+        }
     }
 }
 
@@ -118,10 +134,13 @@ fn list_dir(root: &Path, rel: &str) -> Outcome {
         let name = entry.file_name().to_string_lossy().into_owned();
         let path = entry.path();
         let Ok(link) = fs::symlink_metadata(&path) else { continue };
+        if private(&croot, &dir.join(&name)) {
+            continue;
+        }
         // a link that leaves the folder, or dangles, is not listed
         if link.file_type().is_symlink() {
             match fs::canonicalize(&path) {
-                Ok(target) if target.starts_with(&croot) => {}
+                Ok(target) if target.starts_with(&croot) && !private(&croot, &target) => {}
                 _ => continue,
             }
         }
@@ -390,7 +409,11 @@ fn move_entry(root: &Path, from: &str, to: &str) -> Outcome {
 fn rename(root: &Path, rel: &str, name: &str) -> Outcome {
     let name = plain_name(name)?;
     let src = resolve_entry(root, rel)?;
-    relocate(&src, &src.with_file_name(name))
+    let dst = src.with_file_name(name);
+    if private(&canonical_root(root)?, &dst) {
+        return Err(outside());
+    }
+    relocate(&src, &dst)
 }
 
 fn relocate(src: &Path, dst: &Path) -> Outcome {
@@ -448,6 +471,36 @@ fn segments(rel: &str) -> Result<Vec<&str>, BridgeError> {
     Ok(out)
 }
 
+#[cfg(not(test))]
+fn home() -> Option<PathBuf> {
+    fs::canonicalize(std::env::var_os("HOME")?).ok()
+}
+
+#[cfg(test)]
+thread_local!(static HOME: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) });
+#[cfg(test)]
+fn home() -> Option<PathBuf> {
+    HOME.with(|h| h.borrow().clone())
+}
+
+/// What an app never reaches through the home folder: Library, with other apps' data and Barebone's own grants, and
+/// the hidden entries directly in home, with keys, passwords and the scripts a shell runs. A folder in there that the
+/// user picked by hand is their choice. `path` must have its folder resolved; macOS ignores case, so this does too.
+fn private(croot: &Path, path: &Path) -> bool {
+    let Some(home) = home() else { return false };
+    if !home.starts_with(croot) {
+        return false;
+    }
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    match lower(path).strip_prefix(lower(&home)).ok().and_then(|p| p.components().next()) {
+        Some(first) => {
+            let first = first.as_os_str().to_string_lossy();
+            first.starts_with('.') || first == "library"
+        }
+        None => false,
+    }
+}
+
 fn canonical_root(root: &Path) -> Result<PathBuf, BridgeError> {
     fs::canonicalize(root).map_err(|_| failed("The picked folder is no longer available"))
 }
@@ -462,7 +515,7 @@ fn parent_of(root: &Path, segs: &[&str]) -> Result<(PathBuf, String), BridgeErro
         dir.push(d);
     }
     let dir = fs::canonicalize(&dir).map_err(|_| failed("No such folder"))?;
-    if !dir.starts_with(&croot) {
+    if !dir.starts_with(&croot) || private(&croot, &dir.join(name)) {
         return Err(outside());
     }
     Ok((dir, name.to_string()))
@@ -480,7 +533,8 @@ fn resolve(root: &Path, rel: &str) -> Result<PathBuf, BridgeError> {
     match fs::symlink_metadata(&path) {
         Ok(meta) if meta.file_type().is_symlink() => {
             let target = fs::canonicalize(&path).map_err(|_| outside())?;
-            if target.starts_with(canonical_root(root)?) {
+            let croot = canonical_root(root)?;
+            if target.starts_with(&croot) && !private(&croot, &target) {
                 Ok(target)
             } else {
                 Err(outside())
@@ -578,11 +632,13 @@ fn collect(start: &Path, hidden: bool) -> (Vec<(String, PathBuf)>, bool) {
     }
     let mut out = Vec::new();
     let mut seen = 0;
-    let complete = walk(start, "", hidden, 0, &mut seen, &mut out);
+    // The start is itself allowed, so only a walk from home or above can meet something private.
+    let complete = walk(start, start, "", hidden, 0, &mut seen, &mut out);
     (out, complete)
 }
 
 fn walk(
+    top: &Path,
     dir: &Path,
     under: &str,
     hidden: bool,
@@ -606,9 +662,12 @@ fn walk(
             continue;
         }
         let Ok(kind) = entry.file_type() else { continue };
+        if private(top, &entry.path()) {
+            continue;
+        }
         let child = join_rel(under, &name);
         if kind.is_dir() {
-            if !walk(&entry.path(), &child, hidden, depth + 1, seen, out) {
+            if !walk(top, &entry.path(), &child, hidden, depth + 1, seen, out) {
                 return false;
             }
         } else if kind.is_file() {
@@ -1270,5 +1329,49 @@ mod tests {
         let e = run(&f.root, "write", &args(json!({"path": "nodir/x.txt", "content": "x"}))).unwrap_err();
         assert_eq!(e.code, "failed");
         assert!(!e.message.contains(f.root.to_string_lossy().as_ref()));
+    }
+
+    /// With files.all the root is the home folder: everything but Library and the hidden entries at its top.
+    #[test]
+    fn home_keeps_library_and_hidden_entries_out() {
+        let f = fixture();
+        for dir in ["Library", ".ssh", "Documents", "Documents/app", "Documents/app/.git"] {
+            fs::create_dir(f.root.join(dir)).unwrap();
+        }
+        for file in ["Library/grants.json", ".ssh/id", ".zshrc", "Documents/a.txt", "Documents/app/.git/config"] {
+            fs::write(f.root.join(file), "text").unwrap();
+        }
+        symlink(f.root.join("Library"), f.root.join("lib")).unwrap();
+        symlink(f.root.join(".zshrc"), f.root.join("rc")).unwrap();
+        HOME.with(|h| *h.borrow_mut() = Some(f.root.clone()));
+
+        for path in ["Library/grants.json", "library/grants.json", ".ssh/id", ".zshrc", "lib/grants.json", "rc"] {
+            assert_eq!(code(&f.root, "read", json!({ "path": path })), "not_granted", "{path}");
+            assert_eq!(code(&f.root, "write", json!({ "path": path, "content": "x" })), "not_granted", "{path}");
+        }
+        for path in ["Library", "LIBRARY", ".ssh", ".new"] {
+            assert_eq!(code(&f.root, "mkdir", json!({ "path": path })), "not_granted", "{path}");
+            assert_eq!(code(&f.root, "delete", json!({ "path": path })), "not_granted", "{path}");
+            assert_eq!(code(&f.root, "listDir", json!({ "path": path })), "not_granted", "{path}");
+            assert_eq!(code(&f.root, "move", json!({ "from": "Documents/a.txt", "to": path })), "not_granted", "{path}");
+            assert_eq!(code(&f.root, "copy", json!({ "from": path, "to": "Documents/copy" })), "not_granted", "{path}");
+        }
+        assert_eq!(code(&f.root, "rename", json!({ "path": "Documents", "name": ".zprofile" })), "not_granted");
+
+        let names = ok(&f.root, "listDir", json!({ "path": "" }));
+        assert_eq!(names.as_array().unwrap().iter().map(|n| n["name"].as_str().unwrap()).collect::<Vec<_>>(), ["Documents"]);
+        let found = ok(&f.root, "glob", json!({ "path": "", "pattern": "**/*", "hidden": true }));
+        let mut paths: Vec<_> = found["paths"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()).collect();
+        paths.sort();
+        assert_eq!(paths, ["Documents/a.txt", "Documents/app/.git/config"]);
+        ok(&f.root, "write", json!({ "path": "Documents/app/.env", "content": "x" }));
+
+        // A folder the user picked inside Library works, and one above home keeps home's rule.
+        assert_eq!(ok(&f.root.join("Library"), "stat", json!({ "path": "grants.json" }))["exists"], true);
+        let above = f.root.parent().unwrap();
+        assert_eq!(code(above, "read", json!({ "path": "granted/.zshrc" })), "not_granted");
+        assert_eq!(code(above, "grep", json!({ "path": "granted/Library", "pattern": "text" })), "not_granted");
+        let above = ok(above, "grep", json!({ "path": "", "pattern": "text", "hidden": true }));
+        assert_eq!(above["matches"].as_array().unwrap().len(), 2);
     }
 }

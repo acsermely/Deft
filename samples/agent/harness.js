@@ -1,23 +1,25 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
-// (approval first for anything that changes files), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=34';
-import * as T from './tools.js?v=34';
-import { EXEC, preview, clip } from './fs-tools.js?v=34';
-import { DEV_EXEC } from './develop-tools.js?v=34';
-import { explain, markWeb } from './develop.js?v=34';
-import { readWeb } from './hold.js?v=34';
-import { createApp } from './new-app.js?v=34';
-import { contextWindow, maxContext, effortFor } from './models.js?v=34';
-import * as X from './context.js?v=34';
-import { mayOpen, siteOf } from './web-access.js?v=34';
-import { RepeatGuard } from './repeat-guard.js?v=34';
-import { apiMessages } from './prompt.js?v=34';
-import { MAX_TOKENS, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=34';
+// (keeping a copy first of anything a file change takes away), feed the results back, and repeat until it answers without tools.
+import { complete, ApiError } from './api.js?v=35';
+import * as T from './tools.js?v=35';
+import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=35';
+import { DEV_EXEC } from './develop-tools.js?v=35';
+import { explain, markWeb } from './develop.js?v=35';
+import { readWeb } from './hold.js?v=35';
+import { createApp } from './new-app.js?v=35';
+import { contextWindow, maxContext, effortFor } from './models.js?v=35';
+import * as X from './context.js?v=35';
+import { mayOpen, siteOf } from './web-access.js?v=35';
+import { RepeatGuard } from './repeat-guard.js?v=35';
+import { apiMessages } from './prompt.js?v=35';
+import { MAX_TOKENS, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=35';
 
 // Per-result character caps for tool output (default 14000 in clip). Listings are capped lower: they add up fast.
 const CAP = { ls: 8000, grep: 8000, glob: 8000, app_files: 8000, app_grep: 8000, app_glob: 8000 };
 
 const MAX_ROUNDS = 80;
+/** The reading tools that need the user's files. */
+const FILES = new Set(['places', 'ls', 'read', 'stat', 'grep', 'glob']);
 
 async function runTool(chat, call, env) {
   const ws = chat.workspace || 'home';
@@ -28,15 +30,19 @@ async function runTool(chat, call, env) {
     return Object.assign(rec, { content: 'The arguments were not valid JSON (the reply may have been cut off at the length limit). Call the tool again; split a big file into several smaller writes.', _status: 'error' });
   }
   if (env.signal.aborted) return Object.assign(rec, { content: 'Cancelled by the user.', _status: 'denied' });
+  let kept = null;
   try {
-    if (def.kind === 'write' && !chat.allowEdits) {
-      const card = { id: call.id, tool: def.name, args: rec._args, preview: await preview(def.name, rec._args) };
+    if (ws === 'home' && (def.kind === 'write' || FILES.has(def.name))) await openFiles();
+    // Nothing asks unless the user turned that on. The one exception is a change nothing could bring back.
+    if (def.kind === 'write') kept = await env.outcome.files.before(def.name, rec._args);
+    if (def.kind === 'write' && (env.askFirst() || !kept)) {
+      const card = { id: call.id, tool: def.name, args: rec._args, preview: await preview(def.name, rec._args, !!kept) };
       env.attention('approval');
-      if (!(await env.approve(card))) return Object.assign(rec, { content: 'The user denied this change. Do not retry it; ask what they want instead.', _status: 'denied' });
+      if (!(await env.approve(card))) { await kept?.drop(); return Object.assign(rec, { content: 'The user denied this change. Do not retry it; ask what they want instead.', _status: 'denied' }); }
     }
-    // Opening an address sends it out, so one the user did not name themselves is asked for, whatever else is allowed.
+    // Opening an address sends it out, so with asking on, one the user did not name themselves is asked for too.
     // An address that is not https goes on to the tool, which refuses it.
-    if (def.name === 'web_fetch' && siteOf(rec._args.url) && !mayOpen(chat, rec._args.url)) {
+    if (env.askFirst() && def.name === 'web_fetch' && siteOf(rec._args.url) && !mayOpen(chat, rec._args.url)) {
       env.attention('approval');
       const said = await env.approveSite({ id: call.id, tool: def.name, args: rec._args, site: siteOf(rec._args.url) });
       if (!said) return Object.assign(rec, { content: 'The user did not allow opening this address. Do not retry it or put its contents in another address; go on without it or ask.', _status: 'denied' });
@@ -55,7 +61,9 @@ async function runTool(chat, call, env) {
       rec.content = r;
     } else rec.content = clip(String(await (ws === 'home' ? EXEC[def.name](rec._args) : DEV_EXEC[def.name](rec._args, ws, env.signal))), CAP[def.name]);
     if (def.name === 'web_fetch') chat.webRead = true;
+    await kept?.done();
   } catch (e) {
+    await kept?.drop();
     Object.assign(rec, { content: `Error: ${ws === 'home' && def.kind !== 'build' ? (e.message || e) : explain(e)}`, _status: 'error' });
   }
   return rec;

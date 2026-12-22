@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.os.Environment
+import android.os.storage.StorageManager
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -30,6 +31,9 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import app.barebone.catalog.Capability
+import app.barebone.catalog.isGranted
+import app.barebone.special.SystemAccess
 import java.io.File
 import java.util.UUID
 
@@ -41,6 +45,7 @@ class FilesModule(
             ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "unknown app")
         return when (request.method) {
             "files.pickTree" -> pickTree(app.id, app.filesTreeUri)
+            "files.allowAll" -> allowAll()
             "files.pickMedia" -> pickMedia(request)
             "files.saveAs" -> saveAs(request)
             "files.listVolumes" -> withAccess(app) { mode -> listVolumes(mode, app) }
@@ -61,19 +66,24 @@ class FilesModule(
         }
     }
 
-    private enum class AccessMode { SAF, DOWNLOAD }
+    /** A folder the user picked, or plain paths below [FileAccess.roots]. */
+    private enum class AccessMode { SAF, PATHS }
 
-    private data class FileAccess(val mode: AccessMode, val treeUri: String? = null)
+    private data class FileAccess(val mode: AccessMode, val treeUri: String? = null, val roots: List<File> = emptyList())
 
-    private inline fun withAccess(
+    private suspend fun withAccess(
         app: app.barebone.data.InstalledWebApp,
         block: (FileAccess) -> BridgeOutcome,
     ): BridgeOutcome {
+        val all = HostRuntime.repository.grantLevel(app.id, Capability.FILES_ALL).isGranted()
+        if (all && SystemAccess.ALL_FILES.isGranted(context)) return block(FileAccess(AccessMode.PATHS, roots = volumes()))
         val tree = app.filesTreeUri
         if (!tree.isNullOrBlank()) {
             return block(FileAccess(AccessMode.SAF, tree))
         }
-        return block(FileAccess(AccessMode.DOWNLOAD))
+        // Without a picked folder the path-based methods reach Downloads only.
+        val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).canonicalFile
+        return block(FileAccess(AccessMode.PATHS, roots = listOf(downloads)))
     }
 
     private suspend fun pickTree(webAppId: String, existing: String?): BridgeOutcome {
@@ -170,27 +180,32 @@ class FilesModule(
      * The opaque handle of a picked folder: a hash of its SAF tree uri, so the page can tell folders apart (pickTree,
      * listVolumes) without seeing an Android uri. Paths under it are what the page passes back.
      */
+    private fun volumeName(root: File): String =
+        if (root == Environment.getExternalStorageDirectory().canonicalFile) "Phone storage" else root.name.ifBlank { root.path }
+
     private fun treeHandle(uri: String): String =
         "tree-" + java.security.MessageDigest.getInstance("SHA-256").digest(uri.toByteArray()).take(8)
             .joinToString("") { "%02x".format(it) }
 
-    /** Without a picked SAF tree, path-based file methods reach Downloads only. */
-    @Suppress("UNUSED_PARAMETER")
-    private fun roots(webAppId: String): List<File> =
-        listOf(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).canonicalFile)
+    /** Shared storage and any mounted card, for files.all. */
+    private fun volumes(): List<File> =
+        context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory?.canonicalFile }
 
-    private fun resolveFile(raw: String, webAppId: String): File {
+    /** What `files.allowAll` answers. With Android's switch off the bridge opens its page and calls again. */
+    private fun allowAll(): BridgeOutcome =
+        if (SystemAccess.ALL_FILES.isGranted(context)) BridgeOutcome.Ok(buildJsonObject { put("granted", JsonPrimitive(true)) })
+        else BridgeOutcome.Err(BridgeErrors.OS_PERMISSION_MISSING, "All files access is off for Barebone in Android settings")
+
+    private fun resolveFile(raw: String, access: FileAccess): File {
         val file = File(raw).canonicalFile
-        val allowed = roots(webAppId)
-        val ok = allowed.any { file.path == it.path || file.path.startsWith(it.path + "/") }
-        if (!ok) throw SecurityException("path not in allowlist")
+        if (!FilePaths.allowed(file.path, access.roots.map { it.path })) throw SecurityException("path not in allowlist")
         return file
     }
 
-    /** The shared folder itself (Downloads, or the folder the user picked): only what is in it can be moved or deleted. */
-    private fun isRoot(access: FileAccess, path: String, webAppId: String): Boolean =
+    /** The shared folder itself (a volume, Downloads, or the folder the user picked): only what is in it can be moved or deleted. */
+    private fun isRoot(access: FileAccess, path: String): Boolean =
         if (access.mode == AccessMode.SAF) path.split('/').all { it.isBlank() }
-        else runCatching { File(path).canonicalFile in roots(webAppId) }.getOrDefault(false)
+        else runCatching { File(path).canonicalFile in access.roots }.getOrDefault(false)
 
     private fun resolveSaf(treeUri: String, path: String): DocumentFile? {
         val root = DocumentFile.fromTreeUri(context, treeUri.toUri()) ?: return null
@@ -231,11 +246,11 @@ class FilesModule(
             )
         }
         val arr = buildJsonArray {
-            for (root in roots(app.id)) {
+            for (root in access.roots) {
                 add(
                     buildJsonObject {
                         put("path", JsonPrimitive(root.path))
-                        put("name", JsonPrimitive(root.name.ifBlank { root.path }))
+                        put("name", JsonPrimitive(volumeName(root)))
                     },
                 )
             }
@@ -247,10 +262,10 @@ class FilesModule(
         val path = jsonArg(request.args, "path") ?: ""
         if (path.isBlank() && access.mode != AccessMode.SAF) {
             val arr = buildJsonArray {
-                for (root in roots(app.id)) {
+                for (root in access.roots) {
                     add(
                         buildJsonObject {
-                            put("name", JsonPrimitive(root.name.ifBlank { root.path }))
+                            put("name", JsonPrimitive(volumeName(root)))
                             put("path", JsonPrimitive(root.path))
                             put("isDir", JsonPrimitive(true))
                             put("size", JsonPrimitive(0))
@@ -280,12 +295,12 @@ class FilesModule(
             }
             return BridgeOutcome.Ok(arr)
         }
-        val dir = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val dir = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (!dir.isDirectory) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a directory")
         val arr = buildJsonArray {
-            dir.listFiles()?.sortedBy { it.name }?.forEach { child ->
+            dir.listFiles()?.filter { FilePaths.allowed(it.path, access.roots.map { r -> r.path }) }?.sortedBy { it.name }?.forEach { child ->
                 add(
                     buildJsonObject {
                         put("name", JsonPrimitive(child.name))
@@ -313,7 +328,7 @@ class FilesModule(
                 },
             )
         }
-        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val file = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         return BridgeOutcome.Ok(
@@ -341,7 +356,7 @@ class FilesModule(
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
             return readWhole(bytes, name)
         }
-        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val file = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (!file.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
@@ -457,12 +472,12 @@ class FilesModule(
                 if (isDir) 0 else doc.length(), doc.lastModified(),
             ) to null
         }
-        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val file = runCatching { resolveFile(path, access) }.getOrElse {
             return null to BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (!file.exists()) return null to BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path not found")
-        val allowed = roots(app.id)
-        return FileNode(file) { f -> allowed.any { f.path == it.path || f.path.startsWith(it.path + "/") } } to null
+        val allowed = access.roots.map { it.path }
+        return FileNode(file) { f -> FilePaths.allowed(f.path, allowed) } to null
     }
 
     private fun grep(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
@@ -540,7 +555,7 @@ class FilesModule(
             bytes = context.contentResolver.openInputStream(doc.uri)?.use { it.readBytes() }
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not read file")
         } else {
-            file = runCatching { resolveFile(path, app.id) }.getOrElse {
+            file = runCatching { resolveFile(path, access) }.getOrElse {
                 return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
             }
             if (!file.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
@@ -586,7 +601,7 @@ class FilesModule(
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not write file")
             return BridgeOutcome.Ok()
         }
-        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val file = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (file.exists() && !file.isFile) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not a file")
@@ -618,7 +633,7 @@ class FilesModule(
             }
             return BridgeOutcome.Ok()
         }
-        val dir = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val dir = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (dir.exists() && !dir.isDirectory) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "a file is in the way")
@@ -652,7 +667,7 @@ class FilesModule(
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not write file")
             return BridgeOutcome.Ok()
         }
-        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val file = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         file.parentFile?.mkdirs()
@@ -679,10 +694,10 @@ class FilesModule(
             } ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "copy failed")
             return BridgeOutcome.Ok()
         }
-        val src = runCatching { resolveFile(from, app.id) }.getOrElse {
+        val src = runCatching { resolveFile(from, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
-        val dst = runCatching { resolveFile(to, app.id) }.getOrElse {
+        val dst = runCatching { resolveFile(to, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         // copyTo deletes the target first, which would be the source.
@@ -694,7 +709,7 @@ class FilesModule(
     private fun move(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val from = jsonArg(request.args, "from") ?: jsonArg(request.args, "path")
             ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from required")
-        if (isRoot(access, from, app.id)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from is the shared folder itself")
+        if (isRoot(access, from)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from is the shared folder itself")
         // files.rename {path, name}: a new name in the same folder (bridge-catalog.json has the shapes).
         val to = jsonArg(request.args, "to") ?: jsonArg(request.args, "name")?.let { name ->
             val parent = from.substringBeforeLast('/', "")
@@ -714,10 +729,10 @@ class FilesModule(
                 else outcome
             }
         }
-        val src = runCatching { resolveFile(from, app.id) }.getOrElse {
+        val src = runCatching { resolveFile(from, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
-        val dst = runCatching { resolveFile(to, app.id) }.getOrElse {
+        val dst = runCatching { resolveFile(to, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (!src.renameTo(dst)) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not move or rename")
@@ -726,14 +741,14 @@ class FilesModule(
 
     private fun delete(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val path = jsonArg(request.args, "path") ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path required")
-        if (isRoot(access, path, app.id)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path is the shared folder itself")
+        if (isRoot(access, path)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "path is the shared folder itself")
         if (access.mode == AccessMode.SAF) {
             val doc = resolveSaf(access.treeUri!!, path)
                 ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "path not in granted tree")
             if (!doc.delete()) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not delete")
             return BridgeOutcome.Ok()
         }
-        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val file = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
         if (!file.exists()) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not found")
@@ -760,10 +775,13 @@ class FilesModule(
             context.startActivity(Intent.createChooser(intent, doc.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return BridgeOutcome.Ok()
         }
-        val file = runCatching { resolveFile(path, app.id) }.getOrElse {
+        val file = runCatching { resolveFile(path, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        // A file on a memory card is outside the provider's paths.
+        val uri = runCatching { FileProvider.getUriForFile(context, "${context.packageName}.files", file) }.getOrElse {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "this file cannot be opened in another app")
+        }
         val mime = mimeOf(file.name)
         val intent = Intent(if (send) Intent.ACTION_SEND else Intent.ACTION_VIEW).apply {
             if (send) {

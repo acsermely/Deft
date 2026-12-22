@@ -8,7 +8,7 @@
     "apps.list": { "args": {}, "returns": "{package, label, system}[]", "platforms": { "android": true } },
     "apps.icon": { "args": { "package": "string" }, "returns": "bytes", "platforms": { "android": true } },
     "apps.launch": { "args": { "package": "string" }, "returns": "null", "platforms": { "android": true } },
-    "apps.webInstalled": { "args": { "origins": "string[]" }, "returns": "string[]", "platforms": { "android": true } }
+    "apps.webInstalled": { "args": { "origins": "string[]" }, "returns": "string[]", "platforms": { "android": true, "macos": true } }
   },
   "events": {}
 }

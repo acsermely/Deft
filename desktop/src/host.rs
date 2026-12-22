@@ -3,24 +3,25 @@ mod net;
 mod web;
 
 use crate::{
-    bridge::{Session, Shared},
+    bridge::{self, Session, Shared},
     catalog::Catalog,
-    modules::Modules,
+    modules::{self, Modules},
     registry::{self, Registry},
-    store::Store,
-    types::{App, Ui},
+    store::{Grant, Store},
+    types::{App, Declared, Ui},
     ui::{dialogs, Tray, TrayAction},
 };
 use serde_json::Value;
 use std::{
     collections::HashMap,
+    sync::Mutex,
     fs::{self, File, TryLockError},
     os::unix::fs::PermissionsExt,
     os::unix::net::UnixListener,
     path::PathBuf,
     sync::{mpsc, Arc},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tao::{
     dpi::LogicalSize,
@@ -30,6 +31,9 @@ use tao::{
     window::{Window, WindowBuilder, WindowId},
 };
 use wry::WebView;
+
+/// The sample apps' store, as on Android (SetupSteps.STORE_ORIGIN).
+const STORE: &str = "https://store.app.acsermely.hu/";
 
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -55,7 +59,31 @@ pub(crate) enum UserEvent {
     Reply { app: String, value: Value },
     /// A new window of app `app` asked for a link that stays in the app.
     Navigate { app: String, url: String },
+    /// A link that leaves app `app`; `clicked` = a link was followed (WebKit counts a script's `a.click()` too).
+    Link { app: String, url: String, clicked: bool },
+    /// Bring app `app` (its id) to the front.
+    Focus(String),
     Tray(TrayAction),
+}
+
+/// When the user last clicked or typed in each open app.
+#[derive(Default)]
+struct Taps {
+    /// Window number to app id.
+    windows: Mutex<HashMap<isize, String>>,
+    last: Mutex<HashMap<String, Instant>>,
+}
+
+impl Taps {
+    fn window(&self, number: isize) {
+        if let Some(app) = self.windows.lock().unwrap().get(&number) {
+            self.app(app);
+        }
+    }
+
+    fn app(&self, id: &str) {
+        self.last.lock().unwrap().insert(id.into(), Instant::now());
+    }
 }
 
 /// Hands `command` to the running service if there is one; otherwise becomes the service. Never returns then.
@@ -91,13 +119,14 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    let taps = Arc::new(Taps::default());
+    let registry = Arc::new(Registry::open(data_dir.clone())?);
     let shared = Arc::new(Shared {
         catalog: Catalog::builtin(),
-        store: Store::open(data_dir.clone())?,
-        modules: Modules::default(),
-        ui: Arc::new(MainUi { proxy: proxy.clone() }),
+        store: Store::open(data_dir)?,
+        modules: Modules { registry: registry.clone() },
+        ui: Arc::new(MainUi { proxy: proxy.clone(), taps: taps.clone() }),
     });
-    let registry = Registry::open(data_dir)?;
     let listener_proxy = proxy.clone();
     thread::spawn(move || net::serve(listener, listener_proxy));
 
@@ -105,6 +134,8 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
         proxy,
         shared,
         registry,
+        taps,
+        tap_watch: None,
         tray: None,
         open: HashMap::new(),
         windows: HashMap::new(),
@@ -117,6 +148,7 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
 /// The `Ui` the bridge calls from its worker threads. Each call runs on the main thread and waits for the answer.
 struct MainUi {
     proxy: EventLoopProxy<UserEvent>,
+    taps: Arc<Taps>,
 }
 
 impl MainUi {
@@ -137,7 +169,26 @@ impl Ui for MainUi {
     fn ask_grant(&self, app: &App, capability: &str, summary: &str, reason: &str) -> bool {
         let (app, capability, summary, reason) =
             (app.clone(), capability.to_string(), summary.to_string(), reason.to_string());
-        self.ask(false, move || dialogs::grant(&app, &capability, &summary, &reason))
+        let id = app.id.clone();
+        let allowed = self.ask(false, move || dialogs::grant(&app, &capability, &summary, &reason));
+        // Allow is a click for the call that asked: the one in the page is too old by the time the user has read this.
+        if allowed {
+            self.taps.app(&id);
+        }
+        allowed
+    }
+
+    fn confirm(&self, app: &App, question: &str, action: &str) -> bool {
+        let (app, question, action) = (app.clone(), question.to_string(), action.to_string());
+        self.ask(false, move || dialogs::confirm(&app, &question, &action))
+    }
+
+    fn last_tap(&self, app: &App) -> Option<Instant> {
+        self.taps.last.lock().unwrap().get(&app.id).copied()
+    }
+
+    fn focus(&self, app: &App) {
+        let _ = self.proxy.send_event(UserEvent::Focus(app.id.clone()));
     }
 
     fn ask_install(&self, app: &App) -> bool {
@@ -180,7 +231,10 @@ struct Open {
 struct Service {
     proxy: EventLoopProxy<UserEvent>,
     shared: Arc<Shared>,
-    registry: Registry,
+    registry: Arc<Registry>,
+    taps: Arc<Taps>,
+    /// Keeps the click watcher alive.
+    tap_watch: Option<objc2::rc::Retained<objc2::runtime::AnyObject>>,
     tray: Option<Tray>,
     /// Open apps by id.
     open: HashMap<String, Open>,
@@ -211,6 +265,8 @@ impl Service {
     fn start(&mut self, target: &EventLoopWindowTarget<UserEvent>) {
         // No window yet: stay out of the Dock until an app opens.
         target.set_activation_policy_at_runtime(ActivationPolicy::Accessory);
+        let taps = self.taps.clone();
+        self.tap_watch = web::watch_taps(move |window| taps.window(window));
         let proxy = self.proxy.clone();
         let on_action = Box::new(move |action: TrayAction| {
             let _ = proxy.send_event(UserEvent::Tray(action));
@@ -237,6 +293,13 @@ impl Service {
             UserEvent::Navigate { app, url } => {
                 if let Some(open) = self.open.get(&app) {
                     let _ = open.webview.load_url(&url);
+                }
+            }
+            UserEvent::Link { app, url, clicked } => self.link(&app, url, clicked, target),
+            UserEvent::Focus(app) => {
+                if let Some(open) = self.open.get(&app) {
+                    open.window.set_minimized(false);
+                    open.window.set_focus();
                 }
             }
             UserEvent::Tray(action) => self.tray_action(action, target, flow),
@@ -269,6 +332,7 @@ impl Service {
             open.window.set_focus();
             return Ok(());
         }
+        self.ask_at_open(&app);
         let window = WindowBuilder::new()
             .with_title(&app.name)
             .with_inner_size(LogicalSize::new(1000.0, 720.0))
@@ -290,6 +354,7 @@ impl Service {
         }
         target.set_activation_policy_at_runtime(ActivationPolicy::Regular);
         window.set_focus();
+        self.taps.windows.lock().unwrap().insert(web::window_number(&webview), app.id.clone());
         self.windows.insert(window.id(), app.id.clone());
         self.open.insert(app.id.clone(), Open { app, session, webview, _delegates: delegates, window });
         Ok(())
@@ -299,6 +364,7 @@ impl Service {
     fn close_app(&mut self, id: &str) -> bool {
         let Some(open) = self.open.remove(id) else { return false };
         self.windows.remove(&open.window.id());
+        self.taps.windows.lock().unwrap().remove(&web::window_number(&open.webview));
         open.session.close();
         web::detach(&open.webview);
         true
@@ -342,18 +408,74 @@ impl Service {
         });
     }
 
+    /// A link out of an app: an install link opens the install sheet, an installed app's address opens that app, and
+    /// anything else goes to the browser. Nothing installs without the sheet's own Install button.
+    fn link(&mut self, from: &str, url: String, clicked: bool, target: &EventLoopWindowTarget<UserEvent>) {
+        if clicked {
+            match registry::install_link(&url) {
+                Some(Ok(address)) => return self.install(address),
+                Some(Err(e)) => return dialogs::error("Could not install", &e),
+                None => {}
+            }
+            let other = self.registry.list().into_iter().find(|app| app.id != from && url.starts_with(&app.scope));
+            if let Some(app) = other {
+                if let Err(e) = self.open_app(app, target) {
+                    dialogs::error("Could not open", &e);
+                }
+                return;
+            }
+        }
+        web::open_in_browser(&url);
+    }
+
     fn save_and_open(&mut self, app: App, target: &EventLoopWindowTarget<UserEvent>) {
         if let Err(e) = self.registry.save(app.clone()) {
             return dialogs::error("Could not install", &e);
         }
+        // The install sheet listed these, so Install is the answer.
+        self.allow(&app, &self.available(&app));
         self.refresh_tray();
         if let Err(e) = self.open_app(app, target) {
             dialogs::error("Could not open", &e);
         }
     }
 
+    /// What the app declares and this platform has. The rest stays undecided: it must not switch itself on in a later
+    /// version.
+    fn available(&self, app: &App) -> Vec<Declared> {
+        let here = self.shared.catalog.capabilities();
+        app.capabilities.iter().filter(|c| here.contains(&c.id)).cloned().collect()
+    }
+
+    fn allow(&self, app: &App, capabilities: &[Declared]) {
+        for declared in capabilities {
+            if let Err(e) = self.shared.store.set_grant(&app.id, &declared.id, Grant::Granted) {
+                return dialogs::error("Could not save the permission", &e);
+            }
+        }
+        // Waits for the user's answers to macOS, so not on this thread.
+        let ids: Vec<String> = capabilities.iter().map(|c| c.id.clone()).collect();
+        thread::spawn(move || modules::ask_system(&ids));
+    }
+
+    /// Everything still undecided in one question when the app opens, not one at a time as it is used. After "Not Now"
+    /// each one asks at its first use. For files in one folder the question is the folder picker.
+    fn ask_at_open(&self, app: &App) {
+        let open: Vec<Declared> = self
+            .available(app)
+            .into_iter()
+            .filter(|c| !bridge::is_folder_only(&c.id) && self.shared.store.grant(&app.id, &c.id).is_none())
+            .collect();
+        if !open.is_empty() && dialogs::allow_all(app, &open) {
+            self.allow(app, &open);
+        }
+    }
+
     fn uninstall(&mut self, id: &str, target: &EventLoopWindowTarget<UserEvent>) {
         self.close_app(id);
+        if let Some(app) = self.registry.get(id) {
+            modules::keystore::forget(&app);
+        }
         if let Err(e) = self.registry.remove(id) {
             dialogs::error("Could not uninstall", &e);
         }
@@ -374,6 +496,15 @@ impl Service {
                 }
             }
             TrayAction::Uninstall(id) => self.uninstall(&id, target),
+            // The Store is a website like any other, so the first time it goes through the install sheet.
+            TrayAction::Store => match self.registry.list().into_iter().find(|app| app.start_url == STORE) {
+                Some(app) => {
+                    if let Err(e) = self.open_app(app, target) {
+                        dialogs::error("Could not open", &e);
+                    }
+                }
+                None => self.install(STORE.into()),
+            },
             TrayAction::Install => {
                 if let Some(address) = dialogs::address() {
                     self.install(address);

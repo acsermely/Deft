@@ -12,10 +12,13 @@ object SetupSteps {
     const val STORE_ORIGIN = "https://store.app.acsermely.hu"
 
     /**
-     * What the Agent needs to sign in and build, asked together on the last step so the first app is not interrupted by
-     * one question after another. The rest it declares (files, photos, dictation) is asked when first used.
+     * What the Agent needs to sign in, build and work on files, asked together on the last step so the first app is not interrupted by
+     * one question after another. The rest it declares (photos, dictation) is asked when first used.
      */
-    val BUILD_CAPABILITIES = listOf("apps.develop", "auth.session", "keystore", "foreground", "notifications.post")
+    val BUILD_CAPABILITIES = listOf(
+        "apps.develop", "auth.session", "keystore", "foreground", "notifications.post",
+        "files.read", "files.write", "files.all",
+    )
 
     data class Status(
         val home: Boolean,

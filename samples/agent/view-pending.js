@@ -3,10 +3,10 @@
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { call } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { answer } from './run.js?v=34';
-import { runOf } from './runs.js?v=34';
-import { current } from './state.js?v=34';
-import { copy } from './clip.js?v=34';
+import { answer } from './run.js?v=35';
+import { runOf } from './runs.js?v=35';
+import { state, current } from './state.js?v=35';
+import { copy } from './clip.js?v=35';
 
 const el = document.getElementById('pending');
 const icon = (n) => html`<bb-icon name=${n} aria-hidden="true"></bb-icon>`;
@@ -41,7 +41,7 @@ function writeCard(card) {
       <button class="bb-btn" type="button" data-tone=${danger ? 'destructive' : null} @click=${() => answer(card, false)}>Deny</button>
       <button class="bb-btn" type="button" data-primary @click=${() => answer(card, true)}>Approve</button>
     </div>
-    <button class="bb-btn bb-btn-ghost" type="button" @click=${() => answer(card, true, true)}>Approve and allow file changes for this chat</button>
+    ${state.settings.askFirst ? html`<button class="bb-btn bb-btn-ghost" type="button" @click=${() => answer(card, true, true)}>Approve and stop asking</button>` : null}
   </div>`;
 }
 
@@ -76,7 +76,7 @@ function askCard(card) {
   const folder = card.tool === 'pick_folder';
   return html`<div class="bb-card ag-change">
     <h2 class="bb-headline">${folder ? 'The agent asks for a folder' : 'Copy to the clipboard'}</h2>
-    <p class="bb-footnote ag-wrap">${folder ? 'Choose a folder it may read and change (each change still asks).' : (card.args.text || '').slice(0, 300)}</p>
+    <p class="bb-footnote ag-wrap">${folder ? 'Choose a folder it may read and change.' : (card.args.text || '').slice(0, 300)}</p>
     <div class="ag-pend-actions ag-halves">
       <button class="bb-btn" type="button" @click=${() => answer(card, null)}>Skip</button>
       <button class="bb-btn" type="button" data-primary @click=${() => (folder ? pickFolder(card) : doCopy(card))}>${icon(folder ? 'folder' : 'copy')}${folder ? 'Choose folder' : 'Copy'}</button>

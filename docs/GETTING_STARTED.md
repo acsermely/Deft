@@ -82,7 +82,7 @@ What to try:
 | Files | Pick a folder; browse, open with, share, rename, copy, delete; photo picker |
 | Calendar | Month grid, create/edit/delete events |
 | Three TPS | Three.js touch game |
-| Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: each change shows an approval card; ask for a new app: it gets its own tab and **Open** starts it once it is live; ask for a change to an app: it goes live by itself and **Undo** takes it back; leave the app mid-answer and get a notification when it finishes |
+| Agent | Sign in to OpenRouter (or paste a key); ask it to find and summarise files, then to edit one: it changes at once and **Undo** under the answer puts it back; ask for a new app: it gets its own tab and **Open** starts it once it is live; ask for a change to an app: it goes live by itself and **Undo** takes it back; leave the app mid-answer and get a notification when it finishes |
 
 **Barebone settings** (in the all-apps list, or search for it) shows each app's grants, and under Privacy & activity a chronological log of bridge calls and WebView permission requests.
 

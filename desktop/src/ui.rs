@@ -1,5 +1,5 @@
 //! Native dialogs and the menu bar item. Dialog functions must run on the main thread.
-use crate::types::App;
+use crate::types::{App, Declared};
 use std::path::PathBuf;
 use std::sync::Arc;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
@@ -36,6 +36,7 @@ pub fn action_for(id: &str) -> Option<TrayAction> {
         return Some(TrayAction::Uninstall(app.to_string()));
     }
     match id {
+        "store" => Some(TrayAction::Store),
         "install" => Some(TrayAction::Install),
         "quit" => Some(TrayAction::Quit),
         _ => None,
@@ -127,16 +128,47 @@ pub mod dialogs {
         if app.capabilities.is_empty() {
             text.push_str("\n\nIt asks for no special access.");
         } else {
-            text.push_str("\n\nIt may ask to use:");
-            for declared in &app.capabilities {
-                text.push_str(&format!(
-                    "\n• {}: {}",
-                    clean(&declared.id, 64),
-                    clean(&declared.reason, 300)
-                ));
+            text.push_str("\n\nOnce installed, it can use:");
+            text.push_str(&listing(&app.capabilities));
+            let all = app.capabilities.iter().any(|c| c.id == "files.all");
+            if all {
+                text.push_str("\n\nFiles: everything in your home folder, except Library and hidden files at its top.");
+            } else if app.capabilities.iter().any(|c| c.id.starts_with("files.")) {
+                text.push_str("\n\nFiles: only in a folder you choose.");
             }
         }
         ask(mtm, NSAlertStyle::Informational, &title, &text, &["Install", "Cancel"], None) == Some(0)
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn confirm(app: &App, question: &str, action: &str) -> bool {
+        let Some(mtm) = main_thread() else { return false };
+        let title = clean(&app.name, 80);
+        ask(mtm, NSAlertStyle::Warning, &title, &clean(question, 300), &["Cancel", action], None) == Some(1)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn confirm(_app: &App, _question: &str, _action: &str) -> bool {
+        false
+    }
+
+    /// One question for everything an installed app has not been allowed yet.
+    #[cfg(target_os = "macos")]
+    pub fn allow_all(app: &App, asked: &[Declared]) -> bool {
+        let Some(mtm) = main_thread() else { return false };
+        let title = format!("Allow “{}” to use these?", clean(&app.name, 80));
+        let text = format!("{}\n{}", clean(&app.origin, 200), listing(asked));
+        ask(mtm, NSAlertStyle::Informational, &title, &text, &["Allow", "Not Now"], None) == Some(0)
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    pub fn allow_all(_app: &App, _asked: &[Declared]) -> bool {
+        false
+    }
+
+    #[cfg(target_os = "macos")]
+    fn listing(asked: &[Declared]) -> String {
+        asked.iter().map(|d| format!("\n• {}: {}", clean(&d.id, 64), clean(&d.reason, 300))).collect()
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -179,7 +211,7 @@ pub mod dialogs {
         panel.setAllowsMultipleSelection(false);
         panel.setCanCreateDirectories(true);
         panel.setMessage(Some(&NSString::from_str(&format!(
-            "“{}” will be able to use everything in the folder you choose.",
+            "“{}” will be able to read and change everything in the folder you choose.",
             clean(&app.name, 80)
         ))));
         activate(mtm);
@@ -232,9 +264,9 @@ pub mod dialogs {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum TrayAction { Open(String), Uninstall(String), Install, Quit }
+pub enum TrayAction { Open(String), Uninstall(String), Store, Install, Quit }
 
-/// The menu bar item: installed apps (open, uninstall), "Install from address…", "Quit".
+/// The menu bar item: "Store", installed apps (open, uninstall), "Install from address…", "Quit".
 pub struct Tray {
     icon: TrayIcon,
 }
@@ -249,7 +281,7 @@ impl Tray {
             }
         })));
         let icon = TrayIconBuilder::new()
-            .with_icon_templated(ring_icon()?)
+            .with_icon_templated(mark_icon()?)
             .with_tooltip("Barebone")
             .with_menu(Box::new(menu))
             .build()
@@ -267,6 +299,8 @@ impl Tray {
 
 fn build_menu(apps: &[App]) -> Result<Menu, tray_icon::menu::Error> {
     let menu = Menu::new();
+    menu.append(&MenuItem::with_id("store", "Store", true, None))?;
+    menu.append(&PredefinedMenuItem::separator())?;
     for app in apps {
         menu.append(&MenuItem::with_id(format!("open:{}", app.id), clean(&app.name, 60), true, None))?;
     }
@@ -292,20 +326,38 @@ fn build_menu(apps: &[App]) -> Result<Menu, tray_icon::menu::Error> {
     Ok(menu)
 }
 
-/// A 36x36 template ring: black where the alpha is set, so macOS draws it in the menu bar's colour.
-fn ring_icon() -> Result<Icon, String> {
+/// The Barebone mark as a 36x36 template (black, alpha only), so macOS draws it in the menu bar's colour: the dots of
+/// ic_launcher_foreground.xml, with the send button's chevron cut out.
+fn mark_icon() -> Result<Icon, String> {
     const SIZE: u32 = 36;
+    /// Samples per pixel side, for smooth edges.
+    const FINE: u32 = 8;
+    // The mark spans 2..52 in its own units.
+    let unit = 50.0 / (SIZE * FINE) as f32;
     let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
     for y in 0..SIZE {
         for x in 0..SIZE {
-            let dx = x as f32 + 0.5 - SIZE as f32 / 2.0;
-            let dy = y as f32 + 0.5 - SIZE as f32 / 2.0;
-            let r = (dx * dx + dy * dy).sqrt();
-            let alpha = if (9.0..=14.0).contains(&r) { 255 } else { 0 };
-            rgba.extend_from_slice(&[0, 0, 0, alpha]);
+            let mut hits = 0;
+            for sub in 0..FINE * FINE {
+                let px = 2.0 + ((x * FINE + sub % FINE) as f32 + 0.5) * unit;
+                let py = 2.0 + ((y * FINE + sub / FINE) as f32 + 0.5) * unit;
+                hits += in_mark(px, py) as u32;
+            }
+            rgba.extend_from_slice(&[0, 0, 0, (hits * 255 / (FINE * FINE)) as u8]);
         }
     }
     Icon::from_rgba(rgba, SIZE, SIZE).map_err(|e| e.to_string())
+}
+
+fn in_mark(x: f32, y: f32) -> bool {
+    let near = |cx: f32, cy: f32, r: f32| (x - cx).hypot(y - cy) <= r;
+    if near(42.0, 42.0, 10.0) {
+        // The chevron: two diagonal strokes that meet at (44.45, 42).
+        let along = ((44.45 - x + (y - 42.0).abs()) / 2.0).clamp(0.0, 4.55);
+        let (dx, dy) = (x - (44.45 - along), (y - 42.0).abs() - along);
+        return dx.hypot(dy) > 1.9;
+    }
+    [6.0, 24.0, 42.0].iter().any(|&cy| [6.0, 24.0, 42.0].iter().any(|&cx| (cx, cy) != (42.0, 42.0) && near(cx, cy, 4.0)))
 }
 
 #[cfg(test)]

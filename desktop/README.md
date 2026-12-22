@@ -22,9 +22,13 @@ Data is in `~/Library/Application Support/Barebone` (`BAREBONE_DATA_DIR` changes
 | `src/catalog.rs` | the merged catalog, narrowed to the methods marked for this platform |
 | `src/registry.rs`, `src/store.rs` | installing websites; grants, picked folder, audit log |
 | `src/ui.rs` | dialogs and the menu bar item |
-| `src/modules/` | files, clipboard, notifications |
+| `src/modules/` | files, clipboard, notifications, calendar, sign-in, keys (in the Keychain), installed websites (for the Store) |
 
 A method exists here when its entry in `android/bridge/<module>/catalog.json` has `"macos": true`.
 
-Not here yet: opening or sharing files with other apps (a page could write a file and run it), clipboard reads only
-after a tap, a screen to change a grant after the first answer, and agent-made apps.
+Installing an app allows what its install sheet lists. For files the question is the folder picker: an app reaches only
+the folder chosen there. An app allowed `files.all` reaches the whole home folder instead, except `Library` and the
+hidden files and folders directly in home. Anything not allowed yet is asked in one question when the app opens, and macOS asks its
+own (calendar, notifications) right after.
+
+Not here yet: opening or sharing files with other apps (a page could write a file and run it), a screen to change a grant after the first answer, and agent-made apps.

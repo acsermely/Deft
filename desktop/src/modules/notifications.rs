@@ -31,6 +31,13 @@ fn refuse_unsupported_args(args: &Map<String, Value>, allowed: &[&str]) -> Resul
     }
 }
 
+/// Shows the macOS notification question if it was never answered.
+pub fn ask_system() -> Result<(), BridgeError> {
+    #[cfg(target_os = "macos")]
+    mac::ask_system()?;
+    Ok(())
+}
+
 #[cfg(not(target_os = "macos"))]
 fn run(_call: &Call) -> Outcome {
     Err(BridgeError::new("unsupported", "Notifications are only available on macOS in this build"))
@@ -76,6 +83,11 @@ mod mac {
             "notifications.list" => list(&center, app_id),
             _ => Err(BridgeError::new("unsupported", format!("No notifications method {}", call.method))),
         }
+    }
+
+    pub fn ask_system() -> Result<(), BridgeError> {
+        require_bundle(NSBundle::mainBundle().bundleIdentifier().map(|s| s.to_string()))?;
+        authorize(&UNUserNotificationCenter::currentNotificationCenter())
     }
 
     fn post(call: &Call, center: &UNUserNotificationCenter, id: &str) -> Outcome {

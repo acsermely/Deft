@@ -1,12 +1,12 @@
 // The tools for an app workspace: the model reads and changes the STAGED copy of one app (the slug is the workspace's,
 // never an argument). A finished turn goes live by itself and can be undone, so writes need no approval card. There is deliberately
 // no apply, preview or discard tool: those are buttons only the user can press.
-import { dev, refreshSoon, beforeWrite } from './develop.js?v=34';
-import { forget } from './draft.js?v=34';
-import { lintDraft } from './lint.js?v=34';
-import { runChecks, previewFindings } from './sandbox.js?v=34';
-import { clip, EXEC } from './fs-tools.js?v=34';
-import { docsRead } from './docs.js?v=34';
+import { dev, refreshSoon, beforeWrite } from './develop.js?v=35';
+import { forget } from './draft.js?v=35';
+import { lintDraft } from './lint.js?v=35';
+import { runChecks, previewFindings } from './sandbox.js?v=35';
+import { clip, EXEC } from './fs-tools.js?v=35';
+import { docsRead } from './docs.js?v=35';
 
 const str = (description) => ({ type: 'string', description });
 const obj = (properties, required = []) => ({ type: 'object', properties, required });

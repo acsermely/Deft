@@ -1,17 +1,18 @@
 // The transcript, painted by message index so a streamed reply only touches its own node. It follows the end of the
 // chat until the user scrolls up; the jump button brings them back. Markdown is rendered without raw HTML.
-import { renderMarkdown } from './markdown.js?v=34';
-import { state, current, emit, saveNow, setSettings } from './state.js?v=34';
-import { find } from './models.js?v=34';
-import { ideasFor } from './ideas.js?v=34';
-import { confirm } from '/_barebone/v1/app.js';
+import { renderMarkdown } from './markdown.js?v=35';
+import { state, current, emit, saveNow, setSettings } from './state.js?v=35';
+import { find } from './models.js?v=35';
+import { ideasFor } from './ideas.js?v=35';
+import { confirm, toast } from '/_barebone/v1/app.js';
 import { html, render } from '/_barebone/v1/dom.js';
-import { supports } from '/_barebone/v1/bridge.js';
-import { noteUndone, send } from './run.js?v=34';
-import { runOf, busyIn } from './runs.js?v=34';
-import { undoable, undoNow, openApp } from './develop.js?v=34';
-import { mark } from './mark.js?v=34';
-import { copy } from './clip.js?v=34';
+import { call, supports } from '/_barebone/v1/bridge.js';
+import { noteUndone, send } from './run.js?v=35';
+import { runOf, busyIn } from './runs.js?v=35';
+import { undoable, undoNow, openApp } from './develop.js?v=35';
+import * as files from './file-undo.js?v=35';
+import { mark } from './mark.js?v=35';
+import { copy } from './clip.js?v=35';
 
 const D = document;
 const transcript = D.getElementById('transcript');
@@ -99,6 +100,7 @@ function assistantNode(m, live, newest, n = el('div', 'ag-msg ag-assistant')) {
 /** "2 files updated · Open · Undo" under the reply whose changes went live. Open is there to try the newest update once: after that it would only lead away from the chat. An older launcher cannot open an app from here. Undo goes away once undo.js forgot them. */
 function appliedRow(done, newest) {
   const { id, changes } = done;
+  if (state.ws === 'home') return filesRow(id, changes);
   const slug = state.ws;
   const row = el('div', 'ag-applied');
   row.append(el('span', 'bb-footnote', `${changes} file${changes === 1 ? '' : 's'} updated`));
@@ -123,6 +125,29 @@ function appliedRow(done, newest) {
     if (later && !(await confirm(`Undo this and ${later} later change${later === 1 ? '' : 's'} to ${slug}?`, { destructive: true, ok: 'Undo' }))) return;
     const chat = current();
     if (!busyIn(slug) && (await undoNow(slug, id)) && chat) noteUndone(chat);
+  });
+  row.append(b);
+  return row;
+}
+
+/** "2 files changed · Undo" under a reply that changed the user's own files. */
+function filesRow(id, changes) {
+  const row = el('div', 'ag-applied');
+  row.append(el('span', 'bb-footnote', `${changes} file${changes === 1 ? '' : 's'} changed`));
+  if (!files.canUndo(id) || busyIn('home')) return row;
+  const b = el('button', 'bb-btn bb-btn-ghost bb-btn-sm', 'Undo');
+  b.type = 'button';
+  b.addEventListener('click', async () => {
+    const chat = current();
+    if (busyIn('home') || b.disabled) return;
+    b.disabled = true;
+    try {
+      await files.undo(call, id);
+      toast('Undone');
+      if (chat) noteUndone(chat, 'to their files, which are');
+    } catch (e) { toast(e.message || 'Could not undo', { tone: 'error' }); }
+    b.disabled = false;
+    emit();
   });
   row.append(b);
   return row;
@@ -197,7 +222,7 @@ export function sync() {
     const live = busy && idx === all.length - 1;
     if (it.kind === 'user') return { key: it.key, sig: [it.sig, it.m._atts?.length || 0], make: () => userNode(it.m) };
     if (it.kind === 'steps') return { key: it.key, sig: [live, ...it.group.map((g) => g._status)], make: () => stepsNode(it.group, live) };
-    return { key: it.key, sig: [it.m.content, it.m._reasoning, live, ...(it.m._applied ? [undoable(state.ws).indexOf(it.m._applied.id), busyIn(state.ws), it.m === newest, it.m._applied.opened] : [])], make: (old) => assistantNode(it.m, live, it.m === newest, old), streaming: live, wait: it.m.content ? STREAM_MS : THINK_MS };
+    return { key: it.key, sig: [it.m.content, it.m._reasoning, live, ...(it.m._applied ? [files.canUndo(it.m._applied.id), undoable(state.ws).indexOf(it.m._applied.id), busyIn(state.ws), it.m === newest, it.m._applied.opened] : [])], make: (old) => assistantNode(it.m, live, it.m === newest, old), streaming: live, wait: it.m.content ? STREAM_MS : THINK_MS };
   });
   if (!view.length) view.push({ key: 'empty', sig: [state.ws, firstTime(), find(chat.model).free], make: empty });
   if (busy && !run.cards.length) view.push({ key: 'working', sig: [], make: () => { const w = el('div', 'ag-working'); w.append(el('span', 'bb-skeleton ag-busy'), el('span', 'bb-caption', 'Working…')); return w; } });
@@ -225,6 +250,7 @@ export function sync() {
 }
 
 export function init() {
+  files.load().then(emit);
   transcript.addEventListener('scroll', () => { follow = atEnd(); jump.hidden = follow; }, { passive: true });
   // The keyboard makes the transcript shorter: the newest message stays in view.
   new ResizeObserver(() => { if (follow) pin(); }).observe(transcript);

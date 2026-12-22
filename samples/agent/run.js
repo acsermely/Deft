@@ -2,15 +2,16 @@
 // background (foreground service) and telling the user when a chat they are not looking at finished or needs them.
 import { call, on } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { runTurn } from './harness.js?v=34';
-import { compact } from './compaction.js?v=34';
-import { ApiError } from './api.js?v=34';
-import { loadKey } from './keys.js?v=34';
-import { state, current, emit, save, saveNow, showChat } from './state.js?v=34';
-import { hasVision } from './models.js?v=34';
-import { autoApply, held } from './develop.js?v=34';
-import { startBuild } from './new-app.js?v=34';
-import { runOf, allRuns, whyNot, begin, moveTo, end, abort, setError } from './runs.js?v=34';
+import { runTurn } from './harness.js?v=35';
+import { compact } from './compaction.js?v=35';
+import { ApiError } from './api.js?v=35';
+import { loadKey } from './keys.js?v=35';
+import { state, current, emit, save, saveNow, showChat, setSettings } from './state.js?v=35';
+import { hasVision } from './models.js?v=35';
+import { autoApply, held } from './develop.js?v=35';
+import { begin as beginFiles } from './file-undo.js?v=35';
+import { startBuild } from './new-app.js?v=35';
+import { runOf, allRuns, whyNot, begin, moveTo, end, abort, setError } from './runs.js?v=35';
 
 /**
  * Whether the user has really left the app. While the foreground service runs, the host reports the page as visible so
@@ -72,6 +73,7 @@ function env(chat, key, r) {
     update: () => { save(chat); emit(); },
     attention: async (what) => tell(chat, await away(), 'Agent needs you', what === 'approval' ? `Approve or deny a step in "${chat.title}".` : 'Open the app to continue.', `"${chat.title}" needs you`),
     compacting: (is) => { r.compacting = is; emit(); },
+    askFirst: () => !!state.settings.askFirst,
     approve: (card) => wait(card, 'write'),
     // false, 'once' or 'chat' (every page of this site, for this chat).
     approveSite: (card) => wait(card, 'site'),
@@ -85,8 +87,13 @@ function env(chat, key, r) {
  * one that checked them puts them live, so "continue" after a Stop finishes the job.
  */
 async function turn(chat, e, r, key) {
-  const outcome = { wrote: false, problem: '' };
-  const note = await runTurn(chat, { ...e, outcome });
+  const outcome = { wrote: false, problem: '', files: beginFiles(call) };
+  let note;
+  try { note = await runTurn(chat, { ...e, outcome }); } finally {
+    // Also after Stop or an error: what was changed until then can be undone.
+    const done = outcome.files.result();
+    if (done) markApplied(chat, done);
+  }
   if (outcome.newApp) {
     // The same run goes on in the new app's chat: the foreground service that keeps it alive may not start again later.
     await saveNow(chat);
@@ -109,8 +116,8 @@ export function markApplied(chat, r) {
 }
 
 /** After an undo: tells the model, which otherwise believes its edits are still in the files. */
-export function noteUndone(chat) {
-  chat.messages.push({ role: 'user', content: 'The user undid changes you had made to this app: its files are back to an earlier version. Read a file again before you edit it.', _nudge: true });
+export function noteUndone(chat, what = 'to this app: its files are') {
+  chat.messages.push({ role: 'user', content: `The user undid changes you had made ${what} back to an earlier version. Read a file again before you edit it.`, _nudge: true });
   saveNow(chat);
 }
 
@@ -186,13 +193,13 @@ export function compactChat() {
   if (chat) drive(chat, async (e, key) => { await compact(chat, key, e.signal); return null; });
 }
 
-/** Resolves a waiting card. `all` also switches on "allow file changes" for its chat. */
+/** Resolves a waiting card. `all` also switches asking off. */
 export function answer(card, value, all = false) {
   const r = card.run;
   r.cards = r.cards.filter((c) => c !== card);
   card.resolve(value);
   if (all) {
-    r.chat.allowEdits = true;
+    setSettings({ askFirst: false });
     for (const c of r.cards.filter((x) => x.kind === 'write')) c.resolve(true);
     r.cards = r.cards.filter((x) => x.kind !== 'write');
   }

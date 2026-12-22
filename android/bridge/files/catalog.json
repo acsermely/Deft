@@ -2,9 +2,11 @@
   "capabilities": {
     "files.pick": { "kind": "system", "risk": "medium", "methods": ["files.pickTree", "files.pickMedia"], "events": [], "summary": "Pick files or folders", "doc": "storage" },
     "files.read": { "kind": "read", "risk": "high", "methods": ["files.listVolumes", "files.listDir", "files.stat", "files.read", "files.grep", "files.glob"], "events": [], "summary": "Read files", "doc": "storage" },
-    "files.write": { "kind": "write", "risk": "high", "methods": ["files.write", "files.edit", "files.append", "files.mkdir", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"], "events": [], "summary": "Write files", "doc": "storage" }
+    "files.write": { "kind": "write", "risk": "high", "methods": ["files.write", "files.edit", "files.append", "files.mkdir", "files.copy", "files.move", "files.rename", "files.delete", "files.share", "files.openWith", "files.saveAs"], "events": [], "summary": "Write files", "doc": "storage" },
+    "files.all": { "kind": "write", "risk": "high", "methods": ["files.allowAll"], "events": [], "summary": "Use all your files, not just one folder", "doc": "storage" }
   },
   "methods": {
+    "files.allowAll": { "args": {}, "returns": "{granted}", "platforms": { "android": true, "macos": true } },
     "files.pickTree": { "args": {}, "returns": "{handle}", "platforms": { "android": true, "macos": true } },
     "files.pickMedia": { "args": { "mime": "string?" }, "returns": "{mime, url}", "platforms": { "android": true } },
     "files.listVolumes": { "args": {}, "returns": "{path, name, handle?}[]", "platforms": { "android": true, "macos": true } },

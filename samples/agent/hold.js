@@ -13,15 +13,15 @@ function idsOf(text) {
  * Why the changes wait, all reasons together, or ''. `problem` is one already known. `live` and `next` are manifest.json as it is live and as it is staged.
  * - A new permission opens the launcher's Apply screen, which takes any recent tap in this page as the go-ahead. The
  *   user may be tapping in another chat, so it only opens from the bar's own button.
- * - A web page the agent read can hold instructions. It is named beside any other reason too: the user is about to decide. Code that lands in an app with permissions can use what the user
- *   gave that app, so it waits for the user, who can look at it under Details.
+ * - A web page the agent read can hold instructions. It is named beside any other reason too: the user is about to decide. Alone it
+ *   holds nothing back: every update can be undone.
  */
 export function whyHold(live, next, web, problem = '') {
   const had = idsOf(live);
   const has = idsOf(next);
   const why = problem ? [problem] : [];
   if (had && has) { if (has.some((id) => !had.includes(id))) why.push(PERMISSION); } else if (!problem) why.push(UNKNOWN);
-  if (web && (why.length || had.length)) why.push(WEB);
+  if (web && why.length) why.push(WEB);
   return why.join(' ');
 }
 

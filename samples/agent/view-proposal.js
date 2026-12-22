@@ -1,14 +1,14 @@
 // The proposal bar of an app workspace: why the update waits, with Preview, Discard and Apply. The code changes are only under Details: most users never read them.
-// A finished turn puts its changes live by itself, so this shows only what had to wait: the checks found errors, the change adds a permission, or the agent had read a web page (hold.js). Never while the agent runs: only part of its changes is staged then.
+// A finished turn puts its changes live by itself, so this shows only what had to wait: the checks found errors, or the change adds a permission (hold.js). Never while the agent runs: only part of its changes is staged then.
 // After Stop there is nothing to decide, so only a quiet line says the work is kept; the next finished turn takes it live.
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm } from '/_barebone/v1/app.js';
-import { state, current, emit, saveNow } from './state.js?v=34';
-import { openPreview } from './view-preview.js?v=34';
-import { markApplied } from './run.js?v=34';
-import { busyIn } from './runs.js?v=34';
-import { WEB } from './hold.js?v=34';
-import { stagedFor, applyNow, discardNow, staged, held } from './develop.js?v=34';
+import { state, current, emit, saveNow } from './state.js?v=35';
+import { openPreview } from './view-preview.js?v=35';
+import { markApplied } from './run.js?v=35';
+import { busyIn } from './runs.js?v=35';
+import { WEB } from './hold.js?v=35';
+import { stagedFor, applyNow, discardNow, staged, held } from './develop.js?v=35';
 
 const D = document;
 const bar = D.getElementById('proposal');

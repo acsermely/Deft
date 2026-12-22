@@ -58,6 +58,13 @@ class SpecialAccessFlowTest {
             ),
             targets(SystemAccess.DND_ACCESS, 33),
         )
+        assertEquals(
+            listOf(
+                SettingsTarget(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageData = true),
+                SettingsTarget(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+            ),
+            targets(SystemAccess.ALL_FILES, 30),
+        )
     }
 
     @Test

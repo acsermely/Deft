@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tells the debug build apart from the released app beside it: app list, home app picker, Android's permission pages. -->
+<resources>
+    <string name="app_name">Barebone Debug</string>
+</resources>

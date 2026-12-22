@@ -3,14 +3,14 @@
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { call, on, supports } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { state, current, save } from './state.js?v=34';
-import { send, stop } from './run.js?v=34';
-import { runOf } from './runs.js?v=34';
-import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=34';
-import { labelOf, effortFor, isGone } from './models.js?v=34';
-import { contextPercent } from './compaction.js?v=34';
-import { openSettings, openContext } from './sheets.js?v=34';
-import { openAttach } from './photos.js?v=34';
+import { state, current, save } from './state.js?v=35';
+import { send, stop } from './run.js?v=35';
+import { runOf } from './runs.js?v=35';
+import { staged, takeStaged, unstage, addTextFile } from './attach.js?v=35';
+import { labelOf, effortFor, isGone } from './models.js?v=35';
+import { contextPercent } from './compaction.js?v=35';
+import { openSettings, openContext } from './sheets.js?v=35';
+import { openAttach } from './photos.js?v=35';
 
 const D = document;
 const input = D.getElementById('input');

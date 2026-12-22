@@ -132,7 +132,7 @@
  {
   "path": "js-bridge.md",
   "title": "Barebone JS bridge: index",
-  "bytes": 3199
+  "bytes": 3211
  },
  {
   "path": "js-bridge/background.md",
@@ -177,7 +177,7 @@
  {
   "path": "js-bridge/storage.md",
   "title": "JS bridge: files and media",
-  "bytes": 12293
+  "bytes": 13067
  },
  {
   "path": "js-bridge/system.md",

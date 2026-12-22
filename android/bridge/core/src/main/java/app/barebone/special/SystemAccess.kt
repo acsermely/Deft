@@ -8,6 +8,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Environment
 import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -31,6 +32,8 @@ enum class SystemAccess(
     ACCESSIBILITY("Accessibility", Settings.ACTION_ACCESSIBILITY_SETTINGS),
     NOTIFICATION_LISTENER("Notification access", Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
     USAGE_ACCESS("Usage access", Settings.ACTION_USAGE_ACCESS_SETTINGS),
+    /** Every file in shared storage (`files.all`), a plain capability with its own Android switch. */
+    ALL_FILES("All files access", Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION),
     DND_ACCESS("Do Not Disturb access", Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
 
     /**
@@ -134,6 +137,7 @@ enum class SystemAccess(
                 ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), pkg) ==
                     AppOpsManager.MODE_ALLOWED
             }
+            ALL_FILES -> Environment.isExternalStorageManager()
             DND_ACCESS -> context.getSystemService(NotificationManager::class.java)
                 ?.isNotificationPolicyAccessGranted == true
             BACKGROUND_LOCATION -> ContextCompat.checkSelfPermission(
@@ -147,9 +151,13 @@ enum class SystemAccess(
     companion object {
         /**
          * The Android access a bridge call needs for [cap] when it reports OS_PERMISSION_MISSING: the special
-         * ones from [forCapability], and Do Not Disturb, which is a plain capability with its own access.
+         * ones from [forCapability], and the plain capabilities with an access of their own.
          */
-        fun forAsk(cap: Capability): SystemAccess? = if (cap == Capability.DND) DND_ACCESS else forCapability(cap)
+        fun forAsk(cap: Capability): SystemAccess? = when (cap) {
+            Capability.DND -> DND_ACCESS
+            Capability.FILES_ALL -> ALL_FILES
+            else -> forCapability(cap)
+        }
 
         fun forCapability(cap: Capability): SystemAccess? = when (cap) {
             Capability.ACCESSIBILITY -> ACCESSIBILITY

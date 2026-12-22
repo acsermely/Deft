@@ -1,10 +1,10 @@
 // Keeping the chat inside the model's window: how full it is, pruning old tool output, and folding the older part of
 // the chat into one checkpoint (automatically at 80%, after an overflow, or on the user's Compact).
-import { complete, ApiError } from './api.js?v=34';
-import * as T from './tools.js?v=34';
-import { contextWindow, maxContext, effortFor } from './models.js?v=34';
-import * as X from './context.js?v=34';
-import { systemPrompt } from './prompt.js?v=34';
+import { complete, ApiError } from './api.js?v=35';
+import * as T from './tools.js?v=35';
+import { contextWindow, maxContext, effortFor } from './models.js?v=35';
+import * as X from './context.js?v=35';
+import { systemPrompt } from './prompt.js?v=35';
 
 // The longest reply to ask for.
 export const MAX_TOKENS = 16384;

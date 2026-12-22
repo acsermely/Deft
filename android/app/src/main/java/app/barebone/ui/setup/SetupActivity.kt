@@ -234,8 +234,9 @@ class SetupActivity : ComponentActivity() {
 
     /**
      * One consent sheet for what building needs, then the Agent with the cursor in its message box.
-     * DEVICE-UNCHECKED (setup-build): tap Build your first app: one sheet lists building apps, sign-in, keys, running on
-     * and notifications; Allow asks Android for notifications, then the Agent opens on its sign-in and neither signing
+     * DEVICE-UNCHECKED (setup-build): tap Build your first app: one sheet lists building apps, sign-in, keys, running on,
+     * notifications and all files; Allow asks Android for notifications and opens its All files access page, then the
+     * Agent opens on its sign-in and neither signing
      * in nor building asks for any of them again. Not now opens the Agent too, and it asks when it needs one.
      */
     private fun build() {

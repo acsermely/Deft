@@ -1,6 +1,6 @@
 //! Types shared by every part.
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::{path::PathBuf, time::{Duration, Instant}};
 
 /// The platform key in catalog.json.
 pub const PLATFORM: &str = if cfg!(target_os = "macos") { "macos" } else { "linux" };
@@ -45,7 +45,7 @@ impl BridgeError {
         match self.code {
             "unsupported" => "NotSupportedError",
             "not_granted" | "os_permission_missing" | "origin_mismatch" | "denied" => "NotAllowedError",
-            "unavailable" | "bridge_not_ready" | "network_error" => "UnavailableError",
+            "unavailable" | "in_use" | "bridge_not_ready" | "network_error" => "UnavailableError",
             "invalid_args" => "InvalidArgumentError",
             "cancelled" => "AbortError",
             _ => "OperationError",
@@ -57,6 +57,9 @@ impl BridgeError {
     }
 }
 
+/// How long a click or key press in an app counts as "the user just asked for this", as on Android.
+const TAP: Duration = Duration::from_secs(5);
+
 /// Native questions to the user. Each call blocks its (worker) thread until the user answers; never call it from
 /// the main thread, which has to show the dialog.
 pub trait Ui: Send + Sync {
@@ -64,6 +67,15 @@ pub trait Ui: Send + Sync {
     fn ask_grant(&self, app: &App, capability: &str, summary: &str, reason: &str) -> bool;
     /// Asks whether to install `app`, listing what it declares.
     fn ask_install(&self, app: &App) -> bool;
+    /// Asks to confirm one action that cannot be undone; `action` names its button.
+    fn confirm(&self, app: &App, question: &str, action: &str) -> bool;
+    /// When the user last clicked or typed in the app's window, or allowed it something.
+    fn last_tap(&self, app: &App) -> Option<Instant>;
+    fn recent_tap(&self, app: &App) -> bool {
+        self.last_tap(app).is_some_and(|at| at.elapsed() < TAP)
+    }
+    /// Brings the app's window to the front.
+    fn focus(&self, app: &App);
     /// Folder picker; None = cancelled.
     fn pick_folder(&self, app: &App) -> Option<PathBuf>;
     /// Save dialog with a suggested file name; None = cancelled.
