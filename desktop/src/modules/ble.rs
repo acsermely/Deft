@@ -1,20 +1,31 @@
-//! ble.*: Bluetooth Low Energy through Core Bluetooth, as a central and as a peripheral. Differences from Android that
-//! apps see: macOS gives devices an id of its own instead of their address, advertising carries only service UUIDs and
-//! the Mac's name, and there is no pairing or connection tuning to ask for.
-use super::{invalid, Call};
-use crate::types::{BridgeError, Outcome};
+//! ble.*: Bluetooth Low Energy through Core Bluetooth on macOS and through BlueZ on Linux, as a central and as a
+//! peripheral. Differences from Android that apps see: macOS gives devices an id of its own instead of their address,
+//! advertising carries only service UUIDs and the Mac's name, and there is no pairing or connection tuning to ask for.
+// The helpers below are used by the macOS and Linux code only; elsewhere this module is the unsupported stub.
+#![cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+use super::invalid;
+use crate::types::BridgeError;
+#[cfg(not(target_os = "linux"))]
+use super::Call;
+#[cfg(not(target_os = "linux"))]
+use crate::types::Outcome;
 use serde_json::Value;
 
 #[cfg(target_os = "macos")]
 pub use mac::{ask_system, invoke, release};
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{ask_system, invoke, release};
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn invoke(_: &Call) -> Outcome {
-    Err(BridgeError::new("unsupported", "Bluetooth is only on macOS in this build"))
+    Err(BridgeError::new("unsupported", "Bluetooth is not available on this platform yet"))
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn release(_: &str) {}
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn ask_system() -> Result<(), BridgeError> { Ok(()) }
 
 const BASE: &str = "-0000-1000-8000-00805f9b34fb";
@@ -32,7 +43,8 @@ fn uuid(raw: &str) -> Result<String, BridgeError> {
     good.then_some(full).ok_or_else(|| invalid("a UUID has 4, 8 or 36 characters"))
 }
 
-/// The form Core Bluetooth sends in the fewest bytes.
+/// The form Core Bluetooth sends in the fewest bytes. Only macOS sends that form.
+#[cfg(any(target_os = "macos", test))]
 fn short(full: &str) -> &str {
     full.strip_suffix(BASE).map(|s| s.strip_prefix("0000").unwrap_or(s)).unwrap_or(full)
 }

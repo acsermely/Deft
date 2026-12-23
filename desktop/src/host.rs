@@ -1,7 +1,9 @@
-//! The event loop of both kinds of process. Barebone.app is the service: menu bar item, installing, uninstalling, and the
-//! single-instance socket. Each web app is a process of its own, started from its own bundle ([`crate::launchers`]),
-//! with one window, its webview and its bridge. Without Barebone.app (`cargo run`) the service opens the windows itself.
-mod net;
+//! The event loop of both kinds of process. The service is the menu bar item (macOS) or the tray item and Barebone
+//! window (Linux): installing, uninstalling, and the single-instance socket. Each web app is a process of its own,
+//! started from its launcher ([`crate::launchers`]), with one window, its webview and its bridge. Without a launcher
+//! (`cargo run`) the service opens the windows itself. Platform pieces are in [`web`] and the `ui` and `launchers`
+//! modules; this file has no macOS or GTK types of its own.
+pub(crate) mod net;
 mod web;
 
 use crate::{
@@ -14,16 +16,21 @@ use crate::{
     registry::{self, Registry},
     store::{Grant, Store},
     types::{App, Declared, Ui, WindowJob},
-    ui::{self, dialogs, AppMenu, Tray, TrayAction},
+    ui::{self, dialogs, Tray, TrayAction},
 };
+#[cfg(target_os = "linux")]
+use crate::ui::Panel;
+#[cfg(target_os = "macos")]
+use crate::ui::AppMenu;
 use serde_json::Value;
 use std::{
+    os::unix::fs::DirBuilderExt,
     collections::HashMap,
     sync::Mutex,
     fs::{self, File, TryLockError},
     os::unix::fs::PermissionsExt,
     os::unix::net::UnixListener,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{mpsc, Arc},
     thread,
     time::{Duration, Instant},
@@ -32,9 +39,10 @@ use tao::{
     dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget},
-    platform::macos::{ActivationPolicy, EventLoopWindowTargetExtMacOS},
     window::{Window, WindowBuilder, WindowId},
 };
+#[cfg(target_os = "linux")]
+use tao::platform::unix::EventLoopBuilderExtUnix;
 use wry::WebView;
 
 /// The sample apps' store, as on Android (SetupSteps.STORE_ORIGIN).
@@ -44,14 +52,20 @@ const STORE: &str = "https://store.app.acsermely.hu/";
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "cmd", rename_all = "lowercase")]
 pub enum Command {
-    /// Just run the service.
+    /// Just run the service. On Linux it shows the Barebone window.
     Start,
+    /// Run the service without a window: started by another part of Barebone, which has its own reason to be there.
+    Background,
     /// Install the website after asking, then open it.
     Install { url: String },
     /// The files of an Agent-made app changed: read its manifest again.
     Applied { slug: String },
     /// Open an installed app by id or name.
     Open { app: String },
+    /// Uninstall an installed app by id or name, after asking.
+    Uninstall { app: String },
+    /// Close the window of this web app's process (Linux: what uninstalling does to a running app).
+    Close,
 }
 
 /// Everything the event loop reacts to. Worker threads and the socket send these through the proxy.
@@ -79,6 +93,9 @@ pub(crate) enum UserEvent {
     /// Bring app `app` (its id) to the front.
     Focus(String),
     Tray(TrayAction),
+    /// The Barebone window was closed (Linux).
+    #[cfg(target_os = "linux")]
+    PanelClosed,
 }
 
 /// When the user last clicked or typed in each open app.
@@ -103,11 +120,22 @@ impl Taps {
 
 /// Hands `command` to the running service if there is one; otherwise becomes the service. Never returns then.
 pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
+    let own = launchers::own_app();
     // macOS runs a bundle once, so a web app's process needs no lock or socket.
-    if let Some(app) = launchers::own_app() {
-        return serve(data_dir, Command::Open { app: app.clone() }, Some(app), None);
+    if let (true, Some(app)) = (cfg!(target_os = "macos"), &own) {
+        return serve(data_dir, Command::Open { app: app.clone() }, Some(app.clone()), None);
     }
-    let sock = data_dir.join("service.sock");
+    // When this process answers the command itself, the right to come to the front is for its own window.
+    #[cfg(target_os = "linux")]
+    ui::set_token(launchers::start_token());
+    // On Linux every web app has its own socket and lock in `run/`, so a second start of one app shows its window.
+    let (sock, lock_path) = match &own {
+        Some(app) => {
+            let dir = run_dir(&data_dir)?;
+            (dir.join(format!("{app}.sock")), dir.join(format!("{app}.lock")))
+        }
+        None => (data_dir.join("service.sock"), data_dir.join("service.lock")),
+    };
     if let Some(answer) = net::send(&sock, &command) {
         return answer;
     }
@@ -115,7 +143,7 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
         .create(true)
         .write(true)
         .truncate(false)
-        .open(data_dir.join("service.lock"))
+        .open(&lock_path)
         .map_err(|e| format!("lock file: {e}"))?;
     match lock.try_lock() {
         Ok(()) => {}
@@ -136,7 +164,18 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
     let listener = UnixListener::bind(&sock).map_err(|e| format!("socket: {e}"))?;
     fs::set_permissions(&sock, fs::Permissions::from_mode(0o600)).map_err(|e| format!("socket: {e}"))?;
 
-    serve(data_dir, command, None, Some((lock, listener)))
+    serve(data_dir, command, own, Some((lock, listener)))
+}
+
+/// The folder of the web apps' sockets and locks: private, like the data folder.
+fn run_dir(data_dir: &Path) -> Result<PathBuf, String> {
+    let dir = data_dir.join("run");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    Ok(dir)
 }
 
 /// Runs the event loop: for the web app `own`, or else as the service. Never returns once the loop runs.
@@ -146,7 +185,19 @@ fn serve(
     own: Option<String>,
     single: Option<(File, UnixListener)>,
 ) -> Result<(), String> {
-    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    #[allow(unused_mut)]
+    let mut builder = EventLoopBuilder::<UserEvent>::with_user_event();
+    // Each web app is its own GNOME application, so the desktop matches its window to its launcher.
+    #[cfg(target_os = "linux")]
+    {
+        let id = match &own {
+            Some(app) => launchers::desktop_id(app),
+            None => "app.barebone.desktop".to_string(),
+        };
+        gtk::glib::set_prgname(Some(&id));
+        builder.with_app_id(id);
+    }
+    let event_loop = builder.build();
     let proxy = event_loop.create_proxy();
     let events = proxy.clone();
     events::connect(move |app, message| {
@@ -154,11 +205,13 @@ fn serve(
         let _ = events.send_event(match message {
             events::Message::Event { name, payload } => UserEvent::Emit { app, event: name, payload },
             events::Message::Open(url) => UserEvent::OpenAt { app, url },
+            events::Message::Show => UserEvent::Focus(app),
         });
     });
     let taps = Arc::new(Taps::default());
     let registry = Arc::new(Registry::open(data_dir.clone())?);
     let dir = data_dir.clone();
+    modules::alarms::init(&dir);
     let shared = Arc::new(Shared {
         catalog: Catalog::builtin(),
         store: Store::open(data_dir)?,
@@ -176,10 +229,13 @@ fn serve(
         shared,
         registry,
         taps,
-        tap_watch: None,
+        tap_watch: web::TapWatch::default(),
         tray: None,
+        #[cfg(target_os = "macos")]
         app_menu: None,
-        launchers: Launchers::new(),
+        #[cfg(target_os = "linux")]
+        panel: None,
+        launchers: Launchers::new(&dir),
         data_dir: dir,
         own,
         open: HashMap::new(),
@@ -187,7 +243,14 @@ fn serve(
         initial: Some(command),
         _lock: lock,
     };
-    event_loop.run(move |event, target, flow| service.handle(event, target, flow))
+    event_loop.run(move |event, target, flow| {
+        // The process ends after this event.
+        #[cfg(target_os = "linux")]
+        if matches!(event, Event::LoopDestroyed) {
+            modules::finish(Duration::from_secs(2));
+        }
+        service.handle(event, target, flow)
+    })
 }
 
 /// The `Ui` the bridge calls from its worker threads. Each call runs on the main thread and waits for the answer.
@@ -306,8 +369,8 @@ struct Open {
     webview: WebView,
     _delegates: web::Delegates,
     window: Window,
-    /// Set while the page goes on with its window closed: keeps macOS from slowing the process down.
-    kept: Option<objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2_foundation::NSObjectProtocol>>>,
+    /// Set while the page goes on with its window closed: keeps the platform from slowing the process down.
+    kept: web::Keep,
     /// The size and place to go back to from the small window, and whether the user has left the small one since.
     small: Option<(PhysicalSize<u32>, PhysicalPosition<i32>, bool)>,
 }
@@ -316,6 +379,8 @@ impl Open {
     fn show(&self) {
         self.window.set_visible(true);
         self.window.set_minimized(false);
+        #[cfg(target_os = "linux")]
+        ui::raise(tao::platform::unix::WindowExtUnix::gtk_window(&self.window));
         self.window.set_focus();
     }
 
@@ -327,18 +392,7 @@ impl Open {
         match job {
             WindowJob::IsFront => return self.front(),
             WindowJob::Print => return self.webview.print().is_ok(),
-            WindowJob::KeepRunning(on) => {
-                let info = objc2_foundation::NSProcessInfo::processInfo();
-                if let Some(token) = self.kept.take() {
-                    unsafe { info.endActivity(&token) };
-                }
-                if on {
-                    let options = objc2_foundation::NSActivityOptions::UserInitiatedAllowingIdleSystemSleep;
-                    let why = objc2_foundation::ns_string!("The app keeps running with its window closed");
-                    self.kept = Some(info.beginActivityWithOptions_reason(options, why));
-                }
-                web::keep_running(&self.webview, on);
-            }
+            WindowJob::KeepRunning(on) => web::keep_running(&mut self.kept, &self.webview, on),
             WindowJob::Pip(aspect) => {
                 if self.small.is_none() {
                     let place = self.window.outer_position().unwrap_or_default();
@@ -350,6 +404,7 @@ impl Open {
                 self.window.set_inner_size(size);
                 self.window.set_always_on_top(true);
                 self.window.set_visible_on_all_workspaces(true);
+                // Wayland does not let a window place itself: there the small window stays where it is.
                 if let Some(screen) = self.window.current_monitor() {
                     let scale = screen.scale_factor();
                     let (at, all, own) = (screen.position(), screen.size(), self.window.outer_size());
@@ -391,11 +446,15 @@ struct Service {
     registry: Arc<Registry>,
     taps: Arc<Taps>,
     /// Keeps the click watcher alive.
-    tap_watch: Option<objc2::rc::Retained<objc2::runtime::AnyObject>>,
+    tap_watch: web::TapWatch,
     tray: Option<Tray>,
     /// The menus at the top of the screen.
+    #[cfg(target_os = "macos")]
     app_menu: Option<AppMenu>,
-    /// The web apps' own Mac apps. None in one of them, and without Barebone.app.
+    /// The Barebone window: the way in where there is no tray item.
+    #[cfg(target_os = "linux")]
+    panel: Option<Panel>,
+    /// The web apps' own launchers. None in one of them, and without a launcher.
     launchers: Option<Arc<Launchers>>,
     data_dir: PathBuf,
     /// The web app (its id) this process is; None = the service.
@@ -417,7 +476,7 @@ impl Service {
             Event::NewEvents(StartCause::Init) => self.start(target),
             Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } => {
                 if let Some(app) = self.windows.get(&window_id).cloned() {
-                    if let Some(open) = self.open.get(&app).filter(|open| open.kept.is_some()) {
+                    if let Some(open) = self.open.get(&app).filter(|open| open.kept.on()) {
                         open.window.set_visible(false);
                         return;
                     }
@@ -459,16 +518,22 @@ impl Service {
         });
         if self.own.is_none() {
             // The service stays out of the Dock.
-            target.set_activation_policy_at_runtime(ActivationPolicy::Accessory);
+            web::set_accessory(target);
             match Tray::new(&self.registry.list()) {
                 Ok(tray) => self.tray = Some(tray),
-                Err(e) => dialogs::error("Menu bar", &e),
+                // Stock GNOME has no tray: the Barebone window is the way in, so this is not an error to show.
+                Err(e) if cfg!(target_os = "macos") => dialogs::error("Menu bar", &e),
+                Err(e) => eprintln!("barebone: no tray item ({e}); the Barebone window is the way in"),
             }
+            self.make_panel();
             self.update_launchers();
         }
-        match AppMenu::new() {
-            Ok(menu) => self.app_menu = Some(menu),
-            Err(e) => dialogs::error("Menus", &e),
+        #[cfg(target_os = "macos")]
+        {
+            match AppMenu::new() {
+                Ok(menu) => self.app_menu = Some(menu),
+                Err(e) => dialogs::error("Menus", &e),
+            }
         }
         modules::notifications::start();
         if let Some(command) = self.initial.take() {
@@ -480,6 +545,34 @@ impl Service {
             }
         }
     }
+
+    #[cfg(target_os = "linux")]
+    fn make_panel(&mut self) {
+        let (act, close) = (self.proxy.clone(), self.proxy.clone());
+        self.panel = Some(Panel::new(
+            &self.registry.list(),
+            move |action| {
+                let _ = act.send_event(UserEvent::Tray(action));
+            },
+            move || {
+                let _ = close.send_event(UserEvent::PanelClosed);
+            },
+        ));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn make_panel(&mut self) {}
+
+    /// Shows the Barebone window, where there is one.
+    #[cfg(target_os = "linux")]
+    fn show_panel(&self) {
+        if let Some(panel) = &self.panel {
+            panel.show();
+        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn show_panel(&self) {}
 
     fn user_event(&mut self, event: UserEvent, target: &EventLoopWindowTarget<UserEvent>, flow: &mut ControlFlow) {
         match event {
@@ -531,12 +624,25 @@ impl Service {
                 }
             }
             UserEvent::Tray(action) => self.tray_action(action, target, flow),
+            // The Barebone window was closed. Without a tray on screen it is the only way to reach the service, so
+            // closing it ends the service, unless an app window is still open here. Web apps in their own processes go
+            // on, and start the service when they need it.
+            #[cfg(target_os = "linux")]
+            UserEvent::PanelClosed => {
+                if self.open.is_empty() && (self.tray.is_none() || !ui::tray_shown()) {
+                    *flow = ControlFlow::Exit;
+                }
+            }
         }
     }
 
     fn command(&mut self, command: Command, target: &EventLoopWindowTarget<UserEvent>) -> Result<(), String> {
         match command {
-            Command::Start => Ok(()),
+            Command::Start => {
+                self.show_panel();
+                Ok(())
+            }
+            Command::Background => Ok(()),
             Command::Install { url } => {
                 self.install(url);
                 Ok(())
@@ -554,6 +660,26 @@ impl Service {
             Command::Open { app } => {
                 let app = self.find(&app).ok_or_else(|| format!("No installed app called {app}"))?;
                 self.open_app(app, target)
+            }
+            Command::Uninstall { app } => {
+                let app = self.find(&app).ok_or_else(|| format!("No installed app called {app}"))?;
+                let question = format!(
+                    "Uninstall “{}”? Its permissions and its own files go with it.",
+                    ui::clean(&app.name, 80)
+                );
+                if !dialogs::confirm(&app, &question, "Uninstall") {
+                    return Err("not uninstalled".into());
+                }
+                self.uninstall(&app.id, target);
+                Ok(())
+            }
+            // Only a web app's own process closes this way: the service's answer is an error.
+            Command::Close => {
+                if self.own.is_none() {
+                    return Err("only a web app's process closes this way".into());
+                }
+                let _ = self.proxy.send_event(UserEvent::Tray(TrayAction::Quit));
+                Ok(())
             }
         }
     }
@@ -614,14 +740,22 @@ impl Service {
         if let Some(slug) = local::slug_of(&app.origin) {
             self.watch(slug, &app.id, &session);
         }
-        if let Some(menu) = &self.app_menu {
-            menu.set_app(&app.name);
+        let weak = Arc::downgrade(&session);
+        modules::alarms::watch(&self.data_dir, &app.id, move || weak.strong_count() > 0);
+        #[cfg(target_os = "macos")]
+        {
+            if let Some(menu) = &self.app_menu {
+                menu.set_app(&app.name);
+            }
         }
-        target.set_activation_policy_at_runtime(ActivationPolicy::Regular);
+        web::set_regular(target);
         window.set_focus();
         self.taps.windows.lock().unwrap().insert(web::window_number(&webview), app.id.clone());
         self.windows.insert(window.id(), app.id.clone());
-        self.open.insert(app.id.clone(), Open { app, session, webview, _delegates: delegates, window, kept: None, small: None });
+        self.open.insert(
+            app.id.clone(),
+            Open { app, session, webview, _delegates: delegates, window, kept: web::Keep::default(), small: None },
+        );
         Ok(())
     }
 
@@ -669,7 +803,7 @@ impl Service {
 
     fn maybe_accessory(&self, target: &EventLoopWindowTarget<UserEvent>) {
         if self.open.is_empty() {
-            target.set_activation_policy_at_runtime(ActivationPolicy::Accessory);
+            web::set_accessory(target);
         }
     }
 
@@ -718,7 +852,13 @@ impl Service {
         if clicked {
             match registry::install_link(&url) {
                 Some(Ok(address)) if self.own.is_some() => {
-                    thread::spawn(move || launchers::ask_install(&address).map_err(|e| eprintln!("install: {e}")));
+                    let ask = move || launchers::ask_install(&address).map_err(|e| eprintln!("install: {e}"));
+                    // Linux takes the right to come to the front from this click, on this thread.
+                    if cfg!(target_os = "linux") {
+                        let _ = ask();
+                    } else {
+                        thread::spawn(ask);
+                    }
                     return;
                 }
                 Some(Ok(address)) => return self.install(address),
@@ -793,6 +933,7 @@ impl Service {
         }
         if let Some(app) = self.registry.get(id) {
             modules::keystore::forget(&app);
+            modules::alarms::forget(id);
             // The user's own work, so it goes to the Trash.
             if let Some(slug) = local::slug_of(&app.origin) {
                 let _ = modules::files::trash_path(&local::folder(&self.data_dir, slug));
@@ -864,6 +1005,12 @@ impl Service {
         if let Some(tray) = &self.tray {
             tray.set_apps(&self.registry.list());
         }
+        #[cfg(target_os = "linux")]
+        {
+            if let Some(panel) = &self.panel {
+                panel.set_apps(&self.registry.list());
+            }
+        }
     }
 }
 
@@ -884,6 +1031,10 @@ mod tests {
         assert_eq!(install, r#"{"cmd":"install","url":"https://a.com/"}"#);
         let open: Command = serde_json::from_str(r#"{"cmd":"open","app":"Notes"}"#).unwrap();
         assert_eq!(open, Command::Open { app: "Notes".into() });
+        let uninstall: Command = serde_json::from_str(r#"{"cmd":"uninstall","app":"Notes"}"#).unwrap();
+        assert_eq!(uninstall, Command::Uninstall { app: "Notes".into() });
+        assert_eq!(serde_json::to_string(&Command::Close).unwrap(), r#"{"cmd":"close"}"#);
+        assert_eq!(serde_json::to_string(&Command::Background).unwrap(), r#"{"cmd":"background"}"#);
         assert!(serde_json::from_str::<Command>(r#"{"cmd":"quit"}"#).is_err());
     }
 }

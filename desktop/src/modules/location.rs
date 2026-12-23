@@ -1,5 +1,7 @@
 //! location.watchBackground and watchStop, through Core Location, for as long as the app's window is open. Geofences are
 //! not here: macOS does not start an app again when the Mac enters a place.
+// The helpers below are used by the macOS and Linux code only; elsewhere this module is the unsupported stub.
+#![cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
 use super::{int, invalid, text, Call};
 use crate::types::{BridgeError, Outcome};
 use serde_json::{json, Value};
@@ -17,11 +19,11 @@ pub fn invoke(call: &Call) -> Outcome {
             }
             static NEXT: AtomicU64 = AtomicU64::new(1);
             let id = format!("w{}", NEXT.fetch_add(1, Ordering::Relaxed));
-            mac::watch(call, &id, interval as u64, distance as f64)?;
+            platform::watch(call, &id, interval as u64, distance as f64)?;
             Ok(json!({ "watchId": id }))
         }
         "location.watchStop" => {
-            mac::stop(&call.app.id, Some(text(call.args, "watchId")?));
+            platform::stop(&call.app.id, Some(text(call.args, "watchId")?));
             Ok(Value::Null)
         }
         _ => Err(BridgeError::new("unsupported", format!("No method {}", call.method))),
@@ -30,12 +32,19 @@ pub fn invoke(call: &Call) -> Outcome {
 
 /// Whether macOS lets this app see the location; asks if it never did.
 pub fn allowed(call: &Call) -> Result<(), BridgeError> {
-    mac::allowed(call)
+    platform::allowed(call)
 }
 
 pub fn release(app: &str) {
-    mac::stop(app, None);
+    platform::stop(app, None);
 }
+
+#[cfg(not(target_os = "linux"))]
+use mac as platform;
+#[cfg(target_os = "linux")]
+use linux as platform;
+#[cfg(target_os = "linux")]
+mod linux;
 
 #[cfg(target_os = "macos")]
 mod mac {
@@ -206,15 +215,15 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod mac {
     use super::*;
 
     pub fn watch(_: &Call, _: &str, _: u64, _: f64) -> Result<(), BridgeError> {
-        Err(BridgeError::new("unsupported", "Location is only on macOS in this build"))
+        Err(BridgeError::new("unsupported", "Location is not available on this platform yet"))
     }
     pub fn allowed(_: &Call) -> Result<(), BridgeError> {
-        Err(BridgeError::new("unsupported", "Location is only on macOS in this build"))
+        Err(BridgeError::new("unsupported", "Location is not available on this platform yet"))
     }
     pub fn stop(_: &str, _: Option<&str>) {}
 }

@@ -8,6 +8,8 @@ pub mod calendar;
 pub mod clipboard;
 pub mod contacts;
 pub mod develop;
+#[cfg(target_os = "linux")]
+pub mod eds;
 pub mod files;
 pub mod keystore;
 pub mod location;
@@ -24,6 +26,8 @@ pub mod wifi;
 use crate::{registry::Registry, store::{Grant, Store}, types::{App, BridgeError, Outcome, Ui}};
 use serde_json::{Map, Value};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
+#[cfg(target_os = "linux")]
+use std::sync::Condvar;
 use std::{collections::HashMap, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 pub struct Call<'a> {
@@ -43,12 +47,45 @@ pub fn release(app: &str) {
     audio::release(app);
     ble::release(app);
     clipboard::release(app);
+    #[cfg(target_os = "linux")]
+    contacts::release(app);
     location::release(app);
     net::release(app);
     playback::release(app);
     screen::release(app);
     speech::release(app);
     usb::release(app);
+}
+
+/// How many [`clean_up`] jobs still run.
+#[cfg(target_os = "linux")]
+static CLEANING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// Runs what a closed page leaves to undo on a thread of its own, since it may wait for another program. The process
+/// often ends right after the page, so [`finish`] gives these jobs time.
+#[cfg(target_os = "linux")]
+pub(crate) fn clean_up(job: impl FnOnce() + Send + 'static) {
+    struct Done;
+    impl Drop for Done {
+        fn drop(&mut self) {
+            *CLEANING.0.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+            CLEANING.1.notify_all();
+        }
+    }
+    *CLEANING.0.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+    let done = Done;
+    // When no thread can start, the closure is dropped, and `done` with it.
+    let _ = std::thread::Builder::new().spawn(move || {
+        let _done = done;
+        job();
+    });
+}
+
+/// Waits for the [`clean_up`] jobs before the process ends, at most this long.
+#[cfg(target_os = "linux")]
+pub fn finish(at_most: Duration) {
+    let running = CLEANING.0.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = CLEANING.1.wait_timeout_while(running, at_most, |running| *running > 0);
 }
 
 /// A change right after a click goes straight through; any other is confirmed, as on Android.
@@ -131,8 +168,12 @@ pub(crate) fn wire(bytes: &[u8]) -> Value {
 }
 
 /// Asks macOS now for what these capabilities need, so its questions come right after the user allowed them and not in
-/// the middle of using the app. A refusal shows up as an error at the first call.
+/// the middle of using the app. A refusal shows up as an error at the first call. Other systems have no such questions
+/// (Linux asks nothing for a file or a network share), so nothing is asked there.
 pub fn ask_system(capabilities: &[String]) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     if capabilities.iter().any(|c| c == "files.all") {
         files::ask_system();
     }

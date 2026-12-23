@@ -35,7 +35,7 @@ pub fn invoke(call: &Call) -> Outcome {
     let data = call.store.dir();
     match call.method {
         "develop.list" => return Ok(list(data, local::slug_of(&call.app.origin))),
-        // Android imports apps from a folder of the phone; a Mac has no such folder.
+        // Android imports apps from a folder of the phone; a desktop has no such folder.
         "develop.importAccess" => return Ok(json!({ "granted": false, "available": false })),
         _ => {}
     }

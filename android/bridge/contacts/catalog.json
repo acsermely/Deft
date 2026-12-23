@@ -4,14 +4,14 @@
     "contacts.write": { "kind": "write", "risk": "high", "methods": ["contacts.create", "contacts.update", "contacts.delete"], "events": [], "summary": "Change the address book", "doc": "people" }
   },
   "methods": {
-    "contacts.list": { "args": { "query": "string?", "limit": "number?" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}[]", "platforms": { "android": true, "macos": true } },
-    "contacts.search": { "args": { "query": "string", "limit": "number?" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}[]", "platforms": { "android": true, "macos": true } },
-    "contacts.get": { "args": { "id": "string" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}", "platforms": { "android": true, "macos": true } },
-    "contacts.create": { "args": { "name": "string", "phone": "string?", "email": "string?", "org": "string?" }, "returns": "{rawContactUri}", "platforms": { "android": true, "macos": true } },
-    "contacts.update": { "args": { "id": "string", "name": "string?", "phone": "string?", "email": "string?", "org": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "contacts.delete": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } }
+    "contacts.list": { "args": { "query": "string?", "limit": "number?" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}[]", "platforms": { "android": true, "macos": true, "linux": true } },
+    "contacts.search": { "args": { "query": "string", "limit": "number?" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}[]", "platforms": { "android": true, "macos": true, "linux": true } },
+    "contacts.get": { "args": { "id": "string" }, "returns": "{id, name, phones: string[], emails: string[], org, photoUri?}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "contacts.create": { "args": { "name": "string", "phone": "string?", "email": "string?", "org": "string?" }, "returns": "{rawContactUri}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "contacts.update": { "args": { "id": "string", "name": "string?", "phone": "string?", "email": "string?", "org": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "contacts.delete": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } }
   },
   "events": {
-    "contacts.changed": { "payload": {}, "platforms": { "android": true, "macos": true } }
+    "contacts.changed": { "payload": {}, "platforms": { "android": true, "macos": true, "linux": true } }
   }
 }

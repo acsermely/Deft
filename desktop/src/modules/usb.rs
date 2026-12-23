@@ -1,5 +1,5 @@
-//! usb.*: USB devices, as on Android and in WebUSB. A device that a macOS driver uses (a keyboard, a disk) can be listed
-//! but its interfaces are busy.
+//! usb.*: USB devices, as on Android and in WebUSB. A device that a driver uses (a keyboard, a disk) can be listed but
+//! its interfaces are busy. On Linux, opening a device needs access to /dev/bus/usb, given by a udev rule.
 use super::{bytes, int, invalid, text, wire, Call};
 use crate::{events, types::{BridgeError, Outcome}};
 use nusb::{
@@ -33,7 +33,7 @@ fn failed(e: impl std::fmt::Display) -> BridgeError {
 pub fn invoke(call: &Call) -> Outcome {
     match call.method {
         "usb.list" => Ok(devices()?.iter().map(describe).collect()),
-        // macOS does not ask per device; the user already allowed the app USB.
+        // macOS and Linux do not ask per device; the user already allowed the app USB.
         "usb.requestPermission" => {
             let name = text(call.args, "deviceName")?;
             Ok(json!({ "granted": devices()?.iter().any(|d| name_of(d) == name) }))
@@ -46,9 +46,11 @@ pub fn invoke(call: &Call) -> Outcome {
         }
         "usb.claimInterface" => {
             let (device, number) = (owned(call)?.0, interface_number(call)?);
-            // Taking a device away from its macOS driver works only for a program with special rights.
+            // Taking a device away from its macOS driver works only for a program with special rights. Linux never
+            // detaches a kernel driver: a keyboard or a disk would lose it, so force is only a plain claim there.
             let busy = |e| BridgeError::new("in_use", format!("Interface {number} is busy: {e}"));
-            let interface = if call.args.get("force") == Some(&json!(true)) {
+            let forced = cfg!(target_os = "macos") && call.args.get("force") == Some(&json!(true));
+            let interface = if forced {
                 device.detach_and_claim_interface(number).wait()
             } else {
                 device.claim_interface(number).wait()
@@ -139,7 +141,7 @@ fn open(call: &Call) -> Outcome {
             return Err(BridgeError::new("not_granted", "device is open in another web app"));
         }
     }
-    let device = info.open().wait().map_err(failed)?;
+    let device = info.open().wait().map_err(open_failed)?;
     let mut all = open_devices();
     let first = all.is_empty();
     all.insert(name.into(), Open { app: call.app.id.clone(), id: info.id(), device, claimed: HashMap::new() });
@@ -167,6 +169,18 @@ fn watch() {
             return;
         }
     }
+}
+
+/// Linux gives access to a USB device through its file under /dev/bus/usb, so a user without it is told how to get it.
+fn open_failed(e: nusb::Error) -> BridgeError {
+    if cfg!(target_os = "linux") && e.kind() == nusb::ErrorKind::PermissionDenied {
+        return BridgeError::new(
+            "os_permission_missing",
+            "This user may not open the USB device. Add a udev rule that gives your user access to it (uaccess or a \
+             group such as plugdev), reload the rules, then reconnect the device",
+        );
+    }
+    failed(e)
 }
 
 fn owned(call: &Call) -> Result<(Device, Vec<Interface>), BridgeError> {

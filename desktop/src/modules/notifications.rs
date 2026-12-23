@@ -1,4 +1,4 @@
-//! notifications.*: system notifications through UNUserNotificationCenter (macOS only in this build).
+//! notifications.*: system notifications through UNUserNotificationCenter (macOS) or org.freedesktop.Notifications (Linux).
 //! Every id is stored as "<app id>:<id>", so an app only ever sees and changes its own notifications.
 use super::Call;
 use crate::types::{BridgeError, Outcome};
@@ -33,6 +33,8 @@ fn refuse_unsupported_args(args: &Map<String, Value>, allowed: &[&str]) -> Resul
 pub fn start() {
     #[cfg(target_os = "macos")]
     mac::start();
+    #[cfg(target_os = "linux")]
+    linux::listen();
 }
 
 /// Shows the macOS notification question if it was never answered.
@@ -42,9 +44,9 @@ pub fn ask_system() -> Result<(), BridgeError> {
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn run(_call: &Call) -> Outcome {
-    Err(BridgeError::new("unsupported", "Notifications are only available on macOS in this build"))
+    Err(BridgeError::new("unsupported", "Notifications are not available on this system yet"))
 }
 
 #[cfg(target_os = "macos")]
@@ -52,12 +54,22 @@ fn run(call: &Call) -> Outcome {
     mac::run(call)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+fn run(call: &Call) -> Outcome {
+    linux::run(call)
+}
+
+/// The session bus that D-Bus calls of this process share, with a timeout on each call.
+#[cfg(target_os = "linux")]
+pub(crate) use linux::{session_bus, show_alarm};
+
+/// Alarms on systems that are neither macOS nor Linux: `alarms.*` answers unsupported there.
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub(super) mod mac {
     use super::super::Call;
     use crate::types::{BridgeError, Outcome};
 
-    fn no<T>() -> Result<T, BridgeError> { Err(BridgeError::new("unsupported", "Alarms are only on macOS in this build")) }
+    fn no<T>() -> Result<T, BridgeError> { Err(BridgeError::new("unsupported", "Alarms are not available on this system yet")) }
     pub fn schedule(_: &Call, _: &str, _: &str, _: Option<&str>, _: f64) -> Result<String, BridgeError> { no() }
     pub fn unschedule(_: &str, _: &str) -> Result<(), BridgeError> { no() }
     pub fn scheduled(_: &str) -> Outcome { no() }
@@ -524,5 +536,318 @@ mod tests {
         assert!(refuse_unsupported_args(&args(r#"{"title": "a", "body": "b", "silent": true}"#), POST_ARGS).is_ok());
         assert!(refuse_unsupported_args(&args(r#"{"id": "x"}"#), ID_ARGS).is_ok());
         assert!(refuse_unsupported_args(&args(r#"{"reply": {}}"#), ID_ARGS).is_err());
+    }
+}
+
+/// Linux: org.freedesktop.Notifications, which every desktop shell serves. The spec has no inline reply and no
+/// grouping, so those are refused rather than dropped.
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::super::{invalid, text, Call};
+    use crate::{events, types::{BridgeError, Outcome}};
+    use serde_json::{json, Value};
+    use std::{
+        collections::HashMap,
+        sync::{atomic::{AtomicBool, AtomicU64, Ordering}, LazyLock, Mutex, MutexGuard},
+        time::{Duration, SystemTime, UNIX_EPOCH},
+    };
+    use zbus::{blocking::{fdo::DBusProxy, Connection, Proxy}, names::BusName, zvariant::Value as Variant};
+
+    const SERVICE: &str = "org.freedesktop.Notifications";
+    const PATH: &str = "/org/freedesktop/Notifications";
+    /// Every call to the bus gives up after this long, so a stuck desktop service is an error, not a hung worker.
+    const METHOD_TIMEOUT: Duration = Duration::from_secs(10);
+    const MAX_ACTIONS: usize = 3;
+
+    /// A notification this process showed and the server has not closed yet. Keyed by the server's number.
+    struct Shown {
+        /// "<app id>:<id>", the same key as on macOS.
+        system: String,
+        app: String,
+        id: String,
+        url: Option<String>,
+        /// The buttons that bring the app forward.
+        opens: Vec<String>,
+    }
+
+    static SHOWN: LazyLock<Mutex<HashMap<u32, Shown>>> = LazyLock::new(Default::default);
+    static LISTENING: AtomicBool = AtomicBool::new(false);
+
+    fn shown() -> MutexGuard<'static, HashMap<u32, Shown>> {
+        SHOWN.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The session bus, opened once and shared. A failed connect is retried on the next call, so a bus that starts
+    /// later still works.
+    pub(crate) fn session_bus() -> Result<Connection, BridgeError> {
+        static BUS: Mutex<Option<Connection>> = Mutex::new(None);
+        let mut bus = BUS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(connection) = bus.as_ref() {
+            return Ok(connection.clone());
+        }
+        let connection = zbus::blocking::connection::Builder::session()
+            .and_then(|builder| builder.method_timeout(METHOD_TIMEOUT).build())
+            .map_err(|_| BridgeError::new("unavailable", "There is no session bus on this desktop"))?;
+        *bus = Some(connection.clone());
+        Ok(connection)
+    }
+
+    fn service(bus: &Connection) -> Result<Proxy<'static>, BridgeError> {
+        Proxy::new(bus, SERVICE, PATH, SERVICE).map_err(|_| unreachable_service())
+    }
+
+    fn unreachable_service() -> BridgeError {
+        BridgeError::new("unavailable", "The desktop's notification service did not answer")
+    }
+
+    /// Shows the notification of an alarm, without buttons. A click on it reaches the alarm's own process, not this one.
+    pub(crate) fn show_alarm(app_id: &str, app_name: &str, id: &str, title: &str, body: &str) -> Result<u32, BridgeError> {
+        show(app_id, app_name, id, title, body, buttons(None)?, false, None, vec![])
+    }
+
+    pub fn run(call: &Call) -> Outcome {
+        listen();
+        match call.method {
+            "notifications.post" => {
+                let id = if call.args.contains_key("id") { text(call.args, "id")?.to_string() } else { new_id() };
+                post(call, &id)
+            }
+            "notifications.update" => post(call, text(call.args, "id")?),
+            "notifications.cancel" => cancel(&call.app.id, text(call.args, "id")?),
+            "notifications.list" => Ok(list(&call.app.id)),
+            _ => Err(BridgeError::new("unsupported", format!("No notifications method {}", call.method))),
+        }
+    }
+
+    fn post(call: &Call, id: &str) -> Outcome {
+        let title = text(call.args, "title")?;
+        let body = text(call.args, "body")?;
+        let silent = match call.args.get("silent") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(on)) => *on,
+            Some(_) => return Err(invalid("silent must be true or false")),
+        };
+        // Refused even where a server reports inline replies: the spec has no reply action to send.
+        if call.args.get("reply").is_some_and(|r| !r.is_null()) {
+            let note = "Notifications with a reply are not supported on this desktop yet";
+            return Err(BridgeError::new("unsupported", note));
+        }
+        if call.args.get("group").is_some_and(|g| !g.is_null()) {
+            return Err(BridgeError::new("unsupported", "Notification groups are not supported on this desktop yet"));
+        }
+        let actions = call.args.get("actions").and_then(Value::as_array).map(Vec::as_slice);
+        let buttons = buttons(actions)?;
+        let opens = actions
+            .into_iter()
+            .flatten()
+            .filter(|a| a.get("open") == Some(&json!(true)))
+            .filter_map(|a| a.get("id")?.as_str().map(str::to_string))
+            .collect();
+        let url = call.args.get("url").and_then(Value::as_str).map(str::to_string);
+        show(&call.app.id, &call.app.name, id, title, body, buttons, silent, url, opens)?;
+        Ok(json!({ "id": id }))
+    }
+
+    /// The buttons as the spec takes them: id and label pairs, flat. The first pair is the notification itself: a
+    /// server reports a click on it only when it is there, and shows no button for it.
+    fn buttons(actions: Option<&[Value]>) -> Result<Vec<String>, BridgeError> {
+        if actions.is_some_and(|a| a.len() > MAX_ACTIONS) {
+            return Err(invalid("At most 3 actions"));
+        }
+        let mut flat = vec!["default".to_string(), "Open".to_string()];
+        for action in actions.into_iter().flatten() {
+            let field = |key: &str| action.get(key).and_then(Value::as_str).filter(|t| !t.is_empty());
+            let (Some(action_id), Some(label)) = (field("id"), field("title")) else {
+                return Err(invalid("Each action needs an id and a title"));
+            };
+            // "default" is the click on the notification itself, so a button cannot use it.
+            if action_id == "default" {
+                return Err(invalid("An action cannot be called default"));
+            }
+            flat.push(action_id.to_string());
+            flat.push(label.to_string());
+        }
+        Ok(flat)
+    }
+
+    /// Shows one notification of `app_id` under its page id `id`, replacing the one it showed before if any. Returns
+    /// the server's number for it.
+    #[allow(clippy::too_many_arguments)]
+    fn show(
+        app_id: &str,
+        app_name: &str,
+        id: &str,
+        title: &str,
+        body: &str,
+        buttons: Vec<String>,
+        silent: bool,
+        url: Option<String>,
+        opens: Vec<String>,
+    ) -> Result<u32, BridgeError> {
+        let bus = session_bus()?;
+        let proxy = service(&bus)?;
+        let caps: Vec<String> = proxy.call("GetCapabilities", &()).map_err(|_| unreachable_service())?;
+        // Markup in the body is only read by servers that say they know it; for the others it is shown as typed.
+        let body = if caps.iter().any(|c| c == "body-markup") { escape(body) } else { body.to_string() };
+
+        let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
+        hints.insert("desktop-entry", Variant::from(crate::launchers::desktop_id(app_id)));
+        if silent {
+            hints.insert("suppress-sound", Variant::from(true));
+        }
+        let system = format!("{app_id}:{id}");
+        let replaces = shown().iter().find(|(_, s)| s.system == system).map_or(0, |(server, _)| *server);
+        let server: u32 = proxy
+            .call("Notify", &(app_name, replaces, "", title, body.as_str(), buttons, hints, -1i32))
+            .map_err(|_| unreachable_service())?;
+
+        let mut shown = shown();
+        shown.retain(|_, s| s.system != system);
+        shown.insert(server, Shown { system, app: app_id.into(), id: id.into(), url, opens });
+        Ok(server)
+    }
+
+    fn cancel(app: &str, id: &str) -> Outcome {
+        let system = format!("{app}:{id}");
+        let server = shown().iter().find(|(_, s)| s.system == system).map(|(server, _)| *server);
+        if let Some(server) = server {
+            let bus = session_bus()?;
+            service(&bus)?.call::<_, _, ()>("CloseNotification", &(server,)).map_err(|_| unreachable_service())?;
+            shown().remove(&server);
+        }
+        Ok(Value::Null)
+    }
+
+    /// The ids of this app's notifications that are still on screen.
+    fn list(app: &str) -> Value {
+        let mut ids: Vec<&str> = Vec::new();
+        let shown = shown();
+        ids.extend(shown.values().filter(|s| s.app == app).map(|s| s.id.as_str()));
+        ids.sort_unstable();
+        json!(ids)
+    }
+
+    fn new_id() -> String {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+        format!("{nanos:x}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+
+    /// The five characters that markup reads as tags and entities.
+    fn escape(body: &str) -> String {
+        body.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    }
+
+    /// Starts the one listener thread, unless it runs already. It connects on its own thread, so the caller (the
+    /// main thread at start-up) never waits for the bus.
+    pub fn listen() {
+        if LISTENING.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        std::thread::spawn(|| {
+            let _ = session_bus().and_then(|bus| listen_on(&bus));
+            LISTENING.store(false, Ordering::SeqCst);
+        });
+    }
+
+    /// Reads the service's signals until the bus closes. Each signal must come from the service's current owner.
+    fn listen_on(bus: &Connection) -> Result<(), BridgeError> {
+        let signals = service(bus)?.receive_all_signals().map_err(|_| unreachable_service())?;
+        for message in signals {
+            let header = message.header();
+            if !from_service(bus, header.sender()) {
+                continue;
+            }
+            match header.member().map(|m| m.as_str()) {
+                Some("ActionInvoked") => {
+                    if let Ok((server, key)) = message.body().deserialize::<(u32, String)>() {
+                        invoked(server, &key);
+                    }
+                }
+                Some("NotificationClosed") => {
+                    if let Ok((server, reason)) = message.body().deserialize::<(u32, u32)>() {
+                        let closed = shown().remove(&server);
+                        // 2 = the user dismissed it; the rest are a timeout and our own cancel.
+                        if let Some(Shown { app, id, .. }) = closed.filter(|_| reason == 2) {
+                            events::emit(&app, "notifications.action", json!({ "id": id, "action": "dismiss" }));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a signal came from the name's current owner. A process that takes the name later is not trusted.
+    fn from_service(bus: &Connection, sender: Option<&zbus::names::UniqueName<'_>>) -> bool {
+        let Some(sender) = sender else { return false };
+        let owner = DBusProxy::new(bus)
+            .ok()
+            .and_then(|dbus| dbus.get_name_owner(BusName::from_static_str(SERVICE).ok()?).ok());
+        owner.is_some_and(|owner| owner.as_str() == sender.as_str())
+    }
+
+    /// A click on the notification (its default action) or on one of its buttons, for the app that showed it.
+    fn invoked(server: u32, key: &str) {
+        // Taken out here: the server closes it next and calls that a dismissal, which it is not.
+        let Some(Shown { app, id, url, opens, .. }) = shown().remove(&server) else { return };
+        let tap = key == "default";
+        let action = if tap { "tap" } else { key };
+        events::emit(&app, "notifications.action", json!({ "id": id, "action": action }));
+        match url.filter(|_| tap) {
+            Some(url) => events::open(&app, &url),
+            None if tap || opens.iter().any(|o| o == key) => events::show(&app),
+            None => {}
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use serde_json::json;
+
+        #[test]
+        fn markup_characters_are_escaped_once() {
+            assert_eq!(escape("a <b> & c"), "a &lt;b&gt; &amp; c");
+            assert_eq!(escape("&amp;"), "&amp;amp;");
+        }
+
+        #[test]
+        fn buttons_are_flat_id_label_pairs() {
+            let actions = [json!({"id": "a", "title": "Open"}), json!({"id": "b", "title": "Later", "open": true})];
+            assert_eq!(buttons(Some(&actions)).unwrap(), ["default", "Open", "a", "Open", "b", "Later"]);
+            assert_eq!(buttons(None).unwrap(), ["default", "Open"]);
+        }
+
+        #[test]
+        fn bad_buttons_are_refused() {
+            let cases = [
+                json!([{"id": "a"}]),
+                json!([{"id": "", "title": "x"}]),
+                json!([{"id": "default", "title": "x"}]),
+                json!([
+                    {"id": "1", "title": "1"}, {"id": "2", "title": "2"},
+                    {"id": "3", "title": "3"}, {"id": "4", "title": "4"},
+                ]),
+            ];
+            for case in cases {
+                let list = case.as_array().unwrap();
+                assert_eq!(buttons(Some(list)).unwrap_err().code, "invalid_args", "{case}");
+            }
+        }
+
+        /// Needs a notification service on the session bus. Shows one notification and closes it again.
+        #[test]
+        #[ignore = "needs a notification service on the session bus"]
+        fn live_show_and_close() {
+            let server = show(
+                "barebone-test", "Barebone test", "t1", "Barebone test", "<b>Closes itself</b>", vec![], true, None, vec![],
+            )
+                .expect("the notification service showed it");
+            let proxy = service(&session_bus().unwrap()).unwrap();
+            proxy.call::<_, _, ()>("CloseNotification", &(server,)).expect("closed");
+            shown().remove(&server);
+        }
     }
 }

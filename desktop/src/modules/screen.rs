@@ -89,11 +89,100 @@ mod awake {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Linux: the screen saver's inhibit call, or GNOME's session manager when there is no screen saver service. An
+/// inhibition lasts as long as the D-Bus connection that asked for it, so it is made on the shared session bus.
+#[cfg(target_os = "linux")]
+mod awake {
+    use crate::{modules::notifications::session_bus, types::BridgeError};
+    use std::{collections::HashMap, sync::{Mutex, MutexGuard}};
+    use zbus::blocking::{Connection, Proxy};
+
+    const REASON: &str = "A Barebone app keeps the screen on";
+    /// GNOME's inhibit flag for idle: the screen does not blank or lock while it is set.
+    const IDLE: u32 = 8;
+    /// Destination, object path and interface of each service that can inhibit.
+    const SCREEN_SAVER: (&str, &str, &str) =
+        ("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver");
+    const SESSION: (&str, &str, &str) =
+        ("org.gnome.SessionManager", "/org/gnome/SessionManager", "org.gnome.SessionManager");
+
+    fn named(
+        bus: &Connection,
+        (dest, path, iface): (&'static str, &'static str, &'static str),
+    ) -> zbus::Result<Proxy<'static>> {
+        Proxy::new(bus, dest, path, iface)
+    }
+
+    /// Which service gave an app its inhibition; its release goes to the same one.
+    enum Held {
+        ScreenSaver(u32),
+        Session(u32),
+    }
+
+    static HELD: Mutex<Option<HashMap<String, Held>>> = Mutex::new(None);
+
+    fn held() -> MutexGuard<'static, Option<HashMap<String, Held>>> {
+        HELD.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn set(app: &str, on: bool) -> Result<(), BridgeError> {
+        let mut held = held();
+        let map = held.get_or_insert_with(HashMap::new);
+        if !on {
+            if let Some(which) = map.remove(app) {
+                // The release is a bus call, which waits for its answer; the caller may be the main thread.
+                std::thread::spawn(move || {
+                    if let Ok(bus) = session_bus() {
+                        uninhibit(&bus, which);
+                    }
+                });
+            }
+            return Ok(());
+        }
+        if map.contains_key(app) {
+            return Ok(());
+        }
+        let which = inhibit(&session_bus()?)?;
+        map.insert(app.into(), which);
+        Ok(())
+    }
+
+    fn inhibit(bus: &Connection) -> Result<Held, BridgeError> {
+        let screen = named(bus, SCREEN_SAVER).and_then(|p| p.call::<_, _, u32>("Inhibit", &("Barebone", REASON)));
+        if let Ok(cookie) = screen {
+            return Ok(Held::ScreenSaver(cookie));
+        }
+        let session =
+            named(bus, SESSION).and_then(|p| p.call::<_, _, u32>("Inhibit", &("Barebone", 0u32, REASON, IDLE)));
+        match session {
+            Ok(cookie) => Ok(Held::Session(cookie)),
+            Err(_) => Err(BridgeError::new("unavailable", "This desktop would not keep the screen on")),
+        }
+    }
+
+    fn uninhibit(bus: &Connection, which: Held) {
+        let _ = match which {
+            Held::ScreenSaver(cookie) => {
+                named(bus, SCREEN_SAVER).and_then(|p| p.call::<_, _, ()>("UnInhibit", &(cookie,)))
+            }
+            Held::Session(cookie) => {
+                named(bus, SESSION).and_then(|p| p.call::<_, _, ()>("Uninhibit", &(cookie,)))
+            }
+        };
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod awake {
     use crate::types::BridgeError;
 
-    pub fn set(_: &str, _: bool) -> Result<(), BridgeError> { Ok(()) }
+    pub fn set(_: &str, on: bool) -> Result<(), BridgeError> {
+        if on {
+            Err(BridgeError::new("unsupported", "Keeping the screen on is not available on this system"))
+        } else {
+            Ok(())
+        }
+    }
 }
 
 #[cfg(test)]
@@ -106,5 +195,18 @@ mod tests {
         for bad in ["", "16", "0:1", "1:0", "a:b", "10:1", "-1:-1"] {
             assert_eq!(aspect_of(bad), None, "{bad}");
         }
+    }
+}
+
+/// Live test of the desktop's inhibit call. It keeps the screen on for a moment and then lets go.
+#[cfg(all(test, target_os = "linux"))]
+mod live {
+    #[test]
+    #[ignore = "takes a real screen inhibition on the session bus, then releases it"]
+    fn inhibit_and_release() {
+        super::awake::set("barebone-live-test", true).expect("the desktop keeps the screen on");
+        super::awake::set("barebone-live-test", false).expect("the inhibition is let go");
+        // The release runs on its own thread; give it time to reach the desktop.
+        std::thread::sleep(std::time::Duration::from_millis(800));
     }
 }

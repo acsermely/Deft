@@ -1,9 +1,50 @@
-//! media.setMetadata, setState, setActions and release: the app's music in Control Center, and the media keys.
+//! media.setMetadata, setState, setActions and release: the app's music in Control Center, and the media keys. On Linux
+//! that is an MPRIS player per app (playback/linux.rs).
 use super::{invalid, text, Call};
 use crate::types::{BridgeError, Outcome};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Value};
 use std::io::Read;
+
+#[cfg(target_os = "linux")]
+mod linux;
+/// The Linux backend has the Mac's function names, so the code below serves both. Its calls can fail; the Mac's cannot.
+#[cfg(target_os = "linux")]
+use linux as mac;
+
+/// What a platform's call gives back when it has nothing to say: nothing on the Mac, and the result on Linux.
+trait Settled {
+    fn settled(self) -> Result<(), BridgeError>;
+}
+
+impl Settled for () {
+    fn settled(self) -> Result<(), BridgeError> {
+        Ok(())
+    }
+}
+
+impl Settled for Result<(), BridgeError> {
+    fn settled(self) -> Result<(), BridgeError> {
+        self
+    }
+}
+
+/// Whether the artwork was shown: the Mac takes it as shown, Linux says so.
+trait Shown {
+    fn artwork(self, asked: bool) -> Result<bool, BridgeError>;
+}
+
+impl Shown for () {
+    fn artwork(self, asked: bool) -> Result<bool, BridgeError> {
+        Ok(asked)
+    }
+}
+
+impl Shown for Result<bool, BridgeError> {
+    fn artwork(self, _: bool) -> Result<bool, BridgeError> {
+        self
+    }
+}
 
 const MAX_ART: usize = 512 * 1024;
 const ACTIONS: [&str; 8] = ["play", "pause", "stop", "next", "previous", "seekto", "seekforward", "seekbackward"];
@@ -20,8 +61,8 @@ pub fn invoke(call: &Call) -> Outcome {
             };
             let has = art.is_some();
             let seconds = number("durationMs").map(|ms| ms.max(0.0) / 1000.0);
-            mac::metadata(call, words("title"), words("artist"), words("album"), seconds, art);
-            Ok(json!({ "artwork": has }))
+            let shown = mac::metadata(call, words("title"), words("artist"), words("album"), seconds, art).artwork(has)?;
+            Ok(json!({ "artwork": shown }))
         }
         "media.setState" => {
             let state = text(call.args, "state")?;
@@ -32,14 +73,14 @@ pub fn invoke(call: &Call) -> Outcome {
             if !(rate > 0.0 && rate <= 16.0) {
                 return Err(invalid("rate is over 0, up to 16"));
             }
-            mac::state(call, state, number("positionMs").map(|ms| ms.max(0.0) / 1000.0), rate);
+            mac::state(call, state, number("positionMs").map(|ms| ms.max(0.0) / 1000.0), rate).settled()?;
             Ok(Value::Null)
         }
         "media.setActions" => {
             let all = call.args.get("actions").and_then(Value::as_array).cloned().unwrap_or_default();
             let all: Option<Vec<String>> =
                 all.iter().map(|a| a.as_str().filter(|a| ACTIONS.contains(a)).map(str::to_string)).collect();
-            mac::actions(call, all.ok_or_else(|| invalid(&format!("actions are {}", ACTIONS.join(", "))))?);
+            mac::actions(call, all.ok_or_else(|| invalid(&format!("actions are {}", ACTIONS.join(", "))))?).settled()?;
             Ok(Value::Null)
         }
         "media.release" => {
@@ -241,7 +282,7 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod mac {
     use super::*;
 

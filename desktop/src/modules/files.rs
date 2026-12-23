@@ -8,7 +8,7 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -21,6 +21,9 @@ const PATTERN_MAX: usize = 1000;
 const CONTEXT_MAX: usize = 5;
 const WALK_MAX_ENTRIES: usize = 20_000;
 const WALK_MAX_DEPTH: usize = 32;
+/// The longest line a ranged read returns whole. A longer one is refused, not buffered without limit; 16 MB is more than
+/// any text file has per line, and the cap keeps a read's memory bounded.
+const LINE_MAX: usize = 16 * 1024 * 1024;
 
 pub fn invoke(call: &Call) -> Outcome {
     let method = call.method.strip_prefix("files.").unwrap_or(call.method);
@@ -33,7 +36,7 @@ pub fn invoke(call: &Call) -> Outcome {
             if !path.is_file() {
                 return Err(invalid("path must be a file"));
             }
-            if method == "share" { mac::share(call, path) } else { open_with(&path) }
+            if method == "share" { share(call, path) } else { open_with(&path) }
         }
         "allowAll" => {
             ask_system();
@@ -48,6 +51,8 @@ pub fn invoke(call: &Call) -> Outcome {
 }
 
 /// macOS asks once for each of these folders. Listing them now brings its questions right after the user's own yes.
+/// Linux has no such question, so there is nothing to ask for.
+#[cfg(target_os = "macos")]
 pub fn ask_system() {
     if let Some(home) = home() {
         for folder in ["Desktop", "Documents", "Downloads"] {
@@ -56,6 +61,9 @@ pub fn ask_system() {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
+pub fn ask_system() {}
+
 /// What the app's paths are inside of.
 fn root_of(call: &Call) -> Result<PathBuf, BridgeError> {
     let all = holds(call, "files.all");
@@ -63,8 +71,9 @@ fn root_of(call: &Call) -> Result<PathBuf, BridgeError> {
     root.ok_or_else(|| BridgeError::new("not_granted", "Pick a folder first"))
 }
 
-/// Documents and media: what opening can only show. A page may have written the file itself, and macOS runs some kinds
-/// when they are opened (.command, .app, .terminal), so any other kind is shown in the Finder instead.
+/// Documents and media: what opening can only show. A page may have written the file itself, and the desktop runs
+/// some kinds when they are opened (.command, .app, .terminal on macOS; .desktop, scripts, AppImage and HTML on
+/// Linux), so any other kind is shown in the file manager instead.
 fn only_shows(path: &Path) -> bool {
     const KINDS: &str = "pdf txt md csv tsv json log rtf png jpg jpeg gif webp heic tif tiff bmp mp3 m4a wav aac flac \
                          aiff mp4 m4v mov webm mkv epub doc docx xls xlsx ppt pptx odt ods odp pages numbers key";
@@ -72,6 +81,7 @@ fn only_shows(path: &Path) -> bool {
     !ext.is_empty() && KINDS.split_whitespace().any(|k| k == ext)
 }
 
+#[cfg(target_os = "macos")]
 fn open_with(path: &Path) -> Outcome {
     let mut open = std::process::Command::new("/usr/bin/open");
     if !only_shows(path) {
@@ -81,6 +91,79 @@ fn open_with(path: &Path) -> Outcome {
         Ok(status) if status.success() => Ok(Value::Null),
         _ => Err(BridgeError::new("unavailable", "No app opens this file")),
     }
+}
+
+/// Linux: a document or media file opens in its app; any other kind is selected in the file manager instead, so an
+/// executable or a desktop entry is never run from here. The path is absolute (it comes from a canonical root) and
+/// goes to the program as an argument, never through a shell.
+#[cfg(target_os = "linux")]
+fn open_with(path: &Path) -> Outcome {
+    if only_shows(path) {
+        if launch(path) {
+            return Ok(Value::Null);
+        }
+        return Err(BridgeError::new("unavailable", "No app opens this file"));
+    }
+    if show_in_manager(path) {
+        return Ok(Value::Null);
+    }
+    // No file manager answered on the bus: open the folder that holds the file instead.
+    match path.parent() {
+        Some(dir) if launch(dir) => Ok(Value::Null),
+        _ => Err(BridgeError::new("unavailable", "No app shows this file")),
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn open_with(_: &Path) -> Outcome {
+    Err(BridgeError::new("unsupported", "Opening files is not available on this platform"))
+}
+
+/// Hands a path to the desktop's opener: xdg-open, or gio open where xdg-open is missing.
+#[cfg(target_os = "linux")]
+fn launch(path: &Path) -> bool {
+    use std::process::{Command, Stdio};
+    let run = |program: &str, args: &[&str]| {
+        Command::new(program)
+            .args(args)
+            .arg(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success())
+    };
+    run("xdg-open", &[]) || run("gio", &["open"])
+}
+
+/// Selects the file in the file manager over D-Bus (org.freedesktop.FileManager1). False when no file manager answers.
+#[cfg(target_os = "linux")]
+fn show_in_manager(path: &Path) -> bool {
+    let Ok(bus) = zbus::blocking::Connection::session() else { return false };
+    bus.call_method(
+        Some("org.freedesktop.FileManager1"),
+        "/org/freedesktop/FileManager1",
+        Some("org.freedesktop.FileManager1"),
+        "ShowItems",
+        &(vec![file_uri(path)], ""),
+    )
+    .is_ok()
+}
+
+/// A file:// address for an absolute path. Every byte outside the unreserved set and "/" is percent-encoded, so a
+/// name with spaces, a line break or a "%" reaches the file manager as the same file.
+#[cfg(target_os = "linux")]
+fn file_uri(path: &Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    let mut uri = String::from("file://");
+    for &b in path.as_os_str().as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~' | b'/') {
+            uri.push(b as char);
+        } else {
+            uri.push_str(&format!("%{b:02X}"));
+        }
+    }
+    uri
 }
 
 /// The picked file comes back as a `data:` address: the page's own origin is a real website here, which Barebone can't
@@ -110,6 +193,9 @@ const MEDIA: [&str; 17] = [
     "png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff", "bmp", "mp3", "m4a", "wav", "flac", "mp4", "m4v", "mov", "webm",
 ];
 
+#[cfg(target_os = "linux")]
+mod email;
+
 #[cfg(target_os = "macos")]
 mod mac {
     use super::*;
@@ -137,13 +223,20 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
-mod mac {
-    use super::*;
+/// The share menu of the platform: the macOS share sheet, the e-mail portal on Linux.
+#[cfg(target_os = "macos")]
+fn share(call: &Call, path: PathBuf) -> Outcome {
+    mac::share(call, path)
+}
 
-    pub fn share(_: &Call, _: PathBuf) -> Outcome {
-        Err(BridgeError::new("unsupported", "Sharing is only on macOS in this build"))
-    }
+#[cfg(target_os = "linux")]
+fn share(call: &Call, path: PathBuf) -> Outcome {
+    email::share(call, path)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+fn share(_: &Call, _: PathBuf) -> Outcome {
+    Err(BridgeError::new("unsupported", "Sharing is not available on this platform"))
 }
 
 fn run(root: &Path, method: &str, args: &Map<String, Value>) -> Outcome {
@@ -234,18 +327,19 @@ fn list_dir(root: &Path, rel: &str) -> Outcome {
     }
     let croot = canonical_root(root)?;
     let read_dir = fs::read_dir(&dir).map_err(|_| failed("Could not list the folder"))?;
+    let rules = Private::new();
     let mut items: Vec<(String, Value)> = Vec::new();
     for entry in read_dir.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let path = entry.path();
         let Ok(link) = fs::symlink_metadata(&path) else { continue };
-        if private(&croot, &dir.join(&name)) {
+        if rules.holds(&croot, &dir.join(&name)) {
             continue;
         }
         // a link that leaves the folder, or dangles, is not listed
         if link.file_type().is_symlink() {
             match fs::canonicalize(&path) {
-                Ok(target) if target.starts_with(&croot) && !private(&croot, &target) => {}
+                Ok(target) if target.starts_with(&croot) && !rules.holds(&croot, &target) => {}
                 _ => continue,
             }
         }
@@ -305,26 +399,62 @@ fn read(root: &Path, args: &Map<String, Value>) -> Outcome {
     }))
 }
 
+/// A file's bytes when it is at most MAX_FILE, else None. The size is checked before reading, and the read stops one
+/// byte past the limit, so a file that grows after the check is still refused.
+fn read_small(path: &Path) -> Option<Vec<u8>> {
+    let file = File::open(path).ok()?;
+    if file.metadata().ok()?.len() > MAX_FILE {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_FILE + 1).read_to_end(&mut bytes).ok()?;
+    (bytes.len() as u64 <= MAX_FILE).then_some(bytes)
+}
+
 /// Lines `offset` (1-based) to `offset + limit - 1` with their line breaks, the line count, and whether lines follow.
 fn read_lines(file: File, offset: usize, limit: Option<usize>) -> Result<(Vec<u8>, usize, bool), BridgeError> {
     let mut reader = BufReader::new(file);
     let end = limit.map(|l| offset.saturating_add(l));
     let mut out = Vec::new();
     let mut total = 0usize;
-    let mut line = Vec::new();
     loop {
-        line.clear();
-        let n = reader.read_until(b'\n', &mut line).map_err(|_| failed("Could not read the file"))?;
-        if n == 0 {
+        let keep = total + 1 >= offset && end.is_none_or(|e| total + 1 < e);
+        if !next_line(&mut reader, keep, &mut out)? {
             break;
         }
         total += 1;
-        if total >= offset && end.is_none_or(|e| total < e) {
-            out.extend_from_slice(&line);
-        }
     }
     let truncated = limit.is_some_and(|l| (offset - 1).saturating_add(l) < total);
     Ok((out, total, truncated))
+}
+
+/// Reads one line with its break and returns true, or returns false at the end of the file. A line that is kept is
+/// appended to `out`; a line that is skipped is passed over in the reader's buffer, never stored.
+fn next_line(reader: &mut impl BufRead, keep: bool, out: &mut Vec<u8>) -> Result<bool, BridgeError> {
+    let mut read_any = false;
+    let mut kept = 0usize;
+    loop {
+        let buf = reader.fill_buf().map_err(|_| failed("Could not read the file"))?;
+        if buf.is_empty() {
+            return Ok(read_any);
+        }
+        read_any = true;
+        let (used, done) = match buf.iter().position(|b| *b == b'\n') {
+            Some(i) => (i + 1, true),
+            None => (buf.len(), false),
+        };
+        if keep {
+            kept += used;
+            if kept > LINE_MAX {
+                return Err(invalid("a line is longer than 16MB, so it can't be read by range"));
+            }
+            out.extend_from_slice(&buf[..used]);
+        }
+        reader.consume(used);
+        if done {
+            return Ok(true);
+        }
+    }
 }
 
 fn grep(root: &Path, args: &Map<String, Value>) -> Outcome {
@@ -361,9 +491,9 @@ pub(crate) fn grep_in(files: Vec<(String, PathBuf)>, complete: bool, prefix: &st
                 continue;
             }
         }
-        let Ok(bytes) = fs::read(&abs) else { continue };
         // binary files (NUL bytes) and oversized ones are not searched
-        if bytes.len() as u64 > MAX_FILE || bytes.contains(&0) {
+        let Some(bytes) = read_small(&abs) else { continue };
+        if bytes.contains(&0) {
             continue;
         }
         let content = String::from_utf8_lossy(&bytes);
@@ -562,14 +692,15 @@ fn delete_target(root: &Path, rel: &str) -> Result<PathBuf, BridgeError> {
     Ok(path)
 }
 
-// The Trash, not unlink: a mistaken delete stays recoverable. Only macOS has the trash crate here so far.
-#[cfg(target_os = "macos")]
+// The Trash, not unlink: a mistaken delete stays recoverable. The trash crate moves the entry only; when it fails
+// nothing is removed, and the error is returned. On Linux it uses the freedesktop Trash.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn trash_path(path: &Path) -> Outcome {
     trash::delete(path).map_err(|_| failed("Could not move it to the Trash"))?;
     Ok(Value::Null)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub(crate) fn trash_path(_path: &Path) -> Outcome {
     Err(failed("Deleting is not built for this platform yet"))
 }
@@ -606,20 +737,74 @@ fn home() -> Option<PathBuf> {
 
 /// What an app never reaches through the home folder: Library, with other apps' data and Barebone's own grants;
 /// Applications, where a changed program would run with its own permissions; and the hidden entries directly in home,
-/// with keys, passwords and the scripts a shell runs. A folder in there that the user picked by hand is their choice. `path` must have its folder resolved; macOS ignores case, so this does too.
+/// with keys, passwords and the scripts a shell runs. On Linux the visible `snap` folder is kept out too: it holds
+/// other apps' data. A folder in there that the user picked by hand is their choice. `path` must have its folder
+/// resolved; macOS ignores case, so this does too. Barebone's own data folder is kept out wherever it is.
 fn private(croot: &Path, path: &Path) -> bool {
-    let Some(home) = home() else { return false };
+    Private::new().holds(croot, path)
+}
+
+/// The home folder and Barebone's data folders, resolved once for a whole listing or walk, so each entry does not
+/// resolve them again.
+struct Private {
+    home: Option<PathBuf>,
+    data: Vec<PathBuf>,
+}
+
+impl Private {
+    fn new() -> Self {
+        let home = home();
+        let data = home.as_deref().map(data_dirs).unwrap_or_default();
+        Self { home, data }
+    }
+
+    fn holds(&self, croot: &Path, path: &Path) -> bool {
+        private_in(croot, path, self.home.as_deref(), &self.data)
+    }
+}
+
+fn private_in(croot: &Path, path: &Path, home: Option<&Path>, data: &[PathBuf]) -> bool {
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    let path = lower(path);
+    // Not for a root inside the data folder: that is the Agent's own app, or a folder picked by hand.
+    let root = lower(croot);
+    if data.iter().map(|d| lower(d)).any(|d| d.starts_with(&root) && path.starts_with(&d)) {
+        return true;
+    }
+    let Some(home) = home else { return false };
     if !home.starts_with(croot) {
         return false;
     }
-    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
-    match lower(path).strip_prefix(lower(&home)).ok().and_then(|p| p.components().next()) {
+    match path.strip_prefix(lower(home)).ok().and_then(|p| p.components().next()) {
         Some(first) => {
             let first = first.as_os_str().to_string_lossy();
-            first.starts_with('.') || first == "library" || first == "applications"
+            first.starts_with('.')
+                || first == "library"
+                || first == "applications"
+                || (cfg!(target_os = "linux") && first == "snap")
         }
         None => false,
     }
+}
+
+/// Where Barebone may keep its grants and audit log: $BAREBONE_DATA_DIR, the XDG data folder and the Mac folder, each
+/// as written and as it resolves. Kept out of reach by path, so a data folder inside a visible folder is still hidden.
+fn data_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut raw = Vec::new();
+    if let Some(dir) = std::env::var_os("BAREBONE_DATA_DIR").filter(|d| !d.is_empty()) {
+        raw.push(PathBuf::from(dir));
+    }
+    let xdg = std::env::var_os("XDG_DATA_HOME").filter(|d| !d.is_empty()).map(PathBuf::from);
+    let xdg = xdg.unwrap_or_else(|| home.join(".local/share"));
+    raw.push(xdg.join("Barebone"));
+    raw.push(xdg.join("barebone"));
+    raw.push(home.join("Library/Application Support/Barebone"));
+    raw.into_iter()
+        .flat_map(|p| {
+            let resolved = fs::canonicalize(&p).ok();
+            std::iter::once(p).chain(resolved)
+        })
+        .collect()
 }
 
 fn canonical_root(root: &Path) -> Result<PathBuf, BridgeError> {
@@ -751,51 +936,55 @@ pub(crate) fn collect(start: &Path, hidden: bool) -> (Vec<(String, PathBuf)>, bo
         let name = start.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         return (vec![(name, start.to_path_buf())], true);
     }
-    let mut out = Vec::new();
-    let mut seen = 0;
+    let rules = Private::new();
+    let mut walk = Walk { top: start, hidden, seen: 0, rules: &rules, out: Vec::new() };
     // The start is itself allowed, so only a walk from home or above can meet something private.
-    let complete = walk(start, start, "", hidden, 0, &mut seen, &mut out);
-    (out, complete)
+    let complete = walk.dir(start, "", 0);
+    (walk.out, complete)
 }
 
-fn walk(
-    top: &Path,
-    dir: &Path,
-    under: &str,
+/// The state of one walk: where it started, its options, the entries met so far, and the rules that apply.
+struct Walk<'a> {
+    top: &'a Path,
     hidden: bool,
-    depth: usize,
-    seen: &mut usize,
-    out: &mut Vec<(String, PathBuf)>,
-) -> bool {
-    if depth > WALK_MAX_DEPTH {
-        return false;
-    }
-    let Ok(read_dir) = fs::read_dir(dir) else { return true };
-    let mut entries: Vec<fs::DirEntry> = read_dir.flatten().collect();
-    entries.sort_by_key(|e| e.file_name());
-    for entry in entries {
-        *seen += 1;
-        if *seen > WALK_MAX_ENTRIES {
+    seen: usize,
+    rules: &'a Private,
+    out: Vec<(String, PathBuf)>,
+}
+
+impl Walk<'_> {
+    /// Adds the files under `dir`, and then its folders. False when a limit stopped the walk.
+    fn dir(&mut self, dir: &Path, under: &str, depth: usize) -> bool {
+        if depth > WALK_MAX_DEPTH {
             return false;
         }
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if !hidden && name.starts_with('.') {
-            continue;
-        }
-        let Ok(kind) = entry.file_type() else { continue };
-        if private(top, &entry.path()) {
-            continue;
-        }
-        let child = join_rel(under, &name);
-        if kind.is_dir() {
-            if !walk(top, &entry.path(), &child, hidden, depth + 1, seen, out) {
+        let Ok(read_dir) = fs::read_dir(dir) else { return true };
+        let mut entries: Vec<fs::DirEntry> = read_dir.flatten().collect();
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            self.seen += 1;
+            if self.seen > WALK_MAX_ENTRIES {
                 return false;
             }
-        } else if kind.is_file() {
-            out.push((child, entry.path()));
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !self.hidden && name.starts_with('.') {
+                continue;
+            }
+            let Ok(kind) = entry.file_type() else { continue };
+            if self.rules.holds(self.top, &entry.path()) {
+                continue;
+            }
+            let child = join_rel(under, &name);
+            if kind.is_dir() {
+                if !self.dir(&entry.path(), &child, depth + 1) {
+                    return false;
+                }
+            } else if kind.is_file() {
+                self.out.push((child, entry.path()));
+            }
         }
+        true
     }
-    true
 }
 
 fn compile_glob(pattern: &str) -> Result<globset::GlobMatcher, BridgeError> {
@@ -1002,7 +1191,10 @@ mod tests {
         for good in ["a.pdf", "a.PNG", "x/b.docx"] {
             assert!(only_shows(Path::new(good)), "{good}");
         }
-        for bad in ["a.command", "a.app", "a.terminal", "a.sh", "a.html", "a.webloc", "a.pdf.command", "pdf", ".pdf", "a.dmg"] {
+        for bad in [
+            "a.command", "a.app", "a.terminal", "a.sh", "a.html", "a.webloc", "a.pdf.command", "pdf", ".pdf", "a.dmg",
+            "a.desktop", "a.AppImage", "a.svg", "a.xhtml", "a.htm", "a.js", "a.py", "a.run", "a.bin",
+        ] {
             assert!(!only_shows(Path::new(bad)), "{bad}");
         }
     }
@@ -1236,6 +1428,36 @@ mod tests {
             "invalid_args"
         );
         ok(&f.root, "read", json!({"path": "big.txt", "offset": 1, "limit": 1}));
+    }
+
+    #[test]
+    fn ranged_reads_skip_long_lines_without_storing_them() {
+        let mut out = Vec::new();
+        let mut reader = std::io::Cursor::new(b"one\ntwo\nthree".to_vec());
+        assert!(next_line(&mut reader, false, &mut out).unwrap());
+        assert!(out.is_empty(), "a skipped line is not kept");
+        assert!(next_line(&mut reader, true, &mut out).unwrap());
+        assert_eq!(out, b"two\n");
+        assert!(next_line(&mut reader, true, &mut out).unwrap());
+        assert!(!next_line(&mut reader, true, &mut out).unwrap(), "end of file");
+        assert_eq!(out, b"two\nthree");
+    }
+
+    #[test]
+    fn a_kept_line_over_the_cap_is_refused() {
+        let long = vec![b'a'; LINE_MAX + 1];
+        let mut out = Vec::new();
+        let err = next_line(&mut std::io::Cursor::new(long), true, &mut out).unwrap_err();
+        assert_eq!(err.code, "invalid_args");
+    }
+
+    #[test]
+    fn files_over_the_cap_are_not_read_for_search() {
+        let f = fixture();
+        fs::write(f.root.join("small.txt"), "needle\n").unwrap();
+        fs::File::create(f.root.join("big.txt")).unwrap().set_len(MAX_FILE + 1).unwrap();
+        assert!(read_small(&f.root.join("big.txt")).is_none());
+        assert_eq!(read_small(&f.root.join("small.txt")).unwrap(), b"needle\n");
     }
 
     #[test]
@@ -1494,6 +1716,12 @@ mod tests {
         }
         symlink(f.root.join("Library"), f.root.join("lib")).unwrap();
         symlink(f.root.join(".zshrc"), f.root.join("rc")).unwrap();
+        // Linux folders are case-sensitive: a lower-case "library" is a folder of its own, and it is kept out too.
+        #[cfg(target_os = "linux")]
+        {
+            fs::create_dir(f.root.join("library")).unwrap();
+            fs::write(f.root.join("library/grants.json"), "text").unwrap();
+        }
         HOME.with(|h| *h.borrow_mut() = Some(f.root.clone()));
 
         for path in ["Applications/x", "Library/grants.json", "library/grants.json", ".ssh/id", ".zshrc", "lib/grants.json", "rc"] {
@@ -1524,5 +1752,68 @@ mod tests {
         assert_eq!(code(above, "grep", json!({ "path": "granted/Library", "pattern": "text" })), "not_granted");
         let above = ok(above, "grep", json!({ "path": "", "pattern": "text", "hidden": true }));
         assert_eq!(above["matches"].as_array().unwrap().len(), 2);
+    }
+    #[test]
+    fn linux_keeps_snap_and_every_hidden_entry_out_of_home() {
+        let f = fixture();
+        let home = f.root.clone();
+        let inside = [
+            "snap/firefox/x", "Snap/x", ".config/x", ".local/share/Barebone/grants.json", ".ssh/id", "Library",
+        ];
+        for path in inside {
+            assert!(private_in(&home, &home.join(path), Some(&home), &[]), "{path}");
+        }
+        for path in ["Documents/snapshots", "snapshot.txt", "Downloads/.env"] {
+            assert!(!private_in(&home, &home.join(path), Some(&home), &[]), "{path}");
+        }
+    }
+
+    #[test]
+    fn barebone_data_folder_is_kept_out_wherever_it_is() {
+        let f = fixture();
+        let home = f.root.clone();
+        // a data folder in a visible folder, set by BAREBONE_DATA_DIR or XDG_DATA_HOME
+        let data = vec![home.join("Notes/bb-data")];
+        for path in ["Notes/bb-data", "Notes/bb-data/grants.json", "NOTES/BB-DATA/audit.jsonl"] {
+            assert!(private_in(&home, &home.join(path), Some(&home), &data), "{path}");
+        }
+        assert!(!private_in(&home, &home.join("Notes/other.txt"), Some(&home), &data));
+        // the folder is refused even when the root is not home (a picked folder above it)
+        assert!(private_in(&home.join("Notes"), &home.join("Notes/bb-data/x"), Some(&home), &data));
+        assert!(private_in(&data[0], &data[0].join("grants.json"), Some(&home), &data));
+        // The Agent works on its apps in there: from their own folder nothing is hidden.
+        let app = data[0].join("local/notes");
+        assert!(!private_in(&app, &app.join("index.html"), Some(&home), &data));
+    }
+
+    #[test]
+    fn the_agent_sees_its_apps_in_the_data_folder() {
+        let f = fixture();
+        let app = f.root.join(".local/share/barebone/local/notes");
+        fs::create_dir_all(&app).unwrap();
+        fs::write(app.join("index.html"), "x").unwrap();
+        assert_eq!(collect(&app, false).0.len(), 1);
+    }
+
+    #[test]
+    fn data_dirs_lists_the_xdg_and_mac_folders_inside_home() {
+        let f = fixture();
+        let dirs = data_dirs(&f.root);
+        assert!(dirs.contains(&f.root.join(".local/share/Barebone")));
+        assert!(dirs.contains(&f.root.join(".local/share/barebone")));
+        assert!(dirs.contains(&f.root.join("Library/Application Support/Barebone")));
+    }
+
+    #[test]
+    fn file_uri_percent_encodes_everything_but_plain_path_bytes() {
+        #[cfg(target_os = "linux")]
+        assert_eq!(file_uri(Path::new("/tmp/a b%\n~é.txt")), "file:///tmp/a%20b%25%0A~%C3%A9.txt");
+    }
+
+    #[test]
+    fn a_failed_trash_is_an_error_and_removes_nothing() {
+        let f = fixture();
+        assert_eq!(trash_path(&f.root.join("missing")).unwrap_err().code, "failed");
+        assert!(f.outside.join("secret.txt").exists());
     }
 }

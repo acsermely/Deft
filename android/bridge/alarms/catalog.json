@@ -3,11 +3,11 @@
     "alarms": { "kind": "system", "risk": "medium", "methods": ["alarms.schedule", "alarms.cancel", "alarms.list"], "events": ["alarms.fired"], "summary": "Schedule reminders", "doc": "calendar-alerts" }
   },
   "methods": {
-    "alarms.schedule": { "args": { "triggerAt": "number", "title": "string", "body": "string", "url": "string?" }, "returns": "{id, exact, warning?}", "platforms": { "android": true, "macos": true } },
-    "alarms.cancel": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "alarms.list": { "args": {}, "returns": "{id, triggerAt, title, body, url?}[]", "platforms": { "android": true, "macos": true } }
+    "alarms.schedule": { "args": { "triggerAt": "number", "title": "string", "body": "string", "url": "string?" }, "returns": "{id, exact, warning?}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "alarms.cancel": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "alarms.list": { "args": {}, "returns": "{id, triggerAt, title, body, url?}[]", "platforms": { "android": true, "macos": true, "linux": true } }
   },
   "events": {
-    "alarms.fired": { "payload": { "id": "string", "title": "string", "body": "string", "url": "string?", "triggerAt": "number" }, "platforms": { "android": true, "macos": true } }
+    "alarms.fired": { "payload": { "id": "string", "title": "string", "body": "string", "url": "string?", "triggerAt": "number" }, "platforms": { "android": true, "macos": true, "linux": true } }
   }
 }

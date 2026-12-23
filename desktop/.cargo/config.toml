@@ -1,0 +1,4 @@
+# Build the TLS library's crypto from its own source, also where the system has a copy of it: a program linked to that
+# copy does not start on systems without it.
+[env]
+AWS_LC_SYS_USE_SYSTEM = "0"

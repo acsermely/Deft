@@ -1,8 +1,15 @@
-//! audio.*: the Mac's output volume and output devices, through Core Audio. A Mac has one volume, so every stream name
-//! shows and sets that one. It has no ringer mode.
+//! audio.*: the Mac's output volume and output devices, through Core Audio; on Linux the default output through
+//! PulseAudio's protocol (`pactl`, see audio/linux.rs). A Mac has one volume, so every stream name shows and sets that
+//! one. It has no ringer mode.
 use super::{int, invalid, text, Call};
 use crate::types::{BridgeError, Outcome};
 use serde_json::{json, Value};
+
+#[cfg(target_os = "linux")]
+mod linux;
+/// The Linux backend has the Mac's function names and types, so the code below serves both.
+#[cfg(target_os = "linux")]
+use linux as mac;
 
 const STREAMS: [&str; 5] = ["music", "ring", "alarm", "notification", "voiceCall"];
 const MAX: i64 = 100;
@@ -21,7 +28,9 @@ pub fn invoke(call: &Call) -> Outcome {
             mac::set_volume(value as f32 / MAX as f32)?;
             Ok(json!({ "value": value, "max": MAX }))
         }
-        "audio.devices" => Ok(mac::devices().into_iter().map(|d| json!({ "id": d.id, "type": d.kind, "name": d.name })).collect()),
+        "audio.devices" => {
+            Ok(outputs()?.into_iter().map(|d| json!({ "id": d.id, "type": d.kind, "name": d.name })).collect())
+        }
         "audio.route" => {
             let target = text(call.args, "target")?;
             if !["speaker", "earpiece", "bluetooth", "default"].contains(&target) {
@@ -34,9 +43,28 @@ pub fn invoke(call: &Call) -> Outcome {
     }
 }
 
-/// The output the user had comes back when the app that changed it goes away.
+/// The outputs. Linux asks PulseAudio, which may be missing, so that is an error there.
+fn outputs() -> Result<Vec<Device>, BridgeError> {
+    #[cfg(target_os = "linux")]
+    return mac::devices();
+    #[cfg(not(target_os = "linux"))]
+    Ok(mac::devices())
+}
+
+/// The output the user had comes back when the app that changed it goes away. On Linux, pactl can take seconds, so the
+/// restore runs on its own thread and the page's close does not wait for it.
 pub fn release(app: &str) {
-    let _ = mac::route(app, "default");
+    #[cfg(target_os = "linux")]
+    {
+        let app = app.to_string();
+        super::clean_up(move || {
+            let _ = mac::route(&app, "default");
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = mac::route(app, "default");
+    }
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
@@ -163,11 +191,11 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod mac {
     use super::*;
 
-    fn no<T>() -> Result<T, BridgeError> { Err(BridgeError::new("unsupported", "Only on macOS in this build")) }
+    fn no<T>() -> Result<T, BridgeError> { Err(BridgeError::new("unsupported", "Not available on this platform yet")) }
     pub fn volume() -> Result<f32, BridgeError> { no() }
     pub fn set_volume(_: f32) -> Result<(), BridgeError> { no() }
     pub fn devices() -> Vec<Device> { vec![] }

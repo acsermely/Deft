@@ -60,7 +60,7 @@ Node and `npx` are not required. Deploy only through `bun scripts/wrangler.ts â€
 Desktop prototype (`desktop/`, Rust; see `desktop/README.md`; not part of `scripts/check.ts`):
 
 ```bash
-cd desktop && cargo test && cargo run      # the macOS service; methods need "macos": true in their catalog.json
+cd desktop && cargo test && cargo run      # the macOS and Linux service; methods need "macos"/"linux": true in their catalog.json
 ```
 
 ## Sources of truth (do not edit the copies)

@@ -1,7 +1,13 @@
-//! wifi.*: the networks around and the current one, through CoreWLAN.
+//! wifi.*: the networks around and the current one, through CoreWLAN (macOS) or NetworkManager and iwd (Linux).
 use super::{confirm_change, holds, invalid, location, text, Call};
 use crate::types::{BridgeError, Outcome};
 use serde_json::Value;
+#[cfg(not(target_os = "linux"))]
+use mac as platform;
+#[cfg(target_os = "linux")]
+use linux as platform;
+#[cfg(target_os = "linux")]
+mod linux;
 
 pub fn invoke(call: &Call) -> Outcome {
     match call.method {
@@ -11,14 +17,9 @@ pub fn invoke(call: &Call) -> Outcome {
                 return Err(BridgeError::new("not_granted", "location"));
             }
             location::allowed(call)?;
-            if call.method == "wifi.scan" { mac::scan() } else { mac::info() }
+            if call.method == "wifi.scan" { platform::scan() } else { platform::info() }
         }
-        "wifi.openPanel" => {
-            let page = "x-apple.systempreferences:com.apple.wifi-settings-extension";
-            std::process::Command::new("open").arg(page).status().ok().filter(|s| s.success())
-                .map(|_| Value::Null)
-                .ok_or_else(|| BridgeError::new("unavailable", "The Wi-Fi settings did not open"))
-        }
+        "wifi.openPanel" => platform::open_panel(),
         "wifi.suggest" => {
             let ssid = text(call.args, "ssid")?;
             if !(1..=32).contains(&ssid.len()) {
@@ -29,7 +30,7 @@ pub fn invoke(call: &Call) -> Outcome {
                 return Err(invalid("passphrase must be 8 to 63 printable characters"));
             }
             confirm_change(call, &format!("Join the Wi-Fi network “{ssid}”?"), "Join")?;
-            mac::join(ssid, password)
+            platform::join(ssid, password)
         }
         _ => Err(BridgeError::new("unsupported", format!("No method {}", call.method))),
     }
@@ -82,6 +83,14 @@ mod mac {
         } else {
             "open"
         }
+    }
+
+    /// The Wi-Fi panel of macOS.
+    pub fn open_panel() -> Outcome {
+        let page = "x-apple.systempreferences:com.apple.wifi-settings-extension";
+        std::process::Command::new("open").arg(page).status().ok().filter(|s| s.success())
+            .map(|_| Value::Null)
+            .ok_or_else(|| BridgeError::new("unavailable", "The Wi-Fi settings did not open"))
     }
 
     pub fn scan() -> Outcome {
@@ -141,11 +150,12 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod mac {
     use super::*;
 
-    fn no() -> Outcome { Err(BridgeError::new("unsupported", "Wi-Fi is only on macOS in this build")) }
+    fn no() -> Outcome { Err(BridgeError::new("unsupported", "Wi-Fi is not available on this platform yet")) }
+    pub fn open_panel() -> Outcome { no() }
     pub fn scan() -> Outcome { no() }
     pub fn info() -> Outcome { no() }
     pub fn join(_: &str, _: Option<&str>) -> Outcome { no() }

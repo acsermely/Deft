@@ -6,19 +6,19 @@
   },
   "methods": {
     "background.done": { "args": {}, "returns": "null", "platforms": { "android": true } },
-    "foreground.start": { "args": { "type": "string", "title": "string", "text": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "foreground.update": { "args": { "title": "string?", "text": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "foreground.stop": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "foreground.visible": { "args": {}, "returns": "{visible}", "platforms": { "android": true, "macos": true } },
-    "media.setMetadata": { "args": { "title": "string", "artist": "string?", "album": "string?", "artworkUrl": "string?", "durationMs": "number?" }, "returns": "{artwork}", "platforms": { "android": true, "macos": true } },
-    "media.setState": { "args": { "state": "string", "positionMs": "number?", "rate": "number?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "media.setActions": { "args": { "actions": "string[]" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "media.release": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true } }
+    "foreground.start": { "args": { "type": "string", "title": "string", "text": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "foreground.update": { "args": { "title": "string?", "text": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "foreground.stop": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "foreground.visible": { "args": {}, "returns": "{visible}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "media.setMetadata": { "args": { "title": "string", "artist": "string?", "album": "string?", "artworkUrl": "string?", "durationMs": "number?" }, "returns": "{artwork}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "media.setState": { "args": { "state": "string", "positionMs": "number?", "rate": "number?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "media.setActions": { "args": { "actions": "string[]" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "media.release": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } }
   },
   "events": {
     "background.trigger": { "payload": { "trigger": "string", "payload": "object" }, "platforms": { "android": true } },
     "foreground.stopped": { "payload": { "reason": "string" }, "platforms": { "android": true } },
-    "foreground.visibility": { "payload": { "visible": "boolean" }, "platforms": { "android": true, "macos": true } },
-    "media.action": { "payload": { "action": "string", "seekTime": "number?" }, "platforms": { "android": true, "macos": true } }
+    "foreground.visibility": { "payload": { "visible": "boolean" }, "platforms": { "android": true, "macos": true, "linux": true } },
+    "media.action": { "payload": { "action": "string", "seekTime": "number?" }, "platforms": { "android": true, "macos": true, "linux": true } }
   }
 }

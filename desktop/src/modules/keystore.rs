@@ -1,4 +1,5 @@
-//! keystore.*: keys a page can use but never read. Each app has one Keychain item, a JSON object of alias to key: base64,
+//! keystore.*: keys a page can use but never read. Each app has one item in the system keystore (the Keychain on macOS,
+//! the Secret Service on Linux): a JSON object of alias to key: base64,
 //! with [`EC`] in front for a P-256 private key.
 use super::{bytes, invalid, wire, Call};
 use crate::types::{App, BridgeError, Outcome};
@@ -18,7 +19,7 @@ type Keys = BTreeMap<String, String>;
 static CHANGE: Mutex<()> = Mutex::new(());
 
 pub fn invoke(call: &Call) -> Outcome {
-    let _turn = CHANGE.lock().unwrap_or_else(|e| e.into_inner());
+    // The question is asked before the lock: the person may take a while to answer, and other calls must not wait.
     if call.method == "keystore.delete" {
         let alias = alias_of(call.args)?;
         // Gone for good, with everything encrypted by it, so it is confirmed every time.
@@ -27,6 +28,7 @@ pub fn invoke(call: &Call) -> Outcome {
             return Err(BridgeError::new("denied", "User denied this action"));
         }
     }
+    let _turn = CHANGE.lock().unwrap_or_else(|e| e.into_inner());
     let mut keys = keychain::load(&call.app.id)?;
     let before = keys.len();
     let out = run(call.method, call.args, &mut keys)?;
@@ -166,15 +168,102 @@ mod keychain {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Linux: the Secret Service (GNOME Keyring, KeePassXC, KWallet) in its default collection, one item per app. The
+/// session is encrypted, so the secret never crosses the bus in clear text.
+#[cfg(target_os = "linux")]
+mod keychain {
+    use super::{BridgeError, Keys};
+    use secret_service::{blocking::SecretService, EncryptionType, Error};
+    use std::{collections::HashMap, sync::mpsc, time::Duration};
+
+    const SERVICE: &str = "app.barebone.desktop.keys";
+    /// Unlocking can wait for the person to type a password, so this is longer than a plain bus call would take.
+    const WAIT: Duration = Duration::from_secs(120);
+
+    /// Runs the steps on a helper thread: a keyring that never answers is an error, not a hung worker.
+    fn timed<T: Send + 'static>(
+        step: impl FnOnce() -> Result<T, BridgeError> + Send + 'static,
+    ) -> Result<T, BridgeError> {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(step());
+        });
+        rx.recv_timeout(WAIT).map_err(|_| BridgeError::new("failed", "The keyring did not answer in time"))?
+    }
+
+    fn service<'a>() -> Result<SecretService<'a>, BridgeError> {
+        SecretService::connect(EncryptionType::Dh).map_err(|e| match e {
+            Error::Unavailable | Error::Zbus(_) | Error::ZbusFdo(_) => {
+                BridgeError::new("unavailable", "No keyring is running for this session")
+            }
+            other => refused(other),
+        })
+    }
+
+    /// A dismissed unlock is the person's answer; anything else is the keyring failing.
+    fn refused(e: Error) -> BridgeError {
+        match e {
+            Error::Prompt | Error::PromptDisconnected => BridgeError::new("denied", "The keyring unlock was dismissed"),
+            _ => BridgeError::new("failed", "The keyring refused the request"),
+        }
+    }
+
+    fn attributes(app: &str) -> HashMap<&str, &str> {
+        HashMap::from([("service", SERVICE), ("app", app)])
+    }
+
+    /// No item = no keys. Any other failure is an error: an empty answer would make the app replace its key.
+    pub fn load(app: &str) -> Result<Keys, BridgeError> {
+        let app = app.to_string();
+        timed(move || {
+            let keyring = service()?;
+            let collection = keyring.get_default_collection().map_err(refused)?;
+            let Some(item) = collection.search_items(attributes(&app)).map_err(refused)?.into_iter().next() else {
+                return Ok(Keys::new());
+            };
+            item.ensure_unlocked().map_err(refused)?;
+            let secret = item.get_secret().map_err(refused)?;
+            serde_json::from_slice(&secret).map_err(|_| BridgeError::new("failed", "The stored keys are damaged"))
+        })
+    }
+
+    /// Replaces the app's item; the attributes name it, so there is only ever one.
+    pub fn save(app: &str, keys: &Keys) -> Result<(), BridgeError> {
+        let app = app.to_string();
+        let text = serde_json::to_vec(keys).map_err(|_| BridgeError::new("failed", "The keys could not be stored"))?;
+        timed(move || {
+            let keyring = service()?;
+            let collection = keyring.get_default_collection().map_err(refused)?;
+            collection.ensure_unlocked().map_err(refused)?;
+            let label = format!("Barebone keys for {app}");
+            collection.create_item(&label, attributes(&app), &text, true, "application/json").map_err(refused)?;
+            Ok(())
+        })
+    }
+
+    /// Removes every item of an uninstalled app. Called on the main thread, so it does not wait for the keyring.
+    pub fn forget(app: &str) {
+        let app = app.to_string();
+        std::thread::spawn(move || {
+            let Ok(keyring) = service() else { return };
+            if let Ok(found) = keyring.search_items(attributes(&app)) {
+                for item in found.unlocked.iter().chain(found.locked.iter()) {
+                    let _ = item.delete();
+                }
+            }
+        });
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod keychain {
     use super::{BridgeError, Keys};
 
     pub fn load(_app: &str) -> Result<Keys, BridgeError> {
-        Err(BridgeError::new("unsupported", "Keys are only stored on macOS in this build"))
+        Err(BridgeError::new("unsupported", "Keys are not stored on this system"))
     }
     pub fn save(_app: &str, _keys: &Keys) -> Result<(), BridgeError> {
-        Err(BridgeError::new("unsupported", "Keys are only stored on macOS in this build"))
+        Err(BridgeError::new("unsupported", "Keys are not stored on this system"))
     }
     pub fn forget(_app: &str) {}
 }
@@ -227,5 +316,27 @@ mod tests {
         run("keystore.generate", &args(json!({"alias": "a", "alg": "AES_256"})), &mut keys).unwrap();
         let input = args(json!({"alias": "a", "data": wire(b"hello")}));
         assert_eq!(run("keystore.sign", &input, &mut keys).unwrap_err().code, "invalid_args");
+    }
+}
+
+/// Live tests of the system keystore. They write one item named for a test app and delete it again.
+#[cfg(all(test, target_os = "linux"))]
+mod live {
+    use super::*;
+
+    #[test]
+    #[ignore = "uses the Secret Service on the session bus; writes a test item and deletes it"]
+    fn keys_are_stored_read_back_and_forgotten() {
+        let app = "barebone-live-test";
+        let keys = Keys::from([("k".to_string(), "c2VjcmV0".to_string())]);
+        keychain::forget(app);
+        // forget runs on its own thread: wait for it, or it could delete the item saved below.
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        keychain::save(app, &keys).expect("the keyring saves the keys");
+        assert_eq!(keychain::load(app).expect("the keyring gives them back"), keys);
+        keychain::forget(app);
+        // forget runs on its own thread, so give it a moment before asking again.
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        assert_eq!(keychain::load(app).expect("no item is not an error"), Keys::new());
     }
 }

@@ -123,7 +123,11 @@ fn admit(addresses: &[IpAddr], own: &[IpAddr], lan: bool, internet: bool) -> Res
     for ip in addresses {
         let class = classify(*ip);
         if class == Class::Refused || own.contains(&plain(*ip)) {
-            return Err(invalid("That address is not allowed (this Mac, loopback, multicast or unspecified)"));
+            let message = format!(
+                "That address is not allowed (this {}, loopback, multicast or unspecified)",
+                this_machine()
+            );
+            return Err(invalid(&message));
         }
         if class == Class::Lan && !lan {
             return Err(BridgeError::new("not_granted", "Addresses on your own network need net.local"));
@@ -135,7 +139,12 @@ fn admit(addresses: &[IpAddr], own: &[IpAddr], lan: bool, internet: bool) -> Res
     Ok(())
 }
 
-/// This Mac's addresses right now.
+/// What the computer is called in messages: the Mac name is kept on macOS, and no other platform says Mac.
+fn this_machine() -> &'static str {
+    if cfg!(target_os = "macos") { "Mac" } else { "computer" }
+}
+
+/// This machine's addresses right now.
 fn own_addresses() -> Vec<IpAddr> {
     let mut out = Vec::new();
     unsafe {
@@ -452,7 +461,7 @@ fn udp_listen(call: &Call) -> Outcome {
         let mut buf = vec![0u8; MAX_SEND];
         while lock(&SOCKETS).contains_key(&socket) {
             let Ok((n, from)) = reader.recv_from(&mut buf) else { continue };
-            // The same rule as for sending: nothing from this Mac itself, and the internet only with its grant.
+            // The same rule as for sending: nothing from this machine itself, and the internet only with its grant.
             if admit(&[from.ip()], &own_addresses(), true, internet).is_ok() {
                 let host = from.ip().to_string();
                 let data = json!({ "socketId": socket, "data": wire(&buf[..n]), "host": host, "port": from.port() });
@@ -494,7 +503,7 @@ fn resolve(call: &Call) -> Outcome {
 }
 
 /// TXT record bytes: length-prefixed `key=value` items.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
 fn txt_record(mut raw: &[u8]) -> Map<String, Value> {
     let mut out = Map::new();
     while let Some((&len, rest)) = raw.split_first() {
@@ -654,13 +663,179 @@ mod discovery {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Avahi over D-Bus (org.freedesktop.Avahi), the Linux side of Bonjour. It sends the same events as on macOS: net.found
+/// when the first network interface sees a name, net.lost when the last one lets it go.
+#[cfg(target_os = "linux")]
+mod discovery {
+    use super::{txt_record, Found};
+    use crate::{events, types::{BridgeError, Outcome}};
+    use serde_json::{json, Value};
+    use std::{
+        collections::HashMap,
+        sync::{atomic::{AtomicBool, Ordering}, Arc, LazyLock, Mutex},
+        thread,
+    };
+    use zbus::{blocking::{Connection, MessageIterator, Proxy}, message::Type, zvariant::OwnedObjectPath};
+
+    const AVAHI: &str = "org.freedesktop.Avahi";
+    /// AVAHI_IF_UNSPEC and AVAHI_PROTO_UNSPEC: every interface, IPv4 and IPv6.
+    const ANY: i32 = -1;
+    /// Our own unique name gets a method call with this path to wake the reader when a browse stops.
+    const WAKE_PATH: &str = "/org/barebone/Wake";
+
+    struct Running {
+        stopped: Arc<AtomicBool>,
+        conn: Connection,
+        browser: OwnedObjectPath,
+        rule: String,
+    }
+
+    /// By app id.
+    static RUNNING: LazyLock<Mutex<HashMap<String, Running>>> = LazyLock::new(Default::default);
+
+    fn unavailable() -> BridgeError {
+        BridgeError::new("unavailable", "Service discovery needs Avahi (avahi-daemon) running")
+    }
+
+    fn server(conn: &Connection) -> zbus::Result<Proxy<'static>> {
+        Proxy::new(conn, AVAHI, "/", "org.freedesktop.Avahi.Server")
+    }
+
+    /// Browses `kind` for app `app` on its own bus connection, until `stop` is called for the app.
+    pub fn start(app: &str, kind: &str) -> Outcome {
+        stop(app);
+        let conn = Connection::system().map_err(|_| unavailable())?;
+        // The match rule is added before the browser exists, so the first burst of answers is not missed. The reader
+        // filters by the browser's path, since the rule covers every Avahi browser on the bus.
+        let rule = format!("type='signal',sender='{AVAHI}',interface='{AVAHI}.ServiceBrowser'");
+        add_match(&conn, &rule).map_err(|_| unavailable())?;
+        // Browse signals are trusted only from the unique name that owns Avahi now; a program that takes the name
+        // later, or sends a signal with the same interface, is not Avahi.
+        let owner = match bus(&conn).and_then(|b| b.call::<_, _, String>("GetNameOwner", &AVAHI)) {
+            Ok(owner) => owner,
+            Err(_) => {
+                remove_match(&conn, &rule);
+                return Err(unavailable());
+            }
+        };
+        let made = server(&conn).and_then(|s| s.call("ServiceBrowserNew", &(ANY, ANY, kind, "", 0u32)));
+        let browser: OwnedObjectPath = match made {
+            Ok(browser) => browser,
+            Err(_) => {
+                remove_match(&conn, &rule);
+                return Err(unavailable());
+            }
+        };
+        let stopped = Arc::new(AtomicBool::new(false));
+        let reader = MessageIterator::from(&conn);
+        let (kind, app_id, path, flag) = (kind.to_string(), app.to_string(), browser.to_string(), stopped.clone());
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        thread::spawn(move || {
+            for msg in reader {
+                let Ok(msg) = msg else { break };
+                if flag.load(Ordering::SeqCst) {
+                    break;
+                }
+                let header = msg.header();
+                if header.message_type() != Type::Signal || header.path().map(|p| p.as_str() == path) != Some(true) {
+                    continue;
+                }
+                if header.sender().map(|s| s.as_str()) != Some(owner.as_str()) {
+                    continue;
+                }
+                let Some(member) = header.member().map(|m| m.to_string()) else { continue };
+                let body = msg.body().deserialize::<(i32, i32, String, String, String, u32)>();
+                let Ok((_, _, name, _, _, _)) = body else { continue };
+                // Avahi sends one item per interface and protocol: count them, as the macOS side counts its interfaces.
+                let count = seen.entry(name.clone()).or_default();
+                let before = *count;
+                *count = match member.as_str() {
+                    "ItemNew" => before + 1,
+                    "ItemRemove" => before.saturating_sub(1),
+                    _ => continue,
+                };
+                let event = match (before, *count) {
+                    (0, 1) => "net.found",
+                    (1, 0) => "net.lost",
+                    _ => continue,
+                };
+                events::emit(&app_id, event, json!({ "name": name, "type": kind }));
+            }
+        });
+        lock_running().insert(app.into(), Running { stopped, conn, browser, rule });
+        Ok(Value::Null)
+    }
+
+    /// Ends the app's browse. It leaves the table at once; the Avahi calls that free it run on a thread, so the caller
+    /// (the page's release, on the event loop) does not wait for Avahi.
+    pub fn stop(app: &str) {
+        let Some(run) = lock_running().remove(app) else { return };
+        thread::spawn(move || end(run));
+    }
+
+    /// Frees the browser and wakes its reader, which then removes its match rule and exits.
+    fn end(run: Running) {
+        run.stopped.store(true, Ordering::SeqCst);
+        let browser = Proxy::new(&run.conn, AVAHI, run.browser.as_str(), "org.freedesktop.Avahi.ServiceBrowser");
+        if let Ok(browser) = browser {
+            let _ = browser.call_method("Free", &());
+        }
+        if let Some(me) = run.conn.unique_name().map(|n| n.to_string()) {
+            if let Ok(wake) = Proxy::new(&run.conn, me, WAKE_PATH, "org.barebone.Wake") {
+                let _ = wake.call_noreply("Wake", &());
+            }
+        }
+        remove_match(&run.conn, &run.rule);
+    }
+
+    /// Tells the bus to send us the browse signals for `rule`; the reader gets them from its connection.
+    fn add_match(conn: &Connection, rule: &str) -> zbus::Result<()> {
+        bus(conn)?.call_method("AddMatch", &rule).map(|_| ())
+    }
+
+    fn remove_match(conn: &Connection, rule: &str) {
+        if let Ok(bus) = bus(conn) {
+            let _ = bus.call_method("RemoveMatch", &rule);
+        }
+    }
+
+    fn bus(conn: &Connection) -> zbus::Result<Proxy<'static>> {
+        Proxy::new(conn, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus")
+    }
+
+    fn lock_running() -> std::sync::MutexGuard<'static, HashMap<String, Running>> {
+        RUNNING.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Asks Avahi to resolve one instance name. IPv4 is asked for first, as on macOS: an IPv6 answer may be a global
+    /// address that the local-network rule refuses. Avahi answers within its own timeout.
+    pub fn resolve(name: &str, kind: &str) -> Option<Found> {
+        const INET: i32 = 0;
+        type Answer = (i32, i32, String, String, String, String, i32, String, u16, Vec<Vec<u8>>, u32);
+        let conn = Connection::system().ok()?;
+        let server = server(&conn).ok()?;
+        let (_, _, _, _, _, _, _, address, port, txt, _): Answer = server
+            .call("ResolveService", &(ANY, INET, name, kind, "", INET, 0u32))
+            .or_else(|_| server.call("ResolveService", &(ANY, ANY, name, kind, "", ANY, 0u32)))
+            .ok()?;
+        // The TXT items become the length-prefixed bytes that txt_record reads on macOS too.
+        let mut raw = Vec::new();
+        for item in txt.iter().filter(|item| item.len() <= 255) {
+            raw.push(item.len() as u8);
+            raw.extend_from_slice(item);
+        }
+        Some(Found { host: address, port, txt: txt_record(&raw) })
+    }
+}
+
+/// Other platforms have no discovery yet.
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod discovery {
     use super::Found;
     use crate::types::{BridgeError, Outcome};
 
     pub fn start(_app: &str, _kind: &str) -> Outcome {
-        Err(BridgeError::new("unsupported", "Discovery is only on macOS in this build"))
+        Err(BridgeError::new("unsupported", "Service discovery is not available on this platform"))
     }
     pub fn stop(_app: &str) {}
     pub fn resolve(_name: &str, _kind: &str) -> Option<Found> { None }
@@ -715,10 +890,12 @@ mod tests {
         assert_eq!(decode(b"\xe1", Some("text/html; charset=ISO-8859-2")), "á");
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn a_missing_service_is_not_found() {
-        assert!(discovery::start("test-app", "_barebone-none._tcp").is_ok());
+        let started = discovery::start("test-app", "_barebone-none._tcp");
+        // A Linux machine may have no Avahi.
+        assert!(started.is_ok() || cfg!(target_os = "linux"));
         discovery::stop("test-app");
     }
 }

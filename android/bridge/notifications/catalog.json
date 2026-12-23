@@ -3,15 +3,15 @@
     "notifications.post": { "kind": "system", "risk": "medium", "methods": ["notifications.post", "notifications.update", "notifications.cancel", "notifications.list", "notifications.createChannel", "notifications.deleteChannel", "notifications.listChannels"], "events": ["notifications.action"], "summary": "Post notifications with channels, actions and replies", "doc": "calendar-alerts" }
   },
   "methods": {
-    "notifications.post": { "args": { "title": "string", "body": "string", "id": "string?", "channel": "string?", "url": "string?", "actions": "{id, title, open?}[]?", "reply": "{actionId?, label?, title?}?", "progress": "{value?, max?, indeterminate?}?", "ongoing": "boolean?", "silent": "boolean?", "group": "string?", "image": "bytes?", "live": "{chip?, countdown?, chronometer?, progress?: {value, max?, segments?}}?" }, "returns": "{id, promoted?}", "platforms": { "android": true, "macos": true } },
-    "notifications.update": { "args": { "id": "string", "title": "string", "body": "string", "channel": "string?", "url": "string?", "actions": "{id, title, open?}[]?", "reply": "{actionId?, label?, title?}?", "progress": "{value?, max?, indeterminate?}?", "ongoing": "boolean?", "silent": "boolean?", "group": "string?", "image": "bytes?", "live": "{chip?, countdown?, chronometer?, progress?: {value, max?, segments?}}?" }, "returns": "{id, promoted?}", "platforms": { "android": true, "macos": true } },
-    "notifications.cancel": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "notifications.list": { "args": {}, "returns": "string[]", "platforms": { "android": true, "macos": true } },
+    "notifications.post": { "args": { "title": "string", "body": "string", "id": "string?", "channel": "string?", "url": "string?", "actions": "{id, title, open?}[]?", "reply": "{actionId?, label?, title?}?", "progress": "{value?, max?, indeterminate?}?", "ongoing": "boolean?", "silent": "boolean?", "group": "string?", "image": "bytes?", "live": "{chip?, countdown?, chronometer?, progress?: {value, max?, segments?}}?" }, "returns": "{id, promoted?}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "notifications.update": { "args": { "id": "string", "title": "string", "body": "string", "channel": "string?", "url": "string?", "actions": "{id, title, open?}[]?", "reply": "{actionId?, label?, title?}?", "progress": "{value?, max?, indeterminate?}?", "ongoing": "boolean?", "silent": "boolean?", "group": "string?", "image": "bytes?", "live": "{chip?, countdown?, chronometer?, progress?: {value, max?, segments?}}?" }, "returns": "{id, promoted?}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "notifications.cancel": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "notifications.list": { "args": {}, "returns": "string[]", "platforms": { "android": true, "macos": true, "linux": true } },
     "notifications.createChannel": { "args": { "id": "string", "name": "string", "importance": "string?", "description": "string?" }, "returns": "null", "platforms": { "android": true } },
     "notifications.deleteChannel": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true } },
     "notifications.listChannels": { "args": {}, "returns": "{id, name}[]", "platforms": { "android": true } }
   },
   "events": {
-    "notifications.action": { "payload": { "id": "string", "action": "string", "reply": "string?" }, "platforms": { "android": true, "macos": true } }
+    "notifications.action": { "payload": { "id": "string", "action": "string", "reply": "string?" }, "platforms": { "android": true, "macos": true, "linux": true } }
   }
 }

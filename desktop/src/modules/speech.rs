@@ -4,6 +4,13 @@ use crate::types::{BridgeError, Outcome};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(not(target_os = "linux"))]
+use mac as platform;
+#[cfg(target_os = "linux")]
+use linux as platform;
+#[cfg(target_os = "linux")]
+mod linux;
+
 pub fn invoke(call: &Call) -> Outcome {
     let number = |key: &str| call.args.get(key).and_then(Value::as_f64).unwrap_or(1.0);
     let lang = call.args.get("lang").and_then(Value::as_str);
@@ -22,14 +29,14 @@ pub fn invoke(call: &Call) -> Outcome {
                 Some(id) => id.to_string(),
                 None => format!("t{}", NEXT.fetch_add(1, Ordering::Relaxed)),
             };
-            mac::speak(call, &id, words, lang, rate as f32, pitch as f32)?;
+            platform::speak(call, &id, words, lang, rate as f32, pitch as f32)?;
             Ok(json!({ "id": id }))
         }
         "speech.stop" => {
-            mac::stop(&call.app.id);
+            platform::stop(&call.app.id);
             Ok(Value::Null)
         }
-        "speech.voices" => Ok(mac::voices()),
+        "speech.voices" => platform::voices(&call.app.id),
         "speech.recognize" => {
             if !holds(call, "microphone") {
                 return Err(BridgeError::new("not_granted", "Listening needs the microphone too: declare it"));
@@ -37,10 +44,10 @@ pub fn invoke(call: &Call) -> Outcome {
             if !call.ui.recent_tap(call.app) {
                 return Err(BridgeError::new("cancelled", "Listening needs a tap in the app first"));
             }
-            mac::recognize(call, lang, call.args.get("offline") == Some(&json!(true)))
+            platform::recognize(call, lang, call.args.get("offline") == Some(&json!(true)))
         }
         "speech.finish" | "speech.cancel" => {
-            mac::end(&call.app.id, call.method == "speech.finish");
+            platform::end(&call.app.id, call.method == "speech.finish");
             Ok(Value::Null)
         }
         _ => Err(BridgeError::new("unsupported", format!("No method {}", call.method))),
@@ -48,12 +55,18 @@ pub fn invoke(call: &Call) -> Outcome {
 }
 
 pub fn release(app: &str) {
-    mac::stop(app);
-    mac::end(app, false);
+    // On Linux the app's connection is only dropped: asking the daemon from here could hold up the page's close.
+    #[cfg(target_os = "linux")]
+    linux::close(app);
+    #[cfg(not(target_os = "linux"))]
+    {
+        platform::stop(app);
+        platform::end(app, false);
+    }
 }
 
 pub fn ask_system() -> Result<(), BridgeError> {
-    mac::allowed()
+    platform::allowed()
 }
 
 /// The web's rate (1 = normal, up to 4) on the Mac's scale (0.5 = normal, up to 1).
@@ -158,11 +171,11 @@ mod mac {
         });
     }
 
-    pub fn voices() -> Value {
+    pub fn voices(_: &str) -> Outcome {
         let all = unsafe { AVSpeechSynthesisVoice::speechVoices() };
-        all.iter()
+        Ok(all.iter()
             .map(|v| json!({ "name": unsafe { v.name() }.to_string(), "lang": unsafe { v.language() }.to_string(), "offline": true }))
-            .collect()
+            .collect())
     }
 
     // ---- listening ----
@@ -339,17 +352,17 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod mac {
     use super::*;
 
-    const NO: &str = "Speech is only on macOS in this build";
+    const NO: &str = "Speech is not available on this platform yet";
     pub fn speak(_: &Call, _: &str, _: &str, _: Option<&str>, _: f32, _: f32) -> Result<(), BridgeError> {
         Err(BridgeError::new("unsupported", NO))
     }
     pub fn stop(_: &str) {}
     pub fn end(_: &str, _: bool) {}
-    pub fn voices() -> Value { json!([]) }
+    pub fn voices(_: &str) -> Outcome { Err(BridgeError::new("unsupported", NO)) }
     pub fn allowed() -> Result<(), BridgeError> { Ok(()) }
     pub fn recognize(_: &Call, _: Option<&str>, _: bool) -> Outcome { Err(BridgeError::new("unsupported", NO)) }
 }

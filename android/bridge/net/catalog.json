@@ -4,20 +4,20 @@
     "net.sockets": { "kind": "system", "risk": "high", "methods": [], "events": [], "summary": "TCP and UDP sockets to servers on the internet, not only the local network", "doc": "connectivity" }
   },
   "methods": {
-    "net.discover": { "args": { "type": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "net.discoverStop": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "net.resolve": { "args": { "name": "string", "type": "string" }, "returns": "{host, port, txt}", "platforms": { "android": true, "macos": true } },
-    "net.tcpConnect": { "args": { "host": "string", "port": "number", "timeoutMs": "number?" }, "returns": "{socketId}", "platforms": { "android": true, "macos": true } },
-    "net.tcpSend": { "args": { "socketId": "string", "data": "bytes" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "net.udpSend": { "args": { "host": "string", "port": "number", "data": "bytes" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "net.udpListen": { "args": { "port": "number" }, "returns": "{socketId}", "platforms": { "android": true, "macos": true } },
-    "net.close": { "args": { "socketId": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "net.fetch": { "args": { "url": "string", "method": "string?", "headers": "object?", "as": "string?" }, "returns": "{status, url, headers, body}", "platforms": { "android": true, "macos": true } }
+    "net.discover": { "args": { "type": "string" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.discoverStop": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.resolve": { "args": { "name": "string", "type": "string" }, "returns": "{host, port, txt}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.tcpConnect": { "args": { "host": "string", "port": "number", "timeoutMs": "number?" }, "returns": "{socketId}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.tcpSend": { "args": { "socketId": "string", "data": "bytes" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.udpSend": { "args": { "host": "string", "port": "number", "data": "bytes" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.udpListen": { "args": { "port": "number" }, "returns": "{socketId}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.close": { "args": { "socketId": "string" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.fetch": { "args": { "url": "string", "method": "string?", "headers": "object?", "as": "string?" }, "returns": "{status, url, headers, body}", "platforms": { "android": true, "macos": true, "linux": true } }
   },
   "events": {
-    "net.found": { "payload": { "name": "string", "type": "string" }, "platforms": { "android": true, "macos": true } },
-    "net.lost": { "payload": { "name": "string", "type": "string" }, "platforms": { "android": true, "macos": true } },
-    "net.data": { "payload": { "socketId": "string", "data": "bytes", "host": "string?", "port": "number?" }, "platforms": { "android": true, "macos": true } },
-    "net.closed": { "payload": { "socketId": "string" }, "platforms": { "android": true, "macos": true } }
+    "net.found": { "payload": { "name": "string", "type": "string" }, "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.lost": { "payload": { "name": "string", "type": "string" }, "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.data": { "payload": { "socketId": "string", "data": "bytes", "host": "string?", "port": "number?" }, "platforms": { "android": true, "macos": true, "linux": true } },
+    "net.closed": { "payload": { "socketId": "string" }, "platforms": { "android": true, "macos": true, "linux": true } }
   }
 }

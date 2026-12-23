@@ -1,7 +1,17 @@
-//! calendar.*: the calendars of the macOS Calendar app, through EventKit (peer of CalendarModule.kt).
+//! calendar.*: the calendars of the macOS Calendar app, through EventKit, and on Linux the calendars that Evolution Data
+//! Server holds (peer of CalendarModule.kt).
+// The helpers below are used by the macOS code only; elsewhere this module is the unsupported stub.
+#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 use super::Call;
 use crate::types::{BridgeError, Outcome};
 use serde_json::{Map, Value};
+
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+mod series;
+#[cfg(target_os = "linux")]
+mod zone;
 
 const DAY: f64 = 86_400.0;
 
@@ -27,9 +37,14 @@ pub fn ask_system() -> Result<(), BridgeError> {
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn run(_call: &Call) -> Outcome {
-    Err(BridgeError::new("unsupported", "The calendar is only available on macOS in this build"))
+    Err(BridgeError::new("unsupported", "The calendar is not available on this platform yet"))
+}
+
+#[cfg(target_os = "linux")]
+fn run(call: &Call) -> Outcome {
+    linux::run(call.method, call.args)
 }
 
 #[cfg(target_os = "macos")]

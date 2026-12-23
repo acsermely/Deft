@@ -3,10 +3,10 @@
     "pip": { "kind": "system", "risk": "low", "methods": ["pip.enter", "pip.setAuto"], "events": ["pip.changed"], "summary": "Picture-in-picture window", "doc": "device" }
   },
   "methods": {
-    "pip.enter": { "args": { "aspect": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
+    "pip.enter": { "args": { "aspect": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
     "pip.setAuto": { "args": { "on": "boolean", "aspect": "string?" }, "returns": "null", "platforms": { "android": true } }
   },
   "events": {
-    "pip.changed": { "payload": { "inPip": "boolean" }, "platforms": { "android": true, "macos": true } }
+    "pip.changed": { "payload": { "inPip": "boolean" }, "platforms": { "android": true, "macos": true, "linux": true } }
   }
 }

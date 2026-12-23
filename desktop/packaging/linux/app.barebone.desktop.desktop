@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Barebone
+Comment=Web apps in system webviews
+Exec=barebone %u
+Icon=app.barebone.desktop
+StartupWMClass=app.barebone.desktop
+Categories=Network;
+MimeType=x-scheme-handler/barebone;

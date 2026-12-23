@@ -7,6 +7,8 @@ pub enum Message {
     Event { name: String, payload: Value },
     /// Go to this address, on the app's own origin (a notification's `url`).
     Open(String),
+    /// Bring the app's window to the front as it is.
+    Show,
 }
 
 type Sink = Box<dyn Fn(&str, Message) + Send + Sync>;
@@ -27,6 +29,13 @@ pub fn emit(app: &str, event: &str, payload: Value) {
 pub fn open(app: &str, url: &str) {
     if let Some(sink) = SINK.get() {
         sink(app, Message::Open(url.into()));
+    }
+}
+
+/// Brings the app's window to the front without going anywhere.
+pub fn show(app: &str) {
+    if let Some(sink) = SINK.get() {
+        sink(app, Message::Show);
     }
 }
 

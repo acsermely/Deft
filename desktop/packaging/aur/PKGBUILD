@@ -1,0 +1,53 @@
+# Maintainer: Attila Csermely <acsermely@users.noreply.github.com>
+# The AUR package: builds the newest commit from source.
+pkgname=barebone-git
+pkgver=0.1.0
+pkgrel=1
+provides=(barebone)
+conflicts=(barebone)
+makedepends=(cargo cmake git xdotool)
+source=("barebone::git+https://github.com/acsermely/barebone.git")
+sha256sums=(SKIP)
+# LTO is set in Cargo.toml; makepkg's own C flags break the TLS library's build.
+options=(!lto !debug)
+# shared: begin (scripts/package-linux.sh reads this part)
+pkgdesc='Web apps in system webviews, with a native bridge'
+arch=(x86_64 aarch64)
+url='https://barebone.dev'
+license=(MIT)
+depends=(webkit2gtk-4.1 gtk3 dbus glibc libgcc speech-dispatcher espeak-ng)
+optdepends=('org.freedesktop.secrets: key storage for apps'
+            'libayatana-appindicator: tray item'
+            'bluez: Bluetooth'
+            'networkmanager: Wi-Fi'
+            'iwd: Wi-Fi without NetworkManager'
+            'libpulse: audio volume and outputs'
+            'geoclue: location'
+            'avahi: finding devices on the local network'
+            'evolution-data-server: calendar and contacts'
+            'gst-plugins-good: sound and video in apps')
+# shared: end
+
+pkgver() {
+  cd barebone/desktop
+  printf '%s.r%s.g%s' "$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)" \
+    "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd barebone/desktop
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd barebone/desktop
+  cargo build --release --frozen
+}
+
+package() {
+  cd barebone/desktop
+  install -Dm755 target/release/barebone "$pkgdir/usr/bin/barebone"
+  install -Dm644 packaging/linux/app.barebone.desktop.desktop "$pkgdir/usr/share/applications/app.barebone.desktop.desktop"
+  install -Dm644 assets/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/app.barebone.desktop.png"
+  install -Dm644 ../LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

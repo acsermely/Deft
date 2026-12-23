@@ -1,9 +1,23 @@
-//! contacts.*: the macOS Contacts app's cards (peer of ContactsModule.kt).
-use super::{confirm_change, int, invalid, text, Call};
+//! contacts.*: the macOS Contacts app's cards (peer of ContactsModule.kt), and on Linux the address books that Evolution
+//! Data Server holds.
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+mod vcard;
+
+use super::{confirm_change, Call};
+#[cfg(target_os = "macos")]
+use super::{int, invalid, text};
 use crate::types::{BridgeError, Outcome};
-use serde_json::{json, Value};
+#[cfg(target_os = "macos")]
+use serde_json::json;
+use serde_json::Value;
 
 pub fn invoke(call: &Call) -> Outcome {
+    // Where nothing can run, the user is not asked to confirm a change that will not happen.
+    if !cfg!(any(target_os = "macos", target_os = "linux")) {
+        return run(call);
+    }
     let name = call.args.get("name").and_then(Value::as_str).unwrap_or("");
     match call.method {
         "contacts.create" => confirm_change(call, &format!("Add “{name}” to your contacts?"), "Add")?,
@@ -11,7 +25,23 @@ pub fn invoke(call: &Call) -> Outcome {
         "contacts.delete" => confirm_change(call, "Delete one of your contacts?", "Delete")?,
         _ => {}
     }
+    run(call)
+}
+
+#[cfg(target_os = "linux")]
+fn run(call: &Call) -> Outcome {
+    linux::run(call.app.id.as_str(), call.method, call.args)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn run(call: &Call) -> Outcome {
     mac::run(call)
+}
+
+/// The app's page is gone: it hears of no more changes until it asks for contacts again.
+#[cfg(target_os = "linux")]
+pub fn release(app: &str) {
+    linux::release(app);
 }
 
 pub fn ask_system() -> Result<(), BridgeError> {
@@ -241,7 +271,9 @@ mod mac {
     use super::*;
 
     pub fn ask_system() -> Result<(), BridgeError> { Ok(()) }
+    // Linux has its own module; this stub only runs where neither platform does.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub fn run(_call: &Call) -> Outcome {
-        Err(BridgeError::new("unsupported", "Contacts are only on macOS in this build"))
+        Err(BridgeError::new("unsupported", "Contacts are not available on this platform yet"))
     }
 }

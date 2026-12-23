@@ -3,17 +3,17 @@
     "usb": { "kind": "system", "risk": "high", "methods": ["usb.list", "usb.requestPermission", "usb.open", "usb.close", "usb.claimInterface", "usb.releaseInterface", "usb.controlTransfer", "usb.bulkTransfer", "usb.interruptTransfer"], "events": ["usb.disconnected"], "summary": "USB host devices: open, claim, transfer", "doc": "connectivity" }
   },
   "methods": {
-    "usb.list": { "args": {}, "returns": "{deviceName, vendorId, productId, deviceClass, productName?, manufacturerName?, interfaces}[]", "platforms": { "android": true, "macos": true } },
-    "usb.requestPermission": { "args": { "deviceName": "string" }, "returns": "{granted}", "platforms": { "android": true, "macos": true } },
-    "usb.open": { "args": { "deviceName": "string" }, "returns": "{opened}", "platforms": { "android": true, "macos": true } },
-    "usb.close": { "args": { "deviceName": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "usb.claimInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "usb.releaseInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "usb.controlTransfer": { "args": { "deviceName": "string", "requestType": "number", "request": "number", "value": "number?", "index": "number?", "data": "bytes?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, data?}", "platforms": { "android": true, "macos": true } },
-    "usb.bulkTransfer": { "args": { "deviceName": "string", "endpoint": "number", "data": "bytes?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, data?}", "platforms": { "android": true, "macos": true } },
-    "usb.interruptTransfer": { "args": { "deviceName": "string", "endpoint": "number", "data": "bytes?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, data?}", "platforms": { "android": true, "macos": true } }
+    "usb.list": { "args": {}, "returns": "{deviceName, vendorId, productId, deviceClass, productName?, manufacturerName?, interfaces}[]", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.requestPermission": { "args": { "deviceName": "string" }, "returns": "{granted}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.open": { "args": { "deviceName": "string" }, "returns": "{opened}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.close": { "args": { "deviceName": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.claimInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.releaseInterface": { "args": { "deviceName": "string", "interface": "number", "force": "boolean?" }, "returns": "null", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.controlTransfer": { "args": { "deviceName": "string", "requestType": "number", "request": "number", "value": "number?", "index": "number?", "data": "bytes?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, data?}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.bulkTransfer": { "args": { "deviceName": "string", "endpoint": "number", "data": "bytes?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, data?}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "usb.interruptTransfer": { "args": { "deviceName": "string", "endpoint": "number", "data": "bytes?", "length": "number?", "timeout": "number?" }, "returns": "{transferred, data?}", "platforms": { "android": true, "macos": true, "linux": true } }
   },
   "events": {
-    "usb.disconnected": { "payload": { "deviceName": "string" }, "platforms": { "android": true, "macos": true } }
+    "usb.disconnected": { "payload": { "deviceName": "string" }, "platforms": { "android": true, "macos": true, "linux": true } }
   }
 }

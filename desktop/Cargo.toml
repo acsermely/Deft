@@ -47,6 +47,14 @@ objc2-core-bluetooth = "0.3"
 objc2-core-wlan = "0.3"
 objc2-core-audio = "0.3"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+javascriptcore-rs = "2.1"
+secret-service = { version = "6", features = ["crypto-rust"] }
+trash = "5"
+webkit2gtk = { version = "3.1", features = ["v2_40"] }
+zbus = "5"
+
 [dev-dependencies]
 tempfile = "3"
 

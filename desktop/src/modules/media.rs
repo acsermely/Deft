@@ -1,8 +1,17 @@
 //! media.*: the Photos library (peer of MediaModule.kt). It has no music, so `audio` finds nothing.
+// The helpers below are used by the macOS and Linux code only; elsewhere this module is the unsupported stub.
+#![cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
 use super::{int, invalid, text, Call};
 use crate::types::{BridgeError, Outcome};
 
 const MAX_READ: usize = 7 * 1024 * 1024;
+
+#[cfg(not(target_os = "linux"))]
+use mac as platform;
+#[cfg(target_os = "linux")]
+use linux as platform;
+#[cfg(target_os = "linux")]
+mod linux;
 
 pub fn invoke(call: &Call) -> Outcome {
     let kind = text(call.args, "kind")?;
@@ -19,22 +28,22 @@ pub fn invoke(call: &Call) -> Outcome {
             if kind == "audio" {
                 return Ok(serde_json::json!([]));
             }
-            mac::query(kind, int(call.args, "since")?, limit as usize, offset as usize)
+            platform::query(kind, int(call.args, "since")?, limit as usize, offset as usize)
         }
         "media.thumbnail" => {
             let size = int(call.args, "size")?.unwrap_or(256);
             if !(64..=512).contains(&size) {
                 return Err(invalid("size must be 64 to 512"));
             }
-            mac::thumbnail(text(call.args, "id")?, size as f64)
+            platform::thumbnail(text(call.args, "id")?, size as f64)
         }
-        "media.read" => mac::read(text(call.args, "id")?),
+        "media.read" => platform::read(text(call.args, "id")?),
         _ => Err(BridgeError::new("unsupported", format!("No method {}", call.method))),
     }
 }
 
 pub fn ask_system() -> Result<(), BridgeError> {
-    mac::allowed()
+    platform::allowed()
 }
 
 #[cfg(target_os = "macos")]
@@ -208,11 +217,11 @@ mod mac {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod mac {
     use super::*;
 
-    const NO: &str = "Photos are only on macOS in this build";
+    const NO: &str = "Photos are not available on this platform yet";
     pub fn allowed() -> Result<(), BridgeError> { Ok(()) }
     pub fn query(_: &str, _: Option<i64>, _: usize, _: usize) -> Outcome { Err(BridgeError::new("unsupported", NO)) }
     pub fn thumbnail(_: &str, _: f64) -> Outcome { Err(BridgeError::new("unsupported", NO)) }
