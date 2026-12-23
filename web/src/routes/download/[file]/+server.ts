@@ -17,13 +17,14 @@ export const GET: RequestHandler = async ({ params, platform }) => {
 	const bucket = platform?.env?.APK;
 	if (!bucket) error(503, 'Download storage is not configured');
 	const object = await bucket.get(params.file);
-	if (!object) error(404, 'Not published yet');
+	// Cloudflare caches .zip and .zst by their name, also a 404, which would hide a new release for hours.
+	if (!object) return new Response('Not published yet', { status: 404, headers: { 'cache-control': 'no-store' } });
 	return new Response(object.body as unknown as ReadableStream, {
 		headers: {
 			'content-type': type,
 			'content-length': String(object.size),
 			'content-disposition': `attachment; filename="${params.file}"`,
-			'cache-control': 'public, max-age=300',
+			'cache-control': 'no-cache',
 			etag: object.httpEtag
 		}
 	});
