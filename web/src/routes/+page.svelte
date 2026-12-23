@@ -46,7 +46,7 @@
 					</a>
 				</div>
 			</div>
-			<div class="hidden justify-end md:flex">
+			<div class="hidden justify-end [zoom:0.85] md:flex">
 				<PhoneMock />
 			</div>
 		</div>
