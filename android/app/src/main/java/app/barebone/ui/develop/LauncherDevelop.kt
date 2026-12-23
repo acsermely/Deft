@@ -13,7 +13,6 @@ import app.barebone.registry.InstallGate
 import app.barebone.ui.workspace.WorkspaceLaunchActivity
 import app.barebone.webview.BareboneLintEngine
 import app.barebone.webview.BareboneLintFormat
-import app.barebone.workspace.AppHistory
 import app.barebone.workspace.BarebonePaths
 import app.barebone.workspace.MyAppsStore
 import kotlinx.coroutines.CompletableDeferred
@@ -141,11 +140,6 @@ class LauncherDevelop(private val context: Context) : HostDevelop {
         } finally {
             DevelopRequests.forgetApply(id)
         }
-    }
-
-    override fun beforeApply(slug: String, paths: List<String>) {
-        val root = myApps.projectDir(slug)
-        for (p in paths) runCatching { AppHistory.remember(context, root, p, "develop-" + System.currentTimeMillis() / 60_000, "web app") }
     }
 
     override suspend fun afterApply(slug: String, manifestChanged: Boolean) {

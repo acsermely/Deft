@@ -19,6 +19,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { run as bareboneLint } from "../tools/barebone-lint/src/index.js";
 import { storeCatalog } from "./store-catalog.ts";
+import { themeCss } from "./web-runtime.ts";
 
 const root = resolve(import.meta.dir, "..");
 const android = join(root, "android");
@@ -85,6 +86,12 @@ run("barebone-design generated files", ["bun", "tools/barebone-design/build.js",
 run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);
 run("web Agent skills copy", ["bun", "scripts/build-agent-skills.ts", "--check"], root);
+
+console.log("\n==> desktop theme.css");
+if (readFileSync(join(root, "desktop/assets/theme.css"), "utf8") !== themeCss()) {
+  failures.push("desktop theme.css");
+  console.log("FAIL: stale; run bun scripts/web-runtime.ts <folder> and copy its _barebone/v1/theme.css to desktop/assets/");
+}
 
 const devices = adbDevices();
 if (!process.argv.includes("--device")) {

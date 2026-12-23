@@ -96,12 +96,21 @@ object BareboneLintEngine {
                 val page = ensure(app)
                 if (page == null) return@withContext null
                 val token = Any()
+                var stuck = false
                 try {
                     WebViewHostRuntime.ownerResumed(token, page)
                     usedAt = System.currentTimeMillis()
-                    eval(page, call)
+                    eval(page, call).also {
+                        // No answer in time: the page is still busy with these files and would hold up the next check too.
+                        if (it == null && view === page) {
+                            view = null
+                            ready = null
+                            stuck = true
+                        }
+                    }
                 } finally {
                     releaseOwner(token, page)
+                    if (stuck) page.destroy()
                 }
             }
             unwrap(raw) ?: """[{"id":"FL999","severity":"warning","path":"","line":1,"col":1,"message":"lint timeout"}]"""

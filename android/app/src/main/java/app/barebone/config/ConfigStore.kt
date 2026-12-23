@@ -66,6 +66,8 @@ class ConfigStore(private val context: Context) {
         val backup = File(context.filesDir, "config.bak.$stamp")
         if (root.exists()) {
             root.copyRecursively(backup, overwrite = true)
+            context.filesDir.listFiles { f -> f.name.startsWith("config.bak.") }.orEmpty()
+                .sortedByDescending { it.name }.drop(KEEP_BACKUPS).forEach { it.deleteRecursively() }
         }
         if (relative == null) {
             root.deleteRecursively()
@@ -238,6 +240,7 @@ class ConfigStore(private val context: Context) {
     private val pendingReload = Runnable { reload() }
 
     companion object {
+        private const val KEEP_BACKUPS = 3
         private const val RELOAD_DEBOUNCE_MS = 200L
 
         fun defaults() = BareboneConfig(

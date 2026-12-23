@@ -5,9 +5,9 @@
     "apps.web": { "kind": "read", "risk": "medium", "methods": ["apps.webInstalled"], "events": [], "summary": "See which of the websites it names you installed (an app store's Open buttons)", "doc": "system" }
   },
   "methods": {
-    "apps.list": { "args": {}, "returns": "{package, label, system}[]", "platforms": { "android": true } },
-    "apps.icon": { "args": { "package": "string" }, "returns": "bytes", "platforms": { "android": true } },
-    "apps.launch": { "args": { "package": "string" }, "returns": "null", "platforms": { "android": true } },
+    "apps.list": { "args": {}, "returns": "{package, label, system}[]", "platforms": { "android": true, "macos": true } },
+    "apps.icon": { "args": { "package": "string" }, "returns": "bytes", "platforms": { "android": true, "macos": true } },
+    "apps.launch": { "args": { "package": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
     "apps.webInstalled": { "args": { "origins": "string[]" }, "returns": "string[]", "platforms": { "android": true, "macos": true } }
   },
   "events": {}

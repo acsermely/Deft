@@ -69,10 +69,10 @@ class LanAddressTest {
     }
 
     @Test
-    fun carrierNatIsNotLan() {
+    fun carrierNatIsLan() {
         assertClass(LanAddress.Class.INTERNET, v4(100, 63, 255, 255))
-        assertClass(LanAddress.Class.INTERNET, v4(100, 64, 0, 0))
-        assertClass(LanAddress.Class.INTERNET, v4(100, 127, 255, 255))
+        assertClass(LanAddress.Class.LAN, v4(100, 64, 0, 0))
+        assertClass(LanAddress.Class.LAN, v4(100, 127, 255, 255))
         assertClass(LanAddress.Class.INTERNET, v4(100, 128, 0, 0))
     }
 
@@ -131,7 +131,7 @@ class LanAddressTest {
         assertClass(LanAddress.Class.LAN, mapped(192, 168, 1, 1))
         assertClass(LanAddress.Class.LAN, mapped(169, 254, 1, 1))
         assertClass(LanAddress.Class.INTERNET, mapped(8, 8, 8, 8))
-        assertClass(LanAddress.Class.INTERNET, mapped(100, 64, 0, 1))
+        assertClass(LanAddress.Class.LAN, mapped(100, 64, 0, 1))
         assertClass(LanAddress.Class.INTERNET, mapped(172, 32, 0, 1))
         assertClass(LanAddress.Class.REFUSED, mapped(127, 0, 0, 1))
         assertClass(LanAddress.Class.REFUSED, mapped(224, 0, 0, 1))
@@ -192,7 +192,7 @@ class LanAddressTest {
     fun isLanIsTrueOnlyForLanClass() {
         assertTrue(LanAddress.isLan(v4(10, 1, 2, 3)))
         assertFalse(LanAddress.isLan(v4(127, 0, 0, 1)))
-        assertFalse(LanAddress.isLan(v4(100, 64, 0, 1)))
+        assertTrue(LanAddress.isLan(v4(100, 64, 0, 1)))
         assertFalse(LanAddress.isLan(v6(0x2001, 0xDB8, 0, 0, 0, 0, 0, 1)))
     }
 }

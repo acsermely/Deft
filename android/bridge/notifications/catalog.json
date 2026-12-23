@@ -12,6 +12,6 @@
     "notifications.listChannels": { "args": {}, "returns": "{id, name}[]", "platforms": { "android": true } }
   },
   "events": {
-    "notifications.action": { "payload": { "id": "string", "action": "string", "reply": "string?" }, "platforms": { "android": true } }
+    "notifications.action": { "payload": { "id": "string", "action": "string", "reply": "string?" }, "platforms": { "android": true, "macos": true } }
   }
 }

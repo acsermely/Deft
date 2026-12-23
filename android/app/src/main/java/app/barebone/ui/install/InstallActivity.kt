@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
 import app.barebone.bridge.BridgeService
 import app.barebone.catalog.Risk
+import app.barebone.ui.consent.ConsentText
 import app.barebone.permissions.AndroidAsk
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -81,7 +82,7 @@ class InstallActivity : ComponentActivity() {
         const val EXTRA_STAY = "app.barebone.install.STAY"
     }
 
-    internal class Cap(val capability: Capability, val title: String, val reason: String) {
+    internal class Cap(val capability: Capability, val title: String, val reason: String, val replaces: String? = null) {
         val special get() = capability.risk == Risk.SPECIAL
     }
 
@@ -234,6 +235,7 @@ class InstallActivity : ComponentActivity() {
                     Column {
                         Text(c.title, style = MaterialTheme.typography.bodyMedium)
                         if (c.reason.isNotBlank()) Text(c.reason, style = MaterialTheme.typography.bodySmall)
+                        c.replaces?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -313,14 +315,19 @@ class InstallActivity : ComponentActivity() {
 
         private var website: WebsiteApps.Offer? = null
 
-        private fun loadWebsite(address: String): SiteOffer {
+        private suspend fun loadWebsite(address: String): SiteOffer {
             // Debug builds may install from the emulator host or the dev machine over http; release builds never.
             val offer = WebsiteApps.inspect(address, allowLocalHttp = BuildConfig.DEBUG)
             if (offer.unknownCaps.isNotEmpty()) throw InstallGate.InstallRefusedException(offer.app.name, offer.unknownCaps)
             if (offer.badReasons.isNotEmpty()) throw InstallGate.BadReasonsException(offer.app.name, offer.badReasons)
             website = offer
+            val repo = BareboneApp.instance.repository
+            val installed = repo.byOrigin(offer.app.origin)?.id
             val caps = offer.app.barebone?.capabilities.orEmpty().mapNotNull { d ->
-                Capability.fromId(d.id)?.let { Cap(it, it.title, d.reason) }
+                Capability.fromId(d.id)?.let { cap ->
+                    val replaces = if (cap.risk == Risk.SPECIAL) null else ConsentText.replacedBy(repo, cap, installed)
+                    Cap(cap, cap.title, d.reason, replaces)
+                }
             }
             val icon = offer.icon?.let { app.barebone.registry.SiteIcon.decode(it)?.asImageBitmap() }
             return SiteOffer(offer, icon, offer.app.origin.substringAfter("://"), caps)

@@ -118,7 +118,8 @@ class ConfirmActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        if (!completed && requestId.isNotBlank()) {
+        // Turning the phone rebuilds this screen; only its real end is an answer.
+        if (isFinishing && !completed && requestId.isNotBlank()) {
             BridgeConfirms.complete(requestId, ConfirmChoice.DENY)
         }
         super.onDestroy()

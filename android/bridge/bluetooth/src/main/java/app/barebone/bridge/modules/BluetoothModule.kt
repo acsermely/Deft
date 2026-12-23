@@ -40,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -468,7 +469,7 @@ class BluetoothModule(
             putExtra(BluetoothEnableActivity.EXTRA_REQUEST_ID, id)
         }
         context.startActivity(intent)
-        val ok = deferred.await()
+        val ok = withTimeoutOrNull(ENABLE_TIMEOUT_MS) { deferred.await() } == true
         return BridgeOutcome.Ok(buildJsonObject { put("enabled", JsonPrimitive(ok)) })
     }
 
@@ -493,8 +494,7 @@ class BluetoothModule(
                 val device = adapter.getRemoteDevice(mac)
                 val socket = device.createRfcommSocketToServiceRecord(uuid)
                 socket.connect()
-                sockets[request.webAppId] = socket
-                macs[request.webAppId] = mac.uppercase()
+                keep(request.webAppId, socket, mac.uppercase())
                 startSppRead(request.webAppId, socket)
                 BridgeOutcome.Ok()
             }.getOrElse { e ->
@@ -505,6 +505,7 @@ class BluetoothModule(
     }
 
     private fun startSppRead(webAppId: String, socket: BluetoothSocket) {
+        val mac = macs[webAppId].orEmpty()
         scope.launch {
             val buf = ByteArray(1024)
             try {
@@ -521,8 +522,11 @@ class BluetoothModule(
             }
             val payload = buildJsonObject {
                 put("connected", JsonPrimitive(false))
-                put("address", JsonPrimitive(macs[webAppId].orEmpty()))
+                put("address", JsonPrimitive(mac))
             }.toString()
+            runCatching { socket.close() }
+            // Not when the app has a newer connection already.
+            if (sockets.remove(webAppId, socket)) macs.remove(webAppId)
             BridgeHost.instanceOrNull()?.emit(webAppId, "android.bluetooth.serial.connection", payload)
         }
     }
@@ -578,8 +582,7 @@ class BluetoothModule(
         listenJob = scope.launch {
             try {
                 val socket = listenSocket?.accept() ?: return@launch
-                sockets[request.webAppId] = socket
-                macs[request.webAppId] = bleMac(socket.remoteDevice?.address.orEmpty())
+                keep(request.webAppId, socket, bleMac(socket.remoteDevice?.address.orEmpty()))
                 val payload = buildJsonObject {
                     put("connected", JsonPrimitive(true))
                     put("address", JsonPrimitive(macs[request.webAppId].orEmpty()))
@@ -607,6 +610,12 @@ class BluetoothModule(
         runCatching { listenSocket?.close() }
         listenSocket = null
         listenOwner = null
+    }
+
+    /** One serial connection per app: a new one replaces and closes the one before. */
+    private fun keep(webAppId: String, socket: BluetoothSocket, mac: String) {
+        macs[webAppId] = mac
+        sockets.put(webAppId, socket)?.let { runCatching { it.close() } }
     }
 
     private fun closeQuietly(webAppId: String) {
@@ -675,6 +684,7 @@ class BluetoothModule(
 
     companion object {
         private val MAC_REGEX = Regex("""^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$""")
+        private const val ENABLE_TIMEOUT_MS = 120_000L
         private const val SPP_UUID = "00001101-0000-1000-8000-00805F9B34FB"
     }
 }

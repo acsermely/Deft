@@ -2,8 +2,10 @@
 //! Everything except `host`, `ui` and the native modules is platform-neutral.
 pub mod bridge;
 pub mod catalog;
+pub mod events;
 pub mod host;
 pub mod launchers;
+pub mod local;
 pub mod modules;
 pub mod registry;
 pub mod store;

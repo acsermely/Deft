@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -80,7 +81,7 @@ class NfcModule(
                 putExtra(NfcReadActivity.EXTRA_REQUEST_ID, id)
             },
         )
-        val result = deferred.await()
+        val result = withTimeoutOrNull(120_000) { deferred.await() }
             ?: return BridgeOutcome.Err(BridgeErrors.CANCELLED, "NFC read cancelled or unavailable")
         return BridgeOutcome.Ok(
             buildJsonObject {

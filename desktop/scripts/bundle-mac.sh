@@ -60,6 +60,13 @@ ${icon_line}
   <key>NSDesktopFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
   <key>NSDownloadsFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Web apps you allow can find and use devices on your network.</string>
+  <key>NSContactsUsageDescription</key><string>Web apps you allow can read and change your contacts.</string>
+  <key>NSPhotoLibraryUsageDescription</key><string>Web apps you allow can see your photos and videos.</string>
+  <key>NSLocationUsageDescription</key><string>Web apps you allow can see where this Mac is.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Web apps you allow can see where this Mac is.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Web apps you allow can turn speech into text.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Web apps you allow can use Bluetooth devices near you.</string>
   <key>NSCameraUsageDescription</key><string>Web apps you allow can use the camera.</string>
   <key>NSMicrophoneUsageDescription</key><string>Web apps you allow can use the microphone.</string>
   <key>NSAppTransportSecurity</key>

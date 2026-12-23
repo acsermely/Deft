@@ -18,6 +18,13 @@ object ConsentText {
         "This replaces $holderName as your ${groupLabel(group)} app."
 
     /** A download size in plain units (1000-based, like Android's storage screens). */
+    /** The line that says which app loses [cap] when [askingAppId] gets it; null when no other app has it. */
+    suspend fun replacedBy(repo: app.barebone.data.AppRepository, cap: app.barebone.catalog.Capability, askingAppId: String?): String? {
+        val group = cap.exclusiveGroup ?: return null
+        val holder = repo.specialHolder(group)?.takeIf { it != askingAppId } ?: return null
+        return replacesHolder(repo.getApp(holder)?.name ?: "another app", group)
+    }
+
     fun bytes(n: Long): String = when {
         n >= 1_000_000_000L -> String.format(java.util.Locale.ROOT, "%.1f GB", n / 1e9)
         n >= 1_000_000L -> String.format(java.util.Locale.ROOT, "%.1f MB", n / 1e6)

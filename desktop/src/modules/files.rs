@@ -1,8 +1,7 @@
 //! File access for web apps: one folder the user picked, or with files.all the home folder. Every path from the page is
 //! relative to it.
-use super::Call;
+use super::{holds, Call};
 use crate::{
-    store::Grant,
     types::{BridgeError, Outcome},
 };
 use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -10,6 +9,7 @@ use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -27,16 +27,21 @@ pub fn invoke(call: &Call) -> Outcome {
     match method {
         "pickTree" => pick_tree(call),
         "saveAs" => save_as(call),
+        "pickMedia" => pick_media(call),
+        "share" | "openWith" => {
+            let path = resolve(&root_of(call)?, &text(call.args, "path")?)?;
+            if !path.is_file() {
+                return Err(invalid("path must be a file"));
+            }
+            if method == "share" { mac::share(call, path) } else { open_with(&path) }
+        }
         "allowAll" => {
             ask_system();
             Ok(json!({ "granted": true }))
         }
         "listVolumes" | "listDir" | "stat" | "read" | "grep" | "glob" | "write" | "edit" | "append" | "mkdir"
         | "copy" | "move" | "rename" | "delete" => {
-            let all = call.store.grant(&call.app.id, "files.all") == Some(Grant::Granted);
-            let root = if all { home() } else { call.store.folder(&call.app.id) };
-            let root = root.ok_or_else(|| BridgeError::new("not_granted", "Pick a folder first"))?;
-            run(&root, method, call.args)
+            run(&root_of(call)?, method, call.args)
         }
         _ => Err(BridgeError::new("unsupported", format!("No files method {method}"))),
     }
@@ -48,6 +53,96 @@ pub fn ask_system() {
         for folder in ["Desktop", "Documents", "Downloads"] {
             let _ = fs::read_dir(home.join(folder));
         }
+    }
+}
+
+/// What the app's paths are inside of.
+fn root_of(call: &Call) -> Result<PathBuf, BridgeError> {
+    let all = holds(call, "files.all");
+    let root = if all { home() } else { call.store.folder(&call.app.id) };
+    root.ok_or_else(|| BridgeError::new("not_granted", "Pick a folder first"))
+}
+
+/// Documents and media: what opening can only show. A page may have written the file itself, and macOS runs some kinds
+/// when they are opened (.command, .app, .terminal), so any other kind is shown in the Finder instead.
+fn only_shows(path: &Path) -> bool {
+    const KINDS: &str = "pdf txt md csv tsv json log rtf png jpg jpeg gif webp heic tif tiff bmp mp3 m4a wav aac flac \
+                         aiff mp4 m4v mov webm mkv epub doc docx xls xlsx ppt pptx odt ods odp pages numbers key";
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    !ext.is_empty() && KINDS.split_whitespace().any(|k| k == ext)
+}
+
+fn open_with(path: &Path) -> Outcome {
+    let mut open = std::process::Command::new("/usr/bin/open");
+    if !only_shows(path) {
+        open.arg("-R");
+    }
+    match open.arg(path).status() {
+        Ok(status) if status.success() => Ok(Value::Null),
+        _ => Err(BridgeError::new("unavailable", "No app opens this file")),
+    }
+}
+
+/// The picked file comes back as a `data:` address: the page's own origin is a real website here, which Barebone can't
+/// add files to.
+fn pick_media(call: &Call) -> Outcome {
+    const MAX: u64 = 16 * 1024 * 1024;
+    let mime = call.args.get("mime").and_then(Value::as_str).unwrap_or("*/*");
+    let kind = |m: &str| ["image/", "video/", "audio/"].iter().any(|k| m.starts_with(k)) && m != "image/svg+xml";
+    if mime != "*/*" && !kind(mime) {
+        return Err(invalid("mime must be under image/, video/ or audio/"));
+    }
+    let wanted = |m: &str| kind(m) && (mime == "*/*" || mime == m || mime.strip_suffix('*').is_some_and(|k| m.starts_with(k)));
+    let types = MEDIA.iter().copied().filter(|ext| wanted(mime_of(Path::new(&format!("a.{ext}"))))).collect();
+    let path = call.ui.pick_file(call.app, types).ok_or_else(|| BridgeError::new("cancelled", "Nothing was picked"))?;
+    let found = mime_of(&path);
+    if !wanted(found) {
+        return Err(invalid("That file is of another kind"));
+    }
+    if fs::metadata(&path).map_or(0, |m| m.len()) > MAX {
+        return Err(invalid("The file is over 16 MB; use files.pickTree for big files"));
+    }
+    let data = fs::read(&path).map_err(|_| failed("Could not read the file"))?;
+    Ok(json!({ "mime": found, "url": format!("data:{found};base64,{}", STANDARD.encode(data)) }))
+}
+
+const MEDIA: [&str; 17] = [
+    "png", "jpg", "jpeg", "gif", "webp", "heic", "tif", "tiff", "bmp", "mp3", "m4a", "wav", "flac", "mp4", "m4v", "mov", "webm",
+];
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::*;
+
+    /// The macOS share menu, at the pointer.
+    pub fn share(call: &Call, path: PathBuf) -> Outcome {
+        use objc2::{rc::Retained, runtime::AnyObject, AnyThread, MainThreadMarker};
+        use objc2_app_kit::{NSApplication, NSSharingServicePicker};
+        use objc2_foundation::{NSArray, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL};
+        let (tx, rx) = std::sync::mpsc::channel();
+        call.ui.on_main(Box::new(move || {
+            let Some(mtm) = MainThreadMarker::new() else { return };
+            let app = NSApplication::sharedApplication(mtm);
+            let window = app.keyWindow().or_else(|| app.mainWindow());
+            let Some((window, view)) = window.and_then(|w| w.contentView().map(|v| (w, v))) else { return };
+            let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));
+            let items: Retained<NSArray> = NSArray::from_retained_slice(&[Retained::<AnyObject>::from(url)]);
+            let at = view.convertPoint_fromView(window.mouseLocationOutsideOfEventStream(), None);
+            let spot = NSRect::new(NSPoint::new(at.x, at.y), NSSize::new(1.0, 1.0));
+            unsafe { NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), &items) }
+                .showRelativeToRect_ofView_preferredEdge(spot, &view, NSRectEdge::MinY);
+            let _ = tx.send(());
+        }));
+        rx.try_recv().map(|_| Value::Null).map_err(|_| BridgeError::new("unavailable", "The app is not on the screen"))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod mac {
+    use super::*;
+
+    pub fn share(_: &Call, _: PathBuf) -> Outcome {
+        Err(BridgeError::new("unsupported", "Sharing is only on macOS in this build"))
     }
 }
 
@@ -80,10 +175,20 @@ fn pick_tree(call: &Call) -> Outcome {
     if !root.is_dir() {
         return Err(invalid("not a folder"));
     }
+    if reaches(&root, call.store.dir()) {
+        return Err(invalid("This folder holds Barebone's own data; pick another one"));
+    }
     call.store
         .set_folder(&call.app.id, root.clone())
         .map_err(|_| failed("Could not remember the folder"))?;
     Ok(json!({ "handle": handle_for(&root) }))
+}
+
+/// Whether an app with the folder `root` could get at `data`, where the grants are. From the home folder up, `private`
+/// keeps it out.
+fn reaches(root: &Path, data: &Path) -> bool {
+    let data = fs::canonicalize(data).unwrap_or_else(|_| data.to_path_buf());
+    root.starts_with(&data) || (data.starts_with(root) && !home().is_some_and(|home| home.starts_with(root)))
 }
 
 /// "tree-" and 16 hex digits of sha256 of the canonical folder path: the page's handle for the folder.
@@ -224,6 +329,14 @@ fn read_lines(file: File, offset: usize, limit: Option<usize>) -> Result<(Vec<u8
 
 fn grep(root: &Path, args: &Map<String, Value>) -> Outcome {
     let rel = text(args, "path")?;
+    let start = search_start(root, &rel)?;
+    let prefix = search_prefix(&rel, &start)?;
+    let (files, complete) = collect(&start, flag(args, "hidden"));
+    grep_in(files, complete, &prefix, args)
+}
+
+/// `files`: path below `prefix`, and where the file is. `complete`: they are all there are.
+pub(crate) fn grep_in(files: Vec<(String, PathBuf)>, complete: bool, prefix: &str, args: &Map<String, Value>) -> Outcome {
     let pattern = text(args, "pattern")?;
     if pattern.is_empty() || pattern.len() > PATTERN_MAX {
         return Err(invalid("pattern must be 1 to 1000 characters"));
@@ -239,9 +352,6 @@ fn grep(root: &Path, args: &Map<String, Value>) -> Outcome {
     if context > CONTEXT_MAX {
         return Err(invalid("context must be 0 to 5"));
     }
-    let start = search_start(root, &rel)?;
-    let prefix = search_prefix(&rel, &start)?;
-    let (files, complete) = collect(&start, flag(args, "hidden"));
 
     let mut matches: Vec<Value> = Vec::new();
     let mut truncated = !complete;
@@ -258,7 +368,7 @@ fn grep(root: &Path, args: &Map<String, Value>) -> Outcome {
         }
         let content = String::from_utf8_lossy(&bytes);
         let lines: Vec<&str> = content.lines().collect();
-        let path = join_rel(&prefix, &under);
+        let path = join_rel(prefix, &under);
         for (i, line) in lines.iter().enumerate() {
             if !re.is_match(line) {
                 continue;
@@ -287,20 +397,25 @@ fn grep(root: &Path, args: &Map<String, Value>) -> Outcome {
 fn glob(root: &Path, args: &Map<String, Value>) -> Outcome {
     let rel = text(args, "path")?;
     let start = search_start(root, &rel)?;
-    let matcher = compile_glob(&text(args, "pattern")?)?;
-    let max = results_cap(args)?;
     let prefix = search_prefix(&rel, &start)?;
     let (files, complete) = collect(&start, flag(args, "hidden"));
+    glob_in(files, complete, &prefix, args)
+}
+
+/// As `grep_in`.
+pub(crate) fn glob_in(files: Vec<(String, PathBuf)>, complete: bool, prefix: &str, args: &Map<String, Value>) -> Outcome {
+    let matcher = compile_glob(&text(args, "pattern")?)?;
+    let max = results_cap(args)?;
     let mut hits: Vec<(SystemTime, String)> = files
         .into_iter()
         .filter(|(under, _)| matcher.is_match(under))
         .map(|(under, abs)| {
             let modified = fs::metadata(&abs).and_then(|m| m.modified()).unwrap_or(UNIX_EPOCH);
-            (modified, join_rel(&prefix, &under))
+            (modified, join_rel(prefix, &under))
         })
         .collect();
     // newest first, as on Android
-    hits.sort_by(|a, b| b.0.cmp(&a.0));
+    hits.sort_by_key(|hit| std::cmp::Reverse(hit.0));
     let truncated = !complete || hits.len() > max;
     let paths: Vec<String> = hits.into_iter().take(max).map(|(_, p)| p).collect();
     Ok(json!({ "paths": paths, "truncated": truncated }))
@@ -317,12 +432,18 @@ fn edit(root: &Path, args: &Map<String, Value>) -> Outcome {
     let path = existing_file(root, &text(args, "path")?)?;
     let old = text(args, "oldText")?;
     let new = text(args, "newText")?;
+    let content = String::from_utf8(read_capped(&path)?).map_err(|_| invalid("not a UTF-8 text file"))?;
+    let (edited, replacements) = replaced(&content, &old, &new, flag(args, "replaceAll"))?;
+    write_atomic(&path, edited.as_bytes())?;
+    Ok(json!({ "replacements": replacements }))
+}
+
+/// The text after an edit, and how many places changed.
+pub(crate) fn replaced(content: &str, old: &str, new: &str, all: bool) -> Result<(String, usize), BridgeError> {
     if old.is_empty() {
         return Err(invalid("oldText must not be empty"));
     }
-    let all = flag(args, "replaceAll");
-    let content = String::from_utf8(read_capped(&path)?).map_err(|_| invalid("not a UTF-8 text file"))?;
-    let count = content.matches(&old).count();
+    let count = content.matches(old).count();
     if count == 0 {
         return Err(invalid("oldText not found"));
     }
@@ -331,13 +452,11 @@ fn edit(root: &Path, args: &Map<String, Value>) -> Outcome {
             "oldText found {count} times; add surrounding text to make it unique or set replaceAll"
         )));
     }
-    let edited = if all { content.replace(&old, &new) } else { content.replacen(&old, &new, 1) };
+    let edited = if all { content.replace(old, new) } else { content.replacen(old, new, 1) };
     if edited.len() as u64 > MAX_FILE {
         return Err(invalid("file larger than 5MB"));
     }
-    write_atomic(&path, edited.as_bytes())?;
-    let replacements = if all { count } else { 1 };
-    Ok(json!({ "replacements": replacements }))
+    Ok((edited, if all { count } else { 1 }))
 }
 
 fn append(root: &Path, args: &Map<String, Value>) -> Outcome {
@@ -418,10 +537,12 @@ fn rename(root: &Path, rel: &str, name: &str) -> Outcome {
 
 fn relocate(src: &Path, dst: &Path) -> Outcome {
     let meta = fs::symlink_metadata(src).map_err(|_| failed("No such file or folder"))?;
-    if fs::symlink_metadata(dst).is_ok() {
+    // A new spelling of the same name ("a.txt" to "A.txt") finds the file itself.
+    let same = |other: &fs::Metadata| other.dev() == meta.dev() && other.ino() == meta.ino();
+    if fs::symlink_metadata(dst).is_ok_and(|there| !same(&there)) {
         return Err(invalid("target already exists"));
     }
-    if meta.is_dir() && dst.starts_with(src) {
+    if meta.is_dir() && src != dst && dst.starts_with(src) {
         return Err(invalid("cannot move a folder into itself"));
     }
     fs::rename(src, dst).map_err(|_| failed("Could not move it"))?;
@@ -443,13 +564,13 @@ fn delete_target(root: &Path, rel: &str) -> Result<PathBuf, BridgeError> {
 
 // The Trash, not unlink: a mistaken delete stays recoverable. Only macOS has the trash crate here so far.
 #[cfg(target_os = "macos")]
-fn trash_path(path: &Path) -> Outcome {
+pub(crate) fn trash_path(path: &Path) -> Outcome {
     trash::delete(path).map_err(|_| failed("Could not move it to the Trash"))?;
     Ok(Value::Null)
 }
 
 #[cfg(not(target_os = "macos"))]
-fn trash_path(_path: &Path) -> Outcome {
+pub(crate) fn trash_path(_path: &Path) -> Outcome {
     Err(failed("Deleting is not built for this platform yet"))
 }
 
@@ -594,7 +715,7 @@ fn plain_name(name: &str) -> Result<&str, BridgeError> {
 }
 
 /// Writes to a temp file next to the target, then renames it over the target, so a failed write leaves the old file.
-fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), BridgeError> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), BridgeError> {
     let dir = path.parent().ok_or_else(|| failed("Could not write the file"))?;
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
     let tmp = dir.join(format!(".barebone-{}-{nanos}.tmp", std::process::id()));
@@ -613,7 +734,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), BridgeError> {
     result.map_err(|_| failed("Could not write the file"))
 }
 
-fn read_capped(path: &Path) -> Result<Vec<u8>, BridgeError> {
+pub(crate) fn read_capped(path: &Path) -> Result<Vec<u8>, BridgeError> {
     let size = fs::metadata(path).map(|m| m.len()).map_err(|_| failed("Could not read the file"))?;
     if size > MAX_FILE {
         return Err(invalid("file larger than 5MB"));
@@ -625,7 +746,7 @@ fn read_capped(path: &Path) -> Result<Vec<u8>, BridgeError> {
 
 /// Regular files under `start` as (path below `start`, absolute path), in name order. Links are never followed.
 /// The bool is false when the walk stopped at its limits.
-fn collect(start: &Path, hidden: bool) -> (Vec<(String, PathBuf)>, bool) {
+pub(crate) fn collect(start: &Path, hidden: bool) -> (Vec<(String, PathBuf)>, bool) {
     if start.is_file() {
         let name = start.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         return (vec![(name, start.to_path_buf())], true);
@@ -727,7 +848,7 @@ fn bytes_json(bytes: &[u8]) -> Value {
     json!({ "$bytes": STANDARD.encode(bytes) })
 }
 
-fn mime_of(path: &Path) -> &'static str {
+pub(crate) fn mime_of(path: &Path) -> &'static str {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     match ext.as_str() {
         "txt" | "log" => "text/plain",
@@ -743,6 +864,16 @@ fn mime_of(path: &Path) -> &'static str {
         "jpg" | "jpeg" => "image/jpeg",
         "gif" => "image/gif",
         "webp" => "image/webp",
+        "heic" => "image/heic",
+        "tif" | "tiff" => "image/tiff",
+        "bmp" => "image/bmp",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "wav" => "audio/wav",
+        "flac" => "audio/flac",
+        "mp4" | "m4v" => "video/mp4",
+        "mov" => "video/quicktime",
+        "webm" => "video/webm",
         "pdf" => "application/pdf",
         _ => "application/octet-stream",
     }
@@ -863,6 +994,16 @@ mod tests {
         assert!(segments("").unwrap().is_empty());
         for bad in ["..", "a/../b", "./a", "/etc/passwd", "a\0b"] {
             assert_eq!(segments(bad).unwrap_err().code, "not_granted", "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn only_documents_and_media_open_in_an_app() {
+        for good in ["a.pdf", "a.PNG", "x/b.docx"] {
+            assert!(only_shows(Path::new(good)), "{good}");
+        }
+        for bad in ["a.command", "a.app", "a.terminal", "a.sh", "a.html", "a.webloc", "a.pdf.command", "pdf", ".pdf", "a.dmg"] {
+            assert!(!only_shows(Path::new(bad)), "{bad}");
         }
     }
 
@@ -1332,6 +1473,16 @@ mod tests {
     }
 
     /// With files.all the root is the home folder: everything but Library and the hidden entries at its top.
+    #[test]
+    fn barebones_own_folder_is_not_picked() {
+        let f = fixture();
+        let data = f.root.join("Library/Barebone");
+        fs::create_dir_all(&data).unwrap();
+        HOME.with(|h| *h.borrow_mut() = Some(f.root.clone()));
+        assert!(reaches(&data, &data) && reaches(&f.root.join("Library"), &data));
+        assert!(!reaches(&f.root, &data) && !reaches(&f.root.join("Documents"), &data));
+    }
+
     #[test]
     fn home_keeps_library_and_hidden_entries_out() {
         let f = fixture();

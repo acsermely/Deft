@@ -243,12 +243,17 @@ class HomeActivity : ComponentActivity() {
                         is Launchable.Native -> {
                             if (NativeDrawer.isSettings(item.app, this@HomeActivity)) {
                                 startActivity(SettingsActivity.intent(this@HomeActivity))
-                            } else startActivity(
-                                Intent(Intent.ACTION_MAIN)
+                            } else {
+                                val launch = Intent(Intent.ACTION_MAIN)
                                     .addCategory(Intent.CATEGORY_LAUNCHER)
                                     .setClassName(item.app.packageName, item.app.activityName)
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                // The app may have been removed or disabled a moment ago; that must not take the home screen down.
+                                if (runCatching { startActivity(launch) }.isFailure) {
+                                    android.widget.Toast.makeText(this@HomeActivity, "${item.app.label} can't be opened.", android.widget.Toast.LENGTH_SHORT).show()
+                                    return
+                                }
+                            }
                             scope.launch {
                                 repo.recordNativeLaunch(item.app.packageName, item.app.activityName, item.app.label)
                             }
@@ -385,10 +390,11 @@ class HomeActivity : ComponentActivity() {
                     }
                 }
 
-                BackHandler(enabled = searchOpen || pagerState.currentPage != 0) {
+                // Always on: with nothing left to close, Back does nothing here. Android 11 would finish the home screen.
+                BackHandler {
                     if (searchOpen) {
                         scope.launch { closeSearch() }
-                    } else {
+                    } else if (pagerState.currentPage != 0) {
                         scope.launch { pagerState.animateScrollToPage(0) }
                     }
                 }

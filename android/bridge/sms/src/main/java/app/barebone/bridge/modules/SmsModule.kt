@@ -111,11 +111,15 @@ class SmsModule(
                 count++
             }
         }
-        val mmsLimit = (window / 2).coerceAtLeast(1)
-        rows += queryMmsRows(Telephony.Mms.MESSAGE_BOX_INBOX, mmsLimit, threadId)
-        rows += queryMmsRows(Telephony.Mms.MESSAGE_BOX_SENT, mmsLimit, threadId)
+        rows += queryMmsRows(Telephony.Mms.MESSAGE_BOX_INBOX, window, threadId)
+        rows += queryMmsRows(Telephony.Mms.MESSAGE_BOX_SENT, window, threadId)
         rows.sortByDescending { (it["date"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L }
-        val page = rows.drop(offset).take(limit)
+        // An MMS keeps its address in another table: one query each, so only for the rows of this page.
+        val page = rows.drop(offset).take(limit).map { row ->
+            val id = (row["id"] as? JsonPrimitive)?.content.orEmpty()
+            if (!id.startsWith("mms:")) row
+            else JsonObject(row + ("address" to JsonPrimitive(mmsAddress(id.removePrefix("mms:"), sent = row["type"] == JsonPrimitive(2)))))
+        }
         BulkRows.record(request.webAppId, "Export messages", page.size)
         return BridgeOutcome.Ok(JsonArray(page), BulkRows.metadata(page.size))
     }
@@ -139,10 +143,9 @@ class SmsModule(
             var count = 0
             while (c.moveToNext() && count < limit) {
                 val id = c.getString(0) ?: continue
-                val address = mmsAddress(id)
                 out += buildJsonObject {
                     put("id", JsonPrimitive("mms:$id"))
-                    put("address", JsonPrimitive(address))
+                    put("address", JsonPrimitive(""))
                     put("body", JsonPrimitive(c.getString(3) ?: ""))
                     put("date", JsonPrimitive(c.getLong(1) * 1000L))
                     put("type", JsonPrimitive(if (box == Telephony.Mms.MESSAGE_BOX_INBOX) 1 else 2))
@@ -156,13 +159,14 @@ class SmsModule(
         return out
     }
 
-    private fun mmsAddress(messageId: String): String {
+    /** Who the message is with: its sender, or for a sent one the person it went to. */
+    private fun mmsAddress(messageId: String, sent: Boolean): String {
         val addrUri = Uri.parse("content://mms/$messageId/addr")
         context.contentResolver.query(
             addrUri,
             arrayOf(Telephony.Mms.Addr.ADDRESS, Telephony.Mms.Addr.TYPE),
             "${Telephony.Mms.Addr.TYPE}=?",
-            arrayOf(MMS_ADDR_TYPE_FROM.toString()),
+            arrayOf((if (sent) MMS_ADDR_TYPE_TO else MMS_ADDR_TYPE_FROM).toString()),
             null,
         )?.use { c ->
             if (c.moveToFirst()) return c.getString(0) ?: ""
@@ -229,7 +233,7 @@ class SmsModule(
         }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "could not build MMS")
         }
-        val file = File(File(context.cacheDir, "mms").apply { mkdirs() }, "out_${System.currentTimeMillis()}.pdu")
+        val file = app.barebone.sms.MmsFiles.create(context, "out")
         file.writeBytes(pdu)
         val contentUri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         val subId = SubscriptionManager.getDefaultSmsSubscriptionId()

@@ -78,8 +78,8 @@ object WebManifest {
             ?.takeIf { WebScope.origin(it) == docOrigin && WebScope.inScope(start, it) }
             ?: WebScope.defaultScope(start)
             ?: "$docOrigin/"
-        val name = root.str("name")?.trim()?.takeIf { it.isNotEmpty() }
-        val short = root.str("short_name")?.trim()?.takeIf { it.isNotEmpty() }
+        val name = root.str("name")?.let(::cleanName)
+        val short = root.str("short_name")?.let(::cleanName)
         val icons = (root["icons"] as? JsonArray).orEmpty().mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null
             val src = o.str("src")?.let { WebScope.resolve(manifestUrl, it) } ?: return@mapNotNull null
@@ -103,11 +103,21 @@ object WebManifest {
     }
 
     /** A site with no manifest: the page title (else the host), its icons (else /favicon.ico), scope = the origin. */
+    /**
+     * A site's name as the consent and confirm screens show it: one line, at most 80 characters, and without the
+     * invisible characters that turn text around, so a name cannot look like another one. Null when nothing is left.
+     */
+    fun cleanName(raw: String): String? =
+        raw.take(400).map { if (it.isWhitespace() || it.isISOControl() || it in TURNS_TEXT) ' ' else it }.joinToString("")
+            .replace(Regex(" +"), " ").trim().take(80).trim().takeIf { it.isNotEmpty() }
+
+    private const val TURNS_TEXT = "\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069\u200E\u200F\u061C"
+
     fun fallback(page: Page): App {
         val origin = WebScope.origin(page.url) ?: throw IllegalArgumentException("not a web address: ${page.url}")
         val icons = page.icons.ifEmpty { listOf(Icon("$origin/favicon.ico")) }
         return App(
-            name = page.title?.trim()?.takeIf { it.isNotEmpty() }?.take(80) ?: hostOf(origin),
+            name = page.title?.let(::cleanName) ?: hostOf(origin),
             shortName = null,
             startUrl = page.url,
             scope = "$origin/",

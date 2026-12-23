@@ -9,7 +9,7 @@ import kotlinx.serialization.json.intOrNull
 // Remove this note once checked.
 /**
  * Argument rules for USB transfers, kept free of Android types so they can be tested.
- * Shapes follow WebUSB: OUT transfers carry `base64`, IN transfers ask for a `length`.
+ * Shapes follow WebUSB: OUT transfers carry `data`, IN transfers ask for a `length`.
  */
 object UsbTransfers {
     const val MAX_TRANSFER = 64 * 1024
@@ -48,8 +48,9 @@ object UsbTransfers {
         }
     }
 
+    /** Never 0: to Android that means wait forever. */
     fun timeout(args: JsonObject): Int =
-        ((args["timeout"] as? JsonPrimitive)?.intOrNull ?: DEFAULT_TIMEOUT_MS).coerceIn(0, MAX_TIMEOUT_MS)
+        ((args["timeout"] as? JsonPrimitive)?.intOrNull ?: DEFAULT_TIMEOUT_MS).coerceIn(1, MAX_TIMEOUT_MS)
 
     fun int(args: JsonObject, key: String, range: IntRange): Int? =
         (args[key] as? JsonPrimitive)?.intOrNull?.takeIf { it in range }

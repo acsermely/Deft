@@ -104,9 +104,6 @@ interface HostDevelop {
     /** Shows the Apply screen for [review] (a change that adds a capability) and returns true only when the user confirmed there. */
     suspend fun confirmApply(review: DevelopReview): Boolean
 
-    /** Called with the paths about to be overwritten or deleted, so the launcher can keep them for undo. */
-    fun beforeApply(slug: String, paths: List<String>)
-
     /** The files of [slug] changed: refresh what the launcher derives from them (its row, triggers, the preview). */
     suspend fun afterApply(slug: String, manifestChanged: Boolean)
 }

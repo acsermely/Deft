@@ -195,7 +195,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
      * exclusive holder; callers then run [purgeDisallowedEvents] and [recheckForeground].
      */
     private fun afterRevoke(webAppId: String, cap: Capability) {
-        if (cap.id.startsWith("ble.") || cap.id.startsWith("android.bluetooth.")) BridgeService.instanceOrNull()?.releaseBluetooth(webAppId)
+        if (cap.id.startsWith("ble.") || cap.id.startsWith("android.bluetooth.") || cap.id == "usb") BridgeService.instanceOrNull()?.releaseDevices(webAppId)
         if (cap.id.startsWith("net.")) BridgeService.instanceOrNull()?.releaseNetwork(webAppId)
         // The grant toggle is the kill switch; a run in progress ends now.
         if (cap == Capability.BACKGROUND) BridgeService.instanceOrNull()?.cancelBackground(webAppId)
@@ -469,8 +469,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     }
 
     suspend fun touchWorkspaceOpened(id: String) {
-        val app = db.webApps().get(id) ?: return
-        db.webApps().upsert(app.copy(lastOpenedAt = System.currentTimeMillis()))
+        db.webApps().setLastOpened(id, System.currentTimeMillis())
     }
 
     override suspend fun bySlug(slug: String): InstalledWebApp? = db.webApps().bySlug(slug)?.toModel()
@@ -744,7 +743,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
             releaseFilesTree(row.filesTreeUri)
             GeolocationPermissions.getInstance().clear(row.origin)
         }
-        BridgeService.instanceOrNull()?.releaseBluetooth(id)
+        BridgeService.instanceOrNull()?.releaseDevices(id)
         BridgeService.instanceOrNull()?.releaseNetwork(id)
         // Before the profile is deleted; a running background page still uses it.
         BridgeService.instanceOrNull()?.cancelBackground(id)
@@ -821,7 +820,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     suspend fun clearFilesTreeUri(id: String) {
         val app = db.webApps().get(id) ?: return
         releaseFilesTree(app.filesTreeUri)
-        db.webApps().upsert(app.copy(filesTreeUri = null))
+        db.webApps().setFilesTree(id, null)
     }
 
     private fun releaseFilesTree(uriString: String?) {
@@ -833,13 +832,11 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
     }
 
     suspend fun setFilesAllAccess(id: String, all: Boolean) {
-        val app = db.webApps().get(id) ?: return
-        db.webApps().upsert(app.copy(filesAllAccess = all))
+        db.webApps().setFilesAll(id, all)
     }
 
     override suspend fun setFilesTreeUri(id: String, uri: String?) {
-        val app = db.webApps().get(id) ?: return
-        db.webApps().upsert(app.copy(filesTreeUri = uri))
+        db.webApps().setFilesTree(id, uri)
     }
 
     override suspend fun insertAlarm(row: AlarmEntity) = db.alarms().upsert(row)

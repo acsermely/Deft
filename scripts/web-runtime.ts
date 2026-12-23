@@ -14,7 +14,8 @@ const tokens = (name: string): Record<string, { $value?: Color }> =>
 const oklch = (c: Color) =>
   `oklch(${c.components[0]} ${c.components[1]} ${c.components[2]}${c.alpha !== undefined ? ` / ${c.alpha}` : ""})`;
 
-function themeCss(): string {
+/** Also kept in desktop/assets/theme.css, for the apps the Agent makes there. */
+export function themeCss(): string {
   const light = tokens("light");
   const dark = tokens("dark");
   const pair = (key: string) => `light-dark(${oklch(light[key].$value!)}, ${oklch(dark[key].$value!)})`;

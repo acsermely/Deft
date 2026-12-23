@@ -2,19 +2,20 @@
 use super::UserEvent;
 use crate::{
     bridge::{Sender, Session},
+    local,
     types::App,
 };
 use objc2::{define_class, msg_send, rc::Retained, runtime::{NSObject, ProtocolObject}, DeclaredClass, MainThreadOnly};
 use objc2_app_kit::{NSEvent, NSEventMask};
 use objc2_foundation::{ns_string, MainThreadMarker, NSObjectProtocol, NSString};
 use objc2_web_kit::{
-    WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate, WKNavigationType, WKScriptMessage, WKScriptMessageHandler,
+    WKInactiveSchedulingPolicy, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate, WKNavigationType, WKScriptMessage, WKScriptMessageHandler,
     WKUserContentController, WKWebView,
 };
 use serde_json::Value;
-use std::sync::Arc;
+use std::{borrow::Cow, path::Path, sync::Arc};
 use tao::{event_loop::EventLoopProxy, window::Window};
-use wry::{NewWindowFeatures, NewWindowResponse, WebView, WebViewBuilder, WebViewBuilderExtDarwin, WebViewExtMacOS};
+use wry::{http::{Response, StatusCode}, NewWindowFeatures, NewWindowResponse, WebView, WebViewBuilder, WebViewBuilderExtDarwin, WebViewExtMacOS};
 
 /// The name the page's `window.jsBridge` listeners are called through; the host calls it with each reply.
 const DELIVER: &str = "__bareboneDeliver";
@@ -27,7 +28,7 @@ pub fn init_script(origin: &str) -> String {
     format!(
         r#"(function () {{
   if (location.origin !== {origin}) return;
-  var listeners = [];
+{policies}  var listeners = [];
   var port = {{
     postMessage: function (s) {{ window.webkit.messageHandlers.{HANDLER}.postMessage(s); }},
     addEventListener: function (type, fn) {{ if (type === 'message' && typeof fn === 'function') listeners.push(fn); }}
@@ -40,7 +41,18 @@ pub fn init_script(origin: &str) -> String {
 }})();
 "#,
         origin = js_string(origin),
+        policies = if local::slug_of(origin).is_some() { local::POLICIES } else { "" },
     )
+}
+
+pub fn reload(webview: &WebView) {
+    unsafe { webview.webview().reload() };
+}
+
+/// WebKit pauses a page nobody sees; `on` lets this one go on.
+pub fn keep_running(webview: &WebView, on: bool) {
+    let policy = if on { WKInactiveSchedulingPolicy::None } else { WKInactiveSchedulingPolicy::Suspend };
+    unsafe { webview.webview().configuration().preferences().setInactiveSchedulingPolicy(policy) };
 }
 
 /// The call that hands one reply to the page.
@@ -68,7 +80,7 @@ pub fn origin_string(scheme: &str, host: &str, port: i64) -> String {
 
 /// The origin of a URL, or None if it does not parse.
 pub fn url_origin(url: &str) -> Option<String> {
-    url::Url::parse(url).ok().map(|u| u.origin().ascii_serialization())
+    url::Url::parse(url).ok().map(|u| local::origin(&u))
 }
 
 /// WebKit keeps page data per Mac app. Until 23 December 2026 all web apps ran inside Barebone.app, so a web app's first
@@ -116,7 +128,7 @@ pub enum Nav {
 /// What to do with a navigation to `url` by an app with this scope and origin.
 pub fn decide(url: &str, scope: &str, origin: &str) -> Nav {
     let Ok(parsed) = url::Url::parse(url) else { return Nav::Block };
-    if url.starts_with(scope) || parsed.origin().ascii_serialization() == origin {
+    if url.starts_with(scope) || local::origin(&parsed) == origin {
         return Nav::Allow;
     }
     match parsed.scheme() {
@@ -243,6 +255,7 @@ pub struct Delegates {
 pub fn build(
     window: &Window,
     app: &App,
+    data_dir: &Path,
     session: Arc<Session>,
     proxy: EventLoopProxy<UserEvent>,
 ) -> Result<(WebView, Delegates), String> {
@@ -252,7 +265,27 @@ pub fn build(
     bring_data(&app.id);
     let (win_scope, win_origin, win_id) = (app.scope.clone(), app.origin.clone(), app.id.clone());
 
-    let webview = WebViewBuilder::new()
+    let mut builder = WebViewBuilder::new();
+    if let Some(slug) = local::slug_of(&app.origin) {
+        let (slug, folder, csp) = (slug.to_string(), local::folder(data_dir, slug), local::csp(app));
+        builder = builder.with_custom_protocol(local::SCHEME.into(), move |_, request| {
+            let uri = request.uri();
+            let page = if uri.host() == Some(&slug) { local::serve(&folder, uri.path()) } else { None };
+            let (status, mime, body) = page.map_or((404, "text/plain", vec![]), |p| (200, p.mime, p.body));
+            let mut answer = Response::new(Cow::Owned(body));
+            *answer.status_mut() = StatusCode::from_u16(status).unwrap_or_default();
+            for (name, value) in [
+                ("Content-Type", mime), ("Content-Security-Policy", &csp), ("Cache-Control", "no-store"),
+                ("X-Content-Type-Options", "nosniff"),
+            ] {
+                if let Ok(value) = value.parse() {
+                    answer.headers_mut().insert(name, value);
+                }
+            }
+            answer
+        });
+    }
+    let webview = builder
         .with_devtools(true)
         .with_data_store_identifier(data_store)
         .with_initialization_script_for_main_only(init_script(&app.origin), true)

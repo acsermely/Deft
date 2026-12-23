@@ -3,9 +3,9 @@
     "display": { "kind": "system", "risk": "low", "methods": ["display.keepScreenOn", "display.setOrientation", "display.print", "android.display.secure", "android.display.hideOverlays"], "events": [], "summary": "Keep screen on, orientation, print, hide from screenshots", "doc": "device" }
   },
   "methods": {
-    "display.keepScreenOn": { "args": { "on": "boolean" }, "returns": "null", "platforms": { "android": true } },
+    "display.keepScreenOn": { "args": { "on": "boolean" }, "returns": "null", "platforms": { "android": true, "macos": true } },
     "display.setOrientation": { "args": { "orientation": "string" }, "returns": "null", "platforms": { "android": true } },
-    "display.print": { "args": { "title": "string?" }, "returns": "null", "platforms": { "android": true } },
+    "display.print": { "args": { "title": "string?" }, "returns": "null", "platforms": { "android": true, "macos": true } },
     "android.display.secure": { "args": { "on": "boolean" }, "returns": "null", "platforms": { "android": true } },
     "android.display.hideOverlays": { "args": { "on": "boolean" }, "returns": "null", "platforms": { "android": true } }
   },

@@ -684,6 +684,8 @@ class FilesModule(
             val dstInfo = resolveParentSaf(access.treeUri, to)
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "invalid to path")
             val (parent, name) = dstInfo
+            if (src.isDirectory) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "only files can be copied in this folder")
+            if (parent.findFile(name) != null) return targetExists()
             val mime = mimeOf(name)
             val out = parent.createFile(mime, name)
                 ?: return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "could not create destination")
@@ -700,11 +702,16 @@ class FilesModule(
         val dst = runCatching { resolveFile(to, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
         }
-        // copyTo deletes the target first, which would be the source.
-        if (src == dst) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "from and to are the same file")
-        src.copyTo(dst, overwrite = true)
+        if (!src.exists()) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "not found")
+        // Never over something that is there, the same as on the Mac: the app deletes it first when it means to.
+        if (dst.exists()) return targetExists()
+        if (src.isDirectory && dst.startsWith(src)) return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "cannot copy a folder into itself")
+        // copyTo makes an empty folder of a folder.
+        if (!src.copyRecursively(dst)) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not copy")
         return BridgeOutcome.Ok()
     }
+
+    private fun targetExists() = BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "target already exists")
 
     private fun move(access: FileAccess, app: app.barebone.data.InstalledWebApp, request: BridgeRequest): BridgeOutcome {
         val from = jsonArg(request.args, "from") ?: jsonArg(request.args, "path")
@@ -734,6 +741,16 @@ class FilesModule(
         }
         val dst = runCatching { resolveFile(to, access) }.getOrElse {
             return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, it.message ?: "path")
+        }
+        // A new spelling of the same name ("a.txt" to "A.txt") finds the file itself.
+        if (dst.exists() && !runCatching { java.nio.file.Files.isSameFile(src.toPath(), dst.toPath()) }.getOrDefault(false)) return targetExists()
+        if (dst.exists() && src.name != dst.name) {
+            // Shared storage ignores the case of names, and renaming a file to itself says yes and changes nothing.
+            val between = File(src.parentFile, ".${src.name}.${System.nanoTime()}")
+            if (!src.renameTo(between)) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not move or rename")
+            if (between.renameTo(dst)) return BridgeOutcome.Ok()
+            between.renameTo(src)
+            return BridgeOutcome.Err(BridgeErrors.FAILED, "could not move or rename")
         }
         if (!src.renameTo(dst)) return BridgeOutcome.Err(BridgeErrors.FAILED, "could not move or rename")
         return BridgeOutcome.Ok()

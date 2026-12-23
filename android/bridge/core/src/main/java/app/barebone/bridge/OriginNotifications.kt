@@ -25,7 +25,7 @@ object OriginNotifications {
         if (nm.getNotificationChannelCompat(channelId) == null) {
             createChannel(context, webAppId, appName, NotifySpec.Channel(NotifySpec.DEFAULT_CHANNEL, "Notifications", NotifySpec.Importance.DEFAULT, null))
         }
-        val open = HostRuntime.ui.appIntent(context, webAppId, url)
+        val open = HostRuntime.ui.appIntent(context, webAppId, url).setIdentifier("$webAppId|$title")
         val pending = PendingIntent.getActivity(
             context,
             (webAppId + title).hashCode(),
@@ -92,11 +92,19 @@ object OriginNotifications {
         NotificationManagerCompat.from(context).cancel(NotifySpec.tag(webAppId, id), 0)
     }
 
-    private fun requestCode(webAppId: String, id: String, what: String) = "$webAppId|$id|$what".hashCode()
+    /**
+     * Android tells two PendingIntents apart by request code and intent, never by extras. Two names can share a hash,
+     * and an app picks its own notification ids, so the full name is on the intent as well ([Intent.setIdentifier]):
+     * otherwise an app could take over the tap or the reply of another app's notification.
+     */
+    private fun name(webAppId: String, id: String, what: String) = "$webAppId|$id|$what"
+
+    private fun requestCode(webAppId: String, id: String, what: String) = name(webAppId, id, what).hashCode()
 
     private fun actionIntent(context: Context, webAppId: String, id: String, action: String, mutable: Boolean): PendingIntent {
         val intent = Intent(context, NotifyActionReceiver::class.java).apply {
             this.action = NotifyActionReceiver.ACTION
+            identifier = name(webAppId, id, action)
             putExtra(NotifyActionReceiver.EXTRA_APP, webAppId)
             putExtra(NotifyActionReceiver.EXTRA_ID, id)
             putExtra(NotifyActionReceiver.EXTRA_ACTION, action)
@@ -109,6 +117,7 @@ object OriginNotifications {
     private fun openIntent(context: Context, webAppId: String, id: String, action: String, url: String?): PendingIntent {
         val event = NotifyActionReceiver.payload(id, action, null)
         val open = HostRuntime.ui.appIntent(context, webAppId, url).putExtra(EXTRA_NOTIFY_EVENT, event)
+            .setIdentifier(name(webAppId, id, "open:$action"))
         return PendingIntent.getActivity(
             context,
             requestCode(webAppId, id, "open:$action"),

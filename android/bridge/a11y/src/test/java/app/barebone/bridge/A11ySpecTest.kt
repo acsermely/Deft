@@ -370,4 +370,12 @@ class A11ySpecTest {
         assertFalse(S.enabledIn("", own, cls))
         assertFalse(S.enabledIn("/$cls", own, cls))
     }
+
+    @Test
+    fun thePhoneMakersOwnPermissionAppsAreBlockedToo() {
+        assertFalse(S.blocked("com.maker.permissions"))
+        S.addBlocked(listOf("com.maker.permissions"))
+        assertTrue(S.blocked("com.maker.permissions"))
+        assertFalse(S.blocked("com.example.notes"))
+    }
 }

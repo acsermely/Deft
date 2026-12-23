@@ -2,6 +2,7 @@ package app.barebone.bridge.tiles
 
 import android.content.Context
 import app.barebone.bridge.ArgSchema
+import app.barebone.catalog.Capability
 import app.barebone.tiles.TileSlots
 import app.barebone.bridge.BridgeHost
 import app.barebone.bridge.BridgeModuleProvider
@@ -25,6 +26,11 @@ class TilesProvider : BridgeModuleProvider {
     )
 
     // --- hand-written ---
+
+    // There are only a few tiles for all apps, so one that may not use its tile gives it back.
+    override suspend fun grantsChanged(context: Context, webAppId: String, granted: Set<Capability>) {
+        if (Capability.TILES !in granted) TileSlots.release(context, webAppId)
+    }
 
     override fun onUninstall(context: Context, webAppId: String) = TileSlots.release(context, webAppId)
 }

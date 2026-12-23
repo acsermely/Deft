@@ -8,7 +8,7 @@
   "methods": {
     "files.allowAll": { "args": {}, "returns": "{granted}", "platforms": { "android": true, "macos": true } },
     "files.pickTree": { "args": {}, "returns": "{handle}", "platforms": { "android": true, "macos": true } },
-    "files.pickMedia": { "args": { "mime": "string?" }, "returns": "{mime, url}", "platforms": { "android": true } },
+    "files.pickMedia": { "args": { "mime": "string?" }, "returns": "{mime, url}", "platforms": { "android": true, "macos": true } },
     "files.listVolumes": { "args": {}, "returns": "{path, name, handle?}[]", "platforms": { "android": true, "macos": true } },
     "files.listDir": { "args": { "path": "string" }, "returns": "{name, path, isDir, size}[]", "platforms": { "android": true, "macos": true } },
     "files.stat": { "args": { "path": "string" }, "returns": "{path, exists, isDir, size}", "platforms": { "android": true, "macos": true } },
@@ -23,8 +23,8 @@
     "files.move": { "args": { "from": "string", "to": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
     "files.rename": { "args": { "path": "string", "name": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
     "files.delete": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
-    "files.share": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true } },
-    "files.openWith": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true } },
+    "files.share": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
+    "files.openWith": { "args": { "path": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
     "files.saveAs": { "args": { "name": "string", "data": "bytes", "mime": "string?" }, "returns": "{name}", "platforms": { "android": true, "macos": true } }
   },
   "events": {}

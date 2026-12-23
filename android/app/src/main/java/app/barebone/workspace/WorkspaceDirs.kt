@@ -18,5 +18,7 @@ object WorkspaceDirs {
         val local = localRoot(context)
         local.mkdirs()
         local.listFiles()?.forEach { if (it.name.startsWith(IMPORT_PREFIX)) it.deleteRecursively() }
+        // Copies earlier versions kept on every change and nothing read back: undo is the Agent's own.
+        File(context.filesDir, "barebone/history").deleteRecursively()
     }
 }

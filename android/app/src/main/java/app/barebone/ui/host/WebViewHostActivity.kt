@@ -1248,7 +1248,7 @@ class WebViewHostActivity : ComponentActivity(), GuardedWindow {
         if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { window.setHideOverlayWindows(false) }
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
-        app?.id?.let { BridgeService.instanceOrNull()?.releaseBluetooth(it) }
+        app?.id?.let { BridgeService.instanceOrNull()?.releaseDevices(it) }
         jsBridge?.detach(webView)
         jsBridge?.let { service?.unregisterSink(it) }
         jsBridge = null

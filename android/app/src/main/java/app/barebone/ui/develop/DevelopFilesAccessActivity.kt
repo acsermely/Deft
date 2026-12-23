@@ -28,7 +28,8 @@ class DevelopFilesAccessActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        DevelopRequests.accessReturned(id)
+        // Turning the phone rebuilds this screen; only its real end is an answer.
+        if (isFinishing) DevelopRequests.accessReturned(id)
         super.onDestroy()
     }
 

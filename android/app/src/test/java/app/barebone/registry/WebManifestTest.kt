@@ -153,4 +153,11 @@ class WebManifestTest {
         assertEquals(listOf("location"), barebone.capabilities.map { it.id })
         assertEquals(listOf("contacts.read", "notifications.show", "alarms"), barebone.badReasons)
     }
+
+    @Test
+    fun siteNamesAreOneShortLineWithoutTurnedText() {
+        assertEquals("Bank pdf.exe", WebManifest.cleanName("  Bank\n\t\u202Epdf.exe "))
+        assertEquals(80, WebManifest.cleanName("x".repeat(500))!!.length)
+        assertNull(WebManifest.cleanName(" \u202E\n"))
+    }
 }

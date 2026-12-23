@@ -3,22 +3,22 @@
     "apps.develop": { "kind": "write", "risk": "high", "methods": ["develop.list", "develop.create", "develop.import", "develop.importAccess", "develop.allowImport", "develop.files", "develop.read", "develop.grep", "develop.glob", "develop.write", "develop.edit", "develop.delete", "develop.staged", "develop.discard", "develop.apply", "develop.open"], "events": [], "summary": "Create and change the agent-made apps on this phone; changes go live when the app applies them", "doc": "storage" }
   },
   "methods": {
-    "develop.list": { "args": {}, "returns": "{slug, name, updatedAt, installed}[]", "platforms": { "android": true } },
-    "develop.create": { "args": { "name": "string" }, "returns": "{slug}", "platforms": { "android": true } },
+    "develop.list": { "args": {}, "returns": "{slug, name, updatedAt, installed}[]", "platforms": { "android": true, "macos": true } },
+    "develop.create": { "args": { "name": "string" }, "returns": "{slug}", "platforms": { "android": true, "macos": true } },
     "develop.import": { "args": { "slug": "string" }, "returns": "{slug}", "platforms": { "android": true } },
-    "develop.importAccess": { "args": {}, "returns": "{granted, available}", "platforms": { "android": true } },
+    "develop.importAccess": { "args": {}, "returns": "{granted, available}", "platforms": { "android": true, "macos": true } },
     "develop.allowImport": { "args": {}, "returns": "{granted}", "platforms": { "android": true } },
-    "develop.files": { "args": { "slug": "string" }, "returns": "{files: {path, size, state}[]}", "platforms": { "android": true } },
-    "develop.read": { "args": { "slug": "string", "path": "string", "offset": "number?", "limit": "number?", "bytes": "boolean?" }, "returns": "{data, totalLines?, truncated?, staged}", "platforms": { "android": true } },
-    "develop.grep": { "args": { "slug": "string", "pattern": "string", "regex": "boolean?", "ignoreCase": "boolean?", "glob": "string?", "maxResults": "number?", "context": "number?" }, "returns": "{matches: {path, line, text, before?, after?}[], truncated}", "platforms": { "android": true } },
-    "develop.glob": { "args": { "slug": "string", "pattern": "string", "maxResults": "number?" }, "returns": "{paths, truncated}", "platforms": { "android": true } },
-    "develop.write": { "args": { "slug": "string", "path": "string", "content": "string" }, "returns": "{path, bytes, created}", "platforms": { "android": true } },
-    "develop.edit": { "args": { "slug": "string", "path": "string", "oldText": "string", "newText": "string", "replaceAll": "boolean?" }, "returns": "{replacements}", "platforms": { "android": true } },
-    "develop.delete": { "args": { "slug": "string", "path": "string" }, "returns": "null", "platforms": { "android": true } },
-    "develop.staged": { "args": { "slug": "string" }, "returns": "{changes: {path, state, added, removed, diff}[], truncated}", "platforms": { "android": true } },
-    "develop.discard": { "args": { "slug": "string" }, "returns": "{discarded}", "platforms": { "android": true } },
-    "develop.apply": { "args": { "slug": "string" }, "returns": "{applied, changes, newCapabilities}", "platforms": { "android": true } },
-    "develop.open": { "args": { "slug": "string" }, "returns": "{opened}", "platforms": { "android": true } }
+    "develop.files": { "args": { "slug": "string" }, "returns": "{files: {path, size, state}[]}", "platforms": { "android": true, "macos": true } },
+    "develop.read": { "args": { "slug": "string", "path": "string", "offset": "number?", "limit": "number?", "bytes": "boolean?" }, "returns": "{data, totalLines?, truncated?, staged}", "platforms": { "android": true, "macos": true } },
+    "develop.grep": { "args": { "slug": "string", "pattern": "string", "regex": "boolean?", "ignoreCase": "boolean?", "glob": "string?", "maxResults": "number?", "context": "number?" }, "returns": "{matches: {path, line, text, before?, after?}[], truncated}", "platforms": { "android": true, "macos": true } },
+    "develop.glob": { "args": { "slug": "string", "pattern": "string", "maxResults": "number?" }, "returns": "{paths, truncated}", "platforms": { "android": true, "macos": true } },
+    "develop.write": { "args": { "slug": "string", "path": "string", "content": "string" }, "returns": "{path, bytes, created}", "platforms": { "android": true, "macos": true } },
+    "develop.edit": { "args": { "slug": "string", "path": "string", "oldText": "string", "newText": "string", "replaceAll": "boolean?" }, "returns": "{replacements}", "platforms": { "android": true, "macos": true } },
+    "develop.delete": { "args": { "slug": "string", "path": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
+    "develop.staged": { "args": { "slug": "string" }, "returns": "{changes: {path, state, added, removed, diff}[], truncated}", "platforms": { "android": true, "macos": true } },
+    "develop.discard": { "args": { "slug": "string" }, "returns": "{discarded}", "platforms": { "android": true, "macos": true } },
+    "develop.apply": { "args": { "slug": "string" }, "returns": "{applied, changes, newCapabilities}", "platforms": { "android": true, "macos": true } },
+    "develop.open": { "args": { "slug": "string" }, "returns": "{opened}", "platforms": { "android": true, "macos": true } }
   },
   "events": {}
 }

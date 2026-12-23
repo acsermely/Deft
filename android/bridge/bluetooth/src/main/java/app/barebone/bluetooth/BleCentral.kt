@@ -15,6 +15,8 @@ import android.content.Context
 import android.os.Build
 import android.os.ParcelUuid
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -35,9 +37,42 @@ class BleCentral(
     private val opWait = ConcurrentHashMap<String, CompletableDeferred<ByteArray?>>()
     private val mtuWait = ConcurrentHashMap<String, CompletableDeferred<Int>>()
     private val rssiWait = ConcurrentHashMap<String, CompletableDeferred<Int>>()
-    private val phyWait = ConcurrentHashMap<String, CompletableDeferred<Pair<Int, Int>>>()
+    private val phyWait = ConcurrentHashMap<String, CompletableDeferred<Pair<Int, Int>?>>()
     private val discoverWait = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private var scanning = false
+
+    // Android runs one GATT operation per connection at a time and refuses the others, so calls take turns per device.
+    private val turns = ConcurrentHashMap<String, Mutex>()
+
+    private suspend fun <T> turn(address: String, block: suspend () -> T): T =
+        turns.getOrPut(bleMac(address)) { Mutex() }.withLock { block() }
+
+    /** Starts an operation and waits for its callback; null when it did not start or nobody answered in time. */
+    private suspend fun <T> answer(
+        waits: ConcurrentHashMap<String, CompletableDeferred<T>>,
+        key: String,
+        timeoutMs: Long = 10_000,
+        start: () -> Boolean,
+    ): T? {
+        val wait = CompletableDeferred<T>()
+        waits[key] = wait
+        try {
+            if (!start()) return null
+            return withTimeoutOrNull(timeoutMs) { wait.await() }
+        } finally {
+            waits.remove(key, wait)
+        }
+    }
+
+    /** The connection is gone, so no callback comes any more: whoever waits for one hears so now. */
+    private fun failWaits(id: String) {
+        connectWait.remove(id)?.complete(false)
+        discoverWait.remove(id)?.complete(false)
+        mtuWait.remove(id)?.complete(-1)
+        rssiWait.remove(id)?.complete(Int.MIN_VALUE)
+        phyWait.remove(id)?.complete(null)
+        for (kind in listOf("read", "write", "dread", "dwrite")) opWait.remove("$id:$kind")?.complete(null)
+    }
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -61,10 +96,11 @@ class BleCentral(
             val id = bleMac(gatt.device.address)
             val connected = newState == BluetoothProfile.STATE_CONNECTED
             if (!connected) {
-                gatts.remove(id)
+                // Only this connection: a late callback of an old one must not drop the device's new one.
+                if (gatts.remove(id, gatt)) failWaits(id)
                 gatt.close()
             }
-            connectWait.remove(id)?.complete(connected && status == BluetoothGatt.GATT_SUCCESS)
+            if (connected) connectWait.remove(id)?.complete(status == BluetoothGatt.GATT_SUCCESS)
             emit(
                 "ble.connection",
                 buildJsonObject {
@@ -224,36 +260,31 @@ class BleCentral(
         scanning = false
     }
 
-    suspend fun connect(address: String, autoConnect: Boolean): Boolean {
+    // The turn makes a second call wait for a connection being made instead of reporting it as made.
+    suspend fun connect(address: String, autoConnect: Boolean): Boolean = turn(address) {
         val key = bleMac(address)
-        val existing = gatts[key]
-        if (existing != null) return true
-        val device = host.device(key) ?: return false
-        val wait = CompletableDeferred<Boolean>()
-        connectWait[key] = wait
-        val gatt = device.connectGatt(
-            context,
-            autoConnect,
-            gattCallback,
-            android.bluetooth.BluetoothDevice.TRANSPORT_LE,
-        )
-            ?: return false
-        gatts[key] = gatt
-        val ok = withTimeoutOrNull(20_000) { wait.await() } == true
-        if (!ok) {
-            gatts.remove(key)?.let {
-                runCatching { it.disconnect() }
-                runCatching { it.close() }
-            }
-            connectWait.remove(key)
-        }
-        return ok
+        if (gatts[key] != null) return@turn true
+        val device = host.device(key) ?: return@turn false
+        val ok = answer(connectWait, key, 20_000) {
+            val gatt = device.connectGatt(
+                context,
+                autoConnect,
+                gattCallback,
+                android.bluetooth.BluetoothDevice.TRANSPORT_LE,
+            )
+            if (gatt != null) gatts[key] = gatt
+            gatt != null
+        } == true
+        if (!ok) disconnect(key)
+        ok
     }
 
     fun disconnect(address: String) {
-        gatts.remove(bleMac(address))?.let {
+        val id = bleMac(address)
+        gatts.remove(id)?.let {
             runCatching { it.disconnect() }
             runCatching { it.close() }
+            failWaits(id)
         }
     }
 
@@ -261,12 +292,9 @@ class BleCentral(
         for (address in addresses) disconnect(address)
     }
 
-    suspend fun discover(address: String): Boolean {
-        val gatt = gatts[bleMac(address)] ?: return false
-        val wait = CompletableDeferred<Boolean>()
-        discoverWait[bleMac(address)] = wait
-        if (!gatt.discoverServices()) return false
-        return withTimeoutOrNull(15_000) { wait.await() } == true
+    suspend fun discover(address: String): Boolean = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn false
+        answer(discoverWait, bleMac(address), 15_000) { gatt.discoverServices() } == true
     }
 
     fun servicesJson(address: String): JsonObject? {
@@ -307,14 +335,10 @@ class BleCentral(
         }
     }
 
-    suspend fun read(address: String, service: String, characteristic: String): ByteArray? {
-        val gatt = gatts[bleMac(address)] ?: return null
-        val ch = charOf(gatt, service, characteristic) ?: return null
-        val wait = CompletableDeferred<ByteArray?>()
-        opWait[opKey(gatt, "read")] = wait
-        val ok = if (Build.VERSION.SDK_INT >= 33) gatt.readCharacteristic(ch) else @Suppress("DEPRECATION") gatt.readCharacteristic(ch)
-        if (!ok) return null
-        return withTimeoutOrNull(10_000) { wait.await() }
+    suspend fun read(address: String, service: String, characteristic: String): ByteArray? = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn null
+        val ch = charOf(gatt, service, characteristic) ?: return@turn null
+        answer(opWait, opKey(gatt, "read")) { gatt.readCharacteristic(ch) }
     }
 
     suspend fun write(
@@ -323,21 +347,19 @@ class BleCentral(
         characteristic: String,
         value: ByteArray,
         writeType: Int,
-    ): Boolean {
-        val gatt = gatts[bleMac(address)] ?: return false
-        val ch = charOf(gatt, service, characteristic) ?: return false
-        val wait = CompletableDeferred<ByteArray?>()
-        opWait[opKey(gatt, "write")] = wait
-        val ok = if (Build.VERSION.SDK_INT >= 33) {
-            gatt.writeCharacteristic(ch, value, writeType) == BluetoothStatusCodes.SUCCESS
-        } else {
-            @Suppress("DEPRECATION")
-            ch.writeType = writeType
-            ch.value = value
-            gatt.writeCharacteristic(ch)
-        }
-        if (!ok) return false
-        return withTimeoutOrNull(10_000) { wait.await() } != null
+    ): Boolean = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn false
+        val ch = charOf(gatt, service, characteristic) ?: return@turn false
+        answer(opWait, opKey(gatt, "write")) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                gatt.writeCharacteristic(ch, value, writeType) == BluetoothStatusCodes.SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                ch.writeType = writeType
+                ch.value = value
+                gatt.writeCharacteristic(ch)
+            }
+        } != null
     }
 
     suspend fun readDescriptor(
@@ -345,13 +367,10 @@ class BleCentral(
         service: String,
         characteristic: String,
         descriptor: String,
-    ): ByteArray? {
-        val gatt = gatts[bleMac(address)] ?: return null
-        val d = descOf(gatt, service, characteristic, descriptor) ?: return null
-        val wait = CompletableDeferred<ByteArray?>()
-        opWait[opKey(gatt, "dread")] = wait
-        if (!gatt.readDescriptor(d)) return null
-        return withTimeoutOrNull(10_000) { wait.await() }
+    ): ByteArray? = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn null
+        val d = descOf(gatt, service, characteristic, descriptor) ?: return@turn null
+        answer(opWait, opKey(gatt, "dread")) { gatt.readDescriptor(d) }
     }
 
     suspend fun writeDescriptor(
@@ -360,20 +379,18 @@ class BleCentral(
         characteristic: String,
         descriptor: String,
         value: ByteArray,
-    ): Boolean {
-        val gatt = gatts[bleMac(address)] ?: return false
-        val d = descOf(gatt, service, characteristic, descriptor) ?: return false
-        val wait = CompletableDeferred<ByteArray?>()
-        opWait[opKey(gatt, "dwrite")] = wait
-        val ok = if (Build.VERSION.SDK_INT >= 33) {
-            gatt.writeDescriptor(d, value) == BluetoothStatusCodes.SUCCESS
-        } else {
-            @Suppress("DEPRECATION")
-            d.value = value
-            gatt.writeDescriptor(d)
-        }
-        if (!ok) return false
-        return withTimeoutOrNull(10_000) { wait.await() } != null
+    ): Boolean = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn false
+        val d = descOf(gatt, service, characteristic, descriptor) ?: return@turn false
+        answer(opWait, opKey(gatt, "dwrite")) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                gatt.writeDescriptor(d, value) == BluetoothStatusCodes.SUCCESS
+            } else {
+                @Suppress("DEPRECATION")
+                d.value = value
+                gatt.writeDescriptor(d)
+            }
+        } != null
     }
 
     suspend fun notify(address: String, service: String, characteristic: String, enable: Boolean): Boolean {
@@ -390,22 +407,14 @@ class BleCentral(
         return writeDescriptor(address, service, characteristic, CCCD.toString(), value)
     }
 
-    suspend fun requestMtu(address: String, mtu: Int): Int? {
-        val gatt = gatts[bleMac(address)] ?: return null
-        val wait = CompletableDeferred<Int>()
-        mtuWait[bleMac(address)] = wait
-        if (!gatt.requestMtu(mtu)) return null
-        val v = withTimeoutOrNull(10_000) { wait.await() } ?: return null
-        return v.takeIf { it > 0 }
+    suspend fun requestMtu(address: String, mtu: Int): Int? = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn null
+        answer(mtuWait, bleMac(address)) { gatt.requestMtu(mtu) }?.takeIf { it > 0 }
     }
 
-    suspend fun readRssi(address: String): Int? {
-        val gatt = gatts[bleMac(address)] ?: return null
-        val wait = CompletableDeferred<Int>()
-        rssiWait[bleMac(address)] = wait
-        if (!gatt.readRemoteRssi()) return null
-        val v = withTimeoutOrNull(10_000) { wait.await() } ?: return null
-        return v.takeIf { it != Int.MIN_VALUE }
+    suspend fun readRssi(address: String): Int? = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn null
+        answer(rssiWait, bleMac(address)) { gatt.readRemoteRssi() }?.takeIf { it != Int.MIN_VALUE }
     }
 
     fun connectionPriority(address: String, priority: Int): Boolean {
@@ -413,13 +422,12 @@ class BleCentral(
         return gatt.requestConnectionPriority(priority)
     }
 
-    suspend fun setPhy(address: String, tx: Int, rx: Int, options: Int): Pair<Int, Int>? {
-        if (Build.VERSION.SDK_INT < 26) return null
-        val gatt = gatts[bleMac(address)] ?: return null
-        val wait = CompletableDeferred<Pair<Int, Int>>()
-        phyWait[bleMac(address)] = wait
-        gatt.setPreferredPhy(tx, rx, options)
-        return withTimeoutOrNull(10_000) { wait.await() }
+    suspend fun setPhy(address: String, tx: Int, rx: Int, options: Int): Pair<Int, Int>? = turn(address) {
+        val gatt = gatts[bleMac(address)] ?: return@turn null
+        answer(phyWait, bleMac(address)) {
+            gatt.setPreferredPhy(tx, rx, options)
+            true
+        }
     }
 
     fun refreshCache(address: String): Boolean {
@@ -439,11 +447,7 @@ class BleCentral(
 
     fun closeAll() {
         stopScan()
-        for ((_, g) in gatts) {
-            runCatching { g.disconnect() }
-            runCatching { g.close() }
-        }
-        gatts.clear()
+        disconnectAll(gatts.keys.toList())
     }
 
     private fun charOf(gatt: BluetoothGatt, service: String, characteristic: String): BluetoothGattCharacteristic? {

@@ -6,9 +6,13 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Path
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import app.barebone.bridge.A11ySpec
@@ -66,7 +70,21 @@ class BareboneAccessibilityService : AccessibilityService() {
     private var snapshotOwner: String? = null
     private var snapshotNodes: List<AccessibilityNodeInfo> = emptyList()
 
+    /** The system apps that answer permission, install, VPN and settings screens on this phone. */
+    private fun approvalPackages(): List<String> = listOf(
+        Intent("android.content.pm.action.REQUEST_PERMISSIONS"),
+        Intent("android.app.role.action.REQUEST_ROLE"),
+        Intent(Intent.ACTION_INSTALL_PACKAGE).setDataAndType(Uri.parse("content://install/a.apk"), "application/vnd.android.package-archive"),
+        Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")),
+        Intent(Settings.ACTION_SETTINGS),
+        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+    ).flatMap { runCatching { packageManager.queryIntentActivities(it, PackageManager.MATCH_SYSTEM_ONLY) }.getOrDefault(emptyList()) }
+        .map { it.activityInfo.packageName }
+        .filter { it != packageName }
+
     override fun onServiceConnected() {
+        A11ySpec.addBlocked(approvalPackages())
         connected = true
         instance = this
         scope.launch { syncUse(currentHolder()) }
@@ -259,7 +277,7 @@ class BareboneAccessibilityService : AccessibilityService() {
         val ws = runCatching { windows }.getOrNull().orEmpty()
         for (w in ws) {
             val pkg = runCatching { w.root?.packageName?.toString() }.getOrNull() ?: continue
-            if (pkg in A11ySpec.BLOCKED_PACKAGES) return false
+            if (A11ySpec.blocked(pkg)) return false
             if (A11ySpec.systemUiApprovalWindow(pkg, w.type)) return false
         }
         return activeWindowAllowed()

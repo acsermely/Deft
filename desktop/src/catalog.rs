@@ -17,7 +17,8 @@ pub struct Catalog {
     /// Methods available on this platform only.
     methods: BTreeMap<String, Method>,
     /// Events available on this platform only.
-    events: BTreeSet<String>,
+    /// Each with the capability that gates it.
+    events: BTreeMap<String, String>,
 }
 
 struct Capability {
@@ -25,7 +26,8 @@ struct Capability {
 }
 
 struct Method {
-    capability: String,
+    /// None = open to every app (net.fetch).
+    capability: Option<String>,
     /// (name, type) in catalog order.
     args: Vec<(String, String)>,
 }
@@ -50,29 +52,30 @@ impl Catalog {
             for name in names(cap, "methods") {
                 let spec = method_specs.get(&name).ok_or_else(|| format!("{cap_id} lists unknown method {name}"))?;
                 if listed_on(spec, platform) {
-                    let args = spec
-                        .get("args")
-                        .and_then(Value::as_object)
-                        .map(|a| a.iter().map(|(k, t)| (k.clone(), t.as_str().unwrap_or("").to_string())).collect())
-                        .unwrap_or_default();
-                    methods.entry(name).or_insert(Method { capability: cap_id.clone(), args });
+                    methods.entry(name).or_insert(Method { capability: Some(cap_id.clone()), args: args_of(spec) });
                 }
+            }
+        }
+        let gated: BTreeSet<String> = caps.values().flat_map(|cap| names(cap, "methods")).collect();
+        for (name, spec) in method_specs {
+            if !gated.contains(name) && listed_on(spec, platform) {
+                methods.insert(name.clone(), Method { capability: None, args: args_of(spec) });
             }
         }
 
         // An event with its own platforms list is judged by it. One without is judged by its capability:
         // it is there when that capability has a method here, since the event is only sent once the capability is in use.
-        let mut events = BTreeSet::new();
+        let mut events = BTreeMap::new();
         for (cap_id, cap) in caps {
             for name in names(cap, "events") {
                 let spec = event_specs.get(&name).ok_or_else(|| format!("{cap_id} lists unknown event {name}"))?;
                 let here = if spec.get("platforms").is_some() {
                     listed_on(spec, platform)
                 } else {
-                    methods.values().any(|m| m.capability == *cap_id)
+                    methods.values().any(|m| m.capability.as_ref() == Some(cap_id))
                 };
                 if here {
-                    events.insert(name);
+                    events.entry(name).or_insert_with(|| cap_id.clone());
                 }
             }
         }
@@ -82,7 +85,7 @@ impl Catalog {
 
     /// Capability ids with at least one method on this platform, sorted.
     pub fn capabilities(&self) -> Vec<String> {
-        self.methods.values().map(|m| m.capability.clone()).collect::<BTreeSet<_>>().into_iter().collect()
+        self.methods.values().filter_map(|m| m.capability.clone()).collect::<BTreeSet<_>>().into_iter().collect()
     }
 
     pub fn methods(&self) -> Vec<String> {
@@ -90,7 +93,7 @@ impl Catalog {
     }
 
     pub fn events(&self) -> Vec<String> {
-        self.events.iter().cloned().collect()
+        self.events.keys().cloned().collect()
     }
 
     /// Whether the id is in the catalog at all, on any platform (install accepts those).
@@ -98,13 +101,19 @@ impl Catalog {
         self.capabilities.contains_key(capability)
     }
 
-    /// The capability that gates a method available here; None = unsupported method.
+    /// The capability that gates a method available here; "" = open to every app; None = unsupported method.
     pub fn capability_for(&self, method: &str) -> Option<&str> {
-        self.methods.get(method).map(|m| m.capability.as_str())
+        self.methods.get(method).map(|m| m.capability.as_deref().unwrap_or(""))
     }
 
+    /// The capability an app must hold to hear an event.
+    pub fn capability_of_event(&self, event: &str) -> Option<&str> {
+        self.events.get(event).map(String::as_str)
+    }
+
+    /// With "": the methods open to every app.
     pub fn methods_of(&self, capability: &str) -> Vec<String> {
-        self.methods.iter().filter(|(_, m)| m.capability == capability).map(|(name, _)| name.clone()).collect()
+        self.methods.iter().filter(|(_, m)| m.capability.as_deref().unwrap_or("") == capability).map(|(name, _)| name.clone()).collect()
     }
 
     pub fn summary(&self, capability: &str) -> &str {
@@ -146,6 +155,12 @@ impl Catalog {
         }
         Ok(())
     }
+}
+
+/// (name, type) of each argument.
+fn args_of(spec: &Value) -> Vec<(String, String)> {
+    let args = spec.get("args").and_then(Value::as_object);
+    args.map(|a| a.iter().map(|(k, t)| (k.clone(), t.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default()
 }
 
 /// Whether `spec.platforms` lists this platform as true.
@@ -270,8 +285,9 @@ mod tests {
         assert!(android.methods().contains(&"clipboard.watchStart".to_string()));
 
         let macos = Catalog::parse(BUILTIN_JSON, "macos").unwrap();
-        assert!(!macos.methods().contains(&"clipboard.watchStart".to_string()));
-        assert_eq!(macos.capability_for("clipboard.watchStart"), None);
+        assert!(!macos.methods().contains(&"sensors.list".to_string()));
+        assert_eq!(macos.capability_for("sensors.list"), None);
+        assert_eq!(macos.capability_for("net.fetch"), Some(""));
         assert!(macos.is_known("camera"));
     }
 

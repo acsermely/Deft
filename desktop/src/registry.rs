@@ -1,7 +1,8 @@
 //! Installing websites and remembering them.
 use crate::{
     catalog::Catalog,
-    store::{read_optional, write_private},
+    local,
+    store::{read_optional, write_private, Cached},
     types::{App, Declared},
 };
 use regex::Regex;
@@ -22,7 +23,7 @@ const MAX_REASON: usize = 200;
 
 pub struct Registry {
     path: PathBuf,
-    apps: Mutex<Vec<App>>,
+    apps: Mutex<Cached<Vec<App>>>,
 }
 
 impl Registry {
@@ -36,17 +37,17 @@ impl Registry {
             Some(text) => serde_json::from_str(&text)
                 .map_err(|e| format!("{} is corrupt: {e}", path.display()))?,
         };
-        Ok(Self { path, apps: Mutex::new(apps) })
+        Ok(Self { path, apps: Mutex::new(Cached::new(apps)) })
     }
 
     pub fn list(&self) -> Vec<App> {
-        let mut list = self.lock().clone();
+        let mut list = self.lock().value.clone();
         list.sort_by(|a, b| a.name.cmp(&b.name));
         list
     }
 
     pub fn get(&self, id: &str) -> Option<App> {
-        self.lock().iter().find(|a| a.id == id).cloned()
+        self.lock().value.iter().find(|a| a.id == id).cloned()
     }
 
     /// Adds or replaces the app with the same id, and saves.
@@ -62,22 +63,20 @@ impl Registry {
     }
 
     /// As the file says now: only Barebone itself writes it, but the web apps' processes read it too.
-    fn lock(&self) -> MutexGuard<'_, Vec<App>> {
+    fn lock(&self) -> MutexGuard<'_, Cached<Vec<App>>> {
         let mut apps = self.apps.lock().unwrap_or_else(|e| e.into_inner());
-        if let Ok(Some(now)) = read_optional(&self.path).map(|t| t.and_then(|t| serde_json::from_str(&t).ok())) {
-            *apps = now;
-        }
+        apps.refresh(&self.path);
         apps
     }
 
     /// Applies `edit` to a copy, writes it, and keeps it only if the write worked.
     fn change(&self, edit: impl FnOnce(&mut Vec<App>)) -> Result<(), String> {
         let mut apps = self.lock();
-        let mut next = apps.clone();
+        let mut next = apps.value.clone();
         edit(&mut next);
         let text = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
         write_private(&self.path, &text)?;
-        *apps = next;
+        *apps = Cached::new(next);
         Ok(())
     }
 }
@@ -90,7 +89,8 @@ pub fn fetch_app(address: &str, catalog: &Catalog) -> Result<App, String> {
 /// The app's icon as its manifest names it now: the largest PNG on the app's own site. None when there is none.
 pub fn fetch_icon(app: &App) -> Option<Vec<u8>> {
     let (page, html) = fetch_text(&Url::parse(&app.start_url).ok()?).ok()?;
-    let (manifest, text) = fetch_text(&page.join(&manifest_href(&html)?).ok()?).ok()?;
+    let manifest = page.join(&manifest_href(&html)?).ok().filter(|url| origin(url) == origin(&page))?;
+    let (manifest, text) = fetch_text(&manifest).ok()?;
     let icon = icon_url(&manifest, &text).filter(|url| origin(url) == app.origin)?;
     let (_, bytes) = fetch(&icon).ok()?;
     bytes.starts_with(b"\x89PNG").then_some(bytes)
@@ -119,6 +119,8 @@ fn fetch_app_with(address: &str, is_known: &dyn Fn(&str) -> bool) -> Result<App,
     let manifest_url = page
         .join(&href)
         .map_err(|_| "The web app manifest address is not valid".to_string())?;
+    // Before asking for it: the page must not choose what else Barebone fetches.
+    same_site(&manifest_url, &page)?;
     let (manifest_final, text) = fetch_text(&manifest_url)?;
     app_from_manifest(&page, &manifest_final, &text, is_known)
 }
@@ -169,6 +171,15 @@ fn check_url(url: &Url) -> Result<(), String> {
     }
 }
 
+/// `check_url`, and a website never sends Barebone on to a plain http server on this machine.
+fn check_hop(start: &Url, url: &Url) -> Result<(), String> {
+    check_url(url)?;
+    if start.scheme() == "https" && url.scheme() != "https" {
+        return Err(format!("{start} redirects to an address that is not https"));
+    }
+    Ok(())
+}
+
 /// GETs `start`, following redirects itself so each hop is checked before it is requested.
 /// Returns the final URL and the body text.
 fn fetch_text(start: &Url) -> Result<(Url, String), String> {
@@ -185,7 +196,7 @@ fn fetch(start: &Url) -> Result<(Url, Vec<u8>), String> {
         .into();
     let mut url = start.clone();
     for _ in 0..=MAX_REDIRECTS {
-        check_url(&url)?;
+        check_hop(start, &url)?;
         let mut response = agent
             .get(url.as_str())
             .call()
@@ -238,6 +249,10 @@ fn attr(attrs: &str, name: &str) -> Option<String> {
         .map(|m| m.as_str().trim().to_string())
 }
 
+fn same_site(manifest: &Url, page: &Url) -> Result<(), String> {
+    if origin(manifest) == origin(page) { Ok(()) } else { Err("The web app manifest must be on the same site as the page".into()) }
+}
+
 /// Builds the app from the page it was linked from and the manifest text. No network, no catalog.
 fn app_from_manifest(
     page: &Url,
@@ -245,9 +260,7 @@ fn app_from_manifest(
     text: &str,
     is_known: &dyn Fn(&str) -> bool,
 ) -> Result<App, String> {
-    if origin(manifest_url) != origin(page) {
-        return Err("The web app manifest must be on the same site as the page".into());
-    }
+    same_site(manifest_url, page)?;
     let json: Value =
         serde_json::from_str(text).map_err(|_| "The web app manifest is not valid JSON".to_string())?;
     let obj = json.as_object().ok_or("The web app manifest is not a JSON object")?;
@@ -292,7 +305,7 @@ fn app_from_manifest(
     })
 }
 
-fn declared_capabilities(barebone: Option<&Value>, is_known: &dyn Fn(&str) -> bool) -> Result<Vec<Declared>, String> {
+pub(crate) fn declared_capabilities(barebone: Option<&Value>, is_known: &dyn Fn(&str) -> bool) -> Result<Vec<Declared>, String> {
     let Some(list) = barebone.and_then(|b| b.get("capabilities")) else {
         return Ok(Vec::new());
     };
@@ -326,11 +339,11 @@ fn non_empty_str(value: Option<&Value>) -> Option<&str> {
 }
 
 fn origin(url: &Url) -> String {
-    url.origin().ascii_serialization()
+    local::origin(url)
 }
 
 /// Hex of the first 16 bytes of sha256(scope).
-fn app_id(scope: &str) -> String {
+pub fn app_id(scope: &str) -> String {
     let digest = Sha256::digest(scope.as_bytes());
     digest[..16].iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -366,6 +379,14 @@ mod tests {
         assert!(install_link("barebone://install?src=http%3A%2F%2Flocalhost%2F").unwrap().is_err());
         assert!(install_link("barebone://install").unwrap().is_err());
         assert_eq!(install_link("barebone://open?src=https%3A%2F%2Fa.app%2F"), None);
+    }
+
+    #[test]
+    fn https_never_redirects_to_this_machine() {
+        let url = |s| Url::parse(s).unwrap();
+        assert!(check_hop(&url("https://a.test/"), &url("http://localhost:3000/")).is_err());
+        assert!(check_hop(&url("https://a.test/"), &url("https://www.a.test/")).is_ok());
+        assert!(check_hop(&url("http://localhost/"), &url("http://localhost/app")).is_ok());
     }
 
     #[test]

@@ -436,7 +436,6 @@ class DevelopModule(
         val changes = snap.changes
         // Every target is resolved (and refused if it leaves the app) before anything is written.
         val targets = changes.associateWith { DevelopPaths.resolveInside(ws.live, it.path) }
-        h.beforeApply(ws.slug, changes.map { it.path })
         // The manifest last: an app never has a new manifest with the files it names missing.
         val ordered = changes.sortedBy { if (it.path == "manifest.json") 1 else 0 }
         for (c in ordered) {

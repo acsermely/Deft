@@ -35,7 +35,6 @@ class FakeDevelopHost(val root: File) : HostDevelop {
     var confirm: suspend (DevelopReview) -> Boolean = { true }
     var findings: List<DevelopFinding> = emptyList()
     val reviews = mutableListOf<DevelopReview>()
-    val beforeApplied = mutableListOf<List<String>>()
     val afterApplied = mutableListOf<Pair<String, Boolean>>()
     var maxBytes = 1000L
     var created = mutableListOf<String>()
@@ -86,7 +85,6 @@ class FakeDevelopHost(val root: File) : HostDevelop {
     override fun manifestName(manifestJson: String) = Regex("\"name\":\\s*\"([^\"]*)\"").find(manifestJson)?.groupValues?.get(1)
     override suspend fun lint(files: Map<String, String>) = findings
     override suspend fun confirmApply(review: DevelopReview): Boolean { reviews += review; return confirm(review) }
-    override fun beforeApply(slug: String, paths: List<String>) { beforeApplied += paths }
     override suspend fun afterApply(slug: String, manifestChanged: Boolean) { afterApplied += slug to manifestChanged }
 
     companion object {
@@ -290,14 +288,12 @@ class DevelopModuleTest {
         val declined = ok(call("develop.apply", "slug" to s("clock"))).jsonObject
         assertFalse(declined["applied"]!!.jsonPrimitive.boolean)
         assertEquals("<h1>hi</h1>\n", live("clock", "index.html").readText())
-        assertTrue(host.beforeApplied.isEmpty())
         // Still staged after a no.
         assertEquals(2, ok(call("develop.staged", "slug" to s("clock"))).jsonObject["changes"]!!.jsonArray.size)
         host.confirm = { true }
         val done = ok(call("develop.apply", "slug" to s("clock"))).jsonObject
         assertTrue(done["applied"]!!.jsonPrimitive.boolean)
         assertEquals("new\n", live("clock", "index.html").readText())
-        assertEquals(listOf(listOf("index.html", "manifest.json")), host.beforeApplied)
         assertEquals(listOf("clock" to true), host.afterApplied)
         assertEquals(0, ok(call("develop.staged", "slug" to s("clock"))).jsonObject["changes"]!!.jsonArray.size)
     }

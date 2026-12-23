@@ -62,6 +62,8 @@ class BlePeripheral(
             if (newState != BluetoothProfile.STATE_CONNECTED) {
                 val prefix = bleMac(device.address.orEmpty()) + "|"
                 subscribers.keys.removeAll { it.startsWith(prefix) }
+                // Requests the app never answered; nobody is there to hear the answer now.
+                pending.values.removeAll { bleMac(it.device.address.orEmpty()) + "|" == prefix }
             }
             emit(
                 "ble.serverConnection",

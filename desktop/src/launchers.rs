@@ -38,10 +38,15 @@ pub fn open_other(id: &str) -> Result<(), String> {
 
 /// From one web app's process: has Barebone.app ask to install `address`.
 pub fn ask_install(address: &str) -> Result<(), String> {
+    let link = url::Url::parse_with_params("barebone://install", [("src", address)]).map_err(|e| e.to_string())?;
+    open_barebone(Some(link.as_str()))
+}
+
+/// From one web app's process: starts Barebone.app if it does not run.
+pub fn open_barebone(link: Option<&str>) -> Result<(), String> {
     let plist = own_bundle().and_then(|b| fs::read_to_string(b.join("Contents/Info.plist")).ok()).unwrap_or_default();
     let barebone = value(&plist, "BareboneApp").ok_or("Barebone.app was not found")?;
-    let link = url::Url::parse_with_params("barebone://install", [("src", address)]).map_err(|e| e.to_string())?;
-    open(Path::new(&barebone), Some(link.as_str()))
+    open(Path::new(&barebone), link)
 }
 
 /// Opens `bundle`, with `link` if there is one. A bundle that already runs comes to the front.
@@ -151,7 +156,8 @@ impl Launchers {
         [name.clone(), format!("{name} ({site})"), format!("{name} ({})", app.id)]
             .into_iter()
             .map(|name| self.folder.join(format!("{name}.app")))
-            .find(|path| !taken.contains(path) && (fs::symlink_metadata(path).is_err() || owner(path).is_some()))
+            // macOS takes "Notes" and "notes" for one name.
+            .find(|path| !taken.iter().any(|t| t.as_os_str().to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase()) && (fs::symlink_metadata(path).is_err() || owner(path).is_some()))
     }
 
     fn write(&self, app: &App, bundle: &Path, icon: &dyn Fn(&App) -> Option<Vec<u8>>) -> std::io::Result<()> {

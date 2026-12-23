@@ -97,6 +97,7 @@ class ConsentActivity : ComponentActivity() {
         val specialCaps = caps.filter { it.risk == Risk.SPECIAL }
         pendingCaps = normalCaps
         val depsAppId = slug?.let { MyAppsStore.webAppId(it) }
+        val askingAppId = depsAppId ?: payload.existingAppId
         setContent {
             AppBareboneTheme {
                 val enabled = remember { mutableStateMapOf<String, Boolean>().apply { normalCaps.forEach { put(it.id, true) } } }
@@ -120,27 +121,17 @@ class ConsentActivity : ComponentActivity() {
                             runCatching { BareboneApp.instance.repository.passkeyRpIdsFor(depsAppId, slug) }.getOrDefault(emptyList())
                         }
                     }
-                    // A point-of-use ask is for its one capability; it needs none of what follows.
-                    if (pointOfUseToken != null) {
-                        depsChecked = true
-                        return@LaunchedEffect
-                    }
                     reasons = withContext(Dispatchers.IO) {
                         // The app's own reason for each capability, else the catalog's plain description.
                         (normalCaps + specialCaps).associate { cap ->
                             cap.id to runCatching {
-                                BareboneApp.instance.repository.reasonFor(depsAppId ?: "", slug, cap)
+                                BareboneApp.instance.repository.reasonFor(askingAppId.orEmpty(), slug, cap)
                             }.getOrDefault(cap.description)
                         }
                     }
                     replaces = withContext(Dispatchers.IO) {
-                        val repo = BareboneApp.instance.repository
                         normalCaps.mapNotNull { cap ->
-                            val group = cap.exclusiveGroup ?: return@mapNotNull null
-                            val holder = runCatching { repo.specialHolder(group) }.getOrNull()
-                                ?.takeIf { it != depsAppId } ?: return@mapNotNull null
-                            val holderName = runCatching { repo.getApp(holder)?.name }.getOrNull() ?: "another app"
-                            cap.id to ConsentText.replacesHolder(holderName, group)
+                            runCatching { ConsentText.replacedBy(BareboneApp.instance.repository, cap, askingAppId) }.getOrNull()?.let { cap.id to it }
                         }.toMap()
                     }
                     depsChecked = true

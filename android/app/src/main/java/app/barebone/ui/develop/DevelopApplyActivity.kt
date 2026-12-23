@@ -76,7 +76,8 @@ class DevelopApplyActivity : ComponentActivity() {
     override fun onBackPressed() = decide(false)
 
     override fun onDestroy() {
-        if (!decided) DevelopRequests.apply(id)?.decision?.complete(false)
+        // Turning the phone rebuilds this screen; only its real end is an answer.
+        if (isFinishing && !decided) DevelopRequests.apply(id)?.decision?.complete(false)
         super.onDestroy()
     }
 

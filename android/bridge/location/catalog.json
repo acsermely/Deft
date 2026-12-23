@@ -4,14 +4,14 @@
     "location.background": { "kind": "sensor", "risk": "special", "methods": ["location.geofenceAdd", "location.geofenceRemove", "location.geofenceList"], "events": ["location.geofence"], "summary": "Geofences that wake the app when the phone enters or leaves an area (special, asks later; also needs location)", "doc": "background" }
   },
   "methods": {
-    "location.watchBackground": { "args": { "intervalMs": "number", "minDistanceM": "number?" }, "returns": "{watchId}", "platforms": { "android": true } },
-    "location.watchStop": { "args": { "watchId": "string" }, "returns": "null", "platforms": { "android": true } },
+    "location.watchBackground": { "args": { "intervalMs": "number", "minDistanceM": "number?" }, "returns": "{watchId}", "platforms": { "android": true, "macos": true } },
+    "location.watchStop": { "args": { "watchId": "string" }, "returns": "null", "platforms": { "android": true, "macos": true } },
     "location.geofenceAdd": { "args": { "id": "string", "lat": "number", "lng": "number", "radiusM": "number", "expiresMs": "number?" }, "returns": "null", "platforms": { "android": true } },
     "location.geofenceRemove": { "args": { "id": "string" }, "returns": "null", "platforms": { "android": true } },
     "location.geofenceList": { "args": {}, "returns": "{id, lat, lng, radiusM, expiresAt}[]", "platforms": { "android": true } }
   },
   "events": {
-    "location.fix": { "payload": { "watchId": "string", "lat": "number", "lng": "number", "accuracy": "number|null", "altitude": "number?", "speed": "number?", "bearing": "number?", "time": "number", "provider": "string" }, "platforms": { "android": true } },
+    "location.fix": { "payload": { "watchId": "string", "lat": "number", "lng": "number", "accuracy": "number|null", "altitude": "number?", "speed": "number?", "bearing": "number?", "time": "number", "provider": "string" }, "platforms": { "android": true, "macos": true } },
     "location.geofence": { "payload": { "id": "string", "entering": "boolean" }, "platforms": { "android": true } }
   }
 }

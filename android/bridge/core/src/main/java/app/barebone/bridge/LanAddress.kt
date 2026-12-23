@@ -6,10 +6,10 @@ import java.net.InetAddress
  * Which addresses a socket may connect to. Pure (no Android types) so every range
  * edge can be unit tested.
  *
- * - [Class.LAN]: RFC 1918 (10/8, 172.16/12, 192.168/16), IPv4 link-local 169.254/16, IPv6 ULA
+ * - [Class.LAN]: RFC 1918 (10/8, 172.16/12, 192.168/16), IPv4 link-local 169.254/16, 100.64/10
+ *   (carrier NAT, and the address of every machine in a Tailscale network), IPv6 ULA
  *   fc00::/7 and link-local fe80::/10. Allowed with `net.local`.
- * - [Class.INTERNET]: any other unicast address, including 100.64/10 (carrier NAT) and IPv6
- *   site-local fec0::/10. Needs `net.sockets` and `net.open`.
+ * - [Class.INTERNET]: any other unicast address, including IPv6 site-local fec0::/10. Needs `net.sockets` and `net.open`.
  * - [Class.REFUSED]: loopback, multicast, unspecified ("this network" 0/8) and broadcast.
  *   [NetSpec.admit] also refuses the phone's own addresses ([isOwn]).
  *
@@ -59,6 +59,7 @@ object LanAddress {
             a == 172 && (c and 0xF0) == 16 -> Class.LAN                    // 172.16.0.0/12
             a == 192 && c == 168 -> Class.LAN
             a == 169 && c == 254 -> Class.LAN                              // link-local
+            a == 100 && (c and 0xC0) == 64 -> Class.LAN                    // 100.64.0.0/10
             else -> Class.INTERNET
         }
     }

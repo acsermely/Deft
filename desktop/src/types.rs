@@ -60,6 +60,18 @@ impl BridgeError {
 /// How long a click or key press in an app counts as "the user just asked for this", as on Android.
 const TAP: Duration = Duration::from_secs(5);
 
+/// Something an app's window does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum WindowJob {
+    Print,
+    /// A small window over the others, this many times as wide as high.
+    Pip(f64),
+    /// Whether closing the window only hides it and the page goes on.
+    KeepRunning(bool),
+    /// Is it the window the user is in now?
+    IsFront,
+}
+
 /// Native questions to the user. Each call blocks its (worker) thread until the user answers; never call it from
 /// the main thread, which has to show the dialog.
 pub trait Ui: Send + Sync {
@@ -76,8 +88,16 @@ pub trait Ui: Send + Sync {
     }
     /// Brings the app's window to the front.
     fn focus(&self, app: &App);
+    /// The answer to `IsFront`; for the others, whether the window is there.
+    fn window(&self, app: &App, job: WindowJob) -> bool;
+    /// Tells Barebone that the files of the Agent-made app `slug` changed: it reads the manifest again and shows the app.
+    fn applied(&self, slug: &str) -> Result<(), String>;
+    /// Opens another installed app (its id).
+    fn open_app(&self, id: &str) -> Result<(), String>;
     /// Folder picker; None = cancelled.
     fn pick_folder(&self, app: &App) -> Option<PathBuf>;
+    /// File picker for these extensions; None = cancelled.
+    fn pick_file(&self, app: &App, extensions: Vec<&'static str>) -> Option<PathBuf>;
     /// Save dialog with a suggested file name; None = cancelled.
     fn save_file(&self, app: &App, name: &str) -> Option<PathBuf>;
     /// Runs `job` on the main thread and waits for it (AppKit calls that need it).

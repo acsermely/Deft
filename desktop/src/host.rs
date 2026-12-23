@@ -7,11 +7,13 @@ mod web;
 use crate::{
     bridge::{self, Session, Shared},
     catalog::Catalog,
+    events,
     launchers::{self, Launchers},
-    modules::{self, Modules},
+    local,
+    modules::{self, Modules, Rate},
     registry::{self, Registry},
     store::{Grant, Store},
-    types::{App, Declared, Ui},
+    types::{App, Declared, Ui, WindowJob},
     ui::{self, dialogs, AppMenu, Tray, TrayAction},
 };
 use serde_json::Value;
@@ -27,7 +29,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tao::{
-    dpi::LogicalSize,
+    dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget},
     platform::macos::{ActivationPolicy, EventLoopWindowTargetExtMacOS},
@@ -46,6 +48,8 @@ pub enum Command {
     Start,
     /// Install the website after asking, then open it.
     Install { url: String },
+    /// The files of an Agent-made app changed: read its manifest again.
+    Applied { slug: String },
     /// Open an installed app by id or name.
     Open { app: String },
 }
@@ -60,6 +64,14 @@ pub(crate) enum UserEvent {
     Installed(App),
     /// A reply for the page of app `app` (its id).
     Reply { app: String, value: Value },
+    /// An event for the page of app `app` (its id).
+    Emit { app: String, event: String, payload: Value },
+    /// Something for app `app`'s window to do; the answer goes back on the channel.
+    Window { app: String, job: WindowJob, answer: mpsc::Sender<bool> },
+    /// Show app `app` at this address, if it is one of its own.
+    OpenAt { app: String, url: String },
+    /// The files of the Agent-made app `app` (its id) changed.
+    Changed(String),
     /// A new window of app `app` asked for a link that stays in the app.
     Navigate { app: String, url: String },
     /// A link that leaves app `app`; `clicked` = a link was followed (WebKit counts a script's `a.click()` too).
@@ -136,13 +148,22 @@ fn serve(
 ) -> Result<(), String> {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
+    let events = proxy.clone();
+    events::connect(move |app, message| {
+        let app = app.to_string();
+        let _ = events.send_event(match message {
+            events::Message::Event { name, payload } => UserEvent::Emit { app, event: name, payload },
+            events::Message::Open(url) => UserEvent::OpenAt { app, url },
+        });
+    });
     let taps = Arc::new(Taps::default());
     let registry = Arc::new(Registry::open(data_dir.clone())?);
+    let dir = data_dir.clone();
     let shared = Arc::new(Shared {
         catalog: Catalog::builtin(),
         store: Store::open(data_dir)?,
         modules: Modules { registry: registry.clone() },
-        ui: Arc::new(MainUi { proxy: proxy.clone(), taps: taps.clone() }),
+        ui: Arc::new(MainUi { proxy: proxy.clone(), taps: taps.clone(), data_dir: dir.clone() }),
     });
     let lock = single.map(|(lock, listener)| {
         let proxy = proxy.clone();
@@ -159,6 +180,7 @@ fn serve(
         tray: None,
         app_menu: None,
         launchers: Launchers::new(),
+        data_dir: dir,
         own,
         open: HashMap::new(),
         windows: HashMap::new(),
@@ -172,9 +194,26 @@ fn serve(
 struct MainUi {
     proxy: EventLoopProxy<UserEvent>,
     taps: Arc<Taps>,
+    data_dir: PathBuf,
 }
 
 impl MainUi {
+    /// Has the service (this process or another) do `command`, starting it when it does not run.
+    fn service(&self, command: Command) -> Result<(), String> {
+        let sock = self.data_dir.join("service.sock");
+        if let Some(answer) = net::send(&sock, &command) {
+            return answer;
+        }
+        launchers::open_barebone(None)?;
+        for _ in 0..50 {
+            thread::sleep(Duration::from_millis(100));
+            if let Some(answer) = net::send(&sock, &command) {
+                return answer;
+            }
+        }
+        Err("Barebone did not start".into())
+    }
+
     /// Runs `job` on the main thread. If the loop is gone, the answer is `fallback`.
     fn ask<T: Send + 'static>(&self, fallback: T, job: impl FnOnce() -> T + Send + 'static) -> T {
         let (tx, rx) = mpsc::channel();
@@ -210,6 +249,20 @@ impl Ui for MainUi {
         self.taps.last.lock().unwrap().get(&app.id).copied()
     }
 
+    fn window(&self, app: &App, job: WindowJob) -> bool {
+        let (answer, rx) = mpsc::channel();
+        let sent = self.proxy.send_event(UserEvent::Window { app: app.id.clone(), job, answer });
+        sent.is_ok() && rx.recv().unwrap_or(false)
+    }
+
+    fn applied(&self, slug: &str) -> Result<(), String> {
+        self.service(Command::Applied { slug: slug.into() })
+    }
+
+    fn open_app(&self, id: &str) -> Result<(), String> {
+        self.service(Command::Open { app: id.into() })
+    }
+
     fn focus(&self, app: &App) {
         let _ = self.proxy.send_event(UserEvent::Focus(app.id.clone()));
     }
@@ -222,6 +275,11 @@ impl Ui for MainUi {
     fn pick_folder(&self, app: &App) -> Option<PathBuf> {
         let app = app.clone();
         self.ask(None, move || dialogs::pick_folder(&app))
+    }
+
+    fn pick_file(&self, app: &App, extensions: Vec<&'static str>) -> Option<PathBuf> {
+        let app = app.clone();
+        self.ask(None, move || dialogs::pick_file(&app, &extensions))
     }
 
     fn save_file(&self, app: &App, name: &str) -> Option<PathBuf> {
@@ -248,6 +306,82 @@ struct Open {
     webview: WebView,
     _delegates: web::Delegates,
     window: Window,
+    /// Set while the page goes on with its window closed: keeps macOS from slowing the process down.
+    kept: Option<objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2_foundation::NSObjectProtocol>>>,
+    /// The size and place to go back to from the small window, and whether the user has left the small one since.
+    small: Option<(PhysicalSize<u32>, PhysicalPosition<i32>, bool)>,
+}
+
+impl Open {
+    fn show(&self) {
+        self.window.set_visible(true);
+        self.window.set_minimized(false);
+        self.window.set_focus();
+    }
+
+    fn front(&self) -> bool {
+        self.window.is_visible() && self.window.is_focused()
+    }
+
+    fn window_job(&mut self, job: WindowJob) -> bool {
+        match job {
+            WindowJob::IsFront => return self.front(),
+            WindowJob::Print => return self.webview.print().is_ok(),
+            WindowJob::KeepRunning(on) => {
+                let info = objc2_foundation::NSProcessInfo::processInfo();
+                if let Some(token) = self.kept.take() {
+                    unsafe { info.endActivity(&token) };
+                }
+                if on {
+                    let options = objc2_foundation::NSActivityOptions::UserInitiatedAllowingIdleSystemSleep;
+                    let why = objc2_foundation::ns_string!("The app keeps running with its window closed");
+                    self.kept = Some(info.beginActivityWithOptions_reason(options, why));
+                }
+                web::keep_running(&self.webview, on);
+            }
+            WindowJob::Pip(aspect) => {
+                if self.small.is_none() {
+                    let place = self.window.outer_position().unwrap_or_default();
+                    self.small = Some((self.window.inner_size(), place, false));
+                }
+                // About a tenth of a laptop's screen, whatever the shape.
+                let height = (120_000.0 / aspect).sqrt().round();
+                let size = LogicalSize::new((height * aspect).round(), height);
+                self.window.set_inner_size(size);
+                self.window.set_always_on_top(true);
+                self.window.set_visible_on_all_workspaces(true);
+                if let Some(screen) = self.window.current_monitor() {
+                    let scale = screen.scale_factor();
+                    let (at, all, own) = (screen.position(), screen.size(), self.window.outer_size());
+                    let gap = (24.0 * scale) as i32;
+                    self.window.set_outer_position(PhysicalPosition::new(
+                        at.x + all.width as i32 - own.width as i32 - gap,
+                        at.y + all.height as i32 - own.height as i32 - gap,
+                    ));
+                }
+                self.session.emit("pip.changed", serde_json::json!({ "inPip": true }));
+            }
+        }
+        true
+    }
+
+    /// The user went to the window or left it. Coming back to the small one makes it a normal window again, like a tap
+    /// on Android.
+    fn focused(&mut self, now: bool) {
+        self.session.emit("foreground.visibility", serde_json::json!({ "visible": now }));
+        match &mut self.small {
+            Some((_, _, left)) if !now => *left = true,
+            Some((size, place, true)) => {
+                self.window.set_always_on_top(false);
+                self.window.set_visible_on_all_workspaces(false);
+                self.window.set_inner_size(*size);
+                self.window.set_outer_position(*place);
+                self.small = None;
+                self.session.emit("pip.changed", serde_json::json!({ "inPip": false }));
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Main-thread state. Only the event loop touches it.
@@ -263,6 +397,7 @@ struct Service {
     app_menu: Option<AppMenu>,
     /// The web apps' own Mac apps. None in one of them, and without Barebone.app.
     launchers: Option<Arc<Launchers>>,
+    data_dir: PathBuf,
     /// The web app (its id) this process is; None = the service.
     own: Option<String>,
     /// Open apps by id.
@@ -282,16 +417,23 @@ impl Service {
             Event::NewEvents(StartCause::Init) => self.start(target),
             Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } => {
                 if let Some(app) = self.windows.get(&window_id).cloned() {
+                    if let Some(open) = self.open.get(&app).filter(|open| open.kept.is_some()) {
+                        open.window.set_visible(false);
+                        return;
+                    }
                     self.close_app(&app);
                 }
                 self.closed(target, flow);
             }
+            Event::WindowEvent { event: WindowEvent::Focused(now), window_id, .. } => {
+                let app = self.windows.get(&window_id).cloned();
+                if let Some(open) = app.and_then(|app| self.open.get_mut(&app)) {
+                    open.focused(now);
+                }
+            }
             // A click on the Dock icon, or opened again from Spotlight.
             Event::Reopen { .. } => {
-                for open in self.open.values() {
-                    open.window.set_minimized(false);
-                    open.window.set_focus();
-                }
+                self.open.values().for_each(Open::show);
             }
             // A browser's `barebone://install` link (Info.plist claims the scheme). The install sheet still asks.
             Event::Opened { urls } => {
@@ -328,6 +470,7 @@ impl Service {
             Ok(menu) => self.app_menu = Some(menu),
             Err(e) => dialogs::error("Menus", &e),
         }
+        modules::notifications::start();
         if let Some(command) = self.initial.take() {
             if let Err(e) = self.command(command, target) {
                 dialogs::error("Barebone", &e);
@@ -346,6 +489,36 @@ impl Service {
             UserEvent::Main(job) => job(),
             UserEvent::Installed(app) => self.save_and_open(app, target),
             UserEvent::Reply { app, value } => self.reply(&app, &value),
+            UserEvent::Emit { app, event, payload } => {
+                if let Some(open) = self.open.get(&app) {
+                    open.session.emit(&event, payload);
+                }
+            }
+            UserEvent::Window { app, job, answer } => {
+                let _ = answer.send(self.open.get_mut(&app).is_some_and(|open| open.window_job(job)));
+            }
+            UserEvent::OpenAt { app, url } => {
+                if let Some(open) = self.open.get(&app) {
+                    open.show();
+                    let to = url::Url::parse(&open.app.start_url).and_then(|start| start.join(&url));
+                    if let Some(to) = to.ok().filter(|to| local::origin(to) == open.app.origin) {
+                        let _ = open.webview.load_url(to.as_str());
+                    }
+                }
+            }
+            UserEvent::Changed(id) => {
+                let Some(open) = self.open.get(&id) else { return };
+                match self.registry.get(&id).filter(|now| *now != open.app) {
+                    None => web::reload(&open.webview),
+                    // Another name or other capabilities: those belong to the window and its session.
+                    Some(app) => {
+                        self.close_app(&id);
+                        if let Err(e) = self.open_app(app, target) {
+                            dialogs::error("Could not open", &e);
+                        }
+                    }
+                }
+            }
             UserEvent::Navigate { app, url } => {
                 if let Some(open) = self.open.get(&app) {
                     let _ = open.webview.load_url(&url);
@@ -354,8 +527,7 @@ impl Service {
             UserEvent::Link { app, url, clicked } => self.link(&app, url, clicked, target),
             UserEvent::Focus(app) => {
                 if let Some(open) = self.open.get(&app) {
-                    open.window.set_minimized(false);
-                    open.window.set_focus();
+                    open.show();
                 }
             }
             UserEvent::Tray(action) => self.tray_action(action, target, flow),
@@ -368,6 +540,16 @@ impl Service {
             Command::Install { url } => {
                 self.install(url);
                 Ok(())
+            }
+            Command::Applied { slug } => {
+                let slug = local::slug(&slug)?;
+                let app = local::app(&self.data_dir, &slug, &|id| self.shared.catalog.is_known(id))?;
+                self.forget_dropped(&app)?;
+                self.registry.save(app)?;
+                self.apps_changed();
+                let mark = local::applied_mark(&self.data_dir, &slug);
+                fs::create_dir_all(mark.parent().unwrap_or(&self.data_dir)).map_err(|e| e.to_string())?;
+                fs::write(&mark, format!("{:?}", std::time::SystemTime::now())).map_err(|e| e.to_string())
             }
             Command::Open { app } => {
                 let app = self.find(&app).ok_or_else(|| format!("No installed app called {app}"))?;
@@ -397,8 +579,7 @@ impl Service {
             return Ok(());
         }
         if let Some(open) = self.open.get(&app.id) {
-            open.window.set_minimized(false);
-            open.window.set_focus();
+            open.show();
             return Ok(());
         }
         self.ask_at_open(&app);
@@ -417,7 +598,7 @@ impl Service {
             .build(target)
             .map_err(|e| e.to_string())?;
         let session = Session::new(app.clone(), self.shared.clone(), self.reply_to(&app.id));
-        let (webview, delegates) = match web::build(&window, &app, session.clone(), self.proxy.clone()) {
+        let (webview, delegates) = match web::build(&window, &app, &self.data_dir, session.clone(), self.proxy.clone()) {
             Ok(built) => built,
             Err(e) => {
                 session.close();
@@ -430,6 +611,9 @@ impl Service {
             web::detach(&webview);
             return Err(e.to_string());
         }
+        if let Some(slug) = local::slug_of(&app.origin) {
+            self.watch(slug, &app.id, &session);
+        }
         if let Some(menu) = &self.app_menu {
             menu.set_app(&app.name);
         }
@@ -437,8 +621,26 @@ impl Service {
         window.set_focus();
         self.taps.windows.lock().unwrap().insert(web::window_number(&webview), app.id.clone());
         self.windows.insert(window.id(), app.id.clone());
-        self.open.insert(app.id.clone(), Open { app, session, webview, _delegates: delegates, window });
+        self.open.insert(app.id.clone(), Open { app, session, webview, _delegates: delegates, window, kept: None, small: None });
         Ok(())
+    }
+
+    /// While `session` is open: tells the loop when the Agent changed the app. The Agent and the service are other
+    /// processes, so this looks at a file they write.
+    fn watch(&self, slug: &str, id: &str, session: &Arc<Session>) {
+        let mark = local::applied_mark(&self.data_dir, slug);
+        let (id, proxy, session) = (id.to_string(), self.proxy.clone(), Arc::downgrade(session));
+        thread::spawn(move || {
+            let mut last = fs::read(&mark).ok();
+            while session.strong_count() > 0 {
+                thread::sleep(Duration::from_millis(500));
+                let now = fs::read(&mark).ok();
+                if now != last {
+                    last = now;
+                    let _ = proxy.send_event(UserEvent::Changed(id.clone()));
+                }
+            }
+        });
     }
 
     /// Closes one app's window and session. Returns whether it was open.
@@ -504,8 +706,15 @@ impl Service {
     }
 
     /// A link out of an app: an install link opens the install sheet, an installed app's address opens that app, and
-    /// anything else goes to the browser. Nothing installs without the sheet's own Install button.
+    /// anything else goes to the browser. Nothing installs without the sheet's own Install button. A page's script can
+    /// follow links too, so there is a limit, and a lower one (enough for a sign-in's redirects) without a recent tap.
     fn link(&mut self, from: &str, url: String, clicked: bool, target: &EventLoopWindowTarget<UserEvent>) {
+        static LINKS: Rate = Rate::new(30, Duration::from_secs(60));
+        static UNTAPPED: Rate = Rate::new(5, Duration::from_secs(60));
+        let tapped = self.taps.last.lock().unwrap().get(from).is_some_and(|at| at.elapsed() < Duration::from_secs(5));
+        if !LINKS.take(from) || (!tapped && !UNTAPPED.take(from)) {
+            return;
+        }
         if clicked {
             match registry::install_link(&url) {
                 Some(Ok(address)) if self.own.is_some() => {
@@ -527,8 +736,18 @@ impl Service {
         web::open_in_browser(&url);
     }
 
+    /// A capability the new version `app` no longer has must not come back allowed.
+    fn forget_dropped(&self, app: &App) -> Result<(), String> {
+        for old in self.registry.get(&app.id).map(|old| old.capabilities).unwrap_or_default() {
+            if app.capabilities.iter().all(|c| c.id != old.id) {
+                self.shared.store.clear_grant(&app.id, &old.id)?;
+            }
+        }
+        Ok(())
+    }
+
     fn save_and_open(&mut self, app: App, target: &EventLoopWindowTarget<UserEvent>) {
-        if let Err(e) = self.registry.save(app.clone()) {
+        if let Err(e) = self.forget_dropped(&app).and_then(|()| self.registry.save(app.clone())) {
             return dialogs::error("Could not install", &e);
         }
         // The install sheet listed these, so Install is the answer.
@@ -574,6 +793,10 @@ impl Service {
         }
         if let Some(app) = self.registry.get(id) {
             modules::keystore::forget(&app);
+            // The user's own work, so it goes to the Trash.
+            if let Some(slug) = local::slug_of(&app.origin) {
+                let _ = modules::files::trash_path(&local::folder(&self.data_dir, slug));
+            }
         }
         if let Err(e) = self.registry.remove(id) {
             dialogs::error("Could not uninstall", &e);

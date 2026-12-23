@@ -26,6 +26,17 @@ interface WebAppDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(app: WebAppEntity)
 
+    // One column each: writing back a whole row read earlier would undo a change made in between, or bring back an
+    // app that was just removed.
+    @Query("UPDATE web_apps SET lastOpenedAt = :at WHERE id = :id")
+    suspend fun setLastOpened(id: String, at: Long)
+
+    @Query("UPDATE web_apps SET filesTreeUri = :uri WHERE id = :id")
+    suspend fun setFilesTree(id: String, uri: String?)
+
+    @Query("UPDATE web_apps SET filesAllAccess = :all WHERE id = :id")
+    suspend fun setFilesAll(id: String, all: Boolean)
+
     @Query("DELETE FROM web_apps WHERE id = :id")
     suspend fun delete(id: String)
 

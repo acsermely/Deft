@@ -1,6 +1,8 @@
 package app.barebone.config
 
 object Toml {
+    private val ESCAPE = Regex("""\\([\\"n])""")
+
     fun parse(text: String): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         for (raw in text.lineSequence()) {
@@ -33,8 +35,7 @@ object Toml {
             val b = value.last()
             if ((a == '"' && b == '"') || (a == '\'' && b == '\'')) {
                 return value.substring(1, value.length - 1)
-                    .replace("\\\"", "\"")
-                    .replace("\\n", "\n")
+                    .replace(ESCAPE) { m -> if (m.groupValues[1] == "n") "\n" else m.groupValues[1] }
             }
         }
         return value

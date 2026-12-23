@@ -59,7 +59,8 @@ object A11ySpec {
      * permissions, roles), the package installer (install, uninstall, "unknown sources"), the VPN
      * consent dialog and all of Settings, where special access (accessibility, notification
      * access, device admin, overlays, default apps) is turned on. An accessibility holder
-     * therefore cannot automate Settings at all.
+     * therefore cannot automate Settings at all. These are the names stock Android uses; [addBlocked] adds the ones
+     * this phone uses.
      */
     val BLOCKED_PACKAGES: Set<String> = setOf(
         "com.android.permissioncontroller",
@@ -69,6 +70,16 @@ object A11ySpec {
         "com.android.vpndialogs",
         "com.android.settings",
     )
+
+    @Volatile
+    private var phoneBlocked: Set<String> = emptySet()
+
+    /** Phone makers ship their own Settings, installer and permission apps under other names. */
+    fun addBlocked(packages: Collection<String>) {
+        phoneBlocked = phoneBlocked + packages
+    }
+
+    fun blocked(pkg: String): Boolean = pkg in BLOCKED_PACKAGES || pkg in phoneBlocked
 
     const val SYSTEM_UI = "com.android.systemui"
 
@@ -113,7 +124,7 @@ object A11ySpec {
      */
     fun packageAllowed(pkg: String?, ownPackage: String, guardedVisible: Boolean): Boolean {
         if (pkg.isNullOrEmpty()) return false
-        if (pkg in BLOCKED_PACKAGES) return false
+        if (blocked(pkg)) return false
         if (pkg == ownPackage && guardedVisible) return false
         return true
     }

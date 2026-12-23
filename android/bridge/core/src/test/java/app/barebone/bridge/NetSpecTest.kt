@@ -129,7 +129,7 @@ class NetSpecTest {
         )
         assertEquals(
             NetSpec.Verdict.NEEDS_INTERNET,
-            NetSpec.admit(listOf(addr("100.64.0.1")), allowInternet = false),
+            NetSpec.admit(listOf(addr("100.128.0.1")), allowInternet = false),
         )
     }
 

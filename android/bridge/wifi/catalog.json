@@ -4,10 +4,10 @@
     "wifi.control": { "kind": "system", "risk": "high", "methods": ["wifi.openPanel", "wifi.suggest"], "events": [], "summary": "Open the Wi-Fi settings and suggest networks to join; each suggestion asks the user first", "doc": "connectivity" }
   },
   "methods": {
-    "wifi.scan": { "args": {}, "returns": "{fresh, networks: {ssid, bssid, level, frequency, band, security}[]}", "platforms": { "android": true } },
-    "wifi.info": { "args": {}, "returns": "{ssid, bssid, rssi, linkSpeed}", "platforms": { "android": true } },
-    "wifi.openPanel": { "args": {}, "returns": "null", "platforms": { "android": true } },
-    "wifi.suggest": { "args": { "ssid": "string", "passphrase": "string?" }, "returns": "{status}", "platforms": { "android": true } }
+    "wifi.scan": { "args": {}, "returns": "{fresh, networks: {ssid, bssid, level, frequency, band, security}[]}", "platforms": { "android": true, "macos": true } },
+    "wifi.info": { "args": {}, "returns": "{ssid, bssid, rssi, linkSpeed}", "platforms": { "android": true, "macos": true } },
+    "wifi.openPanel": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true } },
+    "wifi.suggest": { "args": { "ssid": "string", "passphrase": "string?" }, "returns": "{status}", "platforms": { "android": true, "macos": true } }
   },
   "events": {}
 }

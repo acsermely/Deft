@@ -4,7 +4,7 @@
   },
   "methods": {
     "keystore.generate": { "args": { "alias": "string", "alg": "string", "requireBiometric": "boolean?", "validitySeconds": "number?" }, "returns": "{alias, publicKeySpki?}", "platforms": { "android": true, "macos": true } },
-    "keystore.sign": { "args": { "alias": "string", "data": "bytes" }, "returns": "{signature}", "platforms": { "android": true } },
+    "keystore.sign": { "args": { "alias": "string", "data": "bytes" }, "returns": "{signature}", "platforms": { "android": true, "macos": true } },
     "keystore.encrypt": { "args": { "alias": "string", "data": "bytes" }, "returns": "{iv, ciphertext}", "platforms": { "android": true, "macos": true } },
     "keystore.decrypt": { "args": { "alias": "string", "iv": "bytes", "ciphertext": "bytes" }, "returns": "{data}", "platforms": { "android": true, "macos": true } },
     "keystore.list": { "args": {}, "returns": "string[]", "platforms": { "android": true, "macos": true } },

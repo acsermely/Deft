@@ -49,7 +49,7 @@ class MmsDownloadReceiver : BroadcastReceiver() {
         const val EXTRA_SUBJECT = "subject"
 
         fun startDownload(context: Context, notification: MmsNotification) {
-            val file = File(File(context.cacheDir, "mms").apply { mkdirs() }, "in_${System.currentTimeMillis()}.pdu")
+            val file = MmsFiles.create(context, "in")
             file.writeBytes(ByteArray(0))
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             val done = Intent(context, MmsDownloadReceiver::class.java).apply {

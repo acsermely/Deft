@@ -116,12 +116,18 @@ class UsbModule(
         if (deviceName != null) {
             closeOwned(request.webAppId, deviceName)
         } else {
-            val prefix = request.webAppId + "\u0000"
-            for (name in openConnections.keys.filter { it.startsWith(prefix) }) {
-                openConnections.remove(name)?.close()
-            }
+            releaseApp(request.webAppId)
         }
         return BridgeOutcome.Ok()
+    }
+
+    /** One app has a device at a time, so a closed app must let go of it. */
+    override fun releaseApp(webAppId: String) {
+        val prefix = webAppId + "\u0000"
+        for (name in openConnections.keys.filter { it.startsWith(prefix) }) {
+            openConnections.remove(name)?.let { runCatching { it.close() } }
+            claimed.remove(name)
+        }
     }
 
     // ---- WebUSB-style transfers on a device this app opened ----
@@ -149,7 +155,7 @@ class UsbModule(
             val force = jsonArg(request.args, "force") == "true"
             if (!conn.claimInterface(intf, force)) BridgeOutcome.Err(BridgeErrors.IN_USE, "interface $number is busy")
             else {
-                claimed.getOrPut(k) { mutableSetOf() }.add(number)
+                claimed.getOrPut(k) { ConcurrentHashMap.newKeySet() }.add(number)
                 BridgeOutcome.Ok()
             }
         } else {
@@ -171,7 +177,7 @@ class UsbModule(
         val plan = UsbTransfers.plan(args, ::decodeB64).getOrElse { return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "bad transfer") }
         val inDir = UsbTransfers.isInRequest(requestType)
         if (inDir != (plan is UsbTransfers.Plan.In)) {
-            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, if (inDir) "IN request needs length" else "OUT request needs base64")
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, if (inDir) "IN request needs length" else "OUT request needs data")
         }
         val timeout = UsbTransfers.timeout(args)
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -205,7 +211,7 @@ class UsbModule(
         val plan = UsbTransfers.plan(request.args, ::decodeB64).getOrElse { return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, it.message ?: "bad transfer") }
         val inDir = UsbTransfers.isInEndpoint(address)
         if (inDir != (plan is UsbTransfers.Plan.In)) {
-            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, if (inDir) "IN endpoint needs length" else "OUT endpoint needs base64")
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, if (inDir) "IN endpoint needs length" else "OUT endpoint needs data")
         }
         val timeout = UsbTransfers.timeout(request.args)
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -257,6 +263,7 @@ class UsbModule(
             runCatching { conn.close() }
         }
         openConnections.clear()
+        claimed.clear()
     }
 
     private fun closeOwned(webAppId: String, deviceName: String) {

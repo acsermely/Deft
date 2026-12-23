@@ -1,12 +1,13 @@
 //! The bridge protocol for one open page (peer of BareboneJsBridge.kt and BridgeService.invoke).
 use crate::{
     catalog::Catalog,
-    modules::{Call, Modules},
+    events,
+    modules::{self, Call, Modules},
     store::{Grant, Store},
     types::{App, BridgeError, Declared, Outcome, Ui, PLATFORM},
 };
 use serde_json::{json, Map, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -15,6 +16,7 @@ const MAX_MESSAGE_BYTES: usize = 24 * 1024 * 1024;
 const MAX_RUNNING_CALLS: usize = 32;
 const MAX_SUBSCRIPTIONS: usize = 200;
 const MAX_METHOD_CHARS: usize = 100;
+const MAX_WAITING: usize = 100;
 
 /// What every page shares.
 pub struct Shared {
@@ -39,6 +41,8 @@ pub struct Session {
     closed: Mutex<bool>,
     /// Subscription ids per event name.
     subs: Mutex<HashMap<String, HashSet<String>>>,
+    /// Events of the [`events::kept`] kind that nobody listened to yet. Taken after `subs` when both are held.
+    waiting: Mutex<VecDeque<(String, Value)>>,
     running: AtomicUsize,
     /// Capabilities refused while this window is open. Not stored: a refusal must not lock the app out for good.
     refused: Mutex<HashSet<String>>,
@@ -60,6 +64,9 @@ trait Backend: Send + Sync {
     fn ask(&self, capability: &str, summary: &str, reason: &str) -> bool;
     fn log(&self, capability: &str, method: &str, outcome: &str);
     fn run(&self, method: &str, args: &Map<String, Value>) -> Outcome;
+    fn capability_of_event(&self, event: &str) -> Option<String>;
+    /// Stops what the page left running.
+    fn release(&self);
 }
 
 /// The file capabilities that reach only what the user picks. files.all is a real question.
@@ -108,6 +115,10 @@ impl Backend for Live {
             ui: &*self.shared.ui,
         })
     }
+    fn capability_of_event(&self, event: &str) -> Option<String> {
+        self.shared.catalog.capability_of_event(event).map(str::to_string)
+    }
+    fn release(&self) { modules::release(&self.app.id) }
 }
 
 /// Holds one running-call slot until its call ends, even if the call panics.
@@ -137,6 +148,7 @@ impl Session {
             reply,
             closed: Mutex::new(false),
             subs: Mutex::new(HashMap::new()),
+            waiting: Mutex::new(VecDeque::new()),
             running: AtomicUsize::new(0),
             refused: Mutex::new(HashSet::new()),
             question: Mutex::new(()),
@@ -172,6 +184,26 @@ impl Session {
     pub fn close(&self) {
         *lock(&self.closed) = true;
         lock(&self.subs).clear();
+        self.backend.release();
+    }
+
+    /// Hands one event to the page if it holds the capability and listens.
+    pub fn emit(&self, event: &str, payload: Value) {
+        let Some(cap) = self.backend.capability_of_event(event) else { return };
+        if self.declared(&cap).is_none() || self.grant(&cap) != Some(Grant::Granted) {
+            return;
+        }
+        let subs = lock(&self.subs);
+        if subs.contains_key(event) {
+            drop(subs);
+            self.post(event_message(event, payload));
+        } else if events::kept(event) {
+            let mut waiting = lock(&self.waiting);
+            waiting.push_back((event.to_string(), payload));
+            if waiting.len() > MAX_WAITING {
+                waiting.pop_front();
+            }
+        }
     }
 
     fn is_closed(&self) -> bool {
@@ -186,8 +218,10 @@ impl Session {
         }
     }
 
+    /// A page that starts (again): whatever the page before it left running stops.
     fn hello(&self) {
         lock(&self.subs).clear();
+        self.backend.release();
         let build = json!({
             "platform": PLATFORM,
             "capabilities": self.backend.capabilities(),
@@ -210,6 +244,14 @@ impl Session {
             return;
         }
         subs.entry(event.to_string()).or_default().insert(id.to_string());
+        let mut waiting = lock(&self.waiting);
+        let (now, later): (VecDeque<_>, VecDeque<_>) =
+            std::mem::take(&mut *waiting).into_iter().partition(|(name, _)| name == event);
+        *waiting = later;
+        drop((waiting, subs));
+        for (name, payload) in now {
+            self.post(event_message(&name, payload));
+        }
     }
 
     fn unsubscribe(&self, msg: &Map<String, Value>) {
@@ -265,20 +307,24 @@ impl Session {
         let Some(cap) = self.backend.capability_for(method) else {
             return self.refuse("", method, BridgeError::new("unsupported", format!("No method {method}")));
         };
-        let Some(declared) = self.declared(&cap) else {
+        // "" = a method open to every app.
+        let declared = self.declared(&cap);
+        if declared.is_none() && !cap.is_empty() {
             return self.refuse(&cap, method, not_granted(format!("{cap} is not declared")));
-        };
+        }
         if let Err(err) = self.backend.validate(method, &args) {
             return self.refuse(&cap, method, err);
         }
-        match self.grant(&cap) {
-            Some(Grant::Granted) => {}
-            Some(Grant::Denied) => {
-                return self.refuse(&cap, method, not_granted(format!("{cap} is revoked")));
-            }
-            None => {
-                if let Err(err) = self.ask_user(&cap, &declared.reason) {
-                    return self.refuse(&cap, method, err);
+        if let Some(declared) = declared {
+            match self.grant(&cap) {
+                Some(Grant::Granted) => {}
+                Some(Grant::Denied) => {
+                    return self.refuse(&cap, method, not_granted(format!("{cap} is revoked")));
+                }
+                None => {
+                    if let Err(err) = self.ask_user(&cap, &declared.reason) {
+                        return self.refuse(&cap, method, err);
+                    }
                 }
             }
         }
@@ -336,8 +382,8 @@ impl Session {
 
     /// The grant fields of `ready` and `grants`: what the page may call, and each capability's state.
     fn state_fields(&self) -> Value {
-        let mut allowed = Vec::new();
-        let mut askable = Vec::new();
+        let mut allowed = self.backend.methods_of("");
+        let mut askable = allowed.clone();
         let mut caps = Vec::new();
         for d in &self.app.capabilities {
             let grant = self.grant(&d.id);
@@ -385,6 +431,10 @@ fn result(id: &str, outcome: Outcome) -> Value {
         Ok(value) => json!({ "type": "result", "v": 1, "id": id, "ok": true, "value": value }),
         Err(err) => json!({ "type": "result", "v": 1, "id": id, "ok": false, "error": err.to_json() }),
     }
+}
+
+fn event_message(name: &str, payload: Value) -> Value {
+    json!({ "type": "event", "v": 1, "name": name, "payload": payload })
 }
 
 fn not_granted(message: String) -> BridgeError {
@@ -480,6 +530,15 @@ mod tests {
         fn run(&self, method: &str, args: &Map<String, Value>) -> Outcome {
             (self.run)(method, args)
         }
+        fn capability_of_event(&self, event: &str) -> Option<String> {
+            let cap = match event {
+                "clipboard.changed" => "clipboard",
+                "alarms.fired" => "camera",
+                _ => return None,
+            };
+            Some(cap.into())
+        }
+        fn release(&self) {}
     }
 
     struct Rig {
@@ -726,5 +785,24 @@ mod tests {
         page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
         silent(&r);
         assert!(lock(&r.fake.logs).is_empty(), "a closed session runs nothing");
+    }
+
+    #[test]
+    fn events_need_the_grant_and_a_listener_and_some_wait_for_one() {
+        let r = rig(&["clipboard", "camera"], Fake::new(true, &[("camera", Grant::Granted)]));
+        page(&r, r#"{"type":"subscribe","id":"1","event":"clipboard.changed"}"#);
+        r.session.emit("clipboard.changed", json!({ "text": "a" }));
+        r.session.emit("no.such", json!({}));
+        silent(&r);
+        lock(&r.fake.grants).insert("clipboard".into(), Grant::Granted);
+        r.session.emit("clipboard.changed", json!({ "text": "b" }));
+        assert_eq!(next(&r)["payload"]["text"], "b");
+        r.session.emit("alarms.fired", json!({ "id": "x" }));
+        silent(&r);
+        page(&r, r#"{"type":"subscribe","id":"2","event":"alarms.fired"}"#);
+        assert_eq!(next(&r), json!({ "type": "event", "v": 1, "name": "alarms.fired", "payload": { "id": "x" } }));
+        r.session.close();
+        r.session.emit("clipboard.changed", json!({ "text": "c" }));
+        silent(&r);
     }
 }

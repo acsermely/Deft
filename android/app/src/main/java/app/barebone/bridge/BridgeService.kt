@@ -115,13 +115,14 @@ class BridgeService : BridgeHost() {
 
     /**
      * Closes what the modules under [prefixes] hold open for [webAppId] ([BridgeModule.releaseApp]): its Bluetooth
-     * radio and connections (`bluetooth`), its sockets and discovery (`net`).
+     * radio and connections (`ble`), its USB devices (`usb`), its sockets and discovery (`net`).
      */
     fun releaseApp(webAppId: String, vararg prefixes: String) {
         for (prefix in prefixes) modules[prefix]?.let { runCatching { it.releaseApp(webAppId) } }
     }
 
-    fun releaseBluetooth(webAppId: String) = releaseApp(webAppId, "ble")
+    /** Bluetooth radio and connections, USB devices: only one app can use such a device at a time. */
+    fun releaseDevices(webAppId: String) = releaseApp(webAppId, "ble", "usb")
 
     override fun backgroundDone(webAppId: String) = background.done(webAppId)
 

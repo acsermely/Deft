@@ -24,7 +24,7 @@ pub fn clean(text: &str, max: usize) -> String {
 }
 
 fn is_bidi(c: char) -> bool {
-    matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}')
+    matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}' | '\u{061C}')
 }
 
 /// The tray menu id for an action; the inverse of what `build_menu` puts in the ids.
@@ -54,7 +54,7 @@ pub mod dialogs {
         NSTextField, NSView,
     };
     #[cfg(target_os = "macos")]
-    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+    use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString};
 
     /// Shows an alert and returns the index of the button pressed, or None if none was.
     #[cfg(target_os = "macos")]
@@ -204,6 +204,22 @@ pub mod dialogs {
     }
 
     #[cfg(target_os = "macos")]
+    pub fn pick_file(app: &App, extensions: &[&str]) -> Option<PathBuf> {
+        let mtm = main_thread()?;
+        let panel = NSOpenPanel::openPanel(mtm);
+        let types: Vec<_> = extensions.iter().map(|e| NSString::from_str(e)).collect();
+        // The replacement needs another framework for the same list.
+        #[allow(deprecated)]
+        panel.setAllowedFileTypes(Some(&NSArray::from_retained_slice(&types)));
+        panel.setMessage(Some(&NSString::from_str(&format!("Choose a file for “{}”.", clean(&app.name, 80)))));
+        activate(mtm);
+        if panel.runModal() != NSModalResponseOK {
+            return None;
+        }
+        path_of(panel.URL())
+    }
+
+    #[cfg(target_os = "macos")]
     pub fn pick_folder(app: &App) -> Option<PathBuf> {
         let mtm = main_thread()?;
         let panel = NSOpenPanel::openPanel(mtm);
@@ -222,6 +238,10 @@ pub mod dialogs {
         path_of(panel.URL())
     }
 
+    #[cfg(not(target_os = "macos"))]
+    pub fn pick_file(_app: &App, _extensions: &[&str]) -> Option<PathBuf> {
+        None
+    }
     #[cfg(not(target_os = "macos"))]
     pub fn pick_folder(_app: &App) -> Option<PathBuf> {
         None

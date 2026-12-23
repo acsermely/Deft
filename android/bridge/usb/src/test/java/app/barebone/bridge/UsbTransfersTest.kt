@@ -40,7 +40,7 @@ class UsbTransfersTest {
     fun timeoutIsClamped() {
         assertEquals(UsbTransfers.DEFAULT_TIMEOUT_MS, UsbTransfers.timeout(buildJsonObject { }))
         assertEquals(UsbTransfers.MAX_TIMEOUT_MS, UsbTransfers.timeout(buildJsonObject { put("timeout", JsonPrimitive(999_999)) }))
-        assertEquals(0, UsbTransfers.timeout(buildJsonObject { put("timeout", JsonPrimitive(-5)) }))
+        assertEquals(1, UsbTransfers.timeout(buildJsonObject { put("timeout", JsonPrimitive(-5)) }))
     }
 
 }

@@ -53,6 +53,13 @@ class AuthNonces(
         return if (entry.started) entry.webAppId else null
     }
 
+    /** True while the nonce can still be used. */
+    @Synchronized
+    fun known(nonce: String): Boolean {
+        prune()
+        return nonce in entries
+    }
+
     /** Removes the nonce whatever its state. */
     @Synchronized
     fun cancel(nonce: String) {

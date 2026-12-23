@@ -52,6 +52,8 @@ class AuthModule(private val context: Context) : BridgeModule {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "redirect must be \"scheme\" or \"loopback\"")
         }
         val nonce = AuthNonces.shared.issue(request.webAppId)
+        // The oldest unfinished sign-in may just have been dropped for this one; its listener goes too.
+        loopbacks.keys.filterNot { AuthNonces.shared.known(it) }.forEach { loopbacks.remove(it)?.close() }
         val redirect = if (mode == "loopback") {
             val name = runCatching { HostRuntime.repository.getApp(request.webAppId)?.name }.getOrNull() ?: "the app"
             val listener = try {

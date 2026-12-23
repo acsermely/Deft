@@ -46,6 +46,10 @@ class AlarmsModule(
         if (triggerAt <= System.currentTimeMillis()) {
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "triggerAt must be in the future")
         }
+        // Android gives the whole launcher 500 alarms; one app must not use them up for the others.
+        if (repo.alarmsForApp(request.webAppId).size >= MAX_PER_APP) {
+            return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "at most $MAX_PER_APP alarms at a time; cancel some first")
+        }
         val id = UUID.randomUUID().toString()
         val row = AlarmEntity(
             id = id,
@@ -56,7 +60,10 @@ class AlarmsModule(
             url = url,
         )
         repo.insertAlarm(row)
-        val exact = AlarmScheduler.schedule(context, row)
+        val exact = runCatching { AlarmScheduler.schedule(context, row) }.getOrElse {
+            repo.deleteAlarm(id)
+            return BridgeOutcome.Err(BridgeErrors.FAILED, "Android did not take the alarm")
+        }
         // A background run never opens the settings screen; the alarm is inexact then.
         if (!exact && !request.background) {
             AlarmScheduler.requestExactAlarmAccess(context)
@@ -98,5 +105,9 @@ class AlarmsModule(
             }
         }
         return BridgeOutcome.Ok(arr)
+    }
+
+    private companion object {
+        const val MAX_PER_APP = 100
     }
 }

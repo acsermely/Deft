@@ -4,11 +4,11 @@
     "clipboard.read": { "kind": "read", "risk": "medium", "methods": ["clipboard.readText"], "events": [], "summary": "Paste from the clipboard after a tap", "doc": "device" }
   },
   "methods": {
-    "clipboard.watchStart": { "args": {}, "returns": "null", "platforms": { "android": true } },
-    "clipboard.watchStop": { "args": {}, "returns": "null", "platforms": { "android": true } },
+    "clipboard.watchStart": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true } },
+    "clipboard.watchStop": { "args": {}, "returns": "null", "platforms": { "android": true, "macos": true } },
     "clipboard.readText": { "args": {}, "returns": "{text}", "platforms": { "android": true, "macos": true } }
   },
   "events": {
-    "clipboard.changed": { "payload": { "text": "string|null" }, "platforms": { "android": true } }
+    "clipboard.changed": { "payload": { "text": "string|null" }, "platforms": { "android": true, "macos": true } }
   }
 }

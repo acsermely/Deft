@@ -180,7 +180,8 @@ object NetFetchClient {
                 write(NetFetchSpec.requestBytes(target, method, headers))
                 flush()
             }
-            val input = DeadlineInput(ssl, deadline)
+            // Buffered: the head is read byte by byte, and each read of the socket sets its timeout again.
+            val input = java.io.BufferedInputStream(DeadlineInput(ssl, deadline))
             Hop.Done(NetFetchSpec.readResponse(input, head = method == "HEAD"))
         } catch (e: NetFetchSpec.TooLarge) {
             fail(BridgeErrors.NETWORK_ERROR, "Response is larger than 2 MB")

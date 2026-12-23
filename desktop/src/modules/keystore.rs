@@ -1,12 +1,16 @@
-//! keystore.*: AES keys a page can use but never read. Each app has one Keychain item, a JSON object of alias to key.
-use super::Call;
+//! keystore.*: keys a page can use but never read. Each app has one Keychain item, a JSON object of alias to key: base64,
+//! with [`EC`] in front for a P-256 private key.
+use super::{bytes, invalid, wire, Call};
 use crate::types::{App, BridgeError, Outcome};
 use aes_gcm::{aead::Aead, Aes256Gcm, KeyInit, Nonce};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
+use p256::{ecdsa::{signature::Signer, Signature, SigningKey}, pkcs8::EncodePublicKey};
 use serde_json::{json, Map, Value};
 use std::{collections::BTreeMap, sync::Mutex};
 
 const MAX_KEYS: usize = 100;
+
+const EC: &str = "p256:";
 
 type Keys = BTreeMap<String, String>;
 
@@ -60,6 +64,15 @@ fn run(method: &str, args: &Map<String, Value>, keys: &mut Keys) -> Outcome {
                 .map_err(|_| invalid("The data does not match this key"))?;
             Ok(json!({ "data": wire(&plain) }))
         }
+        "keystore.sign" => {
+            let alias = alias_of(args)?;
+            let stored = keys.get(alias).ok_or_else(|| no_key(alias))?;
+            let key = stored.strip_prefix(EC).ok_or_else(|| invalid("This key encrypts; it can't sign"))?;
+            let key = STANDARD.decode(key).ok().and_then(|k| SigningKey::from_slice(&k).ok());
+            let key = key.ok_or_else(|| BridgeError::new("failed", "The stored key is damaged"))?;
+            let signature: Signature = key.sign(&bytes(args, "data")?);
+            Ok(json!({ "signature": wire(signature.to_der().as_bytes()) }))
+        }
         "keystore.delete" => {
             let alias = alias_of(args)?;
             keys.remove(alias).map(|_| Value::Null).ok_or_else(|| no_key(alias))
@@ -70,11 +83,11 @@ fn run(method: &str, args: &Map<String, Value>, keys: &mut Keys) -> Outcome {
 
 fn generate(args: &Map<String, Value>, keys: &mut Keys) -> Outcome {
     let alias = alias_of(args)?;
-    match args.get("alg").and_then(Value::as_str) {
-        Some("AES_256") => {}
-        Some("EC_P256") => return Err(BridgeError::new("unsupported", "EC_P256 keys are not on the desktop yet")),
+    let ec = match args.get("alg").and_then(Value::as_str) {
+        Some("AES_256") => false,
+        Some("EC_P256") => true,
         _ => return Err(invalid("alg must be EC_P256 or AES_256")),
-    }
+    };
     // Refused, not ignored: the app would believe the key is locked.
     if args.get("requireBiometric").is_some_and(|v| v != &json!(false)) || args.contains_key("validitySeconds") {
         return Err(BridgeError::new("unsupported", "Keys locked by a fingerprint are not on the desktop yet"));
@@ -85,13 +98,25 @@ fn generate(args: &Map<String, Value>, keys: &mut Keys) -> Outcome {
     if keys.len() >= MAX_KEYS {
         return Err(BridgeError::new("failed", "This app has too many keys"));
     }
-    keys.insert(alias.into(), STANDARD.encode(random::<32>()?));
-    Ok(json!({ "alias": alias }))
+    if !ec {
+        keys.insert(alias.into(), STANDARD.encode(random::<32>()?));
+        return Ok(json!({ "alias": alias }));
+    }
+    let failed = || BridgeError::new("failed", "The key could not be made");
+    // A random number outside the curve's range is refused; the odds are about 1 in 2^32.
+    let key = SigningKey::from_slice(&random::<32>()?).map_err(|_| failed())?;
+    let public = key.verifying_key().to_public_key_der().map_err(|_| failed())?;
+    keys.insert(alias.into(), format!("{EC}{}", STANDARD.encode(key.to_bytes())));
+    Ok(json!({ "alias": alias, "publicKeySpki": wire(public.as_bytes()) }))
 }
 
 fn cipher(args: &Map<String, Value>, keys: &Keys) -> Result<Aes256Gcm, BridgeError> {
     let alias = alias_of(args)?;
-    let key = STANDARD.decode(keys.get(alias).ok_or_else(|| no_key(alias))?).unwrap_or_default();
+    let stored = keys.get(alias).ok_or_else(|| no_key(alias))?;
+    if stored.starts_with(EC) {
+        return Err(invalid("This key signs; it can't encrypt"));
+    }
+    let key = STANDARD.decode(stored).unwrap_or_default();
     Aes256Gcm::new_from_slice(&key).map_err(|_| BridgeError::new("failed", "The stored key is damaged"))
 }
 
@@ -108,24 +133,8 @@ fn random<const N: usize>() -> Result<[u8; N], BridgeError> {
     Ok(out)
 }
 
-fn bytes(args: &Map<String, Value>, key: &str) -> Result<Vec<u8>, BridgeError> {
-    args.get(key)
-        .and_then(|v| v.get("$bytes"))
-        .and_then(Value::as_str)
-        .and_then(|b64| STANDARD.decode(b64).ok())
-        .ok_or_else(|| invalid(&format!("{key} must be bytes")))
-}
-
-fn wire(bytes: &[u8]) -> Value {
-    json!({ "$bytes": STANDARD.encode(bytes) })
-}
-
 fn no_key(alias: &str) -> BridgeError {
     invalid(&format!("No key named {alias}"))
-}
-
-fn invalid(message: &str) -> BridgeError {
-    BridgeError::new("invalid_args", message)
 }
 
 #[cfg(target_os = "macos")]
@@ -199,9 +208,24 @@ mod tests {
         let mut keys = Keys::new();
         let mut code = |v: Value| run("keystore.generate", &args(v), &mut keys).err().map(|e| e.code);
         assert_eq!(code(json!({"alias": "../x", "alg": "AES_256"})), Some("invalid_args"));
-        assert_eq!(code(json!({"alias": "x", "alg": "EC_P256"})), Some("unsupported"));
         assert_eq!(code(json!({"alias": "x", "alg": "AES_256", "requireBiometric": true})), Some("unsupported"));
         assert_eq!(code(json!({"alias": "x", "alg": "AES_256"})), None);
         assert_eq!(code(json!({"alias": "x", "alg": "AES_256"})), Some("in_use"));
+    }
+
+    #[test]
+    fn signatures_match_the_public_key() {
+        use p256::{ecdsa::{signature::Verifier, VerifyingKey}, pkcs8::DecodePublicKey};
+        let mut keys = Keys::new();
+        let made = run("keystore.generate", &args(json!({"alias": "s", "alg": "EC_P256"})), &mut keys).unwrap();
+        let public = VerifyingKey::from_public_key_der(&bytes(made.as_object().unwrap(), "publicKeySpki").unwrap()).unwrap();
+        let input = args(json!({"alias": "s", "data": wire(b"hello")}));
+        let out = run("keystore.sign", &input, &mut keys).unwrap();
+        let signature = Signature::from_der(&bytes(out.as_object().unwrap(), "signature").unwrap()).unwrap();
+        assert!(public.verify(b"hello", &signature).is_ok() && public.verify(b"other", &signature).is_err());
+        assert_eq!(run("keystore.encrypt", &input, &mut keys).unwrap_err().code, "invalid_args");
+        run("keystore.generate", &args(json!({"alias": "a", "alg": "AES_256"})), &mut keys).unwrap();
+        let input = args(json!({"alias": "a", "data": wire(b"hello")}));
+        assert_eq!(run("keystore.sign", &input, &mut keys).unwrap_err().code, "invalid_args");
     }
 }

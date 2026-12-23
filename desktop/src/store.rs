@@ -3,7 +3,7 @@ use std::{
     collections::BTreeMap,
     fs::OpenOptions,
     io::Write,
-    os::unix::fs::OpenOptionsExt,
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -25,12 +25,15 @@ struct AppRecord {
     folder: Option<PathBuf>,
 }
 
+/// Bytes of audit log before it starts over, with the old one kept once.
+const MAX_AUDIT: u64 = 5 * 1024 * 1024;
+
 type Records = BTreeMap<String, AppRecord>;
 
 pub struct Store {
     grants_path: PathBuf,
     audit_path: PathBuf,
-    records: Mutex<Records>,
+    records: Mutex<Cached<Records>>,
     /// Keeps audit lines whole when several calls log at once.
     audit_lock: Mutex<()>,
 }
@@ -49,14 +52,19 @@ impl Store {
         Ok(Self {
             audit_path: data_dir.join("audit.jsonl"),
             grants_path,
-            records: Mutex::new(records),
+            records: Mutex::new(Cached::new(records)),
             audit_lock: Mutex::new(()),
         })
     }
 
+    /// Barebone's data folder.
+    pub fn dir(&self) -> &Path {
+        self.grants_path.parent().unwrap_or(Path::new("."))
+    }
+
     /// None = never decided.
     pub fn grant(&self, app: &str, capability: &str) -> Option<Grant> {
-        self.lock_records().get(app)?.grants.get(capability).copied()
+        self.lock_records().value.get(app)?.grants.get(capability).copied()
     }
 
     pub fn set_grant(&self, app: &str, capability: &str, grant: Grant) -> Result<(), String> {
@@ -65,8 +73,17 @@ impl Store {
         })
     }
 
+    /// Back to never decided.
+    pub fn clear_grant(&self, app: &str, capability: &str) -> Result<(), String> {
+        self.change(|records| {
+            if let Some(record) = records.get_mut(app) {
+                record.grants.remove(capability);
+            }
+        })
+    }
+
     pub fn folder(&self, app: &str) -> Option<PathBuf> {
-        self.lock_records().get(app)?.folder.clone()
+        self.lock_records().value.get(app)?.folder.clone()
     }
 
     pub fn set_folder(&self, app: &str, folder: PathBuf) -> Result<(), String> {
@@ -98,6 +115,7 @@ impl Store {
         })
         .to_string();
         let _guard = self.audit_lock.lock().unwrap_or_else(|e| e.into_inner());
+        self.rotate_audit();
         let written = OpenOptions::new()
             .create(true)
             .append(true)
@@ -111,12 +129,23 @@ impl Store {
 
     /// As the file says now: each web app's process and Barebone itself share it. A file that can't be read leaves
     /// what was read last.
-    fn lock_records(&self) -> MutexGuard<'_, Records> {
+    fn lock_records(&self) -> MutexGuard<'_, Cached<Records>> {
         let mut records = self.records.lock().unwrap_or_else(|e| e.into_inner());
-        if let Ok(Some(now)) = read_optional(&self.grants_path).map(|t| t.and_then(|t| serde_json::from_str(&t).ok())) {
-            *records = now;
-        }
+        records.refresh(&self.grants_path);
         records
+    }
+
+    /// A full log becomes audit.1.jsonl, replacing the one before it, so the two never take more than twice the limit.
+    fn rotate_audit(&self) {
+        let full = || std::fs::metadata(&self.audit_path).is_ok_and(|m| m.len() >= MAX_AUDIT);
+        if !full() {
+            return;
+        }
+        // Another process may be doing the same: the second one looks again and finds a new, short log.
+        let Ok(turn) = std::fs::File::create(self.audit_path.with_extension("lock")) else { return };
+        if turn.lock().is_ok() && full() {
+            let _ = std::fs::rename(&self.audit_path, self.audit_path.with_extension("1.jsonl"));
+        }
     }
 
     /// Applies `edit` to a copy, writes it, and keeps it only if the write worked.
@@ -125,12 +154,38 @@ impl Store {
         let turn = std::fs::File::create(self.grants_path.with_extension("lock")).map_err(|e| e.to_string())?;
         turn.lock().map_err(|e| e.to_string())?;
         let mut records = self.lock_records();
-        let mut next = records.clone();
+        let mut next = records.value.clone();
         edit(&mut next);
         let text = serde_json::to_vec_pretty(&next).map_err(|e| e.to_string())?;
         write_private(&self.grants_path, &text)?;
-        *records = next;
+        *records = Cached::new(next);
         Ok(())
+    }
+}
+
+/// What a JSON file held when it was last read. Every grant check asks, so an unchanged file is not read again.
+pub(crate) struct Cached<T> {
+    pub value: T,
+    /// Inode, time and size. Every write here renames a new file into place, so a change always shows.
+    stamp: Option<(u64, i64, i64, u64)>,
+}
+
+impl<T: serde::de::DeserializeOwned> Cached<T> {
+    /// Read again at the next [`Cached::refresh`].
+    pub fn new(value: T) -> Self {
+        Self { value, stamp: None }
+    }
+
+    /// A file that is missing or can't be read leaves the value as it was.
+    pub fn refresh(&mut self, path: &Path) {
+        // Before reading: a write in between gives an old stamp with new content, which is only read once more.
+        let stamp = std::fs::metadata(path).ok().map(|m| (m.ino(), m.mtime(), m.mtime_nsec(), m.len()));
+        if stamp.is_none() || stamp == self.stamp {
+            return;
+        }
+        if let Ok(Some(now)) = read_optional(path).map(|t| t.and_then(|t| serde_json::from_str(&t).ok())) {
+            *self = Self { value: now, stamp };
+        }
     }
 }
 
@@ -229,6 +284,17 @@ mod tests {
         assert!(Store::open(dir.path().to_path_buf()).is_err());
         // The bad file is left alone, not replaced by an empty one.
         assert_eq!(std::fs::read_to_string(dir.path().join("grants.json")).unwrap(), "{ not json");
+    }
+
+    #[test]
+    fn a_full_audit_log_starts_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(dir.path().to_path_buf()).unwrap();
+        std::fs::File::create(dir.path().join("audit.jsonl")).unwrap().set_len(MAX_AUDIT).unwrap();
+        store.log("app1", "files.read", "list", "ok");
+        store.log("app1", "files.read", "list", "ok");
+        assert_eq!(std::fs::read_to_string(dir.path().join("audit.jsonl")).unwrap().lines().count(), 2);
+        assert_eq!(std::fs::metadata(dir.path().join("audit.1.jsonl")).unwrap().len(), MAX_AUDIT);
     }
 
     #[test]

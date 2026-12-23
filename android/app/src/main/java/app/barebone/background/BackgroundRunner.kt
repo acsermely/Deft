@@ -302,7 +302,7 @@ class BackgroundRunner(
         // Sockets and radios a run opened do not outlive it unless the app itself is open.
         if (!service.isLive(webAppId)) {
             service.releaseNetwork(webAppId)
-            service.releaseBluetooth(webAppId)
+            service.releaseDevices(webAppId)
         }
         audit(webAppId, trigger.name, outcome, ms)
         // The freed slot goes to apps that waited for one first, then to this app's next trigger.
