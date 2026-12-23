@@ -27,9 +27,9 @@
 		>
 			<div>
 				<h1 class="display text-6xl leading-[0.95] sm:text-7xl lg:text-8xl">
-					<span class="text-ink-muted">Limitless</span><br />
-					<span class="dot-text">creation</span><br />
-					<span class="text-ember-text">is back.</span>
+					<span class="text-ink-muted">The web,</span><br />
+					<span class="dot-text">gone</span><br />
+					<span class="text-ember-text">native.</span>
 				</h1>
 				<p class="mt-8 max-w-md text-lg leading-relaxed text-ink-muted">
 					{site.description}

@@ -2,7 +2,7 @@ const version = '0.3.5';
 
 export const site = {
 	title: 'Barebone',
-	tagline: 'Limitless creation is back.',
+	tagline: 'The web, gone native.',
 	description: 'Web apps with native powers. Build them even on your phone, share them with a link, and use them everywhere. The apps are secure and only touch what you allow.',
 	version,
 	android: 'Android 11+',
