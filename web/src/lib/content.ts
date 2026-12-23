@@ -3,7 +3,7 @@ const version = '0.3.5';
 export const site = {
 	title: 'Barebone',
 	tagline: 'Limitless creation is back.',
-	description: 'Web apps with real Android powers. Build them with an agent, share them with one link. Each app is secure and only touches what you allow.',
+	description: 'Web apps with native powers. Build them even on your phone, share them with a link, and use them everywhere. The apps are secure and only touch what you allow.',
 	version,
 	android: 'Android 11+',
 	// Cloudflare keeps a copy of each address for hours; the version makes a new release a new address.
@@ -18,7 +18,7 @@ export const capabilities = [
 	{ title: 'Camera & mic', note: 'Photos, video, voice' },
 	{ title: 'Location', note: 'Where you are' },
 	{ title: 'NFC / BT / USB', note: 'Tags, devices, accessories' },
-	{ title: 'Notify', note: 'Real Android notifications' },
+	{ title: 'Notifications', note: 'Shown by Android' },
 	{ title: 'Background', note: 'Runs on triggers you allow' },
 	{ title: 'Secure keys', note: 'Kept in the phone’s hardware' }
 ];

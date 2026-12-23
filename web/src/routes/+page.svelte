@@ -3,12 +3,7 @@
 	import { capabilities, site, tryApps } from '$lib/content';
 	import wordmark from '$lib/assets/barebone-wordmark.svg?raw';
 
-	const install = [
-		'Download the APK',
-		'Let your browser install unknown apps',
-		'Open the file and install',
-		'In Settings, open Default apps and set it as Home'
-	];
+	const install = ['Download the APK.', 'Install.', 'Complete the setup.', 'Build with your agent.'];
 </script>
 
 <header class="sticky top-0 z-20 border-b border-line bg-base-100">
@@ -28,7 +23,7 @@
 			aria-hidden="true"
 		></div>
 		<div
-			class="relative mx-auto grid min-h-[calc(100dvh-4rem)] w-full max-w-6xl items-center gap-14 px-5 py-12 lg:grid-cols-[1.15fr_0.85fr]"
+			class="relative mx-auto grid min-h-[calc(100dvh-4rem)] w-full max-w-6xl items-center gap-14 px-5 py-12 md:grid-cols-[1fr_auto] lg:grid-cols-[1.15fr_0.85fr]"
 		>
 			<div>
 				<h1 class="display text-6xl leading-[0.95] sm:text-7xl lg:text-8xl">
@@ -51,7 +46,7 @@
 					</a>
 				</div>
 			</div>
-			<div class="flex justify-center lg:justify-end">
+			<div class="hidden justify-end md:flex">
 				<PhoneMock />
 			</div>
 		</div>
@@ -59,6 +54,9 @@
 
 	<section id="try" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-16 lg:py-20">
 		<h2 class="display text-4xl">Try an app.</h2>
+		<p class="mt-4 leading-relaxed text-ink-muted">
+			Needs <a class="link" href="#install">Barebone</a> on your phone.
+		</p>
 		<div class="mt-8 grid gap-4 md:grid-cols-2">
 			{#each tryApps as app}
 				<article class="flex flex-col overflow-hidden rounded-box border border-line bg-base-200">
@@ -84,7 +82,7 @@
 		</div>
 	</section>
 
-	<section class="border-t border-line">
+	<section id="can" class="scroll-mt-16 border-t border-line">
 		<div class="mx-auto grid w-full max-w-6xl gap-8 px-5 py-16 lg:grid-cols-[1fr_2fr] lg:gap-16 lg:py-20">
 			<div>
 				<h2 class="display text-4xl">What apps can do.</h2>
@@ -111,12 +109,26 @@
 				</a>
 			</div>
 			<ol>
-				{#each install as text, i}
+				{#each install as step, i}
 					<li class="flex items-center gap-6 border-b border-line py-4">
-						<span class="font-dot w-6 text-3xl leading-none font-black text-ink-muted" aria-hidden="true">{i + 1}</span>
-						<span class="font-medium">{text}</span>
+						<span class="font-dot w-6 shrink-0 text-3xl leading-none font-black text-ink-muted" aria-hidden="true">{i + 1}</span>
+						<span class="font-medium">{step}</span>
 					</li>
 				{/each}
+				<li class="flex items-start gap-6 border-b border-line py-4">
+					<span class="font-dot w-6 shrink-0 text-3xl leading-none font-black text-ink-muted" aria-hidden="true">{install.length + 1}</span>
+					<div class="font-medium">
+						<p>Run your apps on any platform.</p>
+						<p class="mt-2 text-sm text-ink-muted">
+							In a browser, or in the Barebone runtime<br />to
+							<a class="font-semibold underline-offset-4 hover:underline" href="#can"
+								><span class="text-ink-muted">use</span>
+								<span class="dot-text-sm">special</span>
+								<span class="text-ember-text">capabilities.</span></a
+							>
+						</p>
+					</div>
+				</li>
 			</ol>
 		</div>
 	</section>

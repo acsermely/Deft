@@ -119,3 +119,13 @@ body {
 	background-clip: text;
 	color: transparent;
 }
+
+/* dot-text at body size: finer dots over a soft fill, or the gaps between rows look like a strikethrough. */
+@utility dot-text-sm {
+	background-color: color-mix(in srgb, var(--color-bone) 55%, transparent);
+	background-image: radial-gradient(circle, var(--color-bone) 0.7px, transparent 1px);
+	background-size: 2px 2px;
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
