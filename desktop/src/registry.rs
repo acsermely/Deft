@@ -61,8 +61,13 @@ impl Registry {
         self.change(|apps| apps.retain(|a| a.id != id))
     }
 
+    /// As the file says now: only Barebone itself writes it, but the web apps' processes read it too.
     fn lock(&self) -> MutexGuard<'_, Vec<App>> {
-        self.apps.lock().unwrap_or_else(|e| e.into_inner())
+        let mut apps = self.apps.lock().unwrap_or_else(|e| e.into_inner());
+        if let Ok(Some(now)) = read_optional(&self.path).map(|t| t.and_then(|t| serde_json::from_str(&t).ok())) {
+            *apps = now;
+        }
+        apps
     }
 
     /// Applies `edit` to a copy, writes it, and keeps it only if the write worked.
@@ -82,6 +87,30 @@ pub fn fetch_app(address: &str, catalog: &Catalog) -> Result<App, String> {
     fetch_app_with(address, &|id| catalog.is_known(id))
 }
 
+/// The app's icon as its manifest names it now: the largest PNG on the app's own site. None when there is none.
+pub fn fetch_icon(app: &App) -> Option<Vec<u8>> {
+    let (page, html) = fetch_text(&Url::parse(&app.start_url).ok()?).ok()?;
+    let (manifest, text) = fetch_text(&page.join(&manifest_href(&html)?).ok()?).ok()?;
+    let icon = icon_url(&manifest, &text).filter(|url| origin(url) == app.origin)?;
+    let (_, bytes) = fetch(&icon).ok()?;
+    bytes.starts_with(b"\x89PNG").then_some(bytes)
+}
+
+fn icon_url(manifest_url: &Url, text: &str) -> Option<Url> {
+    let json: Value = serde_json::from_str(text).ok()?;
+    let size = |icon: &Value| -> u32 {
+        let sizes = icon.get("sizes").and_then(Value::as_str).unwrap_or("");
+        sizes.split(' ').filter_map(|s| s.split(['x', 'X']).next()?.parse().ok()).max().unwrap_or(0)
+    };
+    json.get("icons")?
+        .as_array()?
+        .iter()
+        .filter_map(|icon| Some((size(icon), manifest_url.join(non_empty_str(icon.get("src"))?).ok()?)))
+        .filter(|(_, url)| url.path().to_ascii_lowercase().ends_with(".png"))
+        .max_by_key(|(size, _)| *size)
+        .map(|(_, url)| url)
+}
+
 /// `fetch_app` without the catalog, so tests can run it against a local server.
 fn fetch_app_with(address: &str, is_known: &dyn Fn(&str) -> bool) -> Result<App, String> {
     let start = normalize_address(address)?;
@@ -94,14 +123,17 @@ fn fetch_app_with(address: &str, is_known: &dyn Fn(&str) -> bool) -> Result<App,
     app_from_manifest(&page, &manifest_final, &text, is_known)
 }
 
-/// The website an install link (`https://barebone.dev/i#src=<url>`) names; None when `link` is not one. A page wrote
+/// The website an install link names: `https://barebone.dev/i#src=<url>`, or `barebone://install?src=<url>`, which that
+/// page opens from a browser. None when `link` is neither. A page wrote
 /// the link, so it must not make Barebone fetch from this machine or the local network.
 pub fn install_link(link: &str) -> Option<Result<String, String>> {
     let url = Url::parse(link).ok()?;
-    if url.scheme() != "https" || url.host_str() != Some("barebone.dev") || !matches!(url.path(), "/i" | "/i/") {
-        return None;
-    }
-    let src = url::form_urlencoded::parse(url.fragment().unwrap_or("").as_bytes())
+    let params = match (url.scheme(), url.host_str(), url.path()) {
+        ("https", Some("barebone.dev"), "/i" | "/i/") => url.fragment(),
+        ("barebone", Some("install"), "" | "/") => url.query(),
+        _ => return None,
+    };
+    let src = url::form_urlencoded::parse(params.unwrap_or("").as_bytes())
         .find(|(key, _)| key == "src")
         .map(|(_, value)| value.into_owned())
         .unwrap_or_default();
@@ -140,6 +172,11 @@ fn check_url(url: &Url) -> Result<(), String> {
 /// GETs `start`, following redirects itself so each hop is checked before it is requested.
 /// Returns the final URL and the body text.
 fn fetch_text(start: &Url) -> Result<(Url, String), String> {
+    let (url, bytes) = fetch(start)?;
+    Ok((url, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+fn fetch(start: &Url) -> Result<(Url, Vec<u8>), String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
         .max_redirects(0)
@@ -172,7 +209,7 @@ fn fetch_text(start: &Url) -> Result<(Url, String), String> {
             .limit(MAX_BODY)
             .read_to_vec()
             .map_err(|e| format!("Could not read {url}: {e}"))?;
-        return Ok((url, String::from_utf8_lossy(&bytes).into_owned()));
+        return Ok((url, bytes));
     }
     Err("Too many redirects".into())
 }
@@ -320,6 +357,22 @@ mod tests {
 
     fn known(id: &str) -> bool {
         id.starts_with("files.")
+    }
+
+    #[test]
+    fn install_link_from_a_browser() {
+        let link = "barebone://install?src=https%3A%2F%2Fa.app%2Fx%2F";
+        assert_eq!(install_link(link), Some(Ok("https://a.app/x/".into())));
+        assert!(install_link("barebone://install?src=http%3A%2F%2Flocalhost%2F").unwrap().is_err());
+        assert!(install_link("barebone://install").unwrap().is_err());
+        assert_eq!(install_link("barebone://open?src=https%3A%2F%2Fa.app%2F"), None);
+    }
+
+    #[test]
+    fn largest_png_icon() {
+        let text = r#"{"icons":[{"src":"a.png","sizes":"48x48 96x96"},{"src":"i/b.png","sizes":"512x512"},{"src":"c.svg","sizes":"any"}]}"#;
+        assert_eq!(icon_url(&manifest_url(), text).unwrap().as_str(), "https://apps.example/files/i/b.png");
+        assert_eq!(icon_url(&manifest_url(), "{}"), None);
     }
 
     fn page() -> Url {

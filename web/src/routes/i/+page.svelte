@@ -97,7 +97,9 @@
 		base = raw;
 		host = folder.host;
 		// No package= here: it would pin the link to the release app, and the debug build (app.barebone.debug) could not open it.
-		installHref = `intent://install?src=${encodeURIComponent(raw)}#Intent;scheme=barebone;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+		// intent: links exist only on Android; the Mac app takes the scheme itself.
+		const mac = navigator.userAgent.includes('Macintosh');
+		installHref = mac ? `barebone://install?src=${encodeURIComponent(raw)}` : `intent://install?src=${encodeURIComponent(raw)}#Intent;scheme=barebone;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
 
 		loadPreview(folder, raw)
 			.then((result) => {

@@ -52,6 +52,10 @@ ${icon_line}
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>Barebone install link</string>
+    <key>CFBundleURLSchemes</key><array><string>barebone</string></array>
+  </dict></array>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Web apps you allow can read and change your calendar.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Web apps you allow can use your files.</string>

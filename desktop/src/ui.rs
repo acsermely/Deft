@@ -2,7 +2,7 @@
 use crate::types::{App, Declared};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+use tray_icon::menu::{accelerator::Accelerator, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 /// Text a site controls (names, reasons, origins) becomes plain text here: control and bidi characters turn into
@@ -39,6 +39,7 @@ pub fn action_for(id: &str) -> Option<TrayAction> {
         "store" => Some(TrayAction::Store),
         "install" => Some(TrayAction::Install),
         "quit" => Some(TrayAction::Quit),
+        "quit-app" => Some(TrayAction::QuitApp),
         _ => None,
     }
 }
@@ -264,7 +265,16 @@ pub mod dialogs {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum TrayAction { Open(String), Uninstall(String), Store, Install, Quit }
+pub enum TrayAction { Open(String), Uninstall(String), Store, Install, QuitApp, Quit }
+
+/// Where the choices of both menus go. `handler` runs on the main thread or a tray thread.
+pub fn on_action(handler: impl Fn(TrayAction) + Send + Sync + 'static) {
+    MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
+        if let Some(action) = action_for(event.id.as_ref()) {
+            handler(action);
+        }
+    })));
+}
 
 /// The menu bar item: "Store", installed apps (open, uninstall), "Install from address…", "Quit".
 pub struct Tray {
@@ -272,14 +282,9 @@ pub struct Tray {
 }
 
 impl Tray {
-    /// Main thread, after the event loop has started. `on_action` runs on the main thread or a tray thread.
-    pub fn new(apps: &[App], on_action: Box<dyn Fn(TrayAction) + Send + Sync>) -> Result<Self, String> {
+    /// Main thread, after the event loop has started.
+    pub fn new(apps: &[App]) -> Result<Self, String> {
         let menu = build_menu(apps).map_err(|e| e.to_string())?;
-        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
-            if let Some(action) = action_for(event.id.as_ref()) {
-                on_action(action);
-            }
-        })));
         let icon = TrayIconBuilder::new()
             .with_icon_templated(mark_icon()?)
             .with_tooltip("Barebone")
@@ -295,6 +300,56 @@ impl Tray {
             Err(e) => eprintln!("tray menu: {e}"),
         }
     }
+}
+
+/// The menus at the top of the screen while an app window is in front. macOS takes the standard shortcuts from here, so
+/// without it Cmd+Q, Cmd+W and even Cmd+C and Cmd+V in a page do nothing. Quit is our own item and not the predefined
+/// one, so the page's session is closed first. [`on_action`] sets the handler for this menu and the tray's.
+pub struct AppMenu {
+    /// Keeps the menus alive.
+    _menu: Menu,
+    quit: MenuItem,
+}
+
+impl AppMenu {
+    pub fn new() -> Result<AppMenu, String> {
+        build_app_menu().map_err(|e| e.to_string())
+    }
+
+    pub fn set_app(&self, name: &str) {
+        self.quit.set_text(format!("Quit {}", clean(name, 60)));
+    }
+}
+
+fn build_app_menu() -> Result<AppMenu, tray_icon::menu::Error> {
+    let shortcut: Accelerator = "Cmd+Q".parse().expect("a valid shortcut");
+    let quit = MenuItem::with_id("quit-app", "Quit App", true, Some(shortcut));
+    let barebone = Submenu::with_items("Barebone", true, &[
+        &PredefinedMenuItem::hide(None),
+        &PredefinedMenuItem::hide_others(None),
+        &PredefinedMenuItem::show_all(None),
+        &PredefinedMenuItem::separator(),
+        &quit,
+    ])?;
+    let edit = Submenu::with_items("Edit", true, &[
+        &PredefinedMenuItem::undo(None),
+        &PredefinedMenuItem::redo(None),
+        &PredefinedMenuItem::separator(),
+        &PredefinedMenuItem::cut(None),
+        &PredefinedMenuItem::copy(None),
+        &PredefinedMenuItem::paste(None),
+        &PredefinedMenuItem::select_all(None),
+    ])?;
+    let window = Submenu::with_items("Window", true, &[
+        &PredefinedMenuItem::minimize(None),
+        &PredefinedMenuItem::fullscreen(None),
+        &PredefinedMenuItem::separator(),
+        &PredefinedMenuItem::close_window(None),
+    ])?;
+    let menu = Menu::with_items(&[&barebone, &edit, &window])?;
+    menu.init_for_nsapp();
+    window.set_as_windows_menu_for_nsapp();
+    Ok(AppMenu { _menu: menu, quit })
 }
 
 fn build_menu(apps: &[App]) -> Result<Menu, tray_icon::menu::Error> {
@@ -326,27 +381,30 @@ fn build_menu(apps: &[App]) -> Result<Menu, tray_icon::menu::Error> {
     Ok(menu)
 }
 
-/// The Barebone mark as a 36x36 template (black, alpha only), so macOS draws it in the menu bar's colour: the dots of
-/// ic_launcher_foreground.xml, with the send button's chevron cut out.
+/// The Barebone mark as a template (black, alpha only), so macOS draws it in the menu bar's colour: the dots of
+/// ic_launcher_foreground.xml, with the send button's chevron cut out. macOS makes the 36 rows 18 points high; the mark
+/// takes 26 of them, as tall as the system's own icons.
 fn mark_icon() -> Result<Icon, String> {
-    const SIZE: u32 = 36;
+    const MARK: u32 = 26;
+    const HEIGHT: u32 = 36;
+    const TOP: u32 = (HEIGHT - MARK) / 2;
     /// Samples per pixel side, for smooth edges.
     const FINE: u32 = 8;
-    // The mark spans 2..52 in its own units.
-    let unit = 50.0 / (SIZE * FINE) as f32;
-    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
+    // The mark spans 0.5..52.5 in its own units; its dots are bolder than in the app icon, to read at this size.
+    let unit = 52.0 / (MARK * FINE) as f32;
+    let mut rgba = Vec::with_capacity((MARK * HEIGHT * 4) as usize);
+    for y in 0..HEIGHT {
+        for x in 0..MARK {
             let mut hits = 0;
             for sub in 0..FINE * FINE {
-                let px = 2.0 + ((x * FINE + sub % FINE) as f32 + 0.5) * unit;
-                let py = 2.0 + ((y * FINE + sub / FINE) as f32 + 0.5) * unit;
+                let px = 0.5 + ((x * FINE + sub % FINE) as f32 + 0.5) * unit;
+                let py = 0.5 + ((y * FINE + sub / FINE) as f32 + 0.5 - (TOP * FINE) as f32) * unit;
                 hits += in_mark(px, py) as u32;
             }
             rgba.extend_from_slice(&[0, 0, 0, (hits * 255 / (FINE * FINE)) as u8]);
         }
     }
-    Icon::from_rgba(rgba, SIZE, SIZE).map_err(|e| e.to_string())
+    Icon::from_rgba(rgba, MARK, HEIGHT).map_err(|e| e.to_string())
 }
 
 fn in_mark(x: f32, y: f32) -> bool {
@@ -357,7 +415,8 @@ fn in_mark(x: f32, y: f32) -> bool {
         let (dx, dy) = (x - (44.45 - along), (y - 42.0).abs() - along);
         return dx.hypot(dy) > 1.9;
     }
-    [6.0, 24.0, 42.0].iter().any(|&cy| [6.0, 24.0, 42.0].iter().any(|&cx| (cx, cy) != (42.0, 42.0) && near(cx, cy, 4.0)))
+    // A gap keeps the bold dots off the button.
+    !near(42.0, 42.0, 12.5) && [6.0, 24.0, 42.0].iter().any(|&cy| [6.0, 24.0, 42.0].iter().any(|&cx| (cx, cy) != (42.0, 42.0) && near(cx, cy, 5.3)))
 }
 
 #[cfg(test)]
@@ -397,6 +456,7 @@ mod tests {
         assert_eq!(action_for("uninstall:abc"), Some(TrayAction::Uninstall("abc".into())));
         assert_eq!(action_for("install"), Some(TrayAction::Install));
         assert_eq!(action_for("quit"), Some(TrayAction::Quit));
+        assert_eq!(action_for("quit-app"), Some(TrayAction::QuitApp));
         assert_eq!(action_for("nope"), None);
         assert_eq!(action_for("open"), None);
     }

@@ -1,15 +1,18 @@
-//! The service: event loop, one window and webview per open app, and the single-instance socket.
+//! The event loop of both kinds of process. Barebone.app is the service: menu bar item, installing, uninstalling, and the
+//! single-instance socket. Each web app is a process of its own, started from its own bundle ([`crate::launchers`]),
+//! with one window, its webview and its bridge. Without Barebone.app (`cargo run`) the service opens the windows itself.
 mod net;
 mod web;
 
 use crate::{
     bridge::{self, Session, Shared},
     catalog::Catalog,
+    launchers::{self, Launchers},
     modules::{self, Modules},
     registry::{self, Registry},
     store::{Grant, Store},
     types::{App, Declared, Ui},
-    ui::{dialogs, Tray, TrayAction},
+    ui::{self, dialogs, AppMenu, Tray, TrayAction},
 };
 use serde_json::Value;
 use std::{
@@ -88,6 +91,10 @@ impl Taps {
 
 /// Hands `command` to the running service if there is one; otherwise becomes the service. Never returns then.
 pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
+    // macOS runs a bundle once, so a web app's process needs no lock or socket.
+    if let Some(app) = launchers::own_app() {
+        return serve(data_dir, Command::Open { app: app.clone() }, Some(app), None);
+    }
     let sock = data_dir.join("service.sock");
     if let Some(answer) = net::send(&sock, &command) {
         return answer;
@@ -117,6 +124,16 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
     let listener = UnixListener::bind(&sock).map_err(|e| format!("socket: {e}"))?;
     fs::set_permissions(&sock, fs::Permissions::from_mode(0o600)).map_err(|e| format!("socket: {e}"))?;
 
+    serve(data_dir, command, None, Some((lock, listener)))
+}
+
+/// Runs the event loop: for the web app `own`, or else as the service. Never returns once the loop runs.
+fn serve(
+    data_dir: PathBuf,
+    command: Command,
+    own: Option<String>,
+    single: Option<(File, UnixListener)>,
+) -> Result<(), String> {
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let taps = Arc::new(Taps::default());
@@ -127,8 +144,11 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
         modules: Modules { registry: registry.clone() },
         ui: Arc::new(MainUi { proxy: proxy.clone(), taps: taps.clone() }),
     });
-    let listener_proxy = proxy.clone();
-    thread::spawn(move || net::serve(listener, listener_proxy));
+    let lock = single.map(|(lock, listener)| {
+        let proxy = proxy.clone();
+        thread::spawn(move || net::serve(listener, proxy));
+        lock
+    });
 
     let mut service = Service {
         proxy,
@@ -137,6 +157,9 @@ pub fn run(data_dir: PathBuf, command: Command) -> Result<(), String> {
         taps,
         tap_watch: None,
         tray: None,
+        app_menu: None,
+        launchers: Launchers::new(),
+        own,
         open: HashMap::new(),
         windows: HashMap::new(),
         initial: Some(command),
@@ -236,14 +259,20 @@ struct Service {
     /// Keeps the click watcher alive.
     tap_watch: Option<objc2::rc::Retained<objc2::runtime::AnyObject>>,
     tray: Option<Tray>,
+    /// The menus at the top of the screen.
+    app_menu: Option<AppMenu>,
+    /// The web apps' own Mac apps. None in one of them, and without Barebone.app.
+    launchers: Option<Arc<Launchers>>,
+    /// The web app (its id) this process is; None = the service.
+    own: Option<String>,
     /// Open apps by id.
     open: HashMap<String, Open>,
     /// Window id to app id, for close requests.
     windows: HashMap<WindowId, String>,
     /// The command this process was started with; runs once the loop is up.
     initial: Option<Command>,
-    /// Held for the life of the process: keeps the single-instance lock.
-    _lock: File,
+    /// Held for the life of the service: keeps the single-instance lock.
+    _lock: Option<File>,
 }
 
 impl Service {
@@ -255,7 +284,24 @@ impl Service {
                 if let Some(app) = self.windows.get(&window_id).cloned() {
                     self.close_app(&app);
                 }
-                self.maybe_accessory(target);
+                self.closed(target, flow);
+            }
+            // A click on the Dock icon, or opened again from Spotlight.
+            Event::Reopen { .. } => {
+                for open in self.open.values() {
+                    open.window.set_minimized(false);
+                    open.window.set_focus();
+                }
+            }
+            // A browser's `barebone://install` link (Info.plist claims the scheme). The install sheet still asks.
+            Event::Opened { urls } => {
+                for url in urls {
+                    match registry::install_link(url.as_str()) {
+                        Some(Ok(address)) => self.install(address),
+                        Some(Err(e)) => dialogs::error("Could not install", &e),
+                        None => {}
+                    }
+                }
             }
             Event::UserEvent(event) => self.user_event(event, target, flow),
             _ => {}
@@ -263,21 +309,31 @@ impl Service {
     }
 
     fn start(&mut self, target: &EventLoopWindowTarget<UserEvent>) {
-        // No window yet: stay out of the Dock until an app opens.
-        target.set_activation_policy_at_runtime(ActivationPolicy::Accessory);
         let taps = self.taps.clone();
         self.tap_watch = web::watch_taps(move |window| taps.window(window));
         let proxy = self.proxy.clone();
-        let on_action = Box::new(move |action: TrayAction| {
+        ui::on_action(move |action| {
             let _ = proxy.send_event(UserEvent::Tray(action));
         });
-        match Tray::new(&self.registry.list(), on_action) {
-            Ok(tray) => self.tray = Some(tray),
-            Err(e) => dialogs::error("Menu bar", &e),
+        if self.own.is_none() {
+            // The service stays out of the Dock.
+            target.set_activation_policy_at_runtime(ActivationPolicy::Accessory);
+            match Tray::new(&self.registry.list()) {
+                Ok(tray) => self.tray = Some(tray),
+                Err(e) => dialogs::error("Menu bar", &e),
+            }
+            self.update_launchers();
+        }
+        match AppMenu::new() {
+            Ok(menu) => self.app_menu = Some(menu),
+            Err(e) => dialogs::error("Menus", &e),
         }
         if let Some(command) = self.initial.take() {
             if let Err(e) = self.command(command, target) {
                 dialogs::error("Barebone", &e);
+                if self.own.is_some() {
+                    let _ = self.proxy.send_event(UserEvent::Tray(TrayAction::Quit));
+                }
             }
         }
     }
@@ -327,12 +383,34 @@ impl Service {
     }
 
     fn open_app(&mut self, app: App, target: &EventLoopWindowTarget<UserEvent>) -> Result<(), String> {
+        if let Some(launchers) = self.launchers.clone() {
+            let (registry, proxy) = (self.registry.clone(), self.proxy.clone());
+            thread::spawn(move || {
+                if let Err(e) = launchers.open(&app.id, &registry.list()) {
+                    post(&proxy, move || dialogs::error("Could not open", &e));
+                }
+            });
+            return Ok(());
+        }
+        if self.own.as_ref().is_some_and(|own| *own != app.id) {
+            thread::spawn(move || launchers::open_other(&app.id).map_err(|e| eprintln!("open: {e}")));
+            return Ok(());
+        }
         if let Some(open) = self.open.get(&app.id) {
             open.window.set_minimized(false);
             open.window.set_focus();
             return Ok(());
         }
         self.ask_at_open(&app);
+        // macOS answers for each Mac app, so it asks here and not in the service, which installed the app.
+        let granted: Vec<String> = self
+            .available(&app)
+            .into_iter()
+            .map(|c| c.id)
+            .filter(|id| self.shared.store.grant(&app.id, id) == Some(Grant::Granted))
+            .collect();
+        // Waits for the user's answers, so not on this thread.
+        thread::spawn(move || modules::ask_system(&granted));
         let window = WindowBuilder::new()
             .with_title(&app.name)
             .with_inner_size(LogicalSize::new(1000.0, 720.0))
@@ -352,6 +430,9 @@ impl Service {
             web::detach(&webview);
             return Err(e.to_string());
         }
+        if let Some(menu) = &self.app_menu {
+            menu.set_app(&app.name);
+        }
         target.set_activation_policy_at_runtime(ActivationPolicy::Regular);
         window.set_focus();
         self.taps.windows.lock().unwrap().insert(web::window_number(&webview), app.id.clone());
@@ -368,6 +449,20 @@ impl Service {
         open.session.close();
         web::detach(&open.webview);
         true
+    }
+
+    /// The open app whose window has the keyboard.
+    fn front(&self) -> Option<&App> {
+        self.open.values().find(|open| open.window.is_focused()).map(|open| &open.app)
+    }
+
+    /// After a window closed: a web app's process ends with its window, and the service leaves the Dock.
+    fn closed(&self, target: &EventLoopWindowTarget<UserEvent>, flow: &mut ControlFlow) {
+        if self.own.is_some() && self.open.is_empty() {
+            *flow = ControlFlow::Exit;
+        } else {
+            self.maybe_accessory(target);
+        }
     }
 
     fn maybe_accessory(&self, target: &EventLoopWindowTarget<UserEvent>) {
@@ -413,6 +508,10 @@ impl Service {
     fn link(&mut self, from: &str, url: String, clicked: bool, target: &EventLoopWindowTarget<UserEvent>) {
         if clicked {
             match registry::install_link(&url) {
+                Some(Ok(address)) if self.own.is_some() => {
+                    thread::spawn(move || launchers::ask_install(&address).map_err(|e| eprintln!("install: {e}")));
+                    return;
+                }
                 Some(Ok(address)) => return self.install(address),
                 Some(Err(e)) => return dialogs::error("Could not install", &e),
                 None => {}
@@ -434,7 +533,7 @@ impl Service {
         }
         // The install sheet listed these, so Install is the answer.
         self.allow(&app, &self.available(&app));
-        self.refresh_tray();
+        self.apps_changed();
         if let Err(e) = self.open_app(app, target) {
             dialogs::error("Could not open", &e);
         }
@@ -453,9 +552,6 @@ impl Service {
                 return dialogs::error("Could not save the permission", &e);
             }
         }
-        // Waits for the user's answers to macOS, so not on this thread.
-        let ids: Vec<String> = capabilities.iter().map(|c| c.id.clone()).collect();
-        thread::spawn(move || modules::ask_system(&ids));
     }
 
     /// Everything still undecided in one question when the app opens, not one at a time as it is used. After "Not Now"
@@ -473,6 +569,9 @@ impl Service {
 
     fn uninstall(&mut self, id: &str, target: &EventLoopWindowTarget<UserEvent>) {
         self.close_app(id);
+        if let Some(launchers) = &self.launchers {
+            launchers.quit(id);
+        }
         if let Some(app) = self.registry.get(id) {
             modules::keystore::forget(&app);
         }
@@ -482,7 +581,7 @@ impl Service {
         if let Err(e) = self.shared.store.forget(id) {
             dialogs::error("Could not uninstall", &e);
         }
-        self.refresh_tray();
+        self.apps_changed();
         self.maybe_accessory(target);
     }
 
@@ -510,6 +609,12 @@ impl Service {
                     self.install(address);
                 }
             }
+            TrayAction::QuitApp => {
+                if let Some(id) = self.front().map(|app| app.id.clone()) {
+                    self.close_app(&id);
+                }
+                self.closed(target, flow);
+            }
             TrayAction::Quit => {
                 let ids: Vec<String> = self.open.keys().cloned().collect();
                 for id in ids {
@@ -517,6 +622,18 @@ impl Service {
                 }
                 *flow = ControlFlow::Exit;
             }
+        }
+    }
+
+    fn apps_changed(&self) {
+        self.refresh_tray();
+        self.update_launchers();
+    }
+
+    fn update_launchers(&self) {
+        if let Some(launchers) = &self.launchers {
+            let registry = self.registry.clone();
+            launchers.update(move || registry.list());
         }
     }
 

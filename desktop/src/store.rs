@@ -109,12 +109,21 @@ impl Store {
         }
     }
 
+    /// As the file says now: each web app's process and Barebone itself share it. A file that can't be read leaves
+    /// what was read last.
     fn lock_records(&self) -> MutexGuard<'_, Records> {
-        self.records.lock().unwrap_or_else(|e| e.into_inner())
+        let mut records = self.records.lock().unwrap_or_else(|e| e.into_inner());
+        if let Ok(Some(now)) = read_optional(&self.grants_path).map(|t| t.and_then(|t| serde_json::from_str(&t).ok())) {
+            *records = now;
+        }
+        records
     }
 
     /// Applies `edit` to a copy, writes it, and keeps it only if the write worked.
     fn change(&self, edit: impl FnOnce(&mut Records)) -> Result<(), String> {
+        // One process at a time from reading to writing, or one's change would undo another's. Let go when dropped.
+        let turn = std::fs::File::create(self.grants_path.with_extension("lock")).map_err(|e| e.to_string())?;
+        turn.lock().map_err(|e| e.to_string())?;
         let mut records = self.lock_records();
         let mut next = records.clone();
         edit(&mut next);
@@ -178,6 +187,16 @@ mod tests {
         assert_eq!(store.folder("app1"), Some(PathBuf::from("/tmp/x")));
         let mode = std::fs::metadata(dir.path().join("data/grants.json")).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn processes_see_and_keep_each_others_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let [a, b] = [(); 2].map(|_| Store::open(dir.path().to_path_buf()).unwrap());
+        a.set_grant("app1", "files.read", Grant::Granted).unwrap();
+        b.set_grant("app2", "files.read", Grant::Denied).unwrap();
+        assert_eq!(b.grant("app1", "files.read"), Some(Grant::Granted));
+        assert_eq!(a.grant("app2", "files.read"), Some(Grant::Denied));
     }
 
     #[test]

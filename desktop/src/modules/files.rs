@@ -483,9 +483,9 @@ fn home() -> Option<PathBuf> {
     HOME.with(|h| h.borrow().clone())
 }
 
-/// What an app never reaches through the home folder: Library, with other apps' data and Barebone's own grants, and
-/// the hidden entries directly in home, with keys, passwords and the scripts a shell runs. A folder in there that the
-/// user picked by hand is their choice. `path` must have its folder resolved; macOS ignores case, so this does too.
+/// What an app never reaches through the home folder: Library, with other apps' data and Barebone's own grants;
+/// Applications, where a changed program would run with its own permissions; and the hidden entries directly in home,
+/// with keys, passwords and the scripts a shell runs. A folder in there that the user picked by hand is their choice. `path` must have its folder resolved; macOS ignores case, so this does too.
 fn private(croot: &Path, path: &Path) -> bool {
     let Some(home) = home() else { return false };
     if !home.starts_with(croot) {
@@ -495,7 +495,7 @@ fn private(croot: &Path, path: &Path) -> bool {
     match lower(path).strip_prefix(lower(&home)).ok().and_then(|p| p.components().next()) {
         Some(first) => {
             let first = first.as_os_str().to_string_lossy();
-            first.starts_with('.') || first == "library"
+            first.starts_with('.') || first == "library" || first == "applications"
         }
         None => false,
     }
@@ -1335,7 +1335,7 @@ mod tests {
     #[test]
     fn home_keeps_library_and_hidden_entries_out() {
         let f = fixture();
-        for dir in ["Library", ".ssh", "Documents", "Documents/app", "Documents/app/.git"] {
+        for dir in ["Applications", "Library", ".ssh", "Documents", "Documents/app", "Documents/app/.git"] {
             fs::create_dir(f.root.join(dir)).unwrap();
         }
         for file in ["Library/grants.json", ".ssh/id", ".zshrc", "Documents/a.txt", "Documents/app/.git/config"] {
@@ -1345,7 +1345,7 @@ mod tests {
         symlink(f.root.join(".zshrc"), f.root.join("rc")).unwrap();
         HOME.with(|h| *h.borrow_mut() = Some(f.root.clone()));
 
-        for path in ["Library/grants.json", "library/grants.json", ".ssh/id", ".zshrc", "lib/grants.json", "rc"] {
+        for path in ["Applications/x", "Library/grants.json", "library/grants.json", ".ssh/id", ".zshrc", "lib/grants.json", "rc"] {
             assert_eq!(code(&f.root, "read", json!({ "path": path })), "not_granted", "{path}");
             assert_eq!(code(&f.root, "write", json!({ "path": path, "content": "x" })), "not_granted", "{path}");
         }

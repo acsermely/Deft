@@ -71,6 +71,27 @@ pub fn url_origin(url: &str) -> Option<String> {
     url::Url::parse(url).ok().map(|u| u.origin().ascii_serialization())
 }
 
+/// WebKit keeps page data per Mac app. Until 23 December 2026 all web apps ran inside Barebone.app, so a web app's first
+/// start as its own Mac app copies what it had there. The old data stays.
+fn bring_data(id: &str) {
+    let Some(home) = std::env::var_os("HOME").filter(|_| crate::launchers::own_app().is_some()) else { return };
+    let webkit = std::path::PathBuf::from(home).join("Library/WebKit");
+    let store = format!("WebsiteDataStore/{}-{}-{}-{}-{}", &id[..8], &id[8..12], &id[12..16], &id[16..20], &id[20..]);
+    let old = webkit.join("app.barebone.desktop").join(&store);
+    let new = webkit.join(format!("app.barebone.web.{id}")).join(&store);
+    if new.exists() || !old.exists() {
+        return;
+    }
+    let part = new.with_extension("part");
+    let _ = std::fs::remove_dir_all(&part);
+    let copied = std::fs::create_dir_all(new.parent().unwrap_or(&new)).is_ok()
+        && std::process::Command::new("/bin/cp").arg("-Rc").args([&old, &part]).status().is_ok_and(|s| s.success())
+        && std::fs::rename(&part, &new).is_ok();
+    if !copied {
+        eprintln!("The page data of {id} was not copied from {}", old.display());
+    }
+}
+
 /// The app id (hex of 16 bytes) as the data store identifier.
 pub fn id_bytes(id: &str) -> Option<[u8; 16]> {
     if id.len() != 32 || !id.is_ascii() {
@@ -228,6 +249,7 @@ pub fn build(
     let nav_proxy = proxy.clone();
     let mtm = MainThreadMarker::new().ok_or("the webview must be built on the main thread")?;
     let data_store = id_bytes(&app.id).ok_or("the app id is not 32 hex digits")?;
+    bring_data(&app.id);
     let (win_scope, win_origin, win_id) = (app.scope.clone(), app.origin.clone(), app.id.clone());
 
     let webview = WebViewBuilder::new()

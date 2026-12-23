@@ -3,6 +3,7 @@
 pub mod bridge;
 pub mod catalog;
 pub mod host;
+pub mod launchers;
 pub mod modules;
 pub mod registry;
 pub mod store;
