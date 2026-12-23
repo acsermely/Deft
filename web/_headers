@@ -4,3 +4,17 @@
 /apps/*/manifest.json
   Access-Control-Allow-Origin: *
 
+
+# The coding-agent skill (built by scripts/build-app-skill.ts on every build): plain files and a tarball. Revalidate
+# each time so a new build shows at once; the tarball has its own type. Open CORS so a browser-based agent can read it.
+/skill/*
+  Cache-Control: no-cache
+  Access-Control-Allow-Origin: *
+
+/skill/barebone-app.tar.gz
+  Content-Type: application/gzip
+  Cache-Control: no-cache
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-cache

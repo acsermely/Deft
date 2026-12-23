@@ -22,6 +22,6 @@ These aren't toys. Apps in Barebone can read your contacts and calendar, talk to
 
 - [Getting started](docs/GETTING_STARTED.md): put it on a phone or emulator.
 - [How it works](docs/how-it-works.md): how apps are kept apart, how access is granted, and what Android doesn't allow.
-- [Writing an app](docs/writing-apps.md): a website with a `barebone` member, or an app made with the agent.
+- [Writing an app](docs/writing-apps.md): a website with a `barebone` member, or an app made with the agent. Coding agents can use the `barebone-app` skill ([llms.txt](https://barebone.dev/llms.txt)).
 
 Contributing? `bun scripts/check.ts` runs the unit tests and every check; add `--device` to also run the tests on a connected phone (this can wipe the debug app's data).

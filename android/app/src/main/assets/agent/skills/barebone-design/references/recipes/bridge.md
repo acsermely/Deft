@@ -18,10 +18,6 @@
 
 `capabilities` lists only what the app calls, each with a plain-language `reason` the user reads on the consent screen. Ids come from `docs_read path=js-bridge`; never invent one. A restyle never changes the manifest.
 
-## Reading skill files
-
-On the device, `docs_read path=barebone-design/references/recipes/bridge.md`. In Claude Code and other external harnesses, read the same files from `.claude/skills/barebone-design/` (or `skill/barebone-design/` in the repo). Same content, two ways in.
-
 ## Bridge calls (FL200) during a restyle
 
 Pages that call `window.barebone` directly get FL200. The `call()` form is in `docs_read path=js-bridge`:
@@ -33,11 +29,11 @@ Pages that call `window.barebone` directly get FL200. The `call()` form is in `d
 | `window.__bareboneOnBack = () => closed()` | `back(() => closed())` from `/_barebone/v1/app.js`. Return exactly `true` when you handled Back; keep the returned `off()` if the handler is temporary. |
 | `const id = barebone.subscribe('e', fn)` | `const off = on('e', fn)`; call `off()` to stop. There is no subscription id. |
 
-`js-bridge.md` and `runtime.md` (read them with `docs_read path=js-bridge` and `path=runtime`; in Claude Code they are `agent/skills/` in the APK assets) are part of the harness context. They hold the method list, arg shapes and the store and bridge APIs this skill only points at.
+The method list, the argument shapes and the store and bridge APIs are in `docs_read path=js-bridge` and `docs_read path=runtime`.
 
 `call(m, a)` is `barebone.invoke(m, a || {})` and `on(e, fn)` is `barebone.subscribe(e, fn)`: same promise, same payload, same event names. So a one-to-one swap changes nothing. Outside the launcher `call()` rejects with `code: 'bridge_not_ready'` (it also prints "Open in Barebone") and `on()` returns a no-op.
 
-Presence guard without FL200: `inLauncher()` (the bridge exists) or `has('contacts')` (a granted method starts with `contacts.`), both from `bridge.js`. `if (!inLauncher()) { showBrowserPath(); return; }`. FL200 is fine to leave when the guard picks a different code path, for example a page that also runs in a plain browser: `if (!window.barebone) { showBrowserPath(); return; }`. The browser path itself (what each feature falls back to) is in `references/recipes/web.md`. Replace the guard when it only asks "can I call?": use `has('contacts')` or `has('contacts.list')` (`has(prefix)` is true when a granted method equals the prefix or starts with `prefix.`; it takes method names, not capability ids, so `has('contacts.read')` is always false) or catch the rejection. A small helper keeps call sites clean:
+Presence guard without FL200: `inLauncher()` (the bridge exists), from `bridge.js`. `if (!inLauncher()) { showBrowserPath(); return; }`. FL200 is fine to leave when the guard picks a different code path, for example a page that also runs in a plain browser: `if (!window.barebone) { showBrowserPath(); return; }`. The browser path itself (what each feature falls back to) is in `references/recipes/web.md`. Replace the guard when it only asks "does this phone have it?" with `supports(id)` after `await ready()` (true when this build and platform have the capability, method or event; it says nothing about grants), or catch the rejection. Do not use `has(prefix)` for this: it reports only what is granted right now, so a feature gated on it is never asked for. A small helper keeps call sites clean:
 
 ```js
 import { call } from '/_barebone/v1/bridge.js';

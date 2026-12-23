@@ -47,8 +47,10 @@ routes({ '/': () => html`<button @click=${() => go('/edit')}>Edit</button>` }, d
 
 ## bridge.js
 ```js
-import { call, has, ready } from '/_barebone/v1/bridge.js';
-if (has('contacts.read')) { await ready(); await call('contacts.list', { limit: 20 }); }
+import { call, ready } from '/_barebone/v1/bridge.js';
+await ready();
+try { await call('contacts.list', { limit: 20 }); }
+catch (err) { /* not granted, or the user said no: say so in the UI */ }
 ```
 
 ## index.js

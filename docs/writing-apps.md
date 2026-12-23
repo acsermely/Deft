@@ -53,7 +53,7 @@ If Barebone is on the phone, the link opens its install sheet. Tapped in a brows
 
 Outside Barebone the site runs as an ordinary web app without the bridge, so give it a web manifest and its own service worker to work offline, and offer a fallback for the bridge features.
 
-In a desktop browser there is no bridge, so bridge calls fail with `bridge_not_ready`. Check `inLauncher()` or `has(prefix)` from `bridge.js` and offer a web fallback.
+In a desktop browser there is no bridge, so bridge calls fail with `bridge_not_ready`. Check `inLauncher()` from `bridge.js` and offer a web fallback. Inside Barebone, `supports(id)` after `ready()` says whether this platform has a feature; `has(prefix)` is true only for what is already granted, so do not hide a feature behind it, or the user is never asked.
 
 ## An app made with the agent
 
@@ -112,6 +112,16 @@ bun tools/barebone-lint/cli.js <app-folder>
 ```
 
 It prints `file:line:column severity rule message` and exits with an error if anything must be fixed. Every rule is explained in [lint.md](../skill/barebone-design/references/lint.md).
+
+## Building with a coding agent
+
+A coding agent (Claude Code, Codex, Cursor and others) can build a website for you from the `barebone-app` Agent Skill, which holds this guide, the bridge reference and the design system, and a linter. Install it into Claude Code with:
+
+```sh
+mkdir -p ~/.claude/skills && curl -fsSL https://barebone.dev/skill/barebone-app.tar.gz | tar xz -C ~/.claude/skills
+```
+
+Other agents can read the same files from `https://barebone.dev/skill/barebone-app/`. The index for agents is `https://barebone.dev/llms.txt`. The skill is built from this repository by `scripts/build-app-skill.ts`.
 
 ## Capabilities
 

@@ -10,6 +10,8 @@ bun run build
 bun run deploy       # checks the Cloudflare account, then wrangler pages deploy
 ```
 
+`dev` and `build` first run `scripts/build-app-skill.ts`, which writes the coding-agent skill to `static/skill/` (git-ignored; `barebone-app/` and `barebone-app.tar.gz`) and so serves it at `/skill/`. `static/llms.txt` announces it.
+
 Cloudflare Pages settings if you use Git integration:
 
 | Field | Value |

@@ -1,0 +1,29 @@
+# Barebone
+
+> Barebone is a stock-Android HOME launcher (also for Linux and Mac) that runs web apps as first-class apps. A website is installed from its address: host it on https, add a web app manifest with a `barebone` member that lists the phone features it uses, and it gets native access (contacts, calendar, files, notifications, Bluetooth, NFC, sensors and more) once the user consents, through `window.barebone`.
+
+## Building with a coding agent
+
+Install the `barebone-app` Agent Skill, then ask the agent to build or change a Barebone website. The skill holds the manifest format, the bridge reference, the runtime and the design system, and a linter, so it works without this repository.
+
+Claude Code:
+
+```sh
+mkdir -p ~/.claude/skills && curl -fsSL https://barebone.dev/skill/barebone-app.tar.gz | tar xz -C ~/.claude/skills
+```
+
+Other agents (Codex, Cursor and so on): extract the tarball into the agent's skills folder, or read the files directly.
+
+## Skill
+
+- [SKILL.md](https://barebone.dev/skill/barebone-app/SKILL.md): entry point: what Barebone is, the workflow for a website, and which reference answers what.
+- [Writing an app](https://barebone.dev/skill/barebone-app/references/writing-apps.md): the full guide to the manifest, capabilities, the bridge, sharing and offline use.
+- [Bridge reference index](https://barebone.dev/skill/barebone-app/references/js-bridge.md): every capability and method, generated from the build.
+- [Runtime](https://barebone.dev/skill/barebone-app/references/runtime.md): the `/_barebone/v1/` modules and stylesheets.
+- [Design system](https://barebone.dev/skill/barebone-app/references/barebone-design/index.md): templates, components and rules for the UI.
+- [Bridge catalog](https://barebone.dev/skill/barebone-app/references/bridge-catalog.json): the capabilities and methods as data.
+
+## Optional
+
+- [Barebone on the web](https://barebone.dev/): what it is and how to install it.
+- [Source code](https://github.com/acsermely/barebone): the launcher, the bridge and the samples.

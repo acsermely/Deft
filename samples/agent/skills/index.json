@@ -37,7 +37,7 @@
  {
   "path": "barebone-design/references/recipes/bridge.md",
   "title": "Recipes: manifest, bridge, special pages",
-  "bytes": 4502
+  "bytes": 4063
  },
  {
   "path": "barebone-design/references/recipes/layout.md",
@@ -57,7 +57,7 @@
  {
   "path": "barebone-design/references/recipes/web.md",
   "title": "Recipe: the app outside Barebone",
-  "bytes": 4814
+  "bytes": 5072
  },
  {
   "path": "barebone-design/references/recipes/widgets.md",
@@ -67,12 +67,12 @@
  {
   "path": "barebone-design/references/runtime-api.md",
   "title": "Runtime JS API",
-  "bytes": 7781
+  "bytes": 7876
  },
  {
   "path": "barebone-design/references/structure.md",
   "title": "Structure, type, icons, motion",
-  "bytes": 6772
+  "bytes": 6732
  },
  {
   "path": "barebone-design/references/tokens.md",
@@ -142,7 +142,7 @@
  {
   "path": "js-bridge/basics.md",
   "title": "JS bridge: basics, errors, events",
-  "bytes": 9186
+  "bytes": 8751
  },
  {
   "path": "js-bridge/calendar-alerts.md",
@@ -177,7 +177,7 @@
  {
   "path": "js-bridge/storage.md",
   "title": "JS bridge: files and media",
-  "bytes": 13146
+  "bytes": 13140
  },
  {
   "path": "js-bridge/system.md",
@@ -187,6 +187,6 @@
  {
   "path": "runtime.md",
   "title": "Runtime `/_barebone/v1/`",
-  "bytes": 2618
+  "bytes": 2664
  }
 ]

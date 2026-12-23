@@ -66,6 +66,13 @@ function localApkDev(): Plugin {
 	};
 }
 
+// The adapter turns every static file into one _routes.json exclude rule, and Pages allows 100 rules in all. The
+// coding-agent skill (static/skill, from scripts/build-app-skill.ts) is about 70 files, so the static folders and
+// files are excluded by their top-level name instead: the same files stay static, with far fewer rules.
+const staticExcludes = readdirSync(resolve(import.meta.dirname, 'static'), { withFileTypes: true }).map((e) =>
+	e.isDirectory() ? `/${e.name}/*` : `/${e.name}`
+);
+
 export default defineConfig({
 	plugins: [
 		localApkDev(),
@@ -76,7 +83,7 @@ export default defineConfig({
 				fallback: 'plaintext',
 				routes: {
 					include: ['/*'],
-					exclude: ['<build>', '<files>', '<prerendered>']
+					exclude: ['<build>', '<prerendered>', ...staticExcludes]
 				}
 			}),
 			prerender: {

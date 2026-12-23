@@ -44,6 +44,7 @@ Regenerators (`check.ts` runs each with `--check` and fails if output is stale):
 bun tools/barebone-design/build.js        # design/tokens/*.json -> tokens.css, Tokens.kt, docs/design/tokens.md, skill tokens.md + APK skill copy
 bun scripts/build-agent-skills.ts     # agent/skills/** -> samples/agent/skills/ (+ index.json): the web Agent's bundled docs
 bun scripts/build-bridge-docs.ts      # modules.txt + android/bridge/*/ -> merged catalog, agent/skills/js-bridge*.md, BridgeShapes.kt, gen/*Catalog.kt
+bun scripts/build-app-skill.ts        # skill/barebone-app/ + docs + agent/skills + runtime -> web/static/skill/ (not committed; the web build runs it, no --check)
 cd tools/barebone-lint && bun run build   # -> android/app/src/main/assets/lint/barebone-lint.js (bundles components.css)
 ```
 
@@ -73,6 +74,7 @@ cd desktop && cargo test && cargo run      # the macOS and Linux service; method
 | `skill/barebone-design/` (also symlinked as `.claude/skills/barebone-design`) | `assets/agent/skills/barebone-design/` via `tools/barebone-design/build.js` |
 | `design/tokens/*.json` | `barebone-runtime/v1/tokens.css`, `ui/theme/Tokens.kt`, token docs |
 | `android/bridge/<module>/catalog.json` and `js-bridge/*.md` (prose), `android/app/bridge/js-bridge/*.md` (doc heads), `android/app/bridge/modules.txt` | `src/main/`: `assets/agent/bridge-catalog.json`, `assets/agent/skills/js-bridge.md` + `js-bridge/`, `java/app/barebone/catalog/BridgeShapes.kt`, and each module's `gen/<Name>Catalog.kt`, via `scripts/build-bridge-docs.ts` |
+| `skill/barebone-app/` (hand-written), `docs/writing-apps.md`, `agent/skills/**`, `barebone-runtime/v1`, `tools/barebone-lint/cli.js`, `web/static/llms.txt` | `web/static/skill/barebone-app/` + `.tar.gz` via `scripts/build-app-skill.ts` (the coding-agent skill, generated on every web build, never committed; llms.txt is hand-written) |
 | `android/app/src/main/assets/agent/skills/**` | `samples/agent/skills/` + `index.json` via `scripts/build-agent-skills.ts` (the web Agent's docs; skipped by `tools/barebone-lint/cli.js`) |
 | `apps/draft/` (the web Agent's sandbox frame), `assets/lint/barebone-lint.js`, `assets/agent/bridge-catalog.json` | `build/samples-site/draft/`, `build/samples-site/agent/` via `scripts/build-samples-site.ts` |
 | `barebone-runtime/v1/components.css`, `tools/barebone-lint/src` | `assets/lint/barebone-lint.js` (committed bundle; must match a fresh build) |

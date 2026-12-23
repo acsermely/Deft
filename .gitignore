@@ -31,5 +31,7 @@ android/app/src/main/assets/bridge/barebone-bridge.js
 # Old generated copies for barebone.dev (apps as signed packages, plus the runtime); nothing writes them now.
 web/static/apps/
 web/static/_barebone/
+# The coding-agent skill the web build writes (scripts/build-app-skill.ts): generated, never committed.
+web/static/skill/
 # Local working notes and plans, not part of the repo.
 todo/

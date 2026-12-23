@@ -5,15 +5,16 @@ Use when the app should also work in a desktop or phone browser, or when the use
 ## Rule
 
 - Build the app to be useful in a plain browser. Barebone is the better version, not the only one.
-- Branch once at startup on `inLauncher()`, or per feature on `has(prefix)`, both from `/_barebone/v1/bridge.js`.
+- Branch once at startup on `inLauncher()`, or per feature on `supports(id)` (after `await ready()`), both from `/_barebone/v1/bridge.js`. Do not branch on `has()`: it reports only what is granted now, so a feature it hides is never asked for.
 - Never call a bridge method without a guard or a `catch`. Outside Barebone `call()` rejects with `bridge_not_ready`, and `on()` returns a no-op.
 - A capability-only app (a live wallpaper, a background watcher) has no useful browser version. Show an honest "Open in Barebone" screen that says what the app needs. Never show a broken UI with empty lists.
 - A browser runs the site with no bridge. Barebone adds the bridge and its grants; plain `fetch()` and CDN imports work the same in both.
 
 ```js
-import { inLauncher, has, call } from '/_barebone/v1/bridge.js';
+import { inLauncher, ready, supports, call } from '/_barebone/v1/bridge.js';
 if (!inLauncher()) showBrowserPath();          // whole page
-if (has('contacts')) await call('contacts.list', { limit: 50 });   // one feature
+await ready();                                 // only inside Barebone
+if (supports('contacts.list')) await call('contacts.list', { limit: 50 });   // one feature: the first call asks for the grant
 ```
 
 ## Fallbacks by capability

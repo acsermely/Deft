@@ -85,6 +85,7 @@ run("app unit tests", ["bun", "scripts/app-tests.ts"], root);
 run("barebone-design generated files", ["bun", "tools/barebone-design/build.js", "--check"], root);
 run("bridge docs tests", ["bun", "test", "./scripts/build-bridge-docs.test.ts"], root);
 run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"], root);
+run("app skill tests", ["bun", "test", "./scripts/build-app-skill.test.ts"], root);
 run("web Agent skills copy", ["bun", "scripts/build-agent-skills.ts", "--check"], root);
 
 console.log("\n==> desktop theme.css");
