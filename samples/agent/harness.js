@@ -1,18 +1,18 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
 // (keeping a copy first of anything a file change takes away), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=35';
-import * as T from './tools.js?v=35';
-import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=35';
-import { DEV_EXEC } from './develop-tools.js?v=35';
-import { explain, markWeb } from './develop.js?v=35';
-import { readWeb } from './hold.js?v=35';
-import { createApp } from './new-app.js?v=35';
-import { contextWindow, maxContext, effortFor } from './models.js?v=35';
-import * as X from './context.js?v=35';
-import { mayOpen, siteOf } from './web-access.js?v=35';
-import { RepeatGuard } from './repeat-guard.js?v=35';
-import { apiMessages } from './prompt.js?v=35';
-import { MAX_TOKENS, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=35';
+import { complete, ApiError } from './api.js?v=36';
+import * as T from './tools.js?v=36';
+import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=36';
+import { DEV_EXEC } from './develop-tools.js?v=36';
+import { explain, markWeb } from './develop.js?v=36';
+import { readWeb } from './hold.js?v=36';
+import { createApp } from './new-app.js?v=36';
+import { contextWindow, maxContext, effortFor } from './models.js?v=36';
+import * as X from './context.js?v=36';
+import { mayOpen, siteOf } from './web-access.js?v=36';
+import { RepeatGuard } from './repeat-guard.js?v=36';
+import { apiMessages } from './prompt.js?v=36';
+import { MAX_TOKENS, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=36';
 
 // Per-result character caps for tool output (default 14000 in clip). Listings are capped lower: they add up fast.
 const CAP = { ls: 8000, grep: 8000, glob: 8000, app_files: 8000, app_grep: 8000, app_glob: 8000 };

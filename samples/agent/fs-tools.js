@@ -1,8 +1,8 @@
 // Tool executors: each takes the model's arguments, makes bridge calls and returns text for the model.
 // Errors are thrown with the bridge's message; the harness turns them into a tool result the model can react to.
 import { call, supports } from '/_barebone/v1/bridge.js';
-import { webFetch } from './web.js?v=35';
-import { diffLines } from './diff.js?v=35';
+import { webFetch } from './web.js?v=36';
+import { diffLines } from './diff.js?v=36';
 
 const dec = new TextDecoder();
 const MAX_OUT = 14000;

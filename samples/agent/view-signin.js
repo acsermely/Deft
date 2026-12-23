@@ -3,12 +3,12 @@
 import { html, render } from '/_barebone/v1/dom.js';
 import { inLauncher } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { signInWithOpenRouter } from './signin.js?v=35';
-import { saveKey } from './keys.js?v=35';
-import { state, emit, useModel } from './state.js?v=35';
-import { DEFAULT_MODEL, FREE_MODEL } from './models.js?v=35';
-import { onlyFree } from './api.js?v=35';
-import { mark } from './mark.js?v=35';
+import { signInWithOpenRouter } from './signin.js?v=36';
+import { saveKey } from './keys.js?v=36';
+import { state, emit, useModel } from './state.js?v=36';
+import { DEFAULT_MODEL, FREE_MODEL } from './models.js?v=36';
+import { onlyFree } from './api.js?v=36';
+import { mark } from './mark.js?v=36';
 
 const el = document.getElementById('signin');
 let pasted = '';
