@@ -1,3 +1,5 @@
+import type { Platform } from './install';
+
 const version = '0.3.5';
 
 export const site = {
@@ -8,6 +10,16 @@ export const site = {
 	android: 'Android 11+',
 	// Cloudflare keeps a copy of each address for hours; the version makes a new release a new address.
 	downloadHref: `/barebone.apk?v=${version}`
+};
+
+// Barebone for each platform. The install page offers the ones that are uploaded (scripts/publish-*.sh).
+export const downloads: Partial<Record<Platform, { label: string; href: string; file: string }[]>> = {
+	android: [{ label: 'Download for Android', href: site.downloadHref, file: 'Barebone.apk' }],
+	mac: [{ label: 'Download for Mac', href: '/download/Barebone-mac.zip', file: 'Barebone-mac.zip' }],
+	linux: [
+		{ label: 'Debian and Ubuntu', href: '/download/barebone.deb', file: 'barebone.deb' },
+		{ label: 'Arch', href: '/download/barebone.pkg.tar.zst', file: 'barebone.pkg.tar.zst' }
+	]
 };
 
 export const capabilities = [

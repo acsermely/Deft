@@ -3,7 +3,7 @@
 	import { capabilities, site, tryApps } from '$lib/content';
 	import wordmark from '$lib/assets/barebone-wordmark.svg?raw';
 
-	const install = ['Download the APK.', 'Install.', 'Complete the setup.', 'Build with your agent.'];
+	const install = ['Download Barebone.', 'Install it.', 'Add apps from their links.', 'Build your own with your agent.'];
 </script>
 
 <header class="sticky top-0 z-20 border-b border-line bg-base-100">
@@ -36,14 +36,7 @@
 				</p>
 				<div class="mt-10 flex flex-wrap items-center gap-3">
 					<a class="btn btn-primary btn-lg font-semibold" href="#try">Try an app</a>
-					<a
-						class="btn btn-outline btn-lg border-line-strong font-medium"
-						href={site.downloadHref}
-						download="Barebone.apk"
-						rel="external"
-					>
-						Download APK
-					</a>
+					<a class="btn btn-outline btn-lg border-line-strong font-medium" href="/download">Download</a>
 				</div>
 			</div>
 			<div class="hidden justify-end [zoom:0.85] md:flex">
@@ -55,7 +48,7 @@
 	<section id="try" class="mx-auto w-full max-w-6xl scroll-mt-16 px-5 py-16 lg:py-20">
 		<h2 class="display text-4xl">Try an app.</h2>
 		<p class="mt-4 leading-relaxed text-ink-muted">
-			Needs <a class="link" href="#install">Barebone</a> on your phone.
+			Needs <a class="link" href="/download">Barebone</a>.
 		</p>
 		<div class="mt-8 grid gap-4 md:grid-cols-2">
 			{#each tryApps as app}
@@ -103,10 +96,8 @@
 		<div class="mx-auto grid w-full max-w-6xl gap-8 px-5 py-16 lg:grid-cols-[1fr_2fr] lg:gap-16 lg:py-20">
 			<div>
 				<h2 class="display text-4xl">Install it.</h2>
-				<p class="mt-4 leading-relaxed text-ink-muted">{site.android}. Not a ROM. No root.</p>
-				<a class="btn btn-primary mt-6 font-semibold" href={site.downloadHref} download="Barebone.apk" rel="external">
-					Download APK
-				</a>
+				<p class="mt-4 leading-relaxed text-ink-muted">On your phone or your computer.</p>
+				<a class="btn btn-primary mt-6 font-semibold" href="/download">Download</a>
 			</div>
 			<ol>
 				{#each install as step, i}

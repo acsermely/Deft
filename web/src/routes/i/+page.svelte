@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import mark from '$lib/assets/barebone-mark.svg';
-	import { site } from '$lib/content';
+	import { downloads, site } from '$lib/content';
+	import { detectPlatform, installHref as hrefFor, iosSteps, missingOnIos, platforms, type Platform } from '$lib/install';
+	import InstallPicture from '$lib/components/InstallPicture.svelte';
+	import LinuxCommand from '$lib/components/LinuxCommand.svelte';
 
 	type Capability = { id: string; reason: string };
 	type Preview = {
@@ -14,7 +17,40 @@
 	let base = $state<string | null>(null);
 	let host = $state<string | null>(null);
 	let preview = $state<Preview | null>(null);
-	let installHref = $state('/');
+	// `device` is the visitor's platform and only sets the action buttons. `shown` is the platform whose steps are on
+	// screen; the switcher changes it and nothing else. Both start as Android (the server render) and become the
+	// detected device in onMount.
+	let device = $state<Platform>('android');
+	let shown = $state<Platform>('android');
+	let pageUrl = $state('');
+	// Downloads that are not uploaded: their buttons would lead to an error page.
+	let unavailable = $state<string[]>([]);
+	// Install was pressed and Barebone did not open.
+	let notFound = $state(false);
+	let ready = $derived((downloads[device] ?? []).filter((d) => !unavailable.includes(d.href)));
+	let missing = $derived(missingOnIos(preview?.capabilities ?? []));
+	let href = $derived(src ? hrefFor(device, src, pageUrl) : '/');
+
+	// A browser does not say whether anything opened a barebone: or intent: link. When something does, this page loses the
+	// focus or is hidden; if it is still in front after a moment, Barebone is most likely not installed. The browser's own
+	// "Open Barebone?" question can look the same, so this only adds a button and never calls it an error.
+	const TRIED = 'barebone-install-tried';
+	function watchInstall() {
+		// Without Barebone, Android opens the link's fallback address, this page, which may load it anew: leave a note.
+		if (device === 'android') sessionStorage.setItem(TRIED, String(Date.now()));
+		const stop = () => {
+			clearTimeout(timer);
+			removeEventListener('blur', stop);
+			document.removeEventListener('visibilitychange', stop);
+			sessionStorage.removeItem(TRIED);
+		};
+		const timer = setTimeout(() => {
+			stop();
+			notFound = true;
+		}, 2000);
+		addEventListener('blur', stop);
+		document.addEventListener('visibilitychange', stop);
+	}
 
 	// The site folder the preview reads manifest.json from: https only, query and fragment dropped, a last
 	// segment that names a file dropped, always a trailing '/'. The phone itself gets the address as given.
@@ -89,6 +125,13 @@
 
 	onMount(() => {
 		let cancelled = false;
+		pageUrl = location.href;
+		device = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
+		shown = device;
+		if (device === 'android') {
+			notFound = Date.now() - Number(sessionStorage.getItem(TRIED) ?? 0) < 10_000;
+			sessionStorage.removeItem(TRIED);
+		}
 		const raw = new URLSearchParams(location.hash.replace(/^#/, '')).get('src');
 		const folder = raw ? siteBase(raw) : null;
 		src = folder ? raw : null;
@@ -96,10 +139,16 @@
 
 		base = raw;
 		host = folder.host;
-		// No package= here: it would pin the link to the release app, and the debug build (app.barebone.debug) could not open it.
-		// intent: links exist only on Android; the Mac app takes the scheme itself.
-		const mac = navigator.userAgent.includes('Macintosh');
-		installHref = mac ? `barebone://install?src=${encodeURIComponent(raw)}` : `intent://install?src=${encodeURIComponent(raw)}#Intent;scheme=barebone;S.browser_fallback_url=${encodeURIComponent(location.href)};end`;
+
+		for (const { href } of [...(downloads.mac ?? []), ...(downloads.linux ?? [])]) {
+			fetch(href, { method: 'HEAD' })
+				.then((r) => {
+					if (!r.ok) unavailable.push(href);
+				})
+				.catch(() => {
+					// Offline: keep the button, the download itself will say what is wrong.
+				});
+		}
 
 		loadPreview(folder, raw)
 			.then((result) => {
@@ -165,14 +214,117 @@
 			</div>
 		{/if}
 
-		<div class="mt-12 flex flex-wrap items-center gap-3">
-			<a class="btn btn-primary btn-lg font-semibold" href={installHref}>Open in Barebone</a>
-			<a class="btn btn-ghost btn-lg font-medium" href={site.downloadHref} download="Barebone.apk" rel="external">
-				Get Barebone
-			</a>
-			<a class="btn btn-ghost btn-lg font-medium" href={base} rel="external">Open in browser</a>
-		</div>
-		<p class="mt-8 text-sm leading-relaxed text-ink-muted">Barebone runs web apps on Android with real phone powers.</p>
+		<!-- Install where Barebone runs, the browser where it does not. iPhone has no install to offer: its button comes
+		after the steps. -->
+		{#if device === 'windows'}
+			<a class="btn btn-primary btn-lg mt-10 font-semibold" href={base} rel="external">Open in browser</a>
+		{:else if device !== 'ios'}
+			<div class="mt-10 flex flex-wrap items-center gap-3" aria-live="polite">
+				<a class="btn btn-primary btn-lg font-semibold" href={href} onclick={watchInstall}>Install</a>
+				{#if notFound}
+					{#if ready.length === 1}
+						<a class="btn btn-lg border-line-strong btn-secondary font-medium" href={ready[0].href} download={ready[0].file} rel="external">Get Barebone</a>
+					{:else}
+						<!-- Several packages to choose from, or none yet: How to install shows which. -->
+						<button
+							type="button"
+							class="btn btn-lg border-line-strong btn-secondary font-medium"
+							onclick={() => {
+								shown = device;
+								document.getElementById('how-to-install')?.scrollIntoView();
+							}}
+						>
+							Get Barebone
+						</button>
+					{/if}
+				{/if}
+			</div>
+		{/if}
+
+		<section class="mt-14" aria-labelledby="how-to-install">
+			<h2 id="how-to-install" class="font-semibold">How to install</h2>
+			<div role="group" aria-label="See the steps for another device" class="mt-4 flex flex-wrap gap-2">
+				{#each platforms as p (p.id)}
+					<button
+						type="button"
+						class="btn min-h-11 btn-sm font-medium {shown === p.id ? 'btn-secondary border-line-strong' : 'btn-ghost'}"
+						aria-pressed={shown === p.id}
+						onclick={() => (shown = p.id)}
+					>
+						{p.label}
+					</button>
+				{/each}
+			</div>
+
+			{#if shown === 'ios'}
+				<p class="mt-6 leading-relaxed">
+					{device === 'ios' ? 'Open the app in Safari with the button below, then:' : 'Open the app in Safari, then:'}
+				</p>
+			{:else if shown === 'windows'}
+				<p class="mt-6 leading-relaxed">Not supported yet.</p>
+			{:else}
+				{@const files = (downloads[shown] ?? []).filter((d) => !unavailable.includes(d.href))}
+				{@const byCommand = shown === 'linux' && files.length > 0}
+				<p class="mt-6 leading-relaxed">
+					{byCommand ? 'Paste this into a terminal' : 'Get Barebone'}, then {shown === device ? 'press Install above' : 'open this link there'}.
+				</p>
+				{#if byCommand}
+					<div class="mt-4"><LinuxCommand /></div>
+					<p class="mt-4 text-sm text-ink-muted">
+						Or download it:
+						{#each files as d, i (d.href)}{i > 0 ? ', ' : ''}<a class="link" href={d.href} download={d.file} rel="external">{d.label}</a>{/each}
+					</p>
+				{:else}
+					<div class="mt-4 flex flex-wrap gap-3">
+						{#each files as d (d.href)}
+							<a class="btn btn-lg border-line-strong btn-secondary font-medium" href={d.href} download={d.file} rel="external">{d.label}</a>
+						{:else}
+							<p class="text-ink-muted">Download coming soon.</p>
+						{/each}
+					</div>
+				{/if}
+			{/if}
+
+			{#if shown === 'ios'}
+				<ol class="mt-5 list-decimal space-y-5 pl-5 leading-relaxed">
+					{#each iosSteps as step}
+						<li>
+							{step.text}
+							{#if step.picture}
+								<div class="mt-3">
+									<InstallPicture kind={step.picture} name={preview?.name ?? host ?? ''} iconUrl={preview?.iconUrl ?? ''} />
+								</div>
+							{/if}
+						</li>
+					{/each}
+				</ol>
+			{/if}
+
+			<!-- The browser installs the page that is open: Add to Home Screen here would install barebone.dev, not the app. So
+			the visitor reads the steps first and leaves for the app's own site after them. -->
+			{#if device === 'ios' && shown === 'ios'}
+				<a class="btn btn-primary btn-lg mt-10 font-semibold" href={href} rel="external">Install with these steps</a>
+			{/if}
+
+			{#if missing.length > 0 && shown === 'ios'}
+				<div class="mt-10 rounded-box border border-warning bg-warning/10 p-5">
+					<h3 class="flex items-center gap-2.5 text-lg font-semibold text-warning">
+						<svg viewBox="0 0 24 24" class="size-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M12 3.5 2.5 20h19L12 3.5ZM12 10v4.5M12 17.2v.1" />
+						</svg>
+						What you're missing on iPhone
+					</h3>
+					<p class="mt-3 leading-relaxed">
+						Apple doesn't give web apps access to these, so they won't work:
+					</p>
+					<ul class="mt-3 space-y-2">
+						{#each missing as cap}
+							<li class="flex gap-2.5"><span class="text-warning" aria-hidden="true">✕</span>{cap.reason || cap.id}</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+		</section>
 	{/if}
 </main>
 

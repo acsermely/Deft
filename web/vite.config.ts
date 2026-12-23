@@ -1,4 +1,4 @@
-import { existsSync, createReadStream, statSync } from 'node:fs';
+import { existsSync, createReadStream, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -10,6 +10,38 @@ const apkCandidates = [
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/release/app-release.apk'),
 	resolve(import.meta.dirname, '../android/app/build/outputs/apk/debug/app-debug.apk')
 ];
+
+// The desktop packages built on this machine, under the names barebone.dev/download/ serves them.
+const desktopDist = resolve(import.meta.dirname, '../desktop/dist');
+const desktopFiles: Record<string, RegExp> = {
+	'barebone.deb': /^barebone_.*_amd64\.deb$/,
+	'barebone.pkg.tar.zst': /^barebone-\d.*-x86_64\.pkg\.tar\.zst$/,
+	'Barebone-mac.zip': /^Barebone-mac\.zip$/
+};
+
+function localDesktopDev(): Plugin {
+	return {
+		name: 'barebone-local-desktop',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const name = req.url?.split('?')[0].match(/^\/download\/([^/]+)$/)?.[1] ?? '';
+				if (!Object.hasOwn(desktopFiles, name)) return next();
+				const built = existsSync(desktopDist) ? readdirSync(desktopDist).filter((f) => desktopFiles[name].test(f)) : [];
+				if (built.length === 0) {
+					res.statusCode = 404;
+					res.end('Not built on this machine yet. See desktop/scripts/');
+					return;
+				}
+				const file = resolve(desktopDist, built.sort().at(-1)!);
+				res.setHeader('content-type', 'application/octet-stream');
+				res.setHeader('content-disposition', `attachment; filename="${name}"`);
+				res.setHeader('content-length', String(statSync(file).size));
+				if (req.method === 'HEAD') res.end();
+				else createReadStream(file).pipe(res);
+			});
+		}
+	};
+}
 
 function localApkDev(): Plugin {
 	return {
@@ -37,6 +69,7 @@ function localApkDev(): Plugin {
 export default defineConfig({
 	plugins: [
 		localApkDev(),
+		localDesktopDev(),
 		tailwindcss(),
 		sveltekit({
 			adapter: adapter({

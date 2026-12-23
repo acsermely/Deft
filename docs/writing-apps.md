@@ -49,7 +49,9 @@ Send the site's address, or an install link that takes it after `#`, URL-encoded
 <a href="https://barebone.dev/i#src=https%3A%2F%2Fnotes.example.com%2F">Install in Barebone</a>
 ```
 
-If Barebone is on the phone, the link opens its install sheet. Tapped in a browser or another app's link, installing then opens the new app; tapped inside an installed site, such as a store, it leaves the user in that site. If not, barebone.dev shows a preview (read from the site's `manifest.json`) with a **Get Barebone** button. The same link works as `barebone://install?src=…`. Barebone installs only from public `https` addresses. A store is just a page of these links.
+If Barebone is on the phone, the link opens its install sheet. Tapped in a browser or another app's link, installing then opens the new app; tapped inside an installed site, such as a store, it leaves the user in that site. Without Barebone, barebone.dev shows a preview (read from the site's `manifest.json`) and how to install it on the visitor's platform: the Barebone download and an **Install** button on Android, Mac and Linux, and the steps for Add to Home Screen on iPhone and iPad, where Barebone does not run. Windows is not supported yet, so there it only offers the site in the browser. The same link works as `barebone://install?src=…`. Barebone installs only from public `https` addresses. A store is just a page of these links.
+
+Outside Barebone the site runs as an ordinary web app without the bridge, so give it a web manifest and its own service worker to work offline, and offer a fallback for the bridge features.
 
 In a desktop browser there is no bridge, so bridge calls fail with `bridge_not_ready`. Check `inLauncher()` or `has(prefix)` from `bridge.js` and offer a web fallback.
 

@@ -26,4 +26,20 @@ The debug APK is larger than Pages’ 25 MB static-file cap. After the first Pag
 ./scripts/publish-apk.sh
 ```
 
-That creates the `deft-apk` R2 bucket (binding `APK` in `wrangler.toml`) and uploads `deft.apk`. Optional Pages secret `APK_DOWNLOAD_URL` redirects instead, if you host the file elsewhere.
+`./scripts/publish-desktop.sh` builds and uploads the desktop version for the system it runs on: run it once on a Mac and once on Linux. `/download/<file>` serves them, and the download page (`/download`) and the install page (`/i`) offer only the ones that are uploaded. For Linux they show `curl -fsSL https://barebone.dev/install.sh | sh` (`static/install.sh`), which adds Barebone's own package repository to apt or pacman and installs it from there, so updates come with the system's.
+
+### Linux package repositories
+
+`publish-desktop.sh` on Linux also signs the apt and pacman repositories and uploads them; `/linux/` serves them. Run it on Arch (it needs `makepkg` and `repo-add`). Before each release, raise `version` in `desktop/Cargo.toml`: installed copies only move to a higher version, and the script refuses to publish the same one twice.
+
+It needs a signing key, made once:
+
+```sh
+gpg --quick-generate-key "Barebone packages" ed25519 sign never
+gpg --armor --export "Barebone packages" > desktop/packaging/linux/barebone-packages.asc   # the public half, committed
+gpg --armor --export-secret-keys "Barebone packages"                                       # the secret half: back it up, never commit it
+```
+
+Without the secret key there are no more updates: everyone would have to run the install command again. To replace the key while you still have it, add the new public key after the old one in `barebone-packages.asc` and publish, so installed copies learn it. Once people have updated, put the new key first, which makes it the one that signs.
+
+The APK script creates the `deft-apk` R2 bucket (binding `APK` in `wrangler.toml`) and uploads `deft.apk`. Optional Pages secret `APK_DOWNLOAD_URL` redirects instead, if you host the file elsewhere.
