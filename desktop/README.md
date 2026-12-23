@@ -22,6 +22,7 @@ cargo run --example offline -- https://site # do service workers run in the syst
 
 Building on Linux needs GTK 3, WebKitGTK 4.1, libxdo, CMake and a C compiler (Arch: `webkit2gtk-4.1 xdotool cmake`). The
 packages run on Ubuntu 24.04 or newer and on Arch-based systems; `packaging/aur/PKGBUILD` builds from source for the AUR.
+`scripts/repo-linux.sh` makes the signed apt and pacman repositories from them; `web/README.md` has the release steps.
 
 Linux has no single system behind every method, so parts of the bridge need a service that may not be there. Without it
 the method answers `unavailable` and names it.

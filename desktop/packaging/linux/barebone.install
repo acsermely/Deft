@@ -1,0 +1,8 @@
+# The key packages are signed with comes with the package, so pacman learns a new one before the old one is retired.
+post_install() {
+  pacman-key --populate barebone >/dev/null 2>&1 || echo "Run: pacman-key --populate barebone"
+}
+
+post_upgrade() {
+  post_install
+}
