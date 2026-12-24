@@ -15,7 +15,9 @@ fi
 
 signing="$here/../scripts/mac-signing.ts"
 key="${BAREBONE_SIGNING_KEY:-$HOME/.deft-keys/mac-signing.pem}"
+BAREBONE_DEV_KEY=""
 if [[ "${1:-}" == "--dev-key" ]]; then
+  BAREBONE_DEV_KEY=1
   key="$here/target/dev-signing.pem"
   [[ -f "$key" ]] || bun "$signing" new-key "$key"
 elif [[ ! -f "$key" ]]; then
@@ -24,7 +26,9 @@ elif [[ ! -f "$key" ]]; then
   exit 1
 fi
 BAREBONE_PUBLIC_KEY="$(bun "$signing" public "$key")"
-export BAREBONE_PUBLIC_KEY
+export BAREBONE_PUBLIC_KEY BAREBONE_DEV_KEY
+# The programs name their source files in error messages: without the folder of whoever builds this.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~"
 
 cargo build --release --workspace
 # Only here a dynamic library: with it in Cargo.toml, every build would make one, and without link-time optimization.
@@ -43,6 +47,8 @@ cp "$here/target/release/barebone-launcher" "$app/Contents/Helpers/launcher"
 cp "$here/launcher/launcher.entitlements" "$app/Contents/Resources/"
 library="$app/Contents/Frameworks/libbarebone.dylib"
 cp "$here/target/release/libbarebone.dylib" "$library"
+# The linker names the library after the folder it was built in.
+install_name_tool -id @rpath/libbarebone.dylib "$library" 2>/dev/null
 
 # The icon is made only from a square PNG; without one the app keeps the generic icon.
 icon_line=""
@@ -122,6 +128,9 @@ codesign --force --sign - "$library"
 bun "$signing" sign "$library" "$key"
 mv "$library.sig" "$app/Contents/Resources/"
 codesign --force --sign - "$app/Contents/Helpers/launcher"
-codesign --force --sign - --options runtime --entitlements "$here/launcher/launcher.entitlements" "$app"
+# Barebone.app itself loads no library of ours, so it does without the right to load any.
+cp "$here/launcher/launcher.entitlements" "$work/app.entitlements"
+/usr/libexec/PlistBuddy -c "Delete :com.apple.security.cs.disable-library-validation" "$work/app.entitlements"
+codesign --force --sign - --options runtime --entitlements "$work/app.entitlements" "$app"
 codesign --verify --strict "$app"
 echo "Built $app (version $version)"

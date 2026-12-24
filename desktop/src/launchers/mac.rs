@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
     fs,
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
@@ -23,12 +24,6 @@ const PROGRAM: &str = "barebone";
 /// Raise it when the launcher or its entitlements must change: each bundle is then written again, and macOS asks for
 /// every permission again. It is a number and not a hash because two builds of the same launcher can differ.
 const LAUNCHER: u32 = 1;
-/// The key built into this build's launcher. It is in each Info.plist, so a build with another key renews the launchers;
-/// the old ones would refuse its library.
-const PUBLIC_KEY: &str = match option_env!("BAREBONE_PUBLIC_KEY") {
-    Some(key) => key,
-    None => "",
-};
 const LIBRARY: &str = "libbarebone.dylib";
 
 /// The web app this process is, when it runs from that app's own bundle.
@@ -83,6 +78,9 @@ struct Source {
     bundle: PathBuf,
     /// Barebone.app's own reasons for the macOS permission questions, as Info.plist lines.
     usage: String,
+    /// The key built into the launcher. It is in each Info.plist, so a build with another key renews the launchers; the
+    /// old ones would refuse its library.
+    public_key: String,
 }
 
 impl Source {
@@ -100,35 +98,42 @@ pub struct Launchers {
     /// `lib` in the data folder: a folder for the library's build, `current` linking to it, and Barebone.app's path.
     lib: PathBuf,
     barebone: Source,
-    /// One update at a time.
-    busy: Mutex<()>,
+    /// One update at a time. True once this process has put its library in place: Barebone.app may be moved or replaced
+    /// while it runs, and the web apps must still open.
+    busy: Mutex<bool>,
 }
 
 impl Launchers {
     /// None in a web app's own process, when this process does not run from Barebone.app (`cargo run`), and with its own
-    /// data folder but no `BAREBONE_APPS_DIR`. Without launchers, apps open in this process.
+    /// data folder in a release or without `BAREBONE_APPS_DIR`. Without launchers, apps open in this process.
     pub fn new(data_dir: &Path) -> Option<Arc<Self>> {
         let bundle = own_bundle()?;
         if owner(&bundle).is_some() {
             return None;
         }
+        let own_data = std::env::var_os("BAREBONE_DATA_DIR").is_some();
+        // The launchers of a release ignore the variable, so its web apps would use the real data folder.
+        if own_data && !barebone_launcher::DEV {
+            return None;
+        }
         let folder = match std::env::var_os("BAREBONE_APPS_DIR") {
             Some(dir) => PathBuf::from(dir),
-            None if std::env::var_os("BAREBONE_DATA_DIR").is_some() => return None,
+            None if own_data => return None,
             None => PathBuf::from(std::env::var_os("HOME")?).join("Applications/Barebone"),
         };
         let lib = data_dir.join("lib");
         let plist = fs::read_to_string(bundle.join("Contents/Info.plist")).ok()?;
         let usage = plist.lines().filter(|l| l.contains("UsageDescription</key>")).map(|l| format!("{l}\n")).collect();
-        Some(Arc::new(Self { folder, lib, barebone: Source { bundle, usage }, busy: Mutex::new(()) }))
+        let barebone = Source { bundle, usage, public_key: barebone_launcher::PUBLIC_KEY.into() };
+        Some(Arc::new(Self { folder, lib, barebone, busy: Mutex::new(false) }))
     }
 
     /// Makes the folder match the installed apps, on a thread of its own (it fetches missing icons).
     pub fn update(self: &Arc<Self>, list: impl FnOnce() -> Vec<App> + Send + 'static) {
         let this = self.clone();
         thread::spawn(move || {
-            let _busy = this.busy.lock().unwrap_or_else(|e| e.into_inner());
-            if let Err(e) = this.write_all(&list(), &registry::fetch_icon) {
+            let mut installed = this.busy.lock().unwrap_or_else(|e| e.into_inner());
+            if let Err(e) = this.write_all(&mut installed, &list(), &registry::fetch_icon) {
                 eprintln!("launchers: {e}");
             }
         });
@@ -136,9 +141,9 @@ impl Launchers {
 
     /// Opens the app `id`, making its bundle first when it is missing or old. Not on the main thread.
     pub fn open(&self, id: &str, apps: &[App]) -> Result<(), String> {
-        let _busy = self.busy.lock().unwrap_or_else(|e| e.into_inner());
+        let mut installed = self.busy.lock().unwrap_or_else(|e| e.into_inner());
         // Only this app's icon is worth waiting for.
-        self.write_all(apps, &|app| if app.id == id { registry::fetch_icon(app) } else { None })?;
+        self.write_all(&mut installed, apps, &|app| if app.id == id { registry::fetch_icon(app) } else { None })?;
         let entries = fs::read_dir(&self.folder).map_err(|e| e.to_string())?;
         let bundle = entries.flatten().map(|e| e.path()).find(|p| owner(p).as_deref() == Some(id));
         open(&bundle.ok_or("The app could not be created")?, None)
@@ -153,18 +158,22 @@ impl Launchers {
     }
 
     /// Puts this Barebone.app's library where the launchers load it from. The library and its signature change in one
-    /// step (the link), and never in place: macOS stops a running program whose file changes under it.
+    /// step (the link), and never in place: macOS stops a running program whose file changes under it. A library the
+    /// launchers would refuse (Barebone.app is half copied) leaves the old one.
     fn write_library(&self) -> std::io::Result<()> {
         let source = self.barebone.bundle.join("Contents/Frameworks").join(LIBRARY);
         let code = fs::read(&source)?;
+        let signature = fs::read(self.barebone.bundle.join("Contents/Resources").join(format!("{LIBRARY}.sig")))?;
+        if !barebone_launcher::is_signed(&code, &signature, &self.barebone.public_key) {
+            return Err(std::io::Error::other("not signed with this build's key"));
+        }
         let build: String = Sha256::digest(&code)[..8].iter().map(|b| format!("{b:02x}")).collect();
         let (folder, current) = (self.lib.join(&build), self.lib.join("current"));
         fs::create_dir_all(&folder)?;
         let app = self.barebone.bundle.to_string_lossy();
         replace(&self.lib.join("barebone-app"), |new| fs::write(new, app.as_bytes()))?;
-        let signature = format!("{LIBRARY}.sig");
         // Compared with what is there, so a damaged copy is repaired at the next start.
-        for (name, bytes) in [(LIBRARY, &code), (&signature, &fs::read(self.barebone.bundle.join("Contents/Resources").join(&signature))?)] {
+        for (name, bytes) in [(LIBRARY.to_string(), &code), (format!("{LIBRARY}.sig"), &signature)] {
             let path = folder.join(name);
             if !fs::read(&path).is_ok_and(|old| old == *bytes) {
                 replace(&path, |new| fs::write(new, bytes))?;
@@ -181,8 +190,15 @@ impl Launchers {
         Ok(())
     }
 
-    fn write_all(&self, apps: &[App], icon: &dyn Fn(&App) -> Option<Vec<u8>>) -> Result<(), String> {
-        self.write_library().map_err(|e| format!("library: {e}"))?;
+    fn write_all(&self, installed: &mut bool, apps: &[App], icon: &dyn Fn(&App) -> Option<Vec<u8>>) -> Result<(), String> {
+        if !*installed {
+            match self.write_library() {
+                Ok(()) => *installed = true,
+                // The launchers can go on with the library they have.
+                Err(e) if self.lib.join("current").join(LIBRARY).exists() => eprintln!("library: {e}"),
+                Err(e) => return Err(format!("library: {e}")),
+            }
+        }
         let mut keep = HashSet::new();
         for app in apps {
             let Some(bundle) = self.place(app, &keep) else { continue };
@@ -226,13 +242,21 @@ impl Launchers {
         fs::create_dir_all(contents.join("Resources"))?;
         if let Some(image) = image {
             save_icon(&image, &icns)?;
+            // macOS could not read the image: nothing changed, so the bundle keeps its signature.
+            if current && !icns.exists() {
+                return Ok(());
+            }
         }
+        // For a new icon the bundle keeps its launcher: this build's can differ, see `LAUNCHER`. Read before the old
+        // program goes, because Barebone.app may be gone too.
+        let program = fs::read(if current { programs.join(PROGRAM) } else { self.barebone.launcher() })?;
         // A new file, never written in place: macOS stops a running program whose file changes under it.
         if programs.exists() {
             fs::remove_dir_all(&programs)?;
         }
         fs::create_dir(&programs)?;
-        fs::copy(self.barebone.launcher(), programs.join(PROGRAM))?;
+        fs::write(programs.join(PROGRAM), program)?;
+        fs::set_permissions(programs.join(PROGRAM), fs::Permissions::from_mode(0o755))?;
         fs::write(&info, plist)?;
         // The hardened runtime keeps other programs from putting their code into this one (DYLD_INSERT_LIBRARIES), past
         // the launcher's check. The entitlements let it load our library and ask for the camera, contacts and so on.
@@ -298,13 +322,14 @@ fn info_plist(app: &App, barebone: &Source) -> String {
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>BareboneLauncher</key><string>{LAUNCHER} {PUBLIC_KEY}</string>
+  <key>BareboneLauncher</key><string>{LAUNCHER} {public_key}</string>
 {usage}  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>
 "#,
         id = xml(&app.id),
         usage = barebone.usage,
+        public_key = xml(&barebone.public_key),
     )
 }
 
@@ -331,6 +356,7 @@ fn save_icon(image: &[u8], icns: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
 
     fn app(id: &str, name: &str) -> App {
         App {
@@ -348,12 +374,31 @@ mod tests {
         for part in ["Helpers", "Frameworks", "Resources"] {
             fs::create_dir_all(bundle.join("Contents").join(part)).unwrap();
         }
-        let barebone = Source { bundle, usage: String::new() };
+        // The public key of the secret [1; 32].
+        let public_key = "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w=".into();
+        let barebone = Source { bundle, usage: String::new(), public_key };
         fs::copy("/usr/bin/true", barebone.launcher()).unwrap();
         fs::write(barebone.entitlements(), include_str!("../../launcher/launcher.entitlements")).unwrap();
-        let l = Launchers { folder: folder.join("Barebone"), lib: folder.join("data/lib"), barebone, busy: Mutex::new(()) };
+        let l = Launchers { folder: folder.join("Barebone"), lib: folder.join("data/lib"), barebone, busy: Mutex::new(false) };
         release(&l, "1");
         l
+    }
+
+    /// What a new start of Barebone does.
+    fn start(l: &Launchers, apps: &[App]) {
+        l.write_all(&mut false, apps, &|_| None).unwrap();
+    }
+
+    fn library(l: &Launchers) -> String {
+        fs::read_to_string(l.lib.join("current").join(LIBRARY)).unwrap()
+    }
+
+    /// What macOS ties the permissions to.
+    fn cdhash(bundle: &Path) -> String {
+        let out = Command::new("/usr/bin/codesign").args(["-d", "-vvv"]).arg(bundle).output().unwrap();
+        let text = String::from_utf8(out.stderr).unwrap();
+        assert!(text.contains("runtime"), "{text}");
+        text.lines().find(|l| l.starts_with("CDHash=")).unwrap().to_string()
     }
 
     /// Puts another library into Barebone.app, as an update does.
@@ -361,7 +406,7 @@ mod tests {
         let library = l.barebone.bundle.join("Contents/Frameworks").join(LIBRARY);
         fs::write(&library, code).unwrap();
         let signature = l.barebone.bundle.join("Contents/Resources/libbarebone.dylib.sig");
-        fs::write(signature, format!("signature of {code}")).unwrap();
+        fs::write(signature, SigningKey::from_bytes(&[1; 32]).sign(code.as_bytes()).to_bytes()).unwrap();
     }
 
     fn names(l: &Launchers) -> Vec<String> {
@@ -375,9 +420,9 @@ mod tests {
     fn follows_the_installed_apps() {
         let dir = tempfile::tempdir().unwrap();
         let l = launchers(dir.path());
-        l.write_all(&[app("1", "Store"), app("2", "Store"), app("3", "../a/b")], &|_| None).unwrap();
+        start(&l, &[app("1", "Store"), app("2", "Store"), app("3", "../a/b")]);
         assert_eq!(names(&l), ["-a-b.app", "Store (a.test).app", "Store.app"]);
-        l.write_all(&[app("2", "Notes")], &|_| None).unwrap();
+        start(&l, &[app("2", "Notes")]);
         assert_eq!(names(&l), ["Notes.app"]);
         assert_eq!(owner(&l.folder.join("Notes.app")).as_deref(), Some("2"));
     }
@@ -388,8 +433,8 @@ mod tests {
         let l = launchers(dir.path());
         fs::create_dir_all(l.folder.join("Store.app/Contents")).unwrap();
         fs::write(l.folder.join("Store.app/Contents/Info.plist"), "<key>CFBundleIdentifier</key><string>com.other</string>").unwrap();
-        l.write_all(&[app("1", "Store")], &|_| None).unwrap();
-        l.write_all(&[], &|_| None).unwrap();
+        start(&l, &[app("1", "Store")]);
+        start(&l, &[]);
         assert_eq!(names(&l), ["Store.app"]);
     }
 
@@ -397,36 +442,68 @@ mod tests {
     fn an_update_changes_only_the_library() {
         let dir = tempfile::tempdir().unwrap();
         let l = launchers(dir.path());
-        let bundle = l.folder.join("Store.app");
-        // What macOS ties the permissions to.
-        let signature = || {
-            l.write_all(&[app("1", "Store")], &|_| None).unwrap();
-            let out = Command::new("/usr/bin/codesign").args(["-d", "-vvv"]).arg(&bundle).output().unwrap();
-            let text = String::from_utf8(out.stderr).unwrap();
-            assert!(text.contains("runtime"), "{text}");
-            text.lines().find(|l| l.starts_with("CDHash=")).unwrap().to_string()
-        };
-        let library = || fs::read_to_string(l.lib.join("current").join(LIBRARY)).unwrap();
-        let first = signature();
-        assert_eq!(library(), "1");
+        let (bundle, apps) = (l.folder.join("Store.app"), [app("1", "Store")]);
+        start(&l, &apps);
+        let first = cdhash(&bundle);
+        assert_eq!(library(&l), "1");
         release(&l, "2");
         // A new build of the launcher alone does not reach the apps either.
         fs::copy("/usr/bin/false", l.barebone.launcher()).unwrap();
-        assert_eq!(signature(), first);
-        assert_eq!(library(), "2");
-        assert_eq!(fs::read_to_string(l.lib.join("current/libbarebone.dylib.sig")).unwrap(), "signature of 2");
+        start(&l, &apps);
+        assert_eq!(cdhash(&bundle), first);
+        assert_eq!(library(&l), "2");
         assert_eq!(fs::read_dir(&l.lib).unwrap().count(), 3, "the old library is gone");
         assert!(run(Command::new("/usr/bin/codesign").args(["-v", "--strict"]).arg(&bundle)).is_ok());
+    }
+
+    #[test]
+    fn a_late_icon_does_not_bring_another_launcher() {
+        let dir = tempfile::tempdir().unwrap();
+        let l = launchers(dir.path());
+        let (bundle, apps) = (l.folder.join("Store.app"), [app("1", "Store")]);
+        start(&l, &apps);
+        let (first, program) = (cdhash(&bundle), bundle.join("Contents/MacOS").join(PROGRAM));
+        fs::copy("/usr/bin/false", l.barebone.launcher()).unwrap();
+        l.write_all(&mut false, &apps, &|_| Some(b"\x89PNG but not an image".to_vec())).unwrap();
+        assert_eq!(cdhash(&bundle), first, "an image macOS cannot read changes nothing");
+        l.write_all(&mut false, &apps, &|_| Some(include_bytes!("../../assets/icon.png").to_vec())).unwrap();
+        assert!(bundle.join("Contents/Resources/AppIcon.icns").exists());
+        assert!(run(&mut Command::new(program)).is_ok(), "still the first launcher, not `false`");
+    }
+
+    #[test]
+    fn apps_open_without_barebone_app_where_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let l = launchers(dir.path());
+        let apps = [app("1", "Store")];
+        start(&l, &apps);
+        fs::remove_dir_all(&l.barebone.bundle).unwrap();
+        start(&l, &apps);
+        assert_eq!(library(&l), "1");
+    }
+
+    #[test]
+    fn a_library_with_a_wrong_signature_is_not_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let l = launchers(dir.path());
+        let new = l.barebone.bundle.join("Contents/Frameworks").join(LIBRARY);
+        fs::write(&new, "half copied").unwrap();
+        assert!(l.write_all(&mut false, &[], &|_| None).is_err(), "there is no old one to go on with");
+        release(&l, "1");
+        start(&l, &[]);
+        fs::write(&new, "half copied").unwrap();
+        start(&l, &[]);
+        assert_eq!(library(&l), "1");
     }
 
     #[test]
     fn a_damaged_library_is_repaired() {
         let dir = tempfile::tempdir().unwrap();
         let l = launchers(dir.path());
-        l.write_library().unwrap();
+        start(&l, &[]);
         fs::write(l.lib.join("current").join(LIBRARY), "bad").unwrap();
-        l.write_library().unwrap();
-        assert_eq!(fs::read_to_string(l.lib.join("current").join(LIBRARY)).unwrap(), "1");
+        start(&l, &[]);
+        assert_eq!(library(&l), "1");
     }
 
     #[test]

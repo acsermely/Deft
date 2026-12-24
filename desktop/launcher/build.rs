@@ -1,6 +1,8 @@
-//! Builds Barebone's public key into the launcher: `BAREBONE_PUBLIC_KEY` (base64 of 32 bytes), which
-//! scripts/bundle-mac.sh sets. Without it (`cargo test`) the launcher refuses every library.
+//! Builds Barebone's public key into the launcher. scripts/bundle-mac.sh sets both variables: `BAREBONE_PUBLIC_KEY`
+//! (base64 of 32 bytes), and `BAREBONE_DEV_KEY` for a throwaway key. Without a key (`cargo test`) no library passes.
 fn main() {
-    println!("cargo:rerun-if-env-changed=BAREBONE_PUBLIC_KEY");
-    println!("cargo:rustc-env=PUBLIC_KEY={}", std::env::var("BAREBONE_PUBLIC_KEY").unwrap_or_default());
+    for (from, to) in [("BAREBONE_PUBLIC_KEY", "PUBLIC_KEY"), ("BAREBONE_DEV_KEY", "DEV_KEY")] {
+        println!("cargo:rerun-if-env-changed={from}");
+        println!("cargo:rustc-env={to}={}", std::env::var(from).unwrap_or_default());
+    }
 }

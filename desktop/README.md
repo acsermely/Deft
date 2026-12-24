@@ -119,8 +119,12 @@ it starts in a new version. macOS asks again only when an app's own bundle chang
 texts in `scripts/bundle-mac.sh`, or the launcher itself.
 
 The launcher loads only a library signed with Barebone's key, and the hardened runtime keeps other programs from putting
-code into it. This does not stop a program that swaps the library in the moment between the check and the load, or one
-that edits the data folder (grants, the Agent's apps).
+code into it. It also ignores the environment it is started with, `BAREBONE_DATA_DIR` included; only a `--dev-key` build
+follows that. This does not stop
+
+- a program that swaps the library in the moment between the check and the load,
+- a program that puts back an older library, which we signed too, to use a hole fixed since,
+- a program that edits the data folder (grants, the Agent's apps).
 
 A release needs the signing key, `~/.deft-keys/mac-signing.pem`. Make it once with `bun scripts/mac-signing.ts new-key` (from the repo root) and keep a
 copy somewhere safe: another key means new launchers, and macOS asking for every permission again. The
