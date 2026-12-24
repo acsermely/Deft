@@ -6,7 +6,6 @@
 //! macOS ties the permissions the user gave a web app to its bundle's signature. So an update of Barebone replaces only
 //! the library: a bundle is written again only when something in its Info.plist changes.
 use crate::{registry, types::App, ui::clean};
-use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
     fs,
@@ -95,7 +94,7 @@ impl Source {
 
 pub struct Launchers {
     folder: PathBuf,
-    /// `lib` in the data folder: a folder for the library's build, `current` linking to it, and Barebone.app's path.
+    /// `lib` in the data folder: a folder with the library, `current` linking to it, and Barebone.app's path.
     lib: PathBuf,
     barebone: Source,
     /// One update at a time. True once this process has put its library in place: Barebone.app may be moved or replaced
@@ -167,23 +166,24 @@ impl Launchers {
         if !barebone_launcher::is_signed(&code, &signature, &self.barebone.public_key) {
             return Err(std::io::Error::other("not signed with this build's key"));
         }
-        let build: String = Sha256::digest(&code)[..8].iter().map(|b| format!("{b:02x}")).collect();
-        let (folder, current) = (self.lib.join(&build), self.lib.join("current"));
-        fs::create_dir_all(&folder)?;
-        let app = self.barebone.bundle.to_string_lossy();
-        replace(&self.lib.join("barebone-app"), |new| fs::write(new, app.as_bytes()))?;
-        // Compared with what is there, so a damaged copy is repaired at the next start.
-        for (name, bytes) in [(LIBRARY.to_string(), &code), (format!("{LIBRARY}.sig"), &signature)] {
-            let path = folder.join(name);
-            if !fs::read(&path).is_ok_and(|old| old == *bytes) {
-                replace(&path, |new| fs::write(new, bytes))?;
-            }
+        let current = self.lib.join("current");
+        fs::create_dir_all(&self.lib)?;
+        fs::write(self.lib.join("barebone-app"), self.barebone.bundle.to_string_lossy().as_bytes())?;
+        let same = |name: &str, bytes: &[u8]| fs::read(current.join(name)).is_ok_and(|old| old == bytes);
+        if same(LIBRARY, &code) && same(&format!("{LIBRARY}.sig"), &signature) {
+            return Ok(());
         }
-        if !fs::read_link(&current).is_ok_and(|old| old == Path::new(&build)) {
-            replace(&current, |new| std::os::unix::fs::symlink(&build, new))?;
-        }
+        let time = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        let name = time.as_nanos().to_string();
+        let (folder, link) = (self.lib.join(&name), self.lib.join("current.new"));
+        fs::create_dir(&folder)?;
+        fs::write(folder.join(LIBRARY), code)?;
+        fs::write(folder.join(format!("{LIBRARY}.sig")), signature)?;
+        let _ = fs::remove_file(&link);
+        std::os::unix::fs::symlink(&name, &link)?;
+        fs::rename(&link, &current)?;
         for entry in fs::read_dir(&self.lib)?.flatten() {
-            if entry.file_type()?.is_dir() && entry.file_name() != *build {
+            if entry.file_type()?.is_dir() && entry.file_name() != *name {
                 fs::remove_dir_all(entry.path())?;
             }
         }
@@ -272,18 +272,6 @@ impl Launchers {
         let _ = Command::new("/usr/bin/mdimport").arg(bundle).stdout(Stdio::null()).stderr(Stdio::null()).status();
         Ok(())
     }
-}
-
-/// Makes a new file or link with `make`, then puts it at `path` in one step.
-fn replace(path: &Path, make: impl FnOnce(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
-    let mut new = path.as_os_str().to_owned();
-    new.push(".new");
-    let new = PathBuf::from(new);
-    if fs::symlink_metadata(&new).is_ok() {
-        fs::remove_file(&new)?;
-    }
-    make(&new)?;
-    fs::rename(&new, path)
 }
 
 /// The web app id a launcher belongs to; None when the bundle is not one of ours.

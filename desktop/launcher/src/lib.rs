@@ -1,5 +1,6 @@
 //! What the launcher and Barebone.app must agree on: which library is ours. Part of the launcher, so the rule in main.rs
 //! holds here too: a change needs a higher `LAUNCHER`, and macOS then asks for every permission again.
+use base64::{prelude::BASE64_STANDARD, Engine};
 use ed25519_dalek::{Signature, VerifyingKey};
 
 /// The public half of the key this build was signed with (base64), from scripts/bundle-mac.sh. Empty in other builds.
@@ -10,24 +11,10 @@ pub const DEV: bool = !env!("DEV_KEY").is_empty();
 /// Whether `signature` is the signature of `library` by the key `public_key`.
 pub fn is_signed(library: &[u8], signature: &[u8], public_key: &str) -> bool {
     let check = || {
-        let key = VerifyingKey::from_bytes(&base64(public_key)?.try_into().ok()?).ok()?;
+        let key = VerifyingKey::from_bytes(&BASE64_STANDARD.decode(public_key).ok()?.try_into().ok()?).ok()?;
         key.verify_strict(library, &Signature::from_slice(signature).ok()?).ok()
     };
     check().is_some()
-}
-
-fn base64(text: &str) -> Option<Vec<u8>> {
-    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let (mut out, mut bits, mut count) = (Vec::new(), 0u32, 0);
-    for c in text.trim_end_matches('=').bytes() {
-        bits = bits << 6 | ALPHABET.iter().position(|a| *a == c)? as u32;
-        count += 6;
-        if count >= 8 {
-            count -= 8;
-            out.push((bits >> count) as u8);
-        }
-    }
-    Some(out)
 }
 
 #[cfg(test)]

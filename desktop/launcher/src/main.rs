@@ -9,11 +9,11 @@
 use barebone_launcher::{is_signed, DEV, PUBLIC_KEY};
 use std::{
     env,
-    ffi::{c_char, c_void, CStr, CString, OsStr, OsString},
+    ffi::{c_void, CStr, CString, OsStr, OsString},
     fs,
     os::unix::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
-    process::ExitCode,
+    process::{Command, ExitCode},
     thread,
     time::Duration,
 };
@@ -27,7 +27,9 @@ fn main() -> ExitCode {
         Err(e) => e,
     };
     eprintln!("barebone launcher: {error}");
-    notice("This app could not start", "Open Barebone, then try again. If that does not help, install Barebone again.");
+    // A program of its own, so the alert stays after this one ends.
+    let alert = r#"display alert "This app could not start" message "Open Barebone, then try again. If that does not help, install Barebone again.""#;
+    let _ = Command::new("/usr/bin/osascript").args(["-e", alert]).spawn();
     ExitCode::FAILURE
 }
 
@@ -105,32 +107,6 @@ fn load(library: &Path) -> Result<Main, String> {
             return Err(CStr::from_ptr(libc::dlerror()).to_string_lossy().into_owned());
         }
         Ok(std::mem::transmute::<*mut c_void, Main>(main))
-    }
-}
-
-/// A system notice that stays after this process ends.
-fn notice(title: &str, text: &str) {
-    type Ref = *const c_void;
-    type MakeString = extern "C" fn(Ref, *const c_char, u32) -> Ref;
-    type Display = extern "C" fn(f64, usize, Ref, Ref, Ref, Ref, Ref, Ref) -> i32;
-    const UTF8: u32 = 0x0800_0100;
-    let none = std::ptr::null();
-    let (Ok(title), Ok(text)) = (CString::new(title), CString::new(text)) else { return };
-    // SAFETY: the two functions have these types; every reference but the title may be null.
-    unsafe {
-        let framework = c"/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
-        let handle = libc::dlopen(framework.as_ptr(), libc::RTLD_NOW);
-        if handle.is_null() {
-            return;
-        }
-        let string = libc::dlsym(handle, c"CFStringCreateWithCString".as_ptr());
-        let display = libc::dlsym(handle, c"CFUserNotificationDisplayNotice".as_ptr());
-        if string.is_null() || display.is_null() {
-            return;
-        }
-        let string = std::mem::transmute::<*mut c_void, MakeString>(string);
-        let display = std::mem::transmute::<*mut c_void, Display>(display);
-        display(0.0, 0, none, none, none, string(none, title.as_ptr(), UTF8), string(none, text.as_ptr(), UTF8), none);
     }
 }
 

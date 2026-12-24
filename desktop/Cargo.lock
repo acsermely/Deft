@@ -308,6 +308,7 @@ dependencies = [
 name = "barebone-launcher"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "ed25519-dalek",
  "libc",
  "tempfile",
