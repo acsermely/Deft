@@ -1,9 +1,10 @@
 //! The macOS side of a web app's window: WebKit through objc2, the Mac-only message handler and navigation delegate, and
 //! the activity token that keeps a window-less app running. The rules shared with Linux (what may load, what the
 //! bridge script says) are in [`super`].
-use super::{decide, decide_frame, id_bytes, init_script, origin_string, Nav, UserEvent, HANDLER};
+use super::{decide, decide_frame, id_bytes, init_script, origin_string, Nav};
 use crate::{
     bridge::{Sender, Session},
+    host::UserEvent,
     local,
     types::App,
 };

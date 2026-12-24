@@ -1753,6 +1753,7 @@ mod tests {
         let above = ok(above, "grep", json!({ "path": "", "pattern": "text", "hidden": true }));
         assert_eq!(above["matches"].as_array().unwrap().len(), 2);
     }
+    #[cfg(target_os = "linux")]
     #[test]
     fn linux_keeps_snap_and_every_hidden_entry_out_of_home() {
         let f = fixture();
