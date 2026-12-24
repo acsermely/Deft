@@ -50,6 +50,7 @@ class SettingsBridgeTest {
             "apps.runBackground", "apps.uninstall", "apps.exportProject", "apps.shareProject", "apps.installFile",
             "apps.deleteProject", "apps.resetGrants",
             "log.list", "config.files", "config.read", "config.write", "config.reset", "device.resetTier",
+            "update.check", "update.install",
             "open.androidSettings", "open.setup", "open.defaultApps", "open.url",
         )
         assertEquals(expected, bridge.methods)

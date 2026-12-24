@@ -39,6 +39,7 @@ import app.barebone.ui.setup.SetupActivity
 import app.barebone.ui.special.SpecialGrantActivity
 import app.barebone.ui.theme.toCssHex
 import app.barebone.ui.workspace.WorkspaceLaunchActivity
+import app.barebone.update.AppUpdate
 import app.barebone.workspace.BarebonePaths
 import app.barebone.workspace.BundleShare
 import kotlinx.coroutines.Dispatchers
@@ -114,6 +115,8 @@ class SettingsBridge(private val context: () -> Context) {
         },
         "config.reset" to h { p -> val file = p.optStr("file"); io { store.reset(file) }; JsonNull },
         "device.resetTier" to h { _ -> deviceResetTier() },
+        "update.check" to h { _ -> buildJsonObject { put("version", AppUpdate.check(context())?.version) } },
+        "update.install" to h { _ -> AppUpdate.install(context()); JsonNull },
         "open.androidSettings" to h { _ -> startExternal(Intent(Settings.ACTION_SETTINGS)) },
         "open.setup" to h { _ -> startExternal(SetupActivity.intent(context())) },
         "open.defaultApps" to h { _ -> openDefaultApps() },
@@ -148,6 +151,10 @@ class SettingsBridge(private val context: () -> Context) {
         buildJsonObject {
             put("version", BuildConfig.VERSION_NAME)
             put("debug", BuildConfig.DEBUG)
+            putJsonObject("update") {
+                put("supported", AppUpdate.supported)
+                put("version", AppUpdate.available(context())?.version)
+            }
             put("sharedFolders", FlavorFeatures.sharedFolders != null)
             putJsonObject("theme") {
                 put("accent", config.theme.accent)

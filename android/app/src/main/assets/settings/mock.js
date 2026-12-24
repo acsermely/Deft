@@ -32,6 +32,8 @@ function handlersFor(db, emit) {
 
   return {
     'state.get': () => structuredClone(S),
+    'update.check': () => ({ version: S.update.version }),
+    'update.install': () => null,
     'theme.set': (p) => {
       if (p.accent === undefined && p.appearance === undefined) throw fail('bad_params', 'accent or appearance is required');
       setIn(S.theme, p, ['accent', 'appearance']);

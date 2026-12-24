@@ -780,6 +780,7 @@ class FilesModule(
             val doc = resolveSaf(access.treeUri!!, path)
                 ?: return BridgeOutcome.Err(BridgeErrors.NOT_GRANTED, "path not in granted tree")
             val mime = mimeOf(doc.name ?: "file")
+            if (!send && (mime == APK || doc.type == APK)) return APK_REFUSED
             val intent = Intent(if (send) Intent.ACTION_SEND else Intent.ACTION_VIEW).apply {
                 if (send) {
                     type = mime
@@ -800,6 +801,7 @@ class FilesModule(
             return BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "this file cannot be opened in another app")
         }
         val mime = mimeOf(file.name)
+        if (!send && mime == APK) return APK_REFUSED
         val intent = Intent(if (send) Intent.ACTION_SEND else Intent.ACTION_VIEW).apply {
             if (send) {
                 type = mime
@@ -820,6 +822,10 @@ class FilesModule(
 
     companion object {
         private const val MAX_SAVE_BYTES = 5 * 1024 * 1024
+
+        /** Barebone may install its own updates (update/AppUpdate). A web app must not use that to offer the user another app. */
+        private const val APK = "application/vnd.android.package-archive"
+        private val APK_REFUSED = BridgeOutcome.Err(BridgeErrors.INVALID_ARGS, "an app package cannot be opened")
         const val MAX_READ = 5L * 1024 * 1024
         private val SAF_COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,

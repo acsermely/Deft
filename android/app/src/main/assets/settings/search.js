@@ -17,6 +17,7 @@ export const SEARCH = [
   { r: 'storage', k: 'limits', t: 'File and app limits', g: 'Storage & limits', w: 'size max files bytes' },
   { r: 'advanced', k: 'config-files', t: 'Edit config files', g: 'Advanced', w: 'toml raw settings' },
   { r: 'advanced', k: 'reset', t: 'Reset settings', g: 'Advanced', w: 'defaults restore backup' },
+  { r: 'about', k: 'update', t: 'Check for updates', g: 'About', w: 'new version upgrade install' },
   { r: 'about', k: 'version', t: 'Version', g: 'About', w: 'build release debug' },
 ];
 

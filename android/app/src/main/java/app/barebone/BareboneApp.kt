@@ -96,6 +96,7 @@ class BareboneApp : Application() {
         WorkspaceDirs.ensure(this)
         myApps = MyAppsStore(this)
         NativeDrawer.warm(this)
+        runCatching { app.barebone.update.AppUpdate.start(this) }
         // Daily "still want this?" review of special access (30-day reminder, 90-day removal).
         runCatching { app.barebone.special.SpecialReviewRunner.ensureScheduled(this) }
         Thread {

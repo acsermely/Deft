@@ -1,6 +1,6 @@
 // Default apps & links, Storage & limits, Advanced (config files and resets), and About.
 import { html, repeat, ref } from '/_barebone/v1/dom.js';
-import { confirm, prompt } from '/_barebone/v1/app.js';
+import { confirm, prompt, toast } from '/_barebone/v1/app.js';
 import { request } from './client.js';
 import { action, askNumber, bytes, dangerButton, group, link, note, page, plain, run, section, sure, toggle } from './ui.js';
 
@@ -109,6 +109,23 @@ export async function toml(_m, q) {
   };
 }
 
+// Downloads, then Android's own screen asks. A yes there ends Barebone, so there is no "done" to show.
+async function installUpdate() {
+  toast('Downloading the update…');
+  await run('update.install');
+}
+
+async function checkUpdate() {
+  const found = await run('update.check');
+  if (found && !found.version) toast('Barebone is up to date', { tone: 'success' });
+}
+
+function updateRow({ version }) {
+  return version
+    ? action({ ico: 'refresh-cw', title: `Update to ${version}`, sub: 'Downloads it, then Android asks to install it', key: 'update', onClick: installUpdate })
+    : action({ ico: 'refresh-cw', title: 'Check for updates', sub: 'Barebone also looks once a day', key: 'update', onClick: checkUpdate });
+}
+
 export async function about() {
   const st = await request('state.get');
   return {
@@ -118,6 +135,7 @@ export async function about() {
       ${group([
         plain({ title: 'Version', key: 'version', end: html`<span class="bb-subhead">${st.version}</span>` }),
         plain({ title: 'Build', sub: st.debug ? 'Debug build' : 'Release build' }),
+        ...(st.update.supported ? [updateRow(st.update)] : []),
       ])}
       ${section('About', note('Barebone turns websites and agent-made apps into first-class apps on Android.'))}`),
   };

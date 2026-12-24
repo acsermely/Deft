@@ -51,6 +51,7 @@ android {
     buildTypes {
         release {
             if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "UPDATE_SITE", "\"https://barebone.dev\"")
             // R8 drops unused code (most of material-icons-extended) and unused resources.
             isMinifyEnabled = true
             isShrinkResources = true
@@ -61,6 +62,8 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            // No updates, except in a test of them: -Pbarebone.updateSite=<address>.
+            buildConfigField("String", "UPDATE_SITE", "\"${providers.gradleProperty("barebone.updateSite").getOrElse("")}\"")
         }
     }
 

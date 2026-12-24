@@ -10,7 +10,9 @@ const TYPES: Record<string, string> = {
 	'barebone.pkg.tar.zst': 'application/zstd',
 	'Barebone-mac.zip': 'application/zip',
 	// The newest version, its checksum and signature: what installed copies read (desktop/src/update.rs).
-	'Barebone-mac.json': 'application/json'
+	'Barebone-mac.json': 'application/json',
+	// The same for Android (update/AppUpdate.kt); the APK itself is at /barebone.apk.
+	'Barebone-android.json': 'application/json'
 };
 
 export const GET: RequestHandler = async ({ params, platform }) => {

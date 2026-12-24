@@ -91,6 +91,10 @@ The agent that writes apps is itself a web app: the hosted Agent sample (`sample
 
 The home screen's agent bar is a shortcut to it (`ui/home/AgentLink`): tapping the bar opens the Agent with the cursor in the message box, the mic starts dictation, and swiping up just opens it. When the Agent is not installed, the bar opens its page in the Store; without the Store, it opens the install sheet for the Agent.
 
+## Updates
+
+Barebone comes from barebone.dev and not from a store, so it looks for its own updates (`update/AppUpdate`): once a day, and when you tap **Settings > About > Check for updates**. A new version shows a notification and a row at the top of Settings. Nothing is downloaded before you tap **Update to …**; then Android's own install screen asks. The first time, Android also asks you to allow Barebone to install apps. Android accepts only an update signed with the key of the installed app. Web apps cannot use this: opening an app package with `files.openWith` is refused.
+
 ## What Barebone can't do
 
 These are limits of stock Android, not missing features:

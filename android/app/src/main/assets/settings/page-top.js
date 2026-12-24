@@ -20,7 +20,9 @@ export async function view() {
   const calls = log.summary.reduce((n, s) => n + s.count, 0);
   const body = query.trim()
     ? results(query.trim())
-    : html`${group([
+    : html`${st.update.version ? group([
+      link({ ico: 'refresh-cw', title: `Update to ${st.update.version}`, sub: `You have version ${st.version}`, href: '#/about?hl=update' }),
+    ]) : ''}${group([
       link({ ico: 'layout-grid', title: 'Apps & permissions', sub: `${apps.length} apps`, href: '#/apps' }),
       link({ ico: 'sun', title: 'Appearance', sub: `${accentName(st.theme)} · ${APPEARANCE[st.theme.appearance]}`, href: '#/appearance' }),
       link({ ico: 'house', title: 'Home & dock', sub: `Text ${Math.round(st.home.typeScale * 100)}% · ${st.home.recentsCount} recent apps`, href: '#/home' }),

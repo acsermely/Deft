@@ -66,6 +66,7 @@ export function sampleDb() {
   const state = {
     version: '1.7.0',
     debug: true,
+    update: { supported: true, version: '1.8.0' },
     sharedFolders: false,
     theme: {
       accent: 'ember', appearance: 'auto', reduceTransparency: false, monochromeIcons: false,
