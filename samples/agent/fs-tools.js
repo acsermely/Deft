@@ -1,12 +1,12 @@
 // Tool executors: each takes the model's arguments, makes bridge calls and returns text for the model.
 // Errors are thrown with the bridge's message; the harness turns them into a tool result the model can react to.
 import { call, supports } from '/_barebone/v1/bridge.js';
-import { webFetch } from './web.js?v=37';
-import { diffLines } from './diff.js?v=37';
-import { TOOL_OUT, readStart, readLimit, formatPage, readWhole, listed } from './read-page.js?v=37';
-import { searchMax, formatMatches, globMax, pathsText } from './search-format.js?v=37';
-import { similarPaths } from './similar.js?v=37';
-import { planEditText, runEdit, editSummary } from './file-edit.js?v=37';
+import { webFetch } from './web.js?v=38';
+import { diffLines } from './diff.js?v=38';
+import { TOOL_OUT, readStart, readLimit, formatPage, readWhole, listed } from './read-page.js?v=38';
+import { searchMax, formatMatches, globMax, pathsText } from './search-format.js?v=38';
+import { similarPaths } from './similar.js?v=38';
+import { planEditText, runEdit, editSummary } from './file-edit.js?v=38';
 
 // Keeps a byte-order mark: an edit saves the whole text back, and must not drop it.
 const dec = new TextDecoder('utf-8', { ignoreBOM: true });

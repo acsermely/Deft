@@ -1,18 +1,18 @@
 // The transcript, painted by message index so a streamed reply only touches its own node. It follows the end of the
 // chat until the user scrolls up; the jump button brings them back. Markdown is rendered without raw HTML.
-import { renderMarkdown } from './markdown.js?v=37';
-import { state, current, emit, saveNow, setSettings } from './state.js?v=37';
-import { find } from './models.js?v=37';
-import { ideasFor } from './ideas.js?v=37';
+import { renderMarkdown } from './markdown.js?v=38';
+import { state, current, emit, saveNow, setSettings } from './state.js?v=38';
+import { find } from './models.js?v=38';
+import { ideasFor } from './ideas.js?v=38';
 import { confirm, toast } from '/_barebone/v1/app.js';
 import { html, render } from '/_barebone/v1/dom.js';
 import { call, supports } from '/_barebone/v1/bridge.js';
-import { noteUndone, send } from './run.js?v=37';
-import { runOf, busyIn } from './runs.js?v=37';
-import { undoable, undoNow, openApp } from './develop.js?v=37';
-import * as files from './file-undo.js?v=37';
-import { mark } from './mark.js?v=37';
-import { copy } from './clip.js?v=37';
+import { noteUndone, send } from './run.js?v=38';
+import { runOf, busyIn } from './runs.js?v=38';
+import { undoable, undoNow, openApp } from './develop.js?v=38';
+import * as files from './file-undo.js?v=38';
+import { mark } from './mark.js?v=38';
+import { copy } from './clip.js?v=38';
 
 const D = document;
 const transcript = D.getElementById('transcript');
@@ -167,6 +167,8 @@ function stepsNode(group, live) {
     const li = el('li', 'bb-footnote ag-wrap', stepLine(m));
     const pre = el('p', 'bb-footnote ag-wrap ag-step-out', m.content.slice(0, 500));
     li.append(pre);
+    // A screenshot from app_look: a small thumbnail, the picture itself is only what the model was sent.
+    if (m._images?.length) { const img = D.createElement('img'); img.className = 'ag-thumb'; img.alt = 'Screenshot of the app'; img.src = m._images[0]; li.append(img); }
     ul.append(li);
   }
   d.append(ul);
@@ -221,7 +223,7 @@ export function sync() {
   const view = items(chat).map((it, idx, all) => {
     const live = busy && idx === all.length - 1;
     if (it.kind === 'user') return { key: it.key, sig: [it.sig, it.m._atts?.length || 0], make: () => userNode(it.m) };
-    if (it.kind === 'steps') return { key: it.key, sig: [live, ...it.group.map((g) => g._status)], make: () => stepsNode(it.group, live) };
+    if (it.kind === 'steps') return { key: it.key, sig: [live, ...it.group.map((g) => g._status), ...it.group.map((g) => !!g._images?.length)], make: () => stepsNode(it.group, live) };
     return { key: it.key, sig: [it.m.content, it.m._reasoning, live, ...(it.m._applied ? [files.canUndo(it.m._applied.id), undoable(state.ws).indexOf(it.m._applied.id), busyIn(state.ws), it.m === newest, it.m._applied.opened] : [])], make: (old) => assistantNode(it.m, live, it.m === newest, old), streaming: live, wait: it.m.content ? STREAM_MS : THINK_MS };
   });
   if (!view.length) view.push({ key: 'empty', sig: [state.ws, firstTime(), find(chat.model).free], make: empty });

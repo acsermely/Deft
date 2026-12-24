@@ -6,6 +6,7 @@ pub mod events;
 pub mod host;
 pub mod launchers;
 pub mod local;
+pub mod logs;
 pub mod modules;
 pub mod registry;
 pub mod store;

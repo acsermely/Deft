@@ -56,6 +56,9 @@ interface HostDevelop {
     /** True for the workspace [webAppId] itself is (an agent-made app must not rewrite its own files). */
     suspend fun isOwnWorkspace(webAppId: String, slug: String): Boolean
 
+    /** The id of the installed app that is workspace [slug], or null when none is installed. Only agent-made apps have one. */
+    suspend fun appIdOf(slug: String): String?
+
     /** The name of app [webAppId] for the Apply screen. */
     suspend fun appName(webAppId: String): String
 

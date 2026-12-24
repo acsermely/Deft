@@ -194,6 +194,23 @@ class BridgeService : BridgeHost() {
         /** The grant a [background] page needs on every call (`android.wallpaper` for the live wallpaper). */
         runCapability: Capability = Capability.BACKGROUND,
     ): BridgeOutcome {
+        val result = invokeCall(app, method, args, webViewOrigin, background, runCapability)
+        // An agent-made app reads its failed and refused calls with develop.logs. A call the user cancelled on the
+        // confirm sheet is not an error; the name and the message only, never the arguments.
+        if (result is BridgeOutcome.Err && result.message != USER_CANCELLED && app.workspaceSlug != null) {
+            DevelopLogs.bridgeFailure(app, method, result.code, result.message)
+        }
+        return result
+    }
+
+    private suspend fun invokeCall(
+        app: InstalledWebApp,
+        method: String,
+        args: JsonObject,
+        webViewOrigin: String?,
+        background: Boolean,
+        runCapability: Capability,
+    ): BridgeOutcome {
         if (webViewOrigin == null || canonicalOrigin(webViewOrigin) != canonicalOrigin(app.origin)) {
             repository.log(app.id, "bridge", method.substringBefore('.'), method, BridgeErrors.ORIGIN_MISMATCH)
             return BridgeOutcome.Err(BridgeErrors.ORIGIN_MISMATCH, "Bridge is locked to ${app.origin}")
@@ -282,7 +299,7 @@ class BridgeService : BridgeHost() {
             )
             if (choice != ConfirmChoice.ALLOW) {
                 repository.log(app.id, "bridge", capability.id, method, BridgeErrors.DENIED)
-                return BridgeOutcome.Err(BridgeErrors.DENIED, "User denied this action")
+                return BridgeOutcome.Err(BridgeErrors.DENIED, USER_CANCELLED)
             }
         }
         ensureModules()
@@ -398,6 +415,9 @@ class BridgeService : BridgeHost() {
     companion object {
         /** `net.fetch` has no capability of its own (see [invokeFetch]); the `net` group serves it. */
         private const val NET_FETCH = "net.fetch"
+
+        /** The message of a confirm sheet the user closed without allowing the call. Not an error for develop.logs. */
+        private const val USER_CANCELLED = "User denied this action"
 
         @Volatile
         private var instance: BridgeService? = null

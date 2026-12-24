@@ -1,13 +1,13 @@
 // The apps.develop bridge, in one place: every call goes through dev() so refusals read the same everywhere, plus the
 // staged-changes store the proposal bar paints. A finished turn applies its changes by itself (autoApply); the model has
 // no tool for apply, undo, preview or discard. What must wait for a tap on the bar instead: hold.js.
-import { call } from '/_barebone/v1/bridge.js';
+import { call, supports } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { emit } from './state.js?v=37';
-import * as U from './undo.js?v=37';
-import { forget } from './draft.js?v=37';
-import { lintDraft } from './lint.js?v=37';
-import { whyHold, WEB } from './hold.js?v=37';
+import { emit } from './state.js?v=38';
+import * as U from './undo.js?v=38';
+import { forget } from './draft.js?v=38';
+import { lintDraft } from './lint.js?v=38';
+import { whyHold, WEB } from './hold.js?v=38';
 
 /** Slugs are 1-40 characters of a-z 0-9 and dashes (the bridge checks again and answers invalid_args). */
 export const SLUG = /^[a-z0-9-]{1,40}$/;
@@ -39,9 +39,15 @@ const CALLS = {
   staged: (a) => call('develop.staged', a),
   discard: (a) => call('develop.discard', a),
   apply: (a) => call('develop.apply', a),
+  logs: (a) => call('develop.logs', a),
   open: (a) => call('develop.open', a),
 };
 export const dev = (method, args = {}) => CALLS[method](args);
+/** Whether this launcher can read the errors of the live app (develop.logs); an older one or the desktop cannot. */
+export const hasLogs = () => supports('develop.logs');
+/** slug -> when its changes last went live on this phone (epoch ms), so app_debug can ask for the errors since then. */
+const appliedAt = new Map();
+export const appliedSince = (slug) => appliedAt.get(slug);
 
 /** slug -> { changes, truncated, web }; web: a web page was read before they were made. The bar shows when changes.length > 0. */
 export const staged = new Map();
@@ -82,6 +88,7 @@ async function applyTracked(slug) {
   const { changes } = await dev('staged', { slug });
   const r = await dev('apply', { slug });
   forget(slug);
+  if (r.applied) appliedAt.set(slug, Date.now());
   return r.applied ? { ...r, id: await U.record(dev, slug, changes) } : r;
 }
 

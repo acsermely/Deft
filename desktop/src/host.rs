@@ -11,7 +11,7 @@ use crate::{
     catalog::Catalog,
     events,
     launchers::{self, Launchers},
-    local,
+    local, logs,
     modules::{self, Modules, Rate},
     registry::{self, Registry},
     store::{Grant, Store},
@@ -601,6 +601,9 @@ impl Service {
             }
             UserEvent::Changed(id) => {
                 let Some(open) = self.open.get(&id) else { return };
+                // The Agent applied a new version: its errors were for the old one. Cleared before the page reloads, or
+                // closing the old session would write them back.
+                open.session.clear_log();
                 match self.registry.get(&id).filter(|now| *now != open.app) {
                     None => web::reload(&open.webview),
                     // Another name or other capabilities: those belong to the window and its session.
@@ -937,6 +940,7 @@ impl Service {
             // The user's own work, so it goes to the Trash.
             if let Some(slug) = local::slug_of(&app.origin) {
                 let _ = modules::files::trash_path(&local::folder(&self.data_dir, slug));
+                logs::remove(&self.data_dir, slug);
             }
         }
         if let Err(e) = self.registry.remove(id) {

@@ -1,19 +1,20 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
 // (keeping a copy first of anything a file change takes away), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=37';
-import * as T from './tools.js?v=37';
-import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=37';
-import { DEV_EXEC } from './develop-tools.js?v=37';
-import { explain, markWeb } from './develop.js?v=37';
-import { readWeb } from './hold.js?v=37';
-import { createApp } from './new-app.js?v=37';
-import { contextWindow, effortFor, lowestEffort, replyLimit } from './models.js?v=37';
-import * as X from './context.js?v=37';
-import { mayOpen, siteOf } from './web-access.js?v=37';
-import { RepeatGuard } from './repeat-guard.js?v=37';
-import { READ_OUT } from './read-page.js?v=37';
-import { apiMessages } from './prompt.js?v=37';
-import { toolDefs, usedTokens, fold, noteUsage, noteDropped, outputBudget } from './compaction.js?v=37';
+import { complete, ApiError } from './api.js?v=38';
+import * as T from './tools.js?v=38';
+import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=38';
+import { DEV_EXEC } from './develop-tools.js?v=38';
+import { explain, markWeb } from './develop.js?v=38';
+import { readWeb } from './hold.js?v=38';
+import { createApp } from './new-app.js?v=38';
+import { contextWindow, effortFor, lowestEffort, replyLimit, hasVision } from './models.js?v=38';
+import { pictureLine } from './look-steps.js?v=38';
+import * as X from './context.js?v=38';
+import { mayOpen, siteOf } from './web-access.js?v=38';
+import { RepeatGuard } from './repeat-guard.js?v=38';
+import { READ_OUT } from './read-page.js?v=38';
+import { apiMessages } from './prompt.js?v=38';
+import { toolDefs, usedTokens, fold, noteUsage, noteDropped, outputBudget } from './compaction.js?v=38';
 
 // One limit for every tool result, as OpenCode has: a result is cut at this many characters, with room for the note
 // that says where to go on. Every tool's own cut stays below it.
@@ -68,7 +69,16 @@ async function runTool(chat, call, env, finish) {
       const r = await env.ask({ id: call.id, tool: def.name, args: rec._args });
       if (r === null) return Object.assign(rec, { content: 'The user skipped this.', _status: 'denied' });
       rec.content = r;
-    } else rec.content = clip(String(await (ws === 'home' ? EXEC[def.name](rec._args) : DEV_EXEC[def.name](rec._args, ws, env.signal))), TOOL_LIMIT);
+    } else {
+      const got = await (ws === 'home' ? EXEC[def.name](rec._args) : DEV_EXEC[def.name](rec._args, ws, env.signal));
+      // A tool that shows a picture returns { text, shot }: the picture goes to the model only when it can see, and the
+      // picture is kept on the result (not in its text, which the repeat guard compares), so the chat can show it too.
+      if (got && typeof got === 'object') {
+        const vision = hasVision(chat.model);
+        rec.content = clip(`${got.text}\n${pictureLine(got, vision)}`, TOOL_LIMIT);
+        if (got.shot && vision) rec._images = [got.shot];
+      } else rec.content = clip(String(got), TOOL_LIMIT);
+    }
     if (def.name === 'web_fetch') chat.webRead = true;
     await kept?.done();
   } catch (e) {
@@ -285,4 +295,4 @@ export async function runTurn(chat, env) {
 
 const def = (call, ws) => T.find(call.function.name, ws);
 
-export { compact, contextPercent } from './compaction.js?v=37';
+export { compact, contextPercent } from './compaction.js?v=38';

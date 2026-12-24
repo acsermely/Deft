@@ -1,7 +1,18 @@
 // Runs before the draft app's own scripts: reports its errors to the Agent, stands in for the phone (window.barebone),
-// and answers the Agent's questions (what rendered, do the buttons do anything, do the tests pass).
+// and answers the Agent's questions (what rendered, do the buttons do anything, do the tests pass). look.js does app_look.
 (() => {
   const cfg = self.__draft || {};
+  // Check frames only: a WebGL canvas keeps its picture after it is drawn, so look.js can copy it (no preserveDrawingBuffer
+  // otherwise: the copy would come out empty). Set before any script of the app runs, as this file loads first.
+  if (cfg.check) {
+    for (const C of [HTMLCanvasElement, typeof OffscreenCanvas === 'undefined' ? null : OffscreenCanvas]) {
+      if (!C) continue;
+      const get = C.prototype.getContext;
+      C.prototype.getContext = function getContext(type, attrs) {
+        return get.call(this, type, /webgl/.test(String(type)) ? { ...(attrs || {}), preserveDrawingBuffer: true } : attrs);
+      };
+    }
+  }
   const NOT_HERE = 'does not run in the preview';
   const clip = (v, n = 600) => String(v).slice(0, n);
   const text = (v) => { if (v instanceof Error) return v.stack || String(v); if (v && typeof v === 'object') { try { return JSON.stringify(v); } catch (e) { return String(v); } } return String(v); };
@@ -25,7 +36,8 @@
     else finding('error', 'console', e.error ? text(e.error) : e.message || 'error', e.filename, e.lineno);
   }, true);
   addEventListener('unhandledrejection', (e) => finding('error', 'console', `Unhandled rejection: ${text(e.reason)}`));
-  addEventListener('securitypolicyviolation', (e) => finding('error', 'csp', `${e.effectiveDirective} blocked ${e.blockedURI}`, e.sourceFile, e.lineNumber));
+  // Not for what the Agent's own files do (look.js reads an icon file whose styles the policy refuses).
+  addEventListener('securitypolicyviolation', (e) => String(e.sourceFile).includes('/__boot/') || finding('error', 'csp', `${e.effectiveDirective} blocked ${e.blockedURI}`, e.sourceFile, e.lineNumber));
   navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.missing) finding('error', 'http', `404 ${e.data.missing.slice(1)}`); });
   navigator.serviceWorker?.startMessages();
   // The app's own service worker would replace the one that serves it.

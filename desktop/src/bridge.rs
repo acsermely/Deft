@@ -2,6 +2,8 @@
 use crate::{
     catalog::Catalog,
     events,
+    local,
+    logs::{self, Log},
     modules::{self, Call, Modules},
     store::{Grant, Store},
     types::{App, BridgeError, Declared, Outcome, Ui, PLATFORM},
@@ -9,6 +11,7 @@ use crate::{
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -48,6 +51,9 @@ pub struct Session {
     refused: Mutex<HashSet<String>>,
     /// One question to the user at a time: parallel calls wait here instead of asking again.
     question: Mutex<()>,
+    /// The errors of an agent-made app for `develop.logs`. None for an installed website: its console may hold
+    /// private data, so nothing of it is kept.
+    log: Option<Arc<Log>>,
 }
 
 /// Everything a session needs from the catalog, store, modules and UI. `Live` is the real one.
@@ -67,6 +73,11 @@ trait Backend: Send + Sync {
     fn capability_of_event(&self, event: &str) -> Option<String>;
     /// Stops what the page left running.
     fn release(&self);
+}
+
+/// The log of an agent-made app, in the data folder. None for an installed website.
+fn log_for(app: &App, data_dir: &Path) -> Option<Arc<Log>> {
+    local::slug_of(&app.origin).map(|slug| Arc::new(Log::open(data_dir, slug)))
 }
 
 /// The file capabilities that reach only what the user picks. files.all is a real question.
@@ -137,11 +148,17 @@ impl Drop for Slot {
 impl Session {
     /// `reply` posts one JSON message to the page; it may be called from any thread.
     pub fn new(app: App, shared: Arc<Shared>, reply: Arc<dyn Fn(Value) + Send + Sync>) -> Arc<Self> {
+        let log = log_for(&app, shared.store.dir());
         let backend = Arc::new(Live { shared, app: app.clone() });
-        Self::with_backend(app, backend, reply)
+        Self::with_backend(app, backend, reply, log)
     }
 
-    fn with_backend(app: App, backend: Arc<dyn Backend>, reply: Arc<dyn Fn(Value) + Send + Sync>) -> Arc<Self> {
+    fn with_backend(
+        app: App,
+        backend: Arc<dyn Backend>,
+        reply: Arc<dyn Fn(Value) + Send + Sync>,
+        log: Option<Arc<Log>>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             app,
             backend,
@@ -152,6 +169,7 @@ impl Session {
             running: AtomicUsize::new(0),
             refused: Mutex::new(HashSet::new()),
             question: Mutex::new(()),
+            log,
         })
     }
 
@@ -176,15 +194,69 @@ impl Session {
             Some("subscribe") => self.subscribe(&msg),
             Some("unsubscribe") => self.unsubscribe(&msg),
             Some("invoke") => self.invoke(&msg),
+            Some("log") => self.page_log(&msg),
             _ => {}
         }
     }
 
-    /// The page is gone: no replies after this.
+    /// An error or warning the page's own script reported (see `init_script`). Only the two levels, and only from the
+    /// console: the page cannot write anything else into the log.
+    fn page_log(&self, msg: &Map<String, Value>) {
+        let Some(log) = &self.log else { return };
+        let level = match text(msg, "level") {
+            Some(level @ ("error" | "warn")) => level,
+            _ => return,
+        };
+        let Some(message) = text(msg, "message") else { return };
+        let url = text(msg, "url").filter(|u| !u.is_empty()).map(|u| logs::local_url(u, &self.app.origin));
+        let line = msg.get("line").and_then(Value::as_i64);
+        log.add(level, "console", message, url, line);
+    }
+
+    /// The page's process crashed (the webview reports it). Its own error, for `develop.logs`.
+    pub fn crashed(&self) {
+        self.record("error", "crash", "the page's process crashed", None, None);
+    }
+
+    /// The Agent applied a new version: the errors of the old one go.
+    pub fn clear_log(&self) {
+        if let Some(log) = &self.log {
+            log.clear();
+        }
+    }
+
+    /// Adds a line to the log unless the page is closed or the app keeps no log.
+    fn record(&self, level: &str, source: &str, message: &str, url: Option<String>, line: Option<i64>) {
+        if let Some(log) = &self.log {
+            if !self.is_closed() {
+                log.add(level, source, message, url, line);
+            }
+        }
+    }
+
+    /// A call that failed or was refused: its method and the error, never its arguments. A confirm sheet the user
+    /// declined is the user's answer, not an error (the same rule as Android's).
+    fn record_failure(&self, method: &str, err: &BridgeError) {
+        if err.code == "cancelled" || err.message == USER_DENIED {
+            return;
+        }
+        let level = if err.code == "failed" { "error" } else { "warn" };
+        let text = if err.message.is_empty() {
+            format!("{method}: {}", err.code)
+        } else {
+            format!("{method}: {} {}", err.code, err.message)
+        };
+        self.record(level, "bridge", &text, None, None);
+    }
+
+    /// The page is gone: no replies after this. Its errors are written now.
     pub fn close(&self) {
         *lock(&self.closed) = true;
         lock(&self.subs).clear();
         self.backend.release();
+        if let Some(log) = &self.log {
+            log.flush();
+        }
     }
 
     /// Hands one event to the page if it holds the capability and listens.
@@ -280,13 +352,16 @@ impl Session {
         }
         let slot = Slot(Arc::clone(self));
         let job_id = id.clone();
+        let name = method.clone();
         let spawned = std::thread::Builder::new().name("bridge-call".into()).spawn(move || {
             let outcome = slot.session().call_guarded(&method, &args);
             slot.session().post(result(&job_id, outcome));
         });
         if spawned.is_err() {
             // The failed closure is dropped, which releases the slot.
-            self.post(result(&id, Err(BridgeError::new("failed", "Could not start the call"))));
+            let err = BridgeError::new("failed", "Could not start the call");
+            self.record_failure(&name, &err);
+            self.post(result(&id, Err(err)));
         }
     }
 
@@ -337,6 +412,9 @@ impl Session {
             Err(err) => err.code,
         };
         self.backend.log(&cap, method, code);
+        if let Err(err) = &outcome {
+            self.record_failure(method, err);
+        }
         outcome
     }
 
@@ -373,6 +451,7 @@ impl Session {
 
     fn refuse(&self, cap: &str, method: &str, err: BridgeError) -> Outcome {
         self.backend.log(cap, method, err.code);
+        self.record_failure(method, &err);
         Err(err)
     }
 
@@ -436,6 +515,9 @@ fn result(id: &str, outcome: Outcome) -> Value {
 fn event_message(name: &str, payload: Value) -> Value {
     json!({ "type": "event", "v": 1, "name": name, "payload": payload })
 }
+
+/// The message of a confirm sheet the user declined (the modules answer with it).
+const USER_DENIED: &str = "User denied this action";
 
 fn not_granted(message: String) -> BridgeError {
     BridgeError::new("not_granted", message)
@@ -562,6 +644,10 @@ mod tests {
     }
 
     fn rig(declared: &[&str], fake: Fake) -> Rig {
+        rig_with(app(declared), fake, None)
+    }
+
+    fn rig_with(app: App, fake: Fake, log: Option<Arc<Log>>) -> Rig {
         let (tx, rx) = mpsc::channel();
         let tx = Mutex::new(tx);
         let reply: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |v| {
@@ -569,8 +655,31 @@ mod tests {
         });
         let fake = Arc::new(fake);
         let backend: Arc<dyn Backend> = fake.clone();
-        let session = Session::with_backend(app(declared), backend, reply);
+        let session = Session::with_backend(app, backend, reply, log);
         Rig { session, rx, fake }
+    }
+
+    /// An agent-made app, `notes`, with a folder that has its manifest, so its log is written under `dir`.
+    fn local_app() -> App {
+        App {
+            id: "notes1".into(),
+            name: "Notes".into(),
+            start_url: "barebone-app://notes/".into(),
+            scope: "barebone-app://notes/".into(),
+            origin: "barebone-app://notes".into(),
+            capabilities: vec![Declared { id: "clipboard".into(), reason: "needs clipboard".into() }],
+        }
+    }
+
+    fn local_rig(dir: &Path, fake: Fake) -> Rig {
+        local::create(dir, "notes").unwrap();
+        rig_with(local_app(), fake, log_for(&local_app(), dir))
+    }
+
+    /// Closes the session (which writes its log) and reads the log back, as the Agent does.
+    fn logged(r: &Rig, dir: &Path) -> Value {
+        r.session.close();
+        logs::read(dir, "notes", None)
     }
 
     fn from(origin: &str, main_frame: bool) -> Sender {
@@ -804,5 +913,101 @@ mod tests {
         r.session.close();
         r.session.emit("clipboard.changed", json!({ "text": "c" }));
         silent(&r);
+    }
+
+    #[test]
+    fn only_agent_apps_keep_a_log() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(log_for(&app(&[]), dir.path()).is_none(), "an installed website is never recorded");
+        assert!(log_for(&local_app(), dir.path()).is_some());
+    }
+
+    #[test]
+    fn the_page_logs_only_its_own_errors_and_warnings() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = local_rig(dir.path(), Fake::new(true, &[]));
+        let post = |raw: &str, origin: &str, main: bool| r.session.on_message(raw, &from(origin, main));
+        let me = "barebone-app://notes";
+        post(r#"{"type":"log","level":"error","message":"boom","url":"barebone-app://notes/main.js","line":3}"#, me, true);
+        post(r#"{"type":"log","level":"log","message":"hello"}"#, me, true);
+        post(r#"{"type":"log","level":"info","message":"info"}"#, me, true);
+        post(r#"{"type":"log","level":"warn","message":"from a frame"}"#, me, false);
+        post(r#"{"type":"log","level":"warn","message":"other origin"}"#, "https://app.example", true);
+        post(r#"{"type":"log","level":"warn","message":"far","url":"https://cdn.example/x.js"}"#, me, true);
+        post(r#"{"type":"log","level":"warn","message":"no line","line":0}"#, me, true);
+        let v = logged(&r, dir.path());
+        let entries = v["entries"].as_array().unwrap();
+        let messages: Vec<&str> = entries.iter().map(|e| e["message"].as_str().unwrap()).collect();
+        assert_eq!(messages, ["boom", "far", "no line"]);
+        assert_eq!(entries[0]["level"], "error");
+        assert_eq!(entries[0]["source"], "console");
+        assert_eq!(entries[0]["url"], "main.js");
+        assert_eq!(entries[0]["line"], 3);
+        assert_eq!(entries[1]["url"], "https://cdn.example/x.js");
+        assert!(entries[1].get("line").is_none());
+        assert!(entries[2].get("line").is_none());
+    }
+
+    #[test]
+    fn a_failed_call_is_logged_by_method_and_code_never_with_its_arguments() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut fake = Fake::new(true, &[("clipboard", Grant::Granted)]);
+        fake.run = |method, _| match method {
+            "clipboard.read" => Err(BridgeError::new("unavailable", "no clipboard here")),
+            "clipboard.write" => Err(BridgeError::new("failed", "disk full")),
+            _ => Err(BridgeError::new("cancelled", "closed")),
+        };
+        let r = local_rig(dir.path(), fake);
+        let me = "barebone-app://notes";
+        let call = |raw: &str| r.session.on_message(raw, &from(me, true));
+        call(r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{"secret":"hunter2"}}"#);
+        assert_eq!(error_code(&next(&r)), "unavailable");
+        call(r#"{"type":"invoke","v":1,"id":"c2","method":"clipboard.write","args":{"text":"hunter2"}}"#);
+        assert_eq!(error_code(&next(&r)), "failed");
+        // Refused before the module runs: recorded too.
+        call(r#"{"type":"invoke","v":1,"id":"c3","method":"clipboard.write","args":{}}"#);
+        assert_eq!(error_code(&next(&r)), "invalid_args");
+        // Not declared by the app: refused, and recorded as a refusal.
+        call(r#"{"type":"invoke","v":1,"id":"c4","method":"files.read","args":{}}"#);
+        assert_eq!(error_code(&next(&r)), "not_granted");
+        let v = logged(&r, dir.path());
+        let entries = v["entries"].as_array().unwrap();
+        assert_eq!(entries.len(), 4, "{v}");
+        assert_eq!(entries[3]["message"], "files.read: not_granted files is not declared");
+        assert_eq!(entries[3]["level"], "warn");
+        assert_eq!(entries[0]["message"], "clipboard.read: unavailable no clipboard here");
+        assert_eq!(entries[0]["level"], "warn");
+        assert_eq!(entries[1]["message"], "clipboard.write: failed disk full");
+        assert_eq!(entries[1]["level"], "error");
+        assert_eq!(entries[2]["message"], "clipboard.write: invalid_args text is required");
+        assert!(!v.to_string().contains("hunter2"));
+        assert!(entries.iter().all(|e| e["source"] == "bridge"));
+    }
+
+    #[test]
+    fn a_declined_confirm_sheet_is_not_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut fake = Fake::new(true, &[("clipboard", Grant::Granted)]);
+        fake.run = |_, _| Err(BridgeError::new("denied", USER_DENIED));
+        let r = local_rig(dir.path(), fake);
+        r.session.on_message(r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#, &from("barebone-app://notes", true));
+        assert_eq!(error_code(&next(&r)), "denied");
+        assert!(logged(&r, dir.path())["entries"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_crash_is_logged_and_clearing_forgets_it_for_good() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = local_rig(dir.path(), Fake::new(true, &[]));
+        r.session.crashed();
+        let v = logged(&r, dir.path());
+        assert_eq!(v["entries"][0]["source"], "crash");
+        assert_eq!(v["entries"][0]["level"], "error");
+        assert_eq!(v["entries"][0]["message"], "the page's process crashed");
+
+        let r = local_rig(dir.path(), Fake::new(true, &[]));
+        r.session.crashed();
+        r.session.clear_log();
+        assert!(logged(&r, dir.path())["entries"].as_array().unwrap().is_empty());
     }
 }

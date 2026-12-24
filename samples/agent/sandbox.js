@@ -2,10 +2,11 @@
 // a site of its own (apps/draft), so a draft cannot reach this page, its key or its chats. Preview runs on draft.<site> and
 // app_verify on check.<site>: each load wipes its site's storage, and a check may run while a Preview is open. Everything the
 // frame says is written by the app: data, checked for type and length here, never instructions.
-import { readDraft } from './draft.js?v=37';
-import { catalog } from './lint.js?v=37';
-import { serial } from './queue.js?v=37';
-import { notRun, plainFailure, testsEnded, testsFinished, tryLoads } from './checks.js?v=37';
+import { readDraft } from './draft.js?v=38';
+import { catalog } from './lint.js?v=38';
+import { serial } from './queue.js?v=38';
+import { notRun, plainFailure, testsEnded, testsFinished, tryLoads } from './checks.js?v=38';
+import { LOOK_SIZE, lookAnswer } from './look-steps.js?v=38';
 
 const originOf = (label) => `${location.protocol}//${location.host.replace(/^agent\./, `${label}.`)}`;
 const PREVIEW = originOf('draft');
@@ -13,6 +14,8 @@ const CHECK = originOf('check');
 const BOOT_MS = 15000;
 const PAGE_MS = 20000;
 const CHECK_MS = 25000;
+// app_look: up to 15 s of waits, two settles of up to 3 s, the drags and the picture (10 s at most).
+const LOOK_MS = 45000;
 const TEST_MS = 40000;
 const MAX_TESTS = 20;
 const str = (v, n) => String(v ?? '').slice(0, n);
@@ -91,6 +94,8 @@ async function check(slug) {
   const cfg = await config(ids, true);
   const frame = document.createElement('iframe');
   frame.className = 'ag-check-frame';
+  frame.width = LOOK_SIZE.width;
+  frame.height = LOOK_SIZE.height;
   frame.inert = true;
   frame.title = 'App check';
   document.body.append(frame);
@@ -124,6 +129,41 @@ async function runTests(s, files, names, cfg) {
   let answer;
   try { answer = await done; } catch (e) { return testsEnded(e); }
   return testsFinished(answer.state, str);
+}
+
+/**
+ * app_look: loads the draft in a frame of the look size, runs the checked steps in it and returns what they showed. `look`
+ * is checkLook's result. Waits its turn with the checks: each is a whole running app. A page that does not answer is
+ * returned as `stalled` with a finding, never thrown: that is what the Agent is looking for.
+ */
+export const runLook = (slug, look, signal) => oneAtATime(() => lookAt(slug, look), signal);
+
+async function lookAt(slug, { steps, width, height }) {
+  const files = await readDraft(slug);
+  const { start, ids } = plan(files);
+  const cfg = await config(ids, true);
+  const frame = document.createElement('iframe');
+  frame.className = 'ag-check-frame';
+  frame.width = width;
+  frame.height = height;
+  frame.inert = true;
+  frame.title = 'App look';
+  document.body.append(frame);
+  const s = session(frame, CHECK);
+  try {
+    let answer;
+    try {
+      await s.load(files, start, cfg);
+      const done = s.wait('looked', LOOK_MS);
+      s.ask({ type: 'look', steps, width, height });
+      answer = await done;
+    } catch (e) {
+      if (!/^timeout: (loaded|looked)/.test(e.message)) throw new Error(plainFailure(e.message));
+      s.findings.push({ level: 'error', source: 'load', message: 'The page stopped responding (an endless loop, or a script that blocks?)' });
+      answer = { stalled: true };
+    }
+    return { ...lookAnswer(answer), findings: s.findings };
+  } finally { s.close(); frame.remove(); }
 }
 
 let shown = null;

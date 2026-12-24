@@ -1,6 +1,6 @@
 {
   "capabilities": {
-    "apps.develop": { "kind": "write", "risk": "high", "methods": ["develop.list", "develop.create", "develop.import", "develop.importAccess", "develop.allowImport", "develop.files", "develop.read", "develop.grep", "develop.glob", "develop.write", "develop.edit", "develop.delete", "develop.staged", "develop.discard", "develop.apply", "develop.open"], "events": [], "summary": "Create and change the agent-made apps on this phone; changes go live when the app applies them", "doc": "storage" }
+    "apps.develop": { "kind": "write", "risk": "high", "methods": ["develop.list", "develop.create", "develop.import", "develop.importAccess", "develop.allowImport", "develop.files", "develop.read", "develop.grep", "develop.glob", "develop.write", "develop.edit", "develop.delete", "develop.staged", "develop.discard", "develop.apply", "develop.open", "develop.logs"], "events": [], "summary": "Create and change the agent-made apps on this phone; changes go live when the app applies them", "doc": "storage" }
   },
   "methods": {
     "develop.list": { "args": {}, "returns": "{slug, name, updatedAt, installed}[]", "platforms": { "android": true, "macos": true, "linux": true } },
@@ -18,7 +18,8 @@
     "develop.staged": { "args": { "slug": "string" }, "returns": "{changes: {path, state, added, removed, diff}[], truncated}", "platforms": { "android": true, "macos": true, "linux": true } },
     "develop.discard": { "args": { "slug": "string" }, "returns": "{discarded}", "platforms": { "android": true, "macos": true, "linux": true } },
     "develop.apply": { "args": { "slug": "string" }, "returns": "{applied, changes, newCapabilities}", "platforms": { "android": true, "macos": true, "linux": true } },
-    "develop.open": { "args": { "slug": "string" }, "returns": "{opened}", "platforms": { "android": true, "macos": true, "linux": true } }
+    "develop.open": { "args": { "slug": "string" }, "returns": "{opened}", "platforms": { "android": true, "macos": true, "linux": true } },
+    "develop.logs": { "args": { "slug": "string", "since": "number?" }, "returns": "{entries: {at, level, source, message, url?, line?}[], truncated}", "platforms": { "android": true, "macos": true, "linux": true } }
   },
   "events": {}
 }

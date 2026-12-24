@@ -6,6 +6,7 @@ import android.net.ConnectivityManager
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.webkit.ConsoleMessage
 import android.webkit.JsPromptResult
 import android.webkit.JsResult
 import android.webkit.WebChromeClient
@@ -18,6 +19,7 @@ import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import app.barebone.bridge.BridgeService
+import app.barebone.bridge.DevelopLogs
 import app.barebone.bridge.BareboneJsBridge
 import app.barebone.data.InstalledWebApp
 import app.barebone.webview.CspPolicy
@@ -135,6 +137,7 @@ class BackgroundSession(
             // A dead renderer ends the run; the process must survive it.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 RenderGone.log(TAG, app.id, detail)
+                DevelopLogs.renderGone(app, detail.didCrash())
                 endGone(view)
                 return true
             }
@@ -162,6 +165,11 @@ class BackgroundSession(
             }
 
             // Camera, microphone and other permission requests keep the default: denied.
+
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                consoleMessage?.let { DevelopLogs.console(app, it) }
+                return false
+            }
         }
         val online = context.getSystemService(ConnectivityManager::class.java)?.activeNetwork != null
         view.setNetworkAvailable(online)

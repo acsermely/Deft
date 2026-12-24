@@ -2,13 +2,13 @@
 // first), the model search, the context sheet (usage, cost, Compact) and the account (the key).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm, prompt, toast } from '/_barebone/v1/app.js';
-import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=37';
-import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=37';
-import { compactChat, stop, stopAll } from './run.js?v=37';
-import { runOf } from './runs.js?v=37';
-import { contextPercent } from './compaction.js?v=37';
-import { clearKey, saveKey } from './keys.js?v=37';
-import { copy } from './clip.js?v=37';
+import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=38';
+import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=38';
+import { compactChat, stop, stopAll } from './run.js?v=38';
+import { runOf } from './runs.js?v=38';
+import { contextPercent, usedTokens } from './compaction.js?v=38';
+import { clearKey, saveKey } from './keys.js?v=38';
+import { copy } from './clip.js?v=38';
 
 const D = document;
 const sessionsSheet = D.getElementById('sheet-sessions');
@@ -154,7 +154,7 @@ function paintLimit() {
   slider.setAttribute('aria-valuetext', `${share}% of the model's maximum`);
   render(D.getElementById('ctx-used'), html`<div class="bb-stack"><div class="ag-ctx-top"><span class="bb-title2">${pct}%</span><span class="bb-footnote">of the context limit is used</span></div>
       <div class="bb-meter" role="meter" aria-label="Context used" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${pct} data-tone=${pct >= 90 ? 'error' : pct >= 80 ? 'warning' : null} style=${`--bb-level:${pct / 100}`}><span></span></div>
-      <div class="ag-ctx-head"><p class="bb-footnote">${fmt(chat.contextTokens || 0)} of ${fmt(win)} tokens${isKnownWindow(chat.model) ? '' : ' (assumed window: this model did not say)'}</p>
+      <div class="ag-ctx-head"><p class="bb-footnote">${fmt(usedTokens(chat))} of ${fmt(win)} tokens${isKnownWindow(chat.model) ? '' : ' (assumed window: this model did not say)'}</p>
         <button class="bb-btn bb-btn-sm" data-primary type="button" ?disabled=${!!runOf(chat)} @click=${() => { contextSheet.close(); compactChat(); }}>Compact</button></div>
       ${runOf(chat) ? html`<p class="bb-footnote">Wait for the current reply to finish before compacting.</p>` : null}</div>`);
   D.getElementById('ctx-size').textContent = `${tokens(win)} of ${tokens(maxContext(chat.model))}`;

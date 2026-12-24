@@ -17,7 +17,10 @@ const TOOL_DEFS = [
   { name: 'app_write', description: 'Write a file', parameters: { type: 'object', properties: {} }, kind: 'stage' },
   { name: 'app_verify', description: 'Check the app', parameters: { type: 'object', properties: {} } },
   { name: 'build_app', description: 'Start a new app', parameters: { type: 'object', properties: {} }, kind: 'build' },
+  { name: 'app_look', description: 'Look at the app', parameters: { type: 'object', properties: {} }, kind: 'read' },
 ];
+// A picture as app_look returns it (a data URL, JPEG); the tests check where it goes and that nothing else keeps it.
+const SHOT = 'data:image/jpeg;base64,U0hPVF9BX1BJQ1RVUkU=';
 const DOC = 'docs '.repeat(6000); // 30000 characters: the doc the tests check whole
 const SHORT = (path: string) => `${path} ${'d'.repeat(2000)}`;
 
@@ -33,6 +36,7 @@ mock.module(mod('develop-tools'), () => ({
     docs_read: async (a: { path: string }) => (a.path === 'rules.md' ? DOC : SHORT(a.path)),
     app_write: async () => 'Wrote app.js',
     app_verify: async () => 'PASS',
+    app_look: async () => ({ text: 'Screen 360x780.\nControls and headings (0 visible).', shot: SHOT, shotWhy: '' }),
   },
 }));
 mock.module(mod('develop'), () => ({ explain: (e: Error) => e?.message || String(e), markWeb: async () => undefined }));
@@ -838,4 +842,133 @@ test('the tail kept by a fold counts the reasoning that is sent with it', () => 
   const msgs = [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b', _model: 'm', _step: { finish: 'stop' } }, { role: 'user', content: 'c' }, long, { role: 'user', content: 'd' }];
   expect(X.tailStart(msgs, 15000, 'm')).toBe(3);
   expect(X.tailStart(msgs, 15000, 'other')).toBe(0);
+});
+
+// ---- app_look: screenshots in the request, the estimate, the chat's log and the repeat guard -----------------------------
+
+const SHOT_NOTE = X.OLD_SHOT_NOTE;
+const pictureMessages = (sent: any[]) => sent.filter((m) => Array.isArray(m.content) && m.content.some((p: any) => p.type === 'image_url'));
+const lookCall = (id: string) => ({ id, type: 'function', function: { name: 'app_look', arguments: '{}' } });
+
+test('app_look: this turn\'s screenshots go in one user message right after their tool results; older ones become a note', () => {
+  const chat: any = appChat('look');
+  chat.messages = [
+    { role: 'user', content: 'first' },
+    { role: 'assistant', content: '', tool_calls: [lookCall('a'), { id: 'b', type: 'function', function: { name: 'app_verify', arguments: '{}' } }], _model: DEFAULT_MODEL, _step: { finish: 'tool_calls' } },
+    { role: 'tool', tool_call_id: 'a', content: 'old look', _name: 'app_look', _images: ['data:image/jpeg;base64,T0xE'] },
+    { role: 'tool', tool_call_id: 'b', content: 'PASS', _name: 'app_verify' },
+    { role: 'assistant', content: 'Looks fine.', _model: DEFAULT_MODEL, _step: { finish: 'stop' } },
+    { role: 'user', content: 'now' },
+    { role: 'assistant', content: '', tool_calls: [lookCall('c'), lookCall('d')], _model: DEFAULT_MODEL, _step: { finish: 'tool_calls' } },
+    { role: 'tool', tool_call_id: 'c', content: 'new look', _name: 'app_look', _images: ['data:image/jpeg;base64,TkVX'] },
+    { role: 'tool', tool_call_id: 'd', content: 'new look 2', _name: 'app_look', _images: ['data:image/jpeg;base64,TkVX2'] },
+  ];
+  const sent = apiMessages({ messages: chat.messages }, DEFAULT_MODEL, 'my-app');
+  // The current turn's two pictures: one user message, straight after the second tool result, with the label before each.
+  const idx = sent.findIndex((m: any) => m.role === 'tool' && m.tool_call_id === 'd');
+  expect(sent[idx + 1].role).toBe('user');
+  expect(sent[idx + 1].content).toEqual([
+    { type: 'text', text: 'Screenshot from app_look:' }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,TkVX' } },
+    { type: 'text', text: 'Screenshot from app_look:' }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,TkVX2' } },
+  ]);
+  // The earlier turn's picture is a note in its own place, never an image, and nothing private is sent.
+  const earlier = sent.findIndex((m: any) => m.role === 'tool' && m.tool_call_id === 'b');
+  expect(sent[earlier + 1].content).toEqual([{ type: 'text', text: SHOT_NOTE }]);
+  expect(pictureMessages(sent).length).toBe(1);
+  expect(JSON.stringify(sent).includes('T0xE')).toBe(false);
+  expect(JSON.stringify(sent).includes('_images')).toBe(false);
+  // The user's own messages are untouched: no label was added to them.
+  // Only the two user messages of the chat, and the two pictures' messages: the user's own text is not changed.
+  expect(sent.filter((m: any) => m.role === 'user' && typeof m.content === 'string').map((m: any) => m.content)).toEqual(['first', 'now']);
+});
+
+test('app_look: a model that cannot see gets no picture and no note; the stored chat keeps the picture', () => {
+  const chat: any = appChat('look');
+  chat.messages = [
+    { role: 'user', content: 'look' },
+    { role: 'assistant', content: '', tool_calls: [lookCall('a')], _model: 'text/only', _step: { finish: 'tool_calls' } },
+    { role: 'tool', tool_call_id: 'a', content: 'Screen 360x780.', _name: 'app_look', _images: [SHOT] },
+  ];
+  const sent = apiMessages({ messages: chat.messages }, 'text/only', 'my-app');
+  expect(pictureMessages(sent).length).toBe(0);
+  expect(sent.some((m: any) => m.role === 'user' && Array.isArray(m.content))).toBe(false);
+  expect(chat.messages[2]._images).toEqual([SHOT]);
+});
+
+test('app_look: the estimate counts exactly the pictures and labels that are sent, and none for a model that cannot see', () => {
+  const chat: any = appChat('look');
+  chat.messages = [
+    { role: 'user', content: 'look' },
+    { role: 'assistant', content: '', tool_calls: [lookCall('a'), lookCall('b')], _model: DEFAULT_MODEL, _step: { finish: 'tool_calls' } },
+    { role: 'tool', tool_call_id: 'a', content: 'one', _name: 'app_look', _images: [SHOT, SHOT] },
+    { role: 'tool', tool_call_id: 'b', content: 'two', _name: 'app_look', _images: [SHOT] },
+  ];
+  const plain = chat.messages.map((m: any) => { const { _images, ...rest } = m; return rest; });
+  const sentImages = JSON.stringify(apiMessages({ messages: chat.messages }, DEFAULT_MODEL, 'my-app')).split('"type":"image_url"').length - 1;
+  expect(sentImages).toBe(3);
+  const IMAGE_TOKENS = 1600; // context.js
+  const labels = 3 * Math.ceil(X.SHOT_LABEL.length / 4); // one label before each picture, estimated as text
+  const withPictures = X.estimateRequest(chat.messages, [], '', DEFAULT_MODEL);
+  const without = X.estimateRequest(plain, [], '', DEFAULT_MODEL);
+  expect(withPictures - without).toBe(sentImages * IMAGE_TOKENS + labels);
+  expect(X.estimateRequest(chat.messages, [], '', 'text/only')).toBe(X.estimateRequest(plain, [], '', 'text/only'));
+});
+
+test('app_look: a run of app_look in a turn sends its pictures, and the chat log keeps no picture data', async () => {
+  const chat = appChat('look at it');
+  const requests = await withFetch([
+    reply({ calls: [{ id: 'l1', name: 'app_look', args: '{"steps":[{"wait":10}]}' }] }),
+    reply({ content: 'It looks right.' }),
+  ], async () => { await runTurn(chat, env()); });
+  const rec = toolMsgs(chat, 'l1')[0];
+  expect(rec.content.includes('Screenshot: attached on the next message.')).toBe(true);
+  expect(rec.content.includes('base64')).toBe(false);
+  expect(rec._images).toEqual([SHOT]);
+  // The second request carries the picture after the tool result, as this turn's.
+  const sent = requests[1].messages;
+  const at = sent.findIndex((m: any) => m.role === 'tool' && m.tool_call_id === 'l1');
+  expect(sent[at + 1].content[1]).toEqual({ type: 'image_url', image_url: { url: SHOT } });
+  // The log of requests has the tool's name and status, never the picture.
+  expect(JSON.stringify(chat.steps).includes('base64')).toBe(false);
+  expect(JSON.stringify(chat.steps).includes('U0hPVF9B')).toBe(false);
+  expect(chat.steps.find((st: any) => st.tools.length).tools[0]).toEqual({ name: 'app_look', status: 'ok', ms: expect.any(Number) });
+});
+
+test('app_look: a summary never sends the pictures, and a look after a change is not a repeat of the look before it', async () => {
+  const chat = appChat('look and fix');
+  const requests = await withFetch([
+    reply({ calls: [{ id: 'l1', name: 'app_look', args: '{}' }] }),
+    reply({ calls: [{ id: 'w1', name: 'app_write', args: '{"path":"app.js","content":"x"}' }] }),
+    reply({ calls: [{ id: 'l2', name: 'app_look', args: '{}' }] }),
+    reply({ content: 'Done.' }),
+  ], async () => { await runTurn(chat, env()); });
+  expect(toolMsgs(chat, 'l2')[0].content.includes('exactly this result')).toBe(false);
+  expect(toolMsgs(chat, 'l2')[0].content.includes('stopped')).toBe(false);
+  // The compaction path of the chat (fold) reads the messages without private fields, so no picture goes to the summary.
+  const serialized = X.serializeForSummary(chat.messages);
+  expect(serialized.includes('base64')).toBe(false);
+  expect(serialized.includes('image_url')).toBe(false);
+  // Four replies, and one more: the write is followed by the app_verify nudge, as after any change.
+  expect(requests.length).toBe(5);
+});
+
+
+test('app_look: a summary request (fold) carries no picture, even for a chat with screenshots in it', async () => {
+  const chat: any = appChat('start');
+  chat.messages = [];
+  for (let i = 0; i < 20; i++) {
+    chat.messages.push({ role: 'user', content: `request ${i} ${'u'.repeat(6000)}` });
+    chat.messages.push({ role: 'assistant', content: `answer ${i} ${'a'.repeat(6000)}` });
+  }
+  chat.messages.splice(10, 0, { role: 'assistant', content: '', tool_calls: [lookCall('shot')] }, { role: 'tool', tool_call_id: 'shot', content: 'Screen 360x780.', _name: 'app_look', _images: [SHOT] });
+  const requests = await withFetch([reply({ finish: 'stop' }), reply({ content: 'Summary of work.' })], async () => {
+    await compact(chat, 'k', new AbortController().signal);
+  });
+  expect(requests.length).toBe(2);
+  for (const r of requests) {
+    const body = JSON.stringify(r);
+    expect(body.includes('base64')).toBe(false);
+    expect(body.includes('image_url')).toBe(false);
+  }
+  expect(chat.messages[0]._summary).toBe(true);
 });

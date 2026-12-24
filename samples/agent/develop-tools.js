@@ -1,19 +1,21 @@
 // The tools for an app workspace: the model reads and changes the STAGED copy of one app (the slug is the workspace's,
 // never an argument). A finished turn goes live by itself and can be undone, so writes need no approval card. There is deliberately
 // no apply, preview or discard tool: those are buttons only the user can press. The definitions are in tool-schemas.js.
-import { dev, refreshSoon, beforeWrite } from './develop.js?v=37';
-import { forget } from './draft.js?v=37';
-import { lintDraft } from './lint.js?v=37';
-import { runChecks, previewFindings } from './sandbox.js?v=37';
-import { EXEC } from './fs-tools.js?v=37';
-import { docsRead } from './docs.js?v=37';
-import { DEV_TOOLS } from './tool-schemas.js?v=37';
-import { readStart, readLimit, formatPage, readWhole, listed, tailRows, clipChars, windowText, TOOL_OUT } from './read-page.js?v=37';
-import { searchMax, formatMatches, globMax, pathsText } from './search-format.js?v=37';
-import { similarPaths } from './similar.js?v=37';
-import { runEdit, editSummary } from './file-edit.js?v=37';
-import { checkTodos, todoReport } from './todo.js?v=37';
-import { plainFailure } from './checks.js?v=37';
+import { dev, refreshSoon, beforeWrite } from './develop.js?v=38';
+import { forget } from './draft.js?v=38';
+import { lintDraft } from './lint.js?v=38';
+import { runChecks, runLook } from './sandbox.js?v=38';
+import { appDebugText, findingLine } from './app-debug.js?v=38';
+import { checkLook, lookText } from './look-steps.js?v=38';
+import { EXEC } from './fs-tools.js?v=38';
+import { docsRead } from './docs.js?v=38';
+import { DEV_TOOLS } from './tool-schemas.js?v=38';
+import { readStart, readLimit, formatPage, readWhole, listed, clipChars, windowText, TOOL_OUT } from './read-page.js?v=38';
+import { searchMax, formatMatches, globMax, pathsText } from './search-format.js?v=38';
+import { similarPaths } from './similar.js?v=38';
+import { runEdit, editSummary } from './file-edit.js?v=38';
+import { checkTodos, todoReport } from './todo.js?v=38';
+import { plainFailure } from './checks.js?v=38';
 
 export { DEV_TOOLS };
 
@@ -34,7 +36,6 @@ async function lintNote(slug, path) {
   } catch (e) { return '\nLint did not run; call app_lint.'; }
 }
 
-const findingLine = (f) => `${String(f.level || 'error').toUpperCase()} ${f.source || ''}: ${clipChars(String(f.message || ''), 300)}${f.url ? ` (${f.url}${f.line ? `:${f.line}` : ''})` : ''}`;
 
 // A result longer than the output limit is cut at a line, and the note says so (the model can only read what is shown).
 const fit = (s, more = 'Fix the first ones and run the tool again to see the rest.') => {
@@ -184,12 +185,12 @@ export const DEV_EXEC = {
     return fit(`${r.errors} error(s), ${r.warnings} warning(s)\n${listed(r.findings.map(lineOf), { what: 'findings', more: 'Fix the first ones and run app_lint again.' })}${more}`);
   },
   app_verify: async (a, slug, signal) => fit(await verify(slug, signal)),
-  app_debug: async (a, slug) => {
-    const list = previewFindings(slug);
-    if (!list.length) return 'Nothing recorded: the last Preview had no errors, or this app was not previewed since the agent was opened.';
-    const { rows, cut } = tailRows(list.map((x) => `${new Date(x.at).toISOString().slice(11, 19)} ${findingLine(x)}`));
-    return `${list.length} entr${list.length === 1 ? 'y' : 'ies'}:${cut ? `\n[${cut} older entries not shown]` : ''}\n${rows.join('\n')}`;
+  app_look: async (a, slug, signal) => {
+    const look = checkLook(a);
+    const r = await runLook(slug, look, signal);
+    return { text: lookText(r, look.width, look.height), shot: r.shot || null, shotWhy: r.shotWhy || (r.stalled ? 'the app did not answer in time' : '') };
   },
+  app_debug: async (a, slug) => appDebugText(slug),
   docs_read: async (a) => docsRead(a),
   web_fetch: (a) => EXEC.web_fetch(a),
   notify: (a) => EXEC.notify(a),

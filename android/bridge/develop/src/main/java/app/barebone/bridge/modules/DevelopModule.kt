@@ -6,6 +6,8 @@ import app.barebone.bridge.BridgeModule
 import app.barebone.bridge.BridgeOutcome
 import app.barebone.bridge.BridgeRequest
 import app.barebone.bridge.DevelopReview
+import app.barebone.bridge.DevelopLogBuffer
+import app.barebone.bridge.DevelopLogs
 import app.barebone.bridge.DevelopReviewChange
 import app.barebone.bridge.HostDevelop
 import app.barebone.bridge.HostRuntime
@@ -48,9 +50,10 @@ import java.util.concurrent.ConcurrentHashMap
  * app's own business: it reads the files and does that itself. Nothing here grants a capability.
  *
  * What an app can reach: the workspaces folder of this launcher (never a website app, never the app itself, never the
- * grants, keys or any other launcher data), each path confined to one workspace.
+ * grants, keys or any other launcher data), each path confined to one workspace. `develop.logs` reads the errors and
+ * warnings the page of another agent-made app logged (see [DevelopLogs]); it never reads the app's own.
  *
- * [host], [gesture] and [onScreen] are the launcher's pieces, replaceable in the JVM tests.
+ * [host], [gesture], [onScreen] and [logs] are the launcher's pieces, replaceable in the JVM tests.
  */
 class DevelopModule(
     private val host: () -> HostDevelop? = { HostRuntime.develop },
@@ -58,6 +61,8 @@ class DevelopModule(
     private val gesture: (String) -> Boolean = { UserGesture.consume(it) },
     /** True while the calling app's screen is in front. */
     private val onScreen: (BridgeRequest) -> Boolean = { HostSurfaces.forRequest(it) != null },
+    /** The errors and warnings of the agent-made apps, in memory. */
+    private val logs: () -> DevelopLogBuffer = { DevelopLogs.buffer },
 ) : BridgeModule {
     private val locks = ConcurrentHashMap<String, Mutex>()
 
@@ -88,6 +93,7 @@ class DevelopModule(
         "develop.importAccess" -> importAccess(h)
         "develop.allowImport" -> allowImport(h, r)
         "develop.files" -> files(h, r)
+        "develop.logs" -> logs(h, r)
         "develop.read" -> read(h, r)
         "develop.grep" -> grep(h, r)
         "develop.glob" -> glob(h, r)
@@ -193,6 +199,43 @@ class DevelopModule(
                 )
             },
             metadata = meta(ws.slug),
+        )
+    }
+
+    // DEVICE-UNCHECKED (develop logs): the page's console errors and warnings, a renderer that went away and failed
+    // bridge calls are recorded on a phone only. Check: an agent-made app throws in a click handler and calls a bridge
+    // method it has no grant for; a second app's develop.logs shows both (source "console", "bridge"); the first app's
+    // develop.logs after its own develop.apply is empty.
+    private suspend fun logs(h: HostDevelop, r: BridgeRequest): BridgeOutcome {
+        val slug = h.requireSlug(str(r, "slug"))
+        if (h.isOwnWorkspace(r.webAppId, slug)) throw Refusal("This app cannot read its own errors")
+        if (h.liveDir(slug) == null) throw IllegalArgumentException("unknown app $slug")
+        // A folder not imported yet has no installed app, and a website has no workspace at all.
+        val appId = h.appIdOf(slug) ?: throw IllegalArgumentException("app $slug is not installed")
+        val since = num(r, "since")?.toLong()
+        val read = logs().read(appId, since)
+        return BridgeOutcome.Ok(
+            buildJsonObject {
+                put(
+                    "entries",
+                    buildJsonArray {
+                        for (e in read.entries) {
+                            add(
+                                buildJsonObject {
+                                    put("at", e.at)
+                                    put("level", e.level)
+                                    put("source", e.source)
+                                    put("message", e.message)
+                                    e.url?.let { put("url", it) }
+                                    e.line?.let { put("line", it) }
+                                },
+                            )
+                        }
+                    },
+                )
+                put("truncated", read.truncated)
+            },
+            metadata = """{"slug":"$slug","entries":${read.entries.size}}""",
         )
     }
 
@@ -518,6 +561,11 @@ class DevelopModule(
 
     private fun int(r: BridgeRequest, key: String): Int? = arg(r, key)?.let {
         (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.contentOrNull?.toDoubleOrNull()?.toInt()
+            ?: throw IllegalArgumentException("$key must be a number")
+    }
+
+    private fun num(r: BridgeRequest, key: String): Double? = arg(r, key)?.let {
+        (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.contentOrNull?.toDoubleOrNull()
             ?: throw IllegalArgumentException("$key must be a number")
     }
 

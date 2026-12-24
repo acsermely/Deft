@@ -163,6 +163,8 @@ pub struct NavigationIvars {
     scope: String,
     origin: String,
     proxy: EventLoopProxy<UserEvent>,
+    /// Told when the page's process crashes, for the app's log.
+    session: Arc<Session>,
 }
 
 // Ours instead of wry's navigation handler, which is not told whether a page or a frame inside it navigates.
@@ -184,7 +186,7 @@ define_class!(
         ) {
             let url = unsafe { action.request() }.URL().and_then(|u| u.absoluteString());
             let url = url.map(|u| u.to_string()).unwrap_or_default();
-            let NavigationIvars { app, scope, origin, proxy } = self.ivars();
+            let NavigationIvars { app, scope, origin, proxy, .. } = self.ivars();
             // No target frame means a new window; the new-window handler decides that one.
             let nav = match unsafe { action.targetFrame() } {
                 None => Nav::Allow,
@@ -202,6 +204,7 @@ define_class!(
         /// The page's process crashed: load the page again rather than leave a blank window.
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]
         fn terminated(&self, webview: &WKWebView) {
+            self.ivars().session.crashed();
             unsafe { webview.reload() };
         }
     }
@@ -271,6 +274,7 @@ pub fn build(
     unsafe { webview.webview().configuration().preferences().setJavaScriptCanOpenWindowsAutomatically(false) };
 
     // Our own handler, not wry's `ipc`: it tells the main frame from sub-frames and gives the real origin.
+    let crash_session = Arc::clone(&session);
     let handler = MessageHandler::new(
         Box::new(move |raw: String, from: Sender| session.on_message(&raw, &from)),
         mtm,
@@ -283,6 +287,7 @@ pub fn build(
             scope: app.scope.clone(),
             origin: app.origin.clone(),
             proxy: nav_proxy,
+            session: crash_session,
         });
     let navigation: Retained<NavigationDelegate> = unsafe { msg_send![super(navigation), init] };
     unsafe { webview.webview().setNavigationDelegate(Some(ProtocolObject::from_ref(&*navigation))) };

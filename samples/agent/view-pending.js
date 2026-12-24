@@ -3,10 +3,10 @@
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { call } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { answer } from './run.js?v=37';
-import { runOf } from './runs.js?v=37';
-import { state, current } from './state.js?v=37';
-import { copy } from './clip.js?v=37';
+import { answer } from './run.js?v=38';
+import { runOf } from './runs.js?v=38';
+import { state, current } from './state.js?v=38';
+import { copy } from './clip.js?v=38';
 
 const el = document.getElementById('pending');
 const icon = (n) => html`<bb-icon name=${n} aria-hidden="true"></bb-icon>`;

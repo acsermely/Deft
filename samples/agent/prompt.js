@@ -1,7 +1,7 @@
 // The system prompt of a workspace and the request copy of a chat (what the API actually gets).
-import { hasVision } from './models.js?v=37';
-import { appPrompt } from './app-prompt.js?v=37';
-import { turnStart, sendsReasoning } from './context.js?v=37';
+import { hasVision } from './models.js?v=38';
+import { appPrompt } from './app-prompt.js?v=38';
+import { turnStart, sendsReasoning, screenshotParts } from './context.js?v=38';
 
 export const systemPrompt = (ws = 'home') => (ws === 'home' ? homePrompt() : appPrompt(ws));
 
@@ -21,7 +21,9 @@ How you work:
 Today is ${new Date().toDateString()}.`;
 
 // The request copy: private `_` fields never go out, and images stay only in the user message that attached them
-// for the current turn (older ones become a note). Tool output is not trimmed here: compaction (fold) is what shortens a chat.
+// for the current turn (older ones become a note). A screenshot from app_look goes in a user message right after the
+// tool results it came with, made here for the request only. Tool output is not trimmed here: compaction (fold) is what
+// shortens a chat.
 const OLD_IMAGE_NOTE = '[image attached earlier]';
 
 /**
@@ -34,7 +36,9 @@ export function apiMessages(chat, model, ws = 'home') {
   const msgs = chat.messages;
   const lastUser = msgs.findLastIndex((m) => m.role === 'user');
   const turn = turnStart(msgs);
-  const out = msgs.map((m, i) => {
+  const shots = screenshotParts(msgs, model);
+  const out = [];
+  msgs.forEach((m, i) => {
     const o = {};
     for (const [k, v] of Object.entries(m)) if (!k.startsWith('_')) o[k] = v;
     if (o.role === 'assistant' && sendsReasoning(m, model, i >= turn)) {
@@ -48,7 +52,8 @@ export function apiMessages(chat, model, ws = 'home') {
       o.content = o.content.map((p) => (p.type === 'image_url' ? '[an image was attached, but this model cannot see images]' : p.text)).join('\n');
     }
     if (o.role === 'assistant' && !o.content && !o.tool_calls) o.content = '';
-    return o;
+    out.push(o);
+    if (shots.has(i)) out.push({ role: 'user', content: shots.get(i) });
   });
   return [{ role: 'system', content: systemPrompt(ws) }, ...out];
 }

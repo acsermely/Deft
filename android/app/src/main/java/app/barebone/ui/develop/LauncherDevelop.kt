@@ -5,6 +5,7 @@ import android.content.Intent
 import app.barebone.BareboneApp
 import app.barebone.bridge.DevelopFinding
 import app.barebone.bridge.DevelopReview
+import app.barebone.bridge.DevelopLogs
 import app.barebone.bridge.DevelopWorkspace
 import app.barebone.bridge.HostDevelop
 import app.barebone.flavor.FlavorFeatures
@@ -69,6 +70,8 @@ class LauncherDevelop(private val context: Context) : HostDevelop {
 
     override suspend fun isOwnWorkspace(webAppId: String, slug: String): Boolean =
         app.repository.getApp(webAppId)?.workspaceSlug == slug
+
+    override suspend fun appIdOf(slug: String): String? = app.repository.bySlug(slug)?.id
 
     override suspend fun appName(webAppId: String): String = app.repository.getApp(webAppId)?.name ?: webAppId
 
@@ -147,6 +150,8 @@ class LauncherDevelop(private val context: Context) : HostDevelop {
         // manifest dropped loses its grant.
         runCatching { app.repository.ensureWorkspaceApp(slug) }
         myApps.bumpPreview()
+        // The errors recorded for the old version are not the new version's: develop.logs starts empty after an apply.
+        app.repository.bySlug(slug)?.let { DevelopLogs.clear(it.id) }
     }
 }
 

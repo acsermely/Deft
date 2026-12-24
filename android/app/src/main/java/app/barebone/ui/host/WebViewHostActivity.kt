@@ -49,6 +49,7 @@ import app.barebone.ui.theme.applyBareboneTheme
 import app.barebone.bridge.BridgeService
 import app.barebone.bridge.BareboneJsBridge
 import app.barebone.bridge.UserGesture
+import app.barebone.bridge.DevelopLogs
 import app.barebone.bridge.OriginNotifications
 import android.view.View
 import app.barebone.webview.WebPlatform
@@ -653,6 +654,8 @@ class WebViewHostActivity : ComponentActivity(), GuardedWindow {
                 if (BuildConfig.DEBUG && consoleMessage != null) {
                     Log.i("BareboneConsole", "${installed.id} ${consoleMessage.messageLevel()} ${consoleMessage.message().orEmpty().take(500)}")
                 }
+                // Errors and warnings of an agent-made app, for its develop.logs (never an installed website's).
+                consoleMessage?.let { DevelopLogs.console(installed, it) }
                 return false
             }
 
@@ -1169,6 +1172,7 @@ class WebViewHostActivity : ComponentActivity(), GuardedWindow {
     private fun onHostRenderGone(view: WebView, detail: RenderProcessGoneDetail) {
         val id = app?.id
         RenderGone.log(TAG, id.orEmpty(), detail)
+        app?.let { DevelopLogs.renderGone(it, detail.didCrash()) }
         // Reclaimed by the system (not a crash) while off screen: nothing is shown, so rebuild on the next start.
         val reclaimed = !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !detail.didCrash()
         releaseWebView(view)

@@ -222,7 +222,7 @@ pub fn build(
 
     navigation(&page, app, proxy.clone());
     permissions(&page, app);
-    crashes(&page);
+    crashes(&page, session.clone());
     taps_and_keys(&page, window_number(&webview), proxy);
 
     Ok((webview, Delegates { _context: context }))
@@ -357,10 +357,14 @@ fn permissions(page: &webkit2gtk::WebView, app: &App) {
     });
 }
 
-/// Reloads a page whose process crashed, at most three times a minute: a page that crashes at once would loop.
-fn crashes(page: &webkit2gtk::WebView) {
+/// Reloads a page whose process crashed, at most three times a minute: a page that crashes at once would loop. A crash
+/// (or a page over its memory limit) is an error in the app's log; the other reasons are the system taking the page away.
+fn crashes(page: &webkit2gtk::WebView, session: Arc<Session>) {
     let recent: RefCell<Vec<Instant>> = RefCell::new(Vec::new());
-    page.connect_web_process_terminated(move |page, _reason| {
+    page.connect_web_process_terminated(move |page, reason| {
+        if matches!(reason, WebProcessTerminationReason::Crashed | WebProcessTerminationReason::ExceededMemoryLimit) {
+            session.crashed();
+        }
         let now = Instant::now();
         let mut recent = recent.borrow_mut();
         recent.retain(|at| now.duration_since(*at) < Duration::from_secs(60));

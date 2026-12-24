@@ -4,6 +4,7 @@ import app.barebone.bridge.BridgeErrors
 import app.barebone.bridge.BridgeOutcome
 import app.barebone.bridge.BridgeRequest
 import app.barebone.bridge.DevelopFinding
+import app.barebone.bridge.DevelopLogBuffer
 import app.barebone.bridge.DevelopReview
 import app.barebone.bridge.DevelopWorkspace
 import app.barebone.bridge.HostDevelop
@@ -59,6 +60,9 @@ class FakeDevelopHost(val root: File) : HostDevelop {
     override fun liveDir(slug: String): File? = File(local, slug).takeIf { File(it, "manifest.json").isFile }
     override fun stagingRoot() = staging
     override suspend fun isOwnWorkspace(webAppId: String, slug: String) = slug == own
+    /** Workspace slug to installed app id; a slug missing here has no installed app. */
+    val appIds = mutableMapOf<String, String>()
+    override suspend fun appIdOf(slug: String): String? = appIds[slug]
     override suspend fun appName(webAppId: String) = "Dev app"
     override suspend fun create(slug: String): String { workspace(slug, "manifest.json" to MANIFEST); created += slug; return slug }
     override suspend fun importShared(slug: String): String { workspace(slug, "manifest.json" to MANIFEST); return slug }
@@ -97,6 +101,8 @@ class DevelopModuleTest {
     private lateinit var host: FakeDevelopHost
     private var tap = true
     private var screen = true
+    private var clockMs = 0L
+    private lateinit var buffer: DevelopLogBuffer
     private lateinit var module: DevelopModule
 
     @Before fun setUp() {
@@ -108,7 +114,8 @@ class DevelopModuleTest {
             "js/main.js" to "a\nb\na\n",
         )
         host.workspace("me", "manifest.json" to FakeDevelopHost.MANIFEST)
-        module = DevelopModule({ host }, { tap }, { screen })
+        buffer = DevelopLogBuffer { clockMs }
+        module = DevelopModule({ host }, { tap }, { screen }, { buffer })
     }
 
     private fun call(method: String, vararg args: Pair<String, JsonElement>, app: String = "dev"): BridgeOutcome =
@@ -417,4 +424,54 @@ class DevelopModuleTest {
         assertEquals(3, DevelopDiff.unified("n.js", null, "x\ny\nz\n").added)
     }
 
+    // ---- logs ----
+
+    private fun logAt(appId: String, at: Long, level: String, source: String, message: String, url: String? = null, line: Int? = null) {
+        clockMs = at
+        buffer.add(appId, level, source, message, url, line)
+    }
+
+    private fun entriesOf(o: BridgeOutcome) = ok(o).jsonObject["entries"]!!.jsonArray.map { it.jsonObject }
+
+    @Test fun logsReturnsTheErrorsOfAnotherAppOldestFirstAndSince() {
+        host.appIds["clock"] = "app-clock"
+        logAt("app-clock", 100, "error", "console", "first")
+        logAt("app-clock", 200, "warn", "console", "second", url = "main.js", line = 4)
+        logAt("app-clock", 300, "error", "crash", "renderer crashed")
+        val all = ok(call("develop.logs", "slug" to s("clock"))).jsonObject
+        val entries = all["entries"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(3, entries.size)
+        assertEquals("first", entries[0]["message"]!!.jsonPrimitive.content)
+        assertFalse(entries[0].containsKey("url"))
+        assertEquals("warn", entries[1]["level"]!!.jsonPrimitive.content)
+        assertEquals("main.js", entries[1]["url"]!!.jsonPrimitive.content)
+        assertEquals(4, entries[1]["line"]!!.jsonPrimitive.int)
+        assertEquals("crash", entries[2]["source"]!!.jsonPrimitive.content)
+        assertEquals(300L, entries[2]["at"]!!.jsonPrimitive.content.toLong())
+        assertFalse(all["truncated"]!!.jsonPrimitive.boolean)
+        val since = entriesOf(call("develop.logs", "slug" to s("clock"), "since" to JsonPrimitive(200)))
+        assertEquals(listOf("renderer crashed"), since.map { it["message"]!!.jsonPrimitive.content })
+    }
+
+    @Test fun logsRefusesItsOwnAppAndAppsThatAreNotInstalled() {
+        host.appIds["clock"] = "app-clock"
+        host.own = "me"
+        err(call("develop.logs", "slug" to s("me")), BridgeErrors.FAILED)
+        host.own = null
+        err(call("develop.logs", "slug" to s("me")), BridgeErrors.INVALID_ARGS) // a workspace with no installed app
+        err(call("develop.logs", "slug" to s("ghost")), BridgeErrors.INVALID_ARGS)
+        err(call("develop.logs", "slug" to s("docs-only")), BridgeErrors.INVALID_ARGS)
+        err(call("develop.logs", "slug" to s("Bad Slug")), BridgeErrors.INVALID_ARGS)
+        err(call("develop.logs", "slug" to s("clock"), "since" to s("yesterday")), BridgeErrors.INVALID_ARGS)
+    }
+
+    @Test fun logsIsIsolatedPerAppAndNeedsNoTapOrScreen() {
+        host.appIds["clock"] = "app-clock"
+        host.appIds["me"] = "app-me"
+        logAt("app-me", 1, "error", "console", "mine")
+        tap = false
+        screen = false
+        assertTrue(entriesOf(call("develop.logs", "slug" to s("clock"))).isEmpty())
+        assertEquals(listOf("mine"), entriesOf(call("develop.logs", "slug" to s("me"))).map { it["message"]!!.jsonPrimitive.content })
+    }
 }

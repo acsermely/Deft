@@ -3,6 +3,8 @@
 // (OpenAI shape plus private `_` fields, which never count). Compaction is the only thing that shortens a chat: old tool
 // results are kept whole until a summary replaces them.
 
+import { hasVision } from './models.js?v=38';
+
 // The tail kept word for word beside a summary: this many tokens, and at most a fifth of the window.
 export const KEEP_RECENT_TOKENS = 15000;
 export const KEEP_RECENT_SHARE = 0.2;
@@ -34,6 +36,9 @@ export const COMPACT_PROMPT = `Write a checkpoint of the conversation so far. Ou
 ## Relevant Files`;
 
 const estChars = (n) => Math.ceil(n / CHARS_PER_TOKEN);
+// The words and note that go with a screenshot in the request (prompt.js apiMessages sends them, this counts them).
+export const SHOT_LABEL = 'Screenshot from app_look:';
+export const OLD_SHOT_NOTE = '[screenshot from app_look in an earlier turn, not sent again]';
 
 function contentChars(m) {
   if (typeof m.content === 'string') return { chars: m.content.length, images: 0 };
@@ -80,9 +85,40 @@ export function estimateRequest(messages, tools, system = '', model = '') {
   let tokens = estChars(system.length);
   const turn = turnStart(messages);
   messages.forEach((m, i) => { tokens += estimateMessage(m); if (sendsReasoning(m, model, i >= turn)) tokens += estChars(reasoningChars(m)); });
+  for (const parts of screenshotParts(messages, model).values()) for (const p of parts) tokens += p.type === 'image_url' ? IMAGE_TOKENS : estChars(p.text.length);
   let chars = 0;
   for (const t of tools || []) chars += t.function.name.length + (t.function.description || '').length + JSON.stringify(t.function.parameters || {}).length + 32;
   return tokens + estChars(chars);
+}
+
+/**
+ * Whether a stored tool result's screenshot goes to the model in the next request: a screenshot of this turn, to a model that
+ * can see. Shared by apiMessages (prompt.js) and the estimate here, so the two cannot disagree.
+ */
+export const sendsImage = (m, i, turn, model) => m.role === 'tool' && Array.isArray(m._images) && m._images.length > 0 && i >= turn && hasVision(model);
+
+/**
+ * The parts of the user message that carries the screenshots of a run of tool results, keyed by the index of the run's last
+ * tool message. A screenshot of this turn goes as an image, one from an earlier turn as a note, and a model that cannot
+ * see gets none. Only ever made for a request, never stored; nothing is kept from a screenshot but its picture.
+ */
+export function screenshotParts(messages, model) {
+  const out = new Map();
+  if (!hasVision(model)) return out;
+  const turn = turnStart(messages);
+  let parts = [];
+  let last = -1;
+  const flush = () => { if (parts.length) out.set(last, parts); parts = []; };
+  messages.forEach((m, i) => {
+    if (m.role !== 'tool') { flush(); return; }
+    last = i;
+    for (const url of m._images || []) {
+      if (sendsImage(m, i, turn, model)) parts.push({ type: 'text', text: SHOT_LABEL }, { type: 'image_url', image_url: { url } });
+      else parts.push({ type: 'text', text: OLD_SHOT_NOTE });
+    }
+  });
+  flush();
+  return out;
 }
 
 /**

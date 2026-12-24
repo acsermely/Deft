@@ -3,7 +3,7 @@ import { TOOLS, DEV_TOOLS } from './tool-schemas.js';
 
 const KINDS = ['read', 'write', 'stage', 'ask', 'build'];
 const HOME = ['build_app', 'places', 'ls', 'read', 'stat', 'grep', 'glob', 'write', 'edit', 'append', 'mkdir', 'move', 'copy', 'rename', 'delete', 'pick_folder', 'web_fetch', 'notify', 'copy_to_clipboard'];
-const APP = ['app_files', 'app_read', 'app_grep', 'app_glob', 'app_write', 'app_edit', 'app_delete', 'app_diff', 'app_lint', 'app_verify', 'app_debug', 'docs_read', 'todo', 'web_fetch', 'question', 'notify'];
+const APP = ['app_files', 'app_read', 'app_grep', 'app_glob', 'app_write', 'app_edit', 'app_delete', 'app_diff', 'app_lint', 'app_verify', 'app_look', 'app_debug', 'docs_read', 'todo', 'web_fetch', 'question', 'notify'];
 
 const valid = (tool) => {
   assert.equal(typeof tool.description, 'string', tool.name);

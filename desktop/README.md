@@ -43,7 +43,7 @@ the method answers `unavailable` and names it.
 | `net.discover` | Avahi |
 
 Data is in `~/Library/Application Support/Barebone`, on Linux in `~/.local/share/barebone` (`BAREBONE_DATA_DIR` changes
-it): installed apps, grants, audit log, and on Linux the page data of each app.
+it): installed apps, grants, audit log, the errors of the apps the Agent makes (`logs/`), and on Linux the page data of each app.
 
 | File | What it does |
 |---|---|
@@ -52,6 +52,7 @@ it): installed apps, grants, audit log, and on Linux the page data of each app.
 | `src/catalog.rs` | the merged catalog, narrowed to the methods marked for this platform |
 | `src/registry.rs`, `src/store.rs` | installing websites; grants, picked folder, audit log |
 | `src/local.rs` | the apps the Agent makes: their files, address (`barebone-app://<slug>/`), page policy and manifest rules |
+| `src/logs.rs` | the errors of the apps the Agent makes, in a private file per app, for `develop.logs` |
 | `src/events.rs` | events from system callbacks to the page of the right app |
 | `src/launchers.rs`, `src/launchers/` | macOS: the Mac app of each web app in `~/Applications/Barebone`, with a copy of this program. Linux: its desktop entry, which starts `barebone run <id>` |
 | `src/ui.rs`, `src/ui/` | dialogs, the menu bar or tray item, the Mac menus, and the Barebone window on Linux |

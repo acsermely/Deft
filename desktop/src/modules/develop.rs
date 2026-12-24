@@ -2,7 +2,7 @@
 //! ones laid over them; writes go to `staging/<calling app>/<slug>` (`files/<path>`, and `deleted.txt` with a path per
 //! line) and `develop.apply` makes them live in one go. Nothing here grants a capability.
 use super::{files, holds_text, invalid, text, wire, Call};
-use crate::{catalog::Catalog, local, types::{BridgeError, Outcome}};
+use crate::{catalog::Catalog, local, logs, types::{BridgeError, Outcome}};
 use serde_json::{json, Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -50,6 +50,7 @@ pub fn invoke(call: &Call) -> Outcome {
             return Err(bad(format!("app {slug} already exists")));
         }
         local::create(data, &slug).map_err(|e| failed(e.to_string()))?;
+        logs::remove(data, &slug);
         call.ui.applied(&slug).map_err(failed)?;
         return Ok(json!({ "slug": slug }));
     }
@@ -105,6 +106,13 @@ pub fn invoke(call: &Call) -> Outcome {
             Ok(json!({ "discarded": count }))
         }
         "develop.apply" => apply(call, &app, &slug),
+        "develop.logs" => {
+            let since = match call.args.get("since") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(v.as_f64().ok_or_else(|| bad("since must be a number".into()))?),
+            };
+            Ok(logs::read(data, &slug, since))
+        }
         "develop.open" => {
             if !call.ui.recent_tap(call.app) {
                 return Err(BridgeError::new("denied", "Opening an app starts only from a tap: call it from a button the user just tapped"));
@@ -412,6 +420,8 @@ fn apply(call: &Call, app: &Workspace, slug: &str) -> Outcome {
             app.forget()?;
         }
     }
+    // The errors were for the version that was just replaced.
+    logs::remove(call.store.dir(), slug);
     call.ui.applied(slug).map_err(failed)?;
     Ok(answer(true, &new))
 }

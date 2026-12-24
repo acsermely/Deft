@@ -1,21 +1,21 @@
 // Agent: an assistant for your documents and files whose whole harness runs here in JavaScript on the public bridge.
 import '/_barebone/v1/motion.js';
 import { inLauncher } from '/_barebone/v1/bridge.js';
-import { state, current, load, onChange, newChat } from './state.js?v=37';
-import { hasStoredKey } from './keys.js?v=37';
-import { init as initRuns, clearNotices } from './run.js?v=37';
-import { runOf, busyIn } from './runs.js?v=37';
-import * as chat from './view-chat.js?v=37';
-import * as composer from './composer.js?v=37';
-import * as pending from './view-pending.js?v=37';
-import * as signin from './view-signin.js?v=37';
-import * as alerts from './alerts.js?v=37';
-import * as workspaces from './view-workspaces.js?v=37';
-import * as proposal from './view-proposal.js?v=37';
-import { reveal } from './reveal.js?v=37';
-import { refreshStaged } from './develop.js?v=37';
-import { openPreview } from './view-preview.js?v=37';
-import { openSessions, openAccount, initSheets } from './sheets.js?v=37';
+import { state, current, load, onChange, newChat } from './state.js?v=38';
+import { hasStoredKey } from './keys.js?v=38';
+import { init as initRuns, clearNotices } from './run.js?v=38';
+import { runOf, busyIn } from './runs.js?v=38';
+import * as chat from './view-chat.js?v=38';
+import * as composer from './composer.js?v=38';
+import * as pending from './view-pending.js?v=38';
+import * as signin from './view-signin.js?v=38';
+import * as alerts from './alerts.js?v=38';
+import * as workspaces from './view-workspaces.js?v=38';
+import * as proposal from './view-proposal.js?v=38';
+import { reveal } from './reveal.js?v=38';
+import { refreshStaged } from './develop.js?v=38';
+import { openPreview } from './view-preview.js?v=38';
+import { openSessions, openAccount, initSheets } from './sheets.js?v=38';
 
 const $ = (id) => document.getElementById(id);
 let queued = false;

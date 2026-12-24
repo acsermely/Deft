@@ -37,6 +37,9 @@ pub fn init_script(origin: &str, token: Option<&str>) -> String {
             "send(token + s);".to_string(),
         ),
     };
+    // Only the agent-made apps record their errors (for develop.logs); a website's script stays as it was.
+    let agent = local::slug_of(origin).is_some();
+    let recorder = if agent { RECORDER.replace("__POST__", &post) } else { String::new() };
     format!(
         r#"(function () {{
   if (location.origin !== {origin}) return;
@@ -49,13 +52,98 @@ pub fn init_script(origin: &str, token: Option<&str>) -> String {
   Object.defineProperty(window, '{DELIVER}', {{ enumerable: false, writable: false, configurable: false, value: function (s) {{
     listeners.slice().forEach(function (fn) {{ try {{ fn({{ data: s }}); }} catch (e) {{ console.error(e); }} }});
   }} }});
-{BRIDGE}
+{recorder}{BRIDGE}
 }})();
 "#,
         origin = js_string(origin),
-        policies = if local::slug_of(origin).is_some() { local::POLICIES } else { "" },
+        policies = if agent { local::POLICIES } else { "" },
     )
 }
+
+/// The page's errors for `develop.logs`, written into [`init_script`] of agent-made apps. It runs before the page, so
+/// the functions it keeps are the browser's own, and it posts through the same `__POST__` as the bridge (with the token
+/// on Linux). Its names are in a function of their own, apart from the bridge's. A report never throws into the page,
+/// and a report started while another is being made (an argument's getter that logs, say) is dropped. Messages are cut
+/// to 600 characters before they are posted.
+const RECORDER: &str = r#"  (function () {
+  var reflect = Reflect.apply;
+  var stringify = JSON.stringify;
+  var toText = String;
+  var sliceText = String.prototype.slice;
+  var ErrorType = Error;
+  var busy = false;
+  function guard(fn) {
+    if (busy) return;
+    busy = true;
+    try { fn(); } catch (e) {} finally { busy = false; }
+  }
+  function clip(s) { return reflect(sliceText, s, [0, 600]); }
+  function postLog(s) { __POST__ }
+  // An Error reads as its name and message, an object as JSON (text when JSON cannot write it).
+  function show(v) {
+    try {
+      if (typeof v === 'function') return '[function]';
+      if (typeof v !== 'object' || v === null) return toText(v);
+      if (v instanceof ErrorType) return toText(v.name) + ': ' + toText(v.message);
+      var json = stringify(v);
+      return typeof json === 'string' ? json : toText(v);
+    } catch (e) {
+      try { return toText(v); } catch (e2) { return '[unprintable]'; }
+    }
+  }
+  function joinArgs(args) {
+    var out = '';
+    for (var i = 0; i < args.length && out.length < 600; i++) out += (i ? ' ' : '') + show(args[i]);
+    return out;
+  }
+  function report(level, message, url, line) {
+    var entry = { type: 'log', level: level, message: clip(toText(message)) };
+    if (url) entry.url = clip(toText(url));
+    if (line > 0) entry.line = line;
+    postLog(stringify(entry));
+  }
+  function wrapConsole(level) {
+    var original = console[level];
+    if (typeof original !== 'function') return;
+    console[level] = function () {
+      var args = arguments;
+      guard(function () { report(level, joinArgs(args), '', 0); });
+      return reflect(original, this, args);
+    };
+  }
+  wrapConsole('error');
+  wrapConsole('warn');
+  window.addEventListener('error', function (event) {
+    guard(function () {
+      var target = event.target;
+      // A script, stylesheet or image that did not load. That event does not bubble: only the capture phase sees it.
+      if (target && target !== window) {
+        report('error', 'could not load ' + toText(target.currentSrc || target.src || target.href || ''), '', 0);
+        return;
+      }
+      var text = event.error !== undefined && event.error !== null ? show(event.error) : toText(event.message);
+      report('error', text, toText(event.filename || ''), event.lineno);
+    });
+  }, true);
+  window.addEventListener('unhandledrejection', function (event) {
+    guard(function () {
+      var reason = event.reason;
+      var text = show(reason);
+      // The stack says where the promise was left, when it is short enough to read.
+      var stack = reason && typeof reason.stack === 'string' ? reason.stack : '';
+      if (stack.length > 0 && stack.length <= 300) text += '\n' + stack;
+      report('error', 'Unhandled promise rejection: ' + text, '', 0);
+    });
+  });
+  window.addEventListener('securitypolicyviolation', function (event) {
+    guard(function () {
+      var blocked = toText(event.blockedURI || 'inline code');
+      report('error', 'blocked by the content policy: ' + toText(event.violatedDirective) + ' ' + blocked,
+        toText(event.sourceFile || ''), event.lineNumber);
+    });
+  }, true);
+  })();
+"#;
 
 /// The call that hands one reply to the page.
 pub fn deliver_script(value: &serde_json::Value) -> String {
@@ -198,6 +286,21 @@ mod tests {
         // The token is a variable, so no function's source shows it.
         assert_eq!(script.matches(token).count(), 1);
         assert!(script.contains("postMessage.bind(window.webkit.messageHandlers.barebone)"));
+    }
+
+    #[test]
+    fn only_agent_apps_record_their_errors() {
+        let token = "0123456789abcdef0123456789abcdef";
+        let site = init_script("https://a.com", Some(token));
+        assert!(!site.contains("postLog") && !site.contains("reflect"));
+        let agent = init_script("barebone-app://notes", Some(token));
+        assert!(agent.contains("function postLog(s) { send(token + s); }"));
+        assert!(agent.contains("reflect(original, this, args)"));
+        assert!(!agent.contains("__POST__"));
+        // The token is still only the one variable.
+        assert_eq!(agent.matches(token).count(), 1);
+        let mac = init_script("barebone-app://notes", None);
+        assert!(mac.contains("function postLog(s) { window.webkit.messageHandlers.barebone.postMessage(s); }"));
     }
 
     #[test]

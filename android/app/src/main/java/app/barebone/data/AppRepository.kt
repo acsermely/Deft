@@ -747,6 +747,7 @@ class AppRepository(private val db: AppDatabase) : app.barebone.bridge.HostRepos
         BridgeService.instanceOrNull()?.releaseNetwork(id)
         // Before the profile is deleted; a running background page still uses it.
         BridgeService.instanceOrNull()?.cancelBackground(id)
+        app.barebone.bridge.DevelopLogs.clear(id)
         app.barebone.background.PeriodicTriggers.cancel(ctx, id)
         runCatching { app.barebone.special.SpecialUse.stopAll(ctx, id) }
         runCatching { app.barebone.background.AppForegroundService.stop(ctx, id, null) }
