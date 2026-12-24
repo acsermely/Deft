@@ -23,6 +23,8 @@ use crate::{
 use crate::ui::Panel;
 #[cfg(target_os = "macos")]
 use crate::ui::AppMenu;
+#[cfg(target_os = "macos")]
+use crate::update::{self, Update};
 use serde_json::Value;
 use std::{
     os::unix::fs::DirBuilderExt,
@@ -69,6 +71,9 @@ pub enum Command {
     Uninstall { app: String },
     /// Close the window of this web app's process (Linux: what uninstalling does to a running app).
     Close,
+    /// Install the newest Barebone.app (macOS).
+    #[cfg(target_os = "macos")]
+    Update,
 }
 
 /// Everything the event loop reacts to. Worker threads and the socket send these through the proxy.
@@ -99,9 +104,26 @@ pub(crate) enum UserEvent {
     /// Bring app `app` (its id) to the front.
     Focus(String),
     Tray(TrayAction),
+    /// The answer of a check for updates.
+    #[cfg(target_os = "macos")]
+    Checked { found: Result<Option<Update>, String>, asked: Asked },
+    /// The new Barebone.app is in place, or not.
+    #[cfg(target_os = "macos")]
+    Updated(Result<(), String>),
     /// The Barebone window was closed (Linux).
     #[cfg(target_os = "linux")]
     PanelClosed,
+}
+
+/// Who wants to know about updates.
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Asked {
+    /// Nobody: the regular check only changes the menu.
+    Timer,
+    Menu,
+    /// `barebone update`, which installs without another question.
+    Command,
 }
 
 /// When the user last clicked or typed in each open app.
@@ -251,6 +273,8 @@ fn serve(
         app_menu: None,
         #[cfg(target_os = "linux")]
         panel: None,
+        #[cfg(target_os = "macos")]
+        update: if own.is_none() { update::Status::new() } else { update::Status::Off },
         launchers: Launchers::new(&dir),
         data_dir: dir,
         own,
@@ -475,6 +499,8 @@ struct Service {
     /// The Barebone window: the way in where there is no tray item.
     #[cfg(target_os = "linux")]
     panel: Option<Panel>,
+    #[cfg(target_os = "macos")]
+    update: update::Status,
     /// The web apps' own launchers. None in one of them, and without a launcher.
     launchers: Option<Arc<Launchers>>,
     data_dir: PathBuf,
@@ -545,7 +571,11 @@ impl Service {
         if self.own.is_none() {
             // The service stays out of the Dock.
             web::set_accessory(target);
-            match Tray::new(&self.registry.list()) {
+            #[cfg(target_os = "macos")]
+            let tray = Tray::new(&self.registry.list(), self.update.label());
+            #[cfg(target_os = "linux")]
+            let tray = Tray::new(&self.registry.list());
+            match tray {
                 Ok(tray) => self.tray = Some(tray),
                 // Stock GNOME has no tray: the Barebone window is the way in, so this is not an error to show.
                 Err(e) if cfg!(target_os = "macos") => dialogs::error("Menu bar", &e),
@@ -553,6 +583,8 @@ impl Service {
             }
             self.make_panel();
             self.update_launchers();
+            #[cfg(target_os = "macos")]
+            self.watch_updates();
         }
         #[cfg(target_os = "macos")]
         {
@@ -654,6 +686,16 @@ impl Service {
                 }
             }
             UserEvent::Tray(action) => self.tray_action(action, target, flow),
+            #[cfg(target_os = "macos")]
+            UserEvent::Checked { found, asked } => self.checked(found, asked),
+            #[cfg(target_os = "macos")]
+            UserEvent::Updated(result) => match result.and_then(|()| update::restart()) {
+                Ok(()) => self.tray_action(TrayAction::Quit, target, flow),
+                Err(e) => {
+                    self.set_update(update::Status::Idle);
+                    dialogs::error("Could not update", &e);
+                }
+            },
             // The Barebone window was closed. Without a tray on screen it is the only way to reach the service, so
             // closing it ends the service, unless an app window is still open here. Web apps in their own processes go
             // on, and start the service when they need it.
@@ -673,6 +715,15 @@ impl Service {
                 Ok(())
             }
             Command::Background => Ok(()),
+            #[cfg(target_os = "macos")]
+            Command::Update => match self.update {
+                update::Status::Off => Err("this build has no updates".into()),
+                update::Status::Installing => Ok(()),
+                _ => {
+                    self.check_update(Asked::Command);
+                    Ok(())
+                }
+            },
             Command::Install { url } => {
                 self.install(url);
                 Ok(())
@@ -1106,6 +1157,13 @@ impl Service {
                     self.install(address);
                 }
             }
+            #[cfg(target_os = "macos")]
+            TrayAction::Update => match &self.update {
+                update::Status::Found(update) => self.install_update(update.clone()),
+                _ => self.check_update(Asked::Menu),
+            },
+            #[cfg(target_os = "linux")]
+            TrayAction::Update => {}
             TrayAction::QuitApp => {
                 if let Some(id) = self.front().map(|app| app.id.clone()) {
                     self.close_app(&id);
@@ -1136,6 +1194,9 @@ impl Service {
 
     fn refresh_tray(&self) {
         if let Some(tray) = &self.tray {
+            #[cfg(target_os = "macos")]
+            tray.set_apps(&self.registry.list(), self.update.label());
+            #[cfg(target_os = "linux")]
             tray.set_apps(&self.registry.list());
         }
         #[cfg(target_os = "linux")]
@@ -1144,6 +1205,62 @@ impl Service {
                 panel.set_apps(&self.registry.list());
             }
         }
+    }
+}
+
+/// Updates of Barebone.app itself.
+#[cfg(target_os = "macos")]
+impl Service {
+    fn watch_updates(&self) {
+        if matches!(self.update, update::Status::Off) {
+            return;
+        }
+        let proxy = self.proxy.clone();
+        thread::spawn(move || loop {
+            let event = UserEvent::Checked { found: update::check(), asked: Asked::Timer };
+            if proxy.send_event(event).is_err() {
+                return;
+            }
+            thread::sleep(update::EVERY);
+        });
+    }
+
+    fn check_update(&self, asked: Asked) {
+        let proxy = self.proxy.clone();
+        thread::spawn(move || proxy.send_event(UserEvent::Checked { found: update::check(), asked }));
+    }
+
+    fn checked(&mut self, found: Result<Option<Update>, String>, asked: Asked) {
+        if matches!(self.update, update::Status::Installing) {
+            return;
+        }
+        match found {
+            Ok(Some(update)) => {
+                self.set_update(update::Status::Found(update.clone()));
+                if asked == Asked::Command || asked == Asked::Menu && dialogs::update(&update.version) {
+                    self.install_update(update);
+                }
+            }
+            Ok(None) => {
+                self.set_update(update::Status::Idle);
+                if asked != Asked::Timer {
+                    dialogs::up_to_date();
+                }
+            }
+            Err(e) if asked == Asked::Timer => eprintln!("updates: {e}"),
+            Err(e) => dialogs::error("Could not check for updates", &e),
+        }
+    }
+
+    fn install_update(&mut self, update: Update) {
+        self.set_update(update::Status::Installing);
+        let proxy = self.proxy.clone();
+        thread::spawn(move || proxy.send_event(UserEvent::Updated(update::install(&update))));
+    }
+
+    fn set_update(&mut self, status: update::Status) {
+        self.update = status;
+        self.refresh_tray();
     }
 }
 

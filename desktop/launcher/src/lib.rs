@@ -17,6 +17,11 @@ pub fn is_signed(library: &[u8], signature: &[u8], public_key: &str) -> bool {
     check().is_some()
 }
 
+/// The same for a short text, with the signature in base64: scripts/mac-signing.ts signs the updates of Barebone.app so.
+pub fn is_signed_text(text: &str, signature: &str, public_key: &str) -> bool {
+    BASE64_STANDARD.decode(signature).is_ok_and(|signature| is_signed(text.as_bytes(), &signature, public_key))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

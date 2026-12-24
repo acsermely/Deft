@@ -30,7 +30,8 @@ pub fn own_app() -> Option<String> {
     owner(&own_bundle()?)
 }
 
-fn own_bundle() -> Option<PathBuf> {
+/// The .app this process runs from; None with `cargo run`.
+pub fn own_bundle() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     Some(exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app"))?.to_path_buf())
 }
@@ -57,17 +58,23 @@ pub fn open_barebone(link: Option<&str>) -> Result<(), String> {
 
 /// Opens `bundle`, with `link` if there is one. A bundle that already runs comes to the front.
 fn open(bundle: &Path, link: Option<&str>) -> Result<(), String> {
-    let mut open = Command::new("/usr/bin/open");
-    // `open` starts apps without our environment; a separate data folder (tests) has to follow.
-    if let Some(dir) = std::env::var_os("BAREBONE_DATA_DIR") {
-        let mut pair = std::ffi::OsString::from("BAREBONE_DATA_DIR=");
-        pair.push(dir);
-        open.arg("--env").arg(pair);
-    }
-    run(open.arg("-a").arg(bundle).args(link))
+    run(&mut open_command(bundle, link))
 }
 
-fn run(command: &mut Command) -> Result<(), String> {
+pub fn open_command(bundle: &Path, link: Option<&str>) -> Command {
+    let mut open = Command::new("/usr/bin/open");
+    // `open` starts apps without our environment; the folders of a test have to follow.
+    for (name, value) in std::env::vars_os().filter(|(name, _)| name.to_string_lossy().starts_with("BAREBONE_")) {
+        let mut pair = name;
+        pair.push("=");
+        pair.push(value);
+        open.arg("--env").arg(pair);
+    }
+    open.arg("-a").arg(bundle).args(link);
+    open
+}
+
+pub fn run(command: &mut Command) -> Result<(), String> {
     let out = command.output().map_err(|e| e.to_string())?;
     if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
 }
@@ -278,6 +285,11 @@ impl Launchers {
 fn owner(bundle: &Path) -> Option<String> {
     let plist = fs::read_to_string(bundle.join("Contents/Info.plist")).ok()?;
     value(&plist, "CFBundleIdentifier")?.strip_prefix(BUNDLE_ID).map(str::to_string)
+}
+
+/// The version in a bundle's Info.plist.
+pub fn version(bundle: &Path) -> Option<String> {
+    value(&fs::read_to_string(bundle.join("Contents/Info.plist")).ok()?, "CFBundleShortVersionString")
 }
 
 /// The string under `key` in an Info.plist written here (or by scripts/bundle-mac.sh, in the same form).

@@ -35,8 +35,8 @@ export function installHref(platform: Platform, src: string, pageUrl: string): s
 	}
 }
 
-// Works out apt or pacman and installs the matching package (static/install.sh).
-export const linuxCommand = 'curl -fsSL https://barebone.dev/install.sh | sh';
+// For the Mac and Linux: works out which and installs Barebone (static/install.sh).
+export const installCommand = 'curl -fsSL https://barebone.dev/install.sh | sh';
 
 export type PictureKind = 'ios-share' | 'ios-menu' | 'ios-add';
 

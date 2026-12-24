@@ -4,7 +4,7 @@
 	import { downloads, site } from '$lib/content';
 	import { detectPlatform, installHref as hrefFor, iosSteps, missingOnIos, platforms, type Platform } from '$lib/install';
 	import InstallPicture from '$lib/components/InstallPicture.svelte';
-	import LinuxCommand from '$lib/components/LinuxCommand.svelte';
+	import InstallCommand from '$lib/components/InstallCommand.svelte';
 
 	type Capability = { id: string; reason: string };
 	type Preview = {
@@ -222,10 +222,10 @@
 			<div class="mt-10 flex flex-wrap items-center gap-3" aria-live="polite">
 				<a class="btn btn-primary btn-lg font-semibold" href={href} onclick={watchInstall}>Install</a>
 				{#if notFound}
-					{#if ready.length === 1}
+					{#if ready.length === 1 && device !== 'mac'}
 						<a class="btn btn-lg border-line-strong btn-secondary font-medium" href={ready[0].href} download={ready[0].file} rel="external">Get Barebone</a>
 					{:else}
-						<!-- Several packages to choose from, or none yet: How to install shows which. -->
+						<!-- A command, several packages to choose from, or none yet: How to install shows which. -->
 						<button
 							type="button"
 							class="btn btn-lg border-line-strong btn-secondary font-medium"
@@ -264,12 +264,12 @@
 				<p class="mt-6 leading-relaxed">Not supported yet.</p>
 			{:else}
 				{@const files = (downloads[shown] ?? []).filter((d) => !unavailable.includes(d.href))}
-				{@const byCommand = shown === 'linux' && files.length > 0}
+				{@const byCommand = (shown === 'linux' || shown === 'mac') && files.length > 0}
 				<p class="mt-6 leading-relaxed">
 					{byCommand ? 'Paste this into a terminal' : 'Get Barebone'}, then {shown === device ? 'press Install above' : 'open this link there'}.
 				</p>
 				{#if byCommand}
-					<div class="mt-4"><LinuxCommand /></div>
+					<div class="mt-4"><InstallCommand /></div>
 					<p class="mt-4 text-sm text-ink-muted">
 						Or download it:
 						{#each files as d, i (d.href)}{i > 0 ? ', ' : ''}<a class="link" href={d.href} download={d.file} rel="external">{d.label}</a>{/each}

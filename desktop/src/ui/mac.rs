@@ -157,6 +157,21 @@ pub mod dialogs {
         path_of(panel.URL())
     }
 
+    /// Says that there is an update. True: install it now.
+    pub fn update(version: &str) -> bool {
+        let Some(mtm) = main_thread() else { return false };
+        let title = format!("Barebone {} is available", clean(version, 40));
+        let text = "You have version ".to_string() + env!("CARGO_PKG_VERSION")
+            + ". Barebone starts again after the update. Open web apps go on, and use the new version the next time you open them.";
+        ask(mtm, NSAlertStyle::Informational, &title, &text, &["Update and Restart", "Later"], None) == Some(0)
+    }
+
+    pub fn up_to_date() {
+        let Some(mtm) = main_thread() else { return };
+        let text = format!("Version {} is the newest.", env!("CARGO_PKG_VERSION"));
+        ask(mtm, NSAlertStyle::Informational, "Barebone is up to date", &text, &["OK"], None);
+    }
+
     pub fn error(title: &str, message: &str) {
         let Some(mtm) = main_thread() else {
             eprintln!("{title}: {message}");
@@ -166,15 +181,15 @@ pub mod dialogs {
     }
 }
 
-/// The menu bar item: "Store", installed apps (open, export, uninstall), "Install from address…", "Quit".
+/// The menu bar item: "Store", installed apps (open, export, uninstall), "Install from address…", updates, "Quit".
 pub struct Tray {
     icon: TrayIcon,
 }
 
 impl Tray {
     /// Main thread, after the event loop has started.
-    pub fn new(apps: &[App]) -> Result<Self, String> {
-        let menu = build_menu(apps).map_err(|e| e.to_string())?;
+    pub fn new(apps: &[App], update: Option<(String, bool)>) -> Result<Self, String> {
+        let menu = build_menu(apps, update).map_err(|e| e.to_string())?;
         let icon = TrayIconBuilder::new()
             .with_icon_templated(mark_icon()?)
             .with_tooltip("Barebone")
@@ -184,8 +199,8 @@ impl Tray {
         Ok(Self { icon })
     }
 
-    pub fn set_apps(&self, apps: &[App]) {
-        match build_menu(apps) {
+    pub fn set_apps(&self, apps: &[App], update: Option<(String, bool)>) {
+        match build_menu(apps, update) {
             Ok(menu) => self.icon.set_menu(Some(Box::new(menu))),
             Err(e) => eprintln!("tray menu: {e}"),
         }

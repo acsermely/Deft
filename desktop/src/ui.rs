@@ -52,6 +52,7 @@ pub fn action_for(id: &str) -> Option<TrayAction> {
     match id {
         "store" => Some(TrayAction::Store),
         "install" => Some(TrayAction::Install),
+        "update" => Some(TrayAction::Update),
         "quit" => Some(TrayAction::Quit),
         "quit-app" => Some(TrayAction::QuitApp),
         _ => None,
@@ -122,7 +123,7 @@ pub fn listing(asked: &[Declared]) -> String {
 
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum TrayAction { Open(String), Uninstall(String), Export(String), Store, Install, QuitApp, Quit }
+pub enum TrayAction { Open(String), Uninstall(String), Export(String), Store, Install, Update, QuitApp, Quit }
 
 /// Where the choices of both menus go. `handler` runs on the main thread or a tray thread.
 pub fn on_action(handler: impl Fn(TrayAction) + Send + Sync + 'static) {
@@ -133,7 +134,8 @@ pub fn on_action(handler: impl Fn(TrayAction) + Send + Sync + 'static) {
     })));
 }
 
-fn build_menu(apps: &[App]) -> Result<Menu, tray_icon::menu::Error> {
+/// `update`: the text of the update item and whether it can be chosen (macOS).
+fn build_menu(apps: &[App], update: Option<(String, bool)>) -> Result<Menu, tray_icon::menu::Error> {
     let menu = Menu::new();
     menu.append(&MenuItem::with_id("store", "Store", true, None))?;
     menu.append(&PredefinedMenuItem::separator())?;
@@ -167,6 +169,9 @@ fn build_menu(apps: &[App]) -> Result<Menu, tray_icon::menu::Error> {
         menu.append(&uninstall)?;
     }
     menu.append(&PredefinedMenuItem::separator())?;
+    if let Some((text, enabled)) = update {
+        menu.append(&MenuItem::with_id("update", text, enabled, None))?;
+    }
     menu.append(&MenuItem::with_id("quit", "Quit Barebone", true, None))?;
     Ok(menu)
 }

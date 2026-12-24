@@ -18,6 +18,7 @@ const USAGE: &str = "usage: barebone                          start the service 
        barebone export <id|name> [file]   save an app the Agent made as a .barebone file
        barebone open <id|name>            open an installed app
        barebone uninstall <id|name>       uninstall an installed app after asking
+       barebone update                    macOS: install the newest version of Barebone
        barebone list                      list the installed apps";
 
 /// Runs the command line; the result is the exit code.
@@ -34,6 +35,8 @@ pub fn main() -> i32 {
         ["run", app] | ["open", app] => Command::Open { app: app.to_string() },
         ["install", target] => file(target).unwrap_or(Command::Install { url: target.to_string() }),
         ["uninstall", app] => Command::Uninstall { app: app.to_string() },
+        #[cfg(target_os = "macos")]
+        ["update"] => Command::Update,
         ["list"] => return list(),
         ["export", app] => return export(app, None),
         ["export", app, out] => return export(app, Some(out)),

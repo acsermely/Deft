@@ -1,6 +1,7 @@
 #!/bin/sh
-# Installs Barebone on Linux:  curl -fsSL https://barebone.dev/install.sh | sh
-# Adds Barebone's package repository and its key to apt or pacman and installs Barebone from it, so updates come with the
+# Installs Barebone on a Mac or on Linux:  curl -fsSL https://barebone.dev/install.sh | sh
+# On a Mac it puts Barebone.app into Applications and opens it; Barebone then finds its own updates.
+# On Linux it adds Barebone's package repository and its key to apt or pacman and installs Barebone from it, so updates come with the
 # system's own. Remove it with "apt remove barebone", or "pacman -R barebone" and the [barebone] part of /etc/pacman.conf.
 set -eu
 
@@ -14,11 +15,44 @@ fail() {
 	exit 1
 }
 
+mac() {
+	[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 14 ] || fail "it needs macOS 14 or newer."
+	# Also true in a terminal that runs as an Intel program.
+	[ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || fail "there is only a build for Apple silicon (M1 or later) so far."
+
+	apps=/Applications
+	[ -w "$apps" ] || apps="$HOME/Applications"
+	mkdir -p "$apps"
+	app="$apps/Barebone.app"
+	# Next to its place, so putting it there is one step.
+	dir="$(mktemp -d "$apps/.Barebone-install.XXXXXX")"
+	trap 'rm -rf "$dir"' EXIT
+	curl -fL --progress-bar -o "$dir/Barebone.zip" "$SITE/download/Barebone-mac.zip" || fail "could not download Barebone."
+	ditto -x -k "$dir/Barebone.zip" "$dir"
+	codesign --verify --strict "$dir/Barebone.app" || fail "the download is damaged. Try again."
+
+	# Only Barebone itself; open web apps go on.
+	pkill -f "^$app/Contents/MacOS/barebone" || true
+	if [ -e "$app" ]; then
+		mv "$app" "$dir/old.app" || fail "could not replace $app."
+	fi
+	if ! mv "$dir/Barebone.app" "$app"; then
+		[ ! -e "$dir/old.app" ] || mv "$dir/old.app" "$app"
+		fail "could not write $app."
+	fi
+	open "$app"
+	echo "Barebone is installed: it is in the menu bar. Go back to the browser and press Install."
+}
+
 # Everything is in a function that is called on the last line, so a script cut off halfway does nothing.
 main() {
-	[ "$(uname -s)" = Linux ] || fail "this script is for Linux. See $SITE"
-	[ "$(uname -m)" = x86_64 ] || fail "there is only a build for x86_64 so far, not $(uname -m)."
 	command -v curl >/dev/null 2>&1 || fail "curl is needed."
+	if [ "$(uname -s)" = Darwin ]; then
+		mac
+		return
+	fi
+	[ "$(uname -s)" = Linux ] || fail "this script is for the Mac and Linux. See $SITE"
+	[ "$(uname -m)" = x86_64 ] || fail "there is only a build for x86_64 so far, not $(uname -m)."
 
 	if command -v pacman >/dev/null 2>&1; then
 		system=arch

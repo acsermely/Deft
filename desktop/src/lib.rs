@@ -14,6 +14,8 @@ pub mod registry;
 pub mod store;
 pub mod types;
 pub mod ui;
+#[cfg(target_os = "macos")]
+pub mod update;
 
 /// Where a web app's launcher enters the library (launcher/src/main.rs), on the main thread. Launchers stay the same
 /// across updates, so neither the name nor the type may change.

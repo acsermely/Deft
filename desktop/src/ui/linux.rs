@@ -261,7 +261,7 @@ impl Tray {
     /// when the library is missing: that is no tray, not a crash.
     pub fn new(apps: &[App]) -> Result<Self, String> {
         let built = std::panic::catch_unwind(AssertUnwindSafe(|| {
-            let menu = build_menu(apps).map_err(|e| e.to_string())?;
+            let menu = build_menu(apps, None).map_err(|e| e.to_string())?;
             TrayIconBuilder::new()
                 .with_icon(mark_icon()?)
                 .with_tooltip("Barebone")
@@ -277,7 +277,7 @@ impl Tray {
     }
 
     pub fn set_apps(&self, apps: &[App]) {
-        match build_menu(apps) {
+        match build_menu(apps, None) {
             Ok(menu) => self.icon.set_menu(Some(Box::new(menu))),
             Err(e) => eprintln!("tray menu: {e}"),
         }

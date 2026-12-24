@@ -67,6 +67,7 @@ it): installed apps, grants, audit log, the errors of the apps the Agent makes (
 | `src/events.rs` | events from system callbacks to the page of the right app |
 | `src/launchers.rs`, `src/launchers/` | macOS: the Mac app of each web app in `~/Applications/Barebone`, and the library they load. Linux: its desktop entry, which starts `barebone run <id>` |
 | `launcher/` | macOS: the small program inside each of those apps; checks and loads the library |
+| `src/update.rs` | macOS: finds, checks and installs a new Barebone.app |
 | `src/ui.rs`, `src/ui/` | dialogs, the menu bar or tray item, the Mac menus, and the Barebone window on Linux |
 | `src/modules/` | the native side of the bridge, one file per area |
 | `assets/theme.css` | a copy of what `scripts/web-runtime.ts` generates; `scripts/check.ts` compares them |
@@ -112,6 +113,12 @@ Not here: push messages and passkeys (both need a build signed with an Apple dev
 grant after the first answer.
 
 ## Updates and permissions on macOS
+
+Barebone.app looks for a new version when it starts and every four hours the Mac is awake. The menu then offers "Update to
+… and Restart"; nothing is installed before that click. `barebone update` does the same from a terminal. It reads
+`Barebone-mac.json` on barebone.dev, whose signature covers the version and the checksum of the download, puts the new
+Barebone.app in the place of the old one in one step and starts it. Open web apps go on, and use the new version the next
+time they open. A `--dev-key` build has no updates, except from the address in `BAREBONE_UPDATE_SITE`.
 
 macOS ties the permissions a user gave an app to that app's exact signature. So each web app's Mac app holds only a small
 launcher that stays the same, and the code is in a library in `lib/` in the data folder, which Barebone.app replaces when

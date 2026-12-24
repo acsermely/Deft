@@ -8,7 +8,9 @@ export const prerender = false;
 const TYPES: Record<string, string> = {
 	'barebone.deb': 'application/vnd.debian.binary-package',
 	'barebone.pkg.tar.zst': 'application/zstd',
-	'Barebone-mac.zip': 'application/zip'
+	'Barebone-mac.zip': 'application/zip',
+	// The newest version, its checksum and signature: what installed copies read (desktop/src/update.rs).
+	'Barebone-mac.json': 'application/json'
 };
 
 export const GET: RequestHandler = async ({ params, platform }) => {

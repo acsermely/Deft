@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds Barebone for the system this runs on and uploads it to R2, where barebone.dev/download/ serves it: the Mac app on
-# a Mac, the .deb and the Arch package on Linux. On Linux it also signs and uploads the apt and pacman repositories, which
+# a Mac, the .deb and the Arch package on Linux. Installed Macs find the update in Barebone-mac.json. On Linux it also signs and uploads the apt and pacman repositories, which
 # is how installed copies get updates; run it on Arch, with the signing key in gpg. web/README.md says how to set that up.
 set -euo pipefail
 
@@ -18,12 +18,32 @@ upload() {
 }
 
 dist="$ROOT/desktop/dist"
+version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/desktop/Cargo.toml" | head -1)"
 case "$(uname -s)" in
   Darwin)
+    # Installed copies update only to a higher version.
+    live="$(mktemp)"
+    trap 'rm -f "$live"' EXIT
+    status="$(curl -sS -o "$live" -w '%{http_code}' https://barebone.dev/download/Barebone-mac.json)"
+    case "$status" in
+      200)
+        published="$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$live")"
+        if [ "$(printf '%s\n' "$published" "$version" | sort -V | tail -1)" = "$published" ]; then
+          echo "Version $published is published: raise the version in desktop/Cargo.toml above it (now $version)" >&2
+          exit 1
+        fi
+        ;;
+      404) echo "First release for the Mac" ;;
+      *) echo "Could not read the published version: Barebone-mac.json answered $status" >&2; exit 1 ;;
+    esac
+
     "$ROOT/desktop/scripts/bundle-mac.sh"
     # ditto keeps the signature and the bundle's links, which zip can lose.
     ditto -c -k --keepParent "$dist/Barebone.app" "$dist/Barebone-mac.zip"
+    bun "$ROOT/scripts/mac-signing.ts" update "$dist/Barebone-mac.zip" "$version" > "$dist/Barebone-mac.json"
+    # The zip first, so the update never names a file that is not there yet.
     upload "$dist/Barebone-mac.zip" Barebone-mac.zip
+    upload "$dist/Barebone-mac.json" Barebone-mac.json
     ;;
   Linux)
     # The site offers one build per package format, for x86_64.
@@ -38,7 +58,6 @@ case "$(uname -s)" in
     gpg --batch --list-secret-keys "$key" >/dev/null 2>&1 || { echo "The secret key $key is not in gpg here" >&2; exit 1; }
 
     # Installed copies update only to a higher version, and a package published once must not change.
-    version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$ROOT/desktop/Cargo.toml" | head -1)"
     index="https://barebone.dev/linux/apt/dists/stable/main/binary-amd64/Packages"
     live="$(mktemp)"
     trap 'rm -f "$live"' EXIT
