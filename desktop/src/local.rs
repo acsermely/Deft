@@ -137,8 +137,13 @@ fn extension(name: &str) -> &str {
     name.rsplit_once('.').map(|(_, e)| e).unwrap_or("")
 }
 
+/// The most bytes one file of the app may have: binary files get more than text.
+pub fn max_size(path: &str) -> u64 {
+    if BINARY.contains(&extension(path)) { MAX_BINARY } else { MAX_TEXT }
+}
+
 pub fn check_size(path: &str, bytes: usize) -> Result<(), String> {
-    let most = if BINARY.contains(&extension(path)) { MAX_BINARY } else { MAX_TEXT };
+    let most = max_size(path);
     if bytes as u64 > most { Err(format!("{path} is larger than {most} bytes")) } else { Ok(()) }
 }
 

@@ -8,6 +8,7 @@ mod web;
 
 use crate::{
     bridge::{self, Session, Shared},
+    bundle,
     catalog::Catalog,
     events,
     launchers::{self, Launchers},
@@ -58,6 +59,8 @@ pub enum Command {
     Background,
     /// Install the website after asking, then open it.
     Install { url: String },
+    /// Install the app file (`.barebone`, an absolute path) after asking, then open it.
+    InstallFile { path: String },
     /// The files of an Agent-made app changed: read its manifest again.
     Applied { slug: String },
     /// Open an installed app by id or name.
@@ -76,6 +79,9 @@ pub(crate) enum UserEvent {
     Main(Box<dyn FnOnce() + Send>),
     /// An app that was fetched and approved, ready to save and open.
     Installed(App),
+    /// An app file was unpacked into `local/<slug>` and approved: a new app to open, or (`replace`) an app whose files
+    /// changed, which is applied as the Agent's apply is.
+    Imported { slug: String, replace: bool },
     /// A reply for the page of app `app` (its id).
     Reply { app: String, value: Value },
     /// An event for the page of app `app` (its id).
@@ -116,6 +122,16 @@ impl Taps {
     fn app(&self, id: &str) {
         self.last.lock().unwrap().insert(id.into(), Instant::now());
     }
+}
+
+/// The question before an app file replaces an app: the new version gets the saved data and permissions of the old one.
+/// `installed` is the name of the app that is there, not the file's: a file can carry any name with any id.
+fn replace_question(installed: &str, slug: &str) -> String {
+    format!(
+        "You already have “{}” under the same id ({slug}). Replace it with the app from this file? The file's app gets \
+         its saved data and permissions, and the old files go to the Trash.",
+        ui::clean(installed, 80)
+    )
 }
 
 /// Hands `command` to the running service if there is one; otherwise becomes the service. Never returns then.
@@ -333,6 +349,11 @@ impl Ui for MainUi {
     fn ask_install(&self, app: &App) -> bool {
         let app = app.clone();
         self.ask(false, move || dialogs::install(&app))
+    }
+
+    fn ask_file_install(&self, app: &App, file: &str) -> bool {
+        let (app, file) = (app.clone(), file.to_string());
+        self.ask(false, move || dialogs::install_file(&app, &file))
     }
 
     fn pick_folder(&self, app: &App) -> Option<PathBuf> {
@@ -581,6 +602,7 @@ impl Service {
             }
             UserEvent::Main(job) => job(),
             UserEvent::Installed(app) => self.save_and_open(app, target),
+            UserEvent::Imported { slug, replace } => self.imported(&slug, replace, target),
             UserEvent::Reply { app, value } => self.reply(&app, &value),
             UserEvent::Emit { app, event, payload } => {
                 if let Some(open) = self.open.get(&app) {
@@ -648,6 +670,14 @@ impl Service {
             Command::Background => Ok(()),
             Command::Install { url } => {
                 self.install(url);
+                Ok(())
+            }
+            Command::InstallFile { path } => {
+                let path = PathBuf::from(path);
+                if !path.is_absolute() {
+                    return Err("the app file needs an absolute path".into());
+                }
+                self.install_file(path);
                 Ok(())
             }
             Command::Applied { slug } => {
@@ -842,6 +872,99 @@ impl Service {
         });
     }
 
+    /// Unpacks an app file on a worker thread (it can be large), asks, and hands an approved app back to the loop. A
+    /// file whose app already exists asks to replace it, and only then whether to install a copy under a new name.
+    fn install_file(&self, path: PathBuf) {
+        let shared = self.shared.clone();
+        let proxy = self.proxy.clone();
+        let registry = self.registry.clone();
+        let data = self.data_dir.clone();
+        thread::spawn(move || {
+            let is_known = |id: &str| shared.catalog.is_known(id);
+            let staged = match bundle::stage(&path, &data, &is_known) {
+                Ok(staged) => staged,
+                Err(e) => return post(&proxy, move || dialogs::error("Could not install", &e)),
+            };
+            let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            if !shared.ui.ask_file_install(&staged.app, &file) {
+                return staged.discard();
+            }
+            let taken = |slug: &str| bundle::taken(&data, &registry, slug);
+            // The staged app has the id the installed one has, since both come from the slug.
+            let installed = registry.get(&staged.app.id).map_or_else(|| staged.slug.clone(), |app| app.name);
+            let (slug, replace) = if !taken(&staged.slug) {
+                (staged.slug.clone(), false)
+            } else if shared.ui.confirm(&staged.app, &replace_question(&installed, &staged.slug), "Replace") {
+                (staged.slug.clone(), true)
+            } else {
+                let Some(copy) = bundle::copy_slug(&staged.slug, &taken) else {
+                    staged.discard();
+                    return post(&proxy, || dialogs::error("Could not install", "No free name for a copy is left."));
+                };
+                let question = format!(
+                    "Install a separate copy of “{}” as {copy}? It gets its own saved data and permissions.",
+                    ui::clean(&staged.app.name, 80)
+                );
+                if !shared.ui.confirm(&staged.app, &question, "Install copy") {
+                    return staged.discard();
+                }
+                (copy, false)
+            };
+            let placed = if replace {
+                bundle::replace(&staged, &data, &slug)
+            } else {
+                bundle::place(&staged, &data, &slug).map(|()| None)
+            };
+            let old = match placed {
+                Ok(old) => old,
+                Err(e) => {
+                    staged.discard();
+                    return post(&proxy, move || dialogs::error("Could not install", &e));
+                }
+            };
+            if let Some(old) = old {
+                if modules::files::trash_path(&old).is_err() {
+                    eprintln!("the replaced app is kept in {}", old.display());
+                }
+            }
+            let _ = proxy.send_event(UserEvent::Imported { slug, replace });
+        });
+    }
+
+    /// An app file's app is now in place: a new one is opened as an install is, a replaced one is applied.
+    fn imported(&mut self, slug: &str, replace: bool, target: &EventLoopWindowTarget<UserEvent>) {
+        if replace {
+            if let Err(e) = self.command(Command::Applied { slug: slug.into() }, target) {
+                return dialogs::error("Could not install", &e);
+            }
+            // The errors were for the version that was replaced.
+            logs::remove(&self.data_dir, slug);
+            return;
+        }
+        let is_known = |id: &str| self.shared.catalog.is_known(id);
+        match local::app(&self.data_dir, slug, &is_known) {
+            Ok(app) => self.save_and_open(app, target),
+            Err(e) => dialogs::error("Could not install", &e),
+        }
+    }
+
+    /// Saves an app as a `.barebone` file, chosen by the user. Only the Agent's apps have files to save.
+    fn export(&self, id: &str) {
+        let Some(app) = self.registry.get(id) else { return };
+        let Some(slug) = local::slug_of(&app.origin).map(str::to_string) else {
+            return dialogs::error("Could not export", "Only apps the Agent made have files to export.");
+        };
+        let Some(out) = dialogs::save_file(&app, &format!("{slug}.{}", bundle::EXTENSION)) else { return };
+        let folder = local::folder(&self.data_dir, &slug);
+        let shared = self.shared.clone();
+        let proxy = self.proxy.clone();
+        thread::spawn(move || {
+            if let Err(e) = bundle::export(&folder, &slug, &out, true, &|id| shared.catalog.is_known(id)) {
+                post(&proxy, move || dialogs::error("Could not export", &e));
+            }
+        });
+    }
+
     /// A link out of an app: an install link opens the install sheet, an installed app's address opens that app, and
     /// anything else goes to the browser. Nothing installs without the sheet's own Install button. A page's script can
     /// follow links too, so there is a limit, and a lower one (enough for a sign-in's redirects) without a recent tap.
@@ -963,6 +1086,7 @@ impl Service {
                 }
             }
             TrayAction::Uninstall(id) => self.uninstall(&id, target),
+            TrayAction::Export(id) => self.export(&id),
             // The Store is a website like any other, so the first time it goes through the install sheet.
             TrayAction::Store => match self.registry.list().into_iter().find(|app| app.start_url == STORE) {
                 Some(app) => {
@@ -1039,6 +1163,8 @@ mod tests {
         assert_eq!(uninstall, Command::Uninstall { app: "Notes".into() });
         assert_eq!(serde_json::to_string(&Command::Close).unwrap(), r#"{"cmd":"close"}"#);
         assert_eq!(serde_json::to_string(&Command::Background).unwrap(), r#"{"cmd":"background"}"#);
+        let file = Command::InstallFile { path: "/home/a/Notes.barebone".into() };
+        assert_eq!(serde_json::to_string(&file).unwrap(), r#"{"cmd":"installfile","path":"/home/a/Notes.barebone"}"#);
         assert!(serde_json::from_str::<Command>(r#"{"cmd":"quit"}"#).is_err());
     }
 }

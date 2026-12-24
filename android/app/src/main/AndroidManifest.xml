@@ -180,6 +180,30 @@
             android:theme="@style/Theme.Barebone.Dialog"
             android:taskAffinity="" />
 
+        <!-- A .barebone app file (see workspace/AppBundle). Files with an unknown extension reach apps as
+             application/octet-stream (file managers and LocalSend report them that way), so that type is listed too;
+             the sheet then says "not a Barebone app file" for anything else. Content URIs only: file:// is not sent to apps. -->
+        <activity
+            android:name=".ui.install.BundleActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.Barebone.Dialog"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/vnd.barebone.app+zip" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
+            </intent-filter>
+        </activity>
+        <!-- Settings > Apps > Install from file: a transparent hop to the system picker. -->
+        <activity
+            android:name=".ui.install.BundlePickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="" />
+
         <!-- https barebone.dev/i links reach the sheet through the browser entry (BrowserView -> LinkRouting), not through
              a filter here: a second https filter in the same app made Android list Barebone twice in the chooser. -->
         <activity

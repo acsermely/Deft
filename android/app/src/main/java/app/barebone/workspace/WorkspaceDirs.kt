@@ -17,6 +17,8 @@ object WorkspaceDirs {
     fun ensure(context: Context) {
         val local = localRoot(context)
         local.mkdirs()
+        // First: a replace that the process died in the middle of gets its old app back before anything is deleted.
+        AppBundle.recoverReplaced(local)
         local.listFiles()?.forEach { if (it.name.startsWith(IMPORT_PREFIX)) it.deleteRecursively() }
         // Copies earlier versions kept on every change and nothing read back: undo is the Agent's own.
         File(context.filesDir, "barebone/history").deleteRecursively()

@@ -33,12 +33,14 @@ import app.barebone.registry.WebsiteApps
 import app.barebone.special.SpecialReview
 import app.barebone.ui.handlers.HandlerAlias
 import app.barebone.ui.handlers.HandlerDefaults
+import app.barebone.ui.install.BundlePickActivity
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.ui.setup.SetupActivity
 import app.barebone.ui.special.SpecialGrantActivity
 import app.barebone.ui.theme.toCssHex
 import app.barebone.ui.workspace.WorkspaceLaunchActivity
 import app.barebone.workspace.BarebonePaths
+import app.barebone.workspace.BundleShare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -97,6 +99,8 @@ class SettingsBridge(private val context: () -> Context) {
         "apps.runBackground" to h(this::appsRunBackground),
         "apps.uninstall" to h(this::appsUninstall),
         "apps.exportProject" to h(this::appsExportProject),
+        "apps.shareProject" to h(this::appsShareProject),
+        "apps.installFile" to h(this::appsInstallFile),
         "apps.deleteProject" to h(this::appsDeleteProject),
         "apps.resetGrants" to h(this::appsResetGrants),
         "log.list" to h(this::logList),
@@ -520,6 +524,20 @@ class SettingsBridge(private val context: () -> Context) {
             val dest = folders.export(myApps, slug)
             JsonPrimitive("Exported to Documents/barebone-export/${dest.name}")
         }
+    }
+
+    /** Project > Share app: the same bundle as the app's long-press menu, sent through the share sheet. */
+    private suspend fun appsShareProject(p: JsonObject): JsonElement {
+        val slug = p.reqStr("slug")
+        val failure = BundleShare.share(context(), slug)
+        if (failure != null) throw Failure("share", failure)
+        return JsonNull
+    }
+
+    /** Apps > Install from file: opens the picker, which hands the chosen file to the install sheet. */
+    private suspend fun appsInstallFile(@Suppress("UNUSED_PARAMETER") p: JsonObject): JsonElement {
+        onMain { context().startActivity(BundlePickActivity.intent(context())) }
+        return JsonNull
     }
 
     private suspend fun appsDeleteProject(p: JsonObject): JsonElement {

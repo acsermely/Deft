@@ -40,10 +40,18 @@ new_entry="$entry.new.$$"
   echo "Icon=app.barebone.desktop"
   echo "StartupWMClass=app.barebone.desktop"
   echo "Categories=Network;"
-  echo "MimeType=x-scheme-handler/barebone;"
+  echo "MimeType=x-scheme-handler/barebone;application/vnd.barebone.app+zip;"
   echo "NoDisplay=false"
 } > "$new_entry"
 mv -f "$new_entry" "$entry"
+
+# The app file type, for the user's own MIME database (the packages install it system-wide).
+mime_dir="$data_home/mime/packages"
+mkdir -p "$mime_dir"
+install -m644 "$here/packaging/linux/app.barebone.mime.xml" "$mime_dir/app.barebone.mime.xml"
+if command -v update-mime-database >/dev/null 2>&1; then
+  update-mime-database "$data_home/mime" || true
+fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$apps_dir" || true

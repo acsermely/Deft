@@ -79,6 +79,8 @@ pub trait Ui: Send + Sync {
     fn ask_grant(&self, app: &App, capability: &str, summary: &str, reason: &str) -> bool;
     /// Asks whether to install `app`, listing what it declares.
     fn ask_install(&self, app: &App) -> bool;
+    /// Asks whether to install `app` from the app file `file` (its name): not signed, so only for files one trusts.
+    fn ask_file_install(&self, app: &App, file: &str) -> bool;
     /// Asks to confirm one action that cannot be undone; `action` names its button.
     fn confirm(&self, app: &App, question: &str, action: &str) -> bool;
     /// When the user last clicked or typed in the app's window, or allowed it something.

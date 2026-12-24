@@ -24,6 +24,7 @@ trap 'rm -rf "$work"' EXIT
 root="$work/root"
 install -Dm755 "$target/release/barebone" "$root/usr/bin/barebone"
 install -Dm644 packaging/linux/app.barebone.desktop.desktop "$root/usr/share/applications/app.barebone.desktop.desktop"
+install -Dm644 packaging/linux/app.barebone.mime.xml "$root/usr/share/mime/packages/app.barebone.mime.xml"
 install -Dm644 assets/icon.png "$root/usr/share/icons/hicolor/512x512/apps/app.barebone.desktop.png"
 install -Dm644 ../LICENSE "$root/usr/share/licenses/barebone/LICENSE"
 

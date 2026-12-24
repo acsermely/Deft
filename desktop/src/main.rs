@@ -1,29 +1,41 @@
 //! `barebone`: starts the service, or hands one command to the running service.
 use barebone::{
+    bundle,
+    catalog::Catalog,
     host::{self, Command},
+    local,
     registry::{self, Registry},
 };
 use std::{env, fs, os::unix::fs::DirBuilderExt, path::PathBuf, process::ExitCode};
 
-const USAGE: &str = "usage: barebone                       start the service (Linux: and show its window)
-       barebone --background           start the service without a window
-       barebone <barebone://install…>  install the app of an install link after asking
-       barebone install <url>          install a website after asking, then open it
-       barebone open <id|name>         open an installed app
-       barebone uninstall <id|name>    uninstall an installed app after asking
-       barebone list                   list the installed apps";
+const USAGE: &str = "usage: barebone                          start the service (Linux: and show its window)
+       barebone --background              start the service without a window
+       barebone <file.barebone>           install an app file after asking, then open it
+       barebone <barebone://install…>     install the app of an install link after asking
+       barebone install <url>             install a website after asking, then open it
+       barebone install <file.barebone>   the same as opening the file
+       barebone export <id|name> [file]   save an app the Agent made as a .barebone file
+       barebone open <id|name>            open an installed app
+       barebone uninstall <id|name>       uninstall an installed app after asking
+       barebone list                      list the installed apps";
 
 fn main() -> ExitCode {
     let owned: Vec<String> = env::args().skip(1).collect();
     let parts: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let cwd = env::current_dir().unwrap_or_default();
+    // A `.barebone` file, by path or `file://` address, is installed; it is handed over as an absolute path.
+    let file = |raw: &str| bundle::file_of(raw, &cwd).map(|path| Command::InstallFile { path: path.to_string_lossy().into_owned() });
     let command = match parts.as_slice() {
         [] => Command::Start,
         ["--background"] => Command::Background,
         // `barebone run <id>` is a web app's own process on Linux: its launcher starts it that way.
         ["run", app] | ["open", app] => Command::Open { app: app.to_string() },
-        ["install", url] => Command::Install { url: url.to_string() },
+        ["install", target] => file(target).unwrap_or(Command::Install { url: target.to_string() }),
         ["uninstall", app] => Command::Uninstall { app: app.to_string() },
         ["list"] => return list(),
+        ["export", app] => return export(app, None),
+        ["export", app, out] => return export(app, Some(out)),
+        [target] if file(target).is_some() => file(target).unwrap_or(Command::Start),
         // Started by the systemd timer of the alarms (see modules/alarms): not a command for people.
         #[cfg(target_os = "linux")]
         ["alarms"] => return alarms(),
@@ -65,6 +77,37 @@ fn alarms() -> ExitCode {
     let result = data_dir().and_then(barebone::modules::alarms::process);
     match result {
         Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("barebone: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `barebone export <id|name> [file]`: writes an app the Agent made to a `.barebone` file, default `<slug>.barebone` in
+/// the folder the command runs in. Works without the service. An existing file is not overwritten.
+fn export(app: &str, file: Option<&str>) -> ExitCode {
+    let result = (|| -> Result<PathBuf, String> {
+        let dir = data_dir()?;
+        let registry = Registry::open(dir.clone())?;
+        let found = registry
+            .get(app)
+            .or_else(|| registry.list().into_iter().find(|a| a.name.eq_ignore_ascii_case(app)))
+            .ok_or_else(|| format!("No installed app called {app}"))?;
+        let slug = local::slug_of(&found.origin)
+            .map(str::to_string)
+            .ok_or_else(|| format!("{} is a website. Only apps the Agent made have files to export.", found.name))?;
+        let cwd = env::current_dir().map_err(|e| e.to_string())?;
+        let out = cwd.join(file.map(str::to_string).unwrap_or_else(|| format!("{slug}.{}", bundle::EXTENSION)));
+        let catalog = Catalog::builtin();
+        bundle::export(&local::folder(&dir, &slug), &slug, &out, false, &|id| catalog.is_known(id))?;
+        Ok(out)
+    })();
+    match result {
+        Ok(out) => {
+            println!("{}", out.display());
+            ExitCode::SUCCESS
+        }
         Err(e) => {
             eprintln!("barebone: {e}");
             ExitCode::FAILURE

@@ -21,7 +21,9 @@ export async function list() {
   const body = apps.length
     ? html`${mine.length ? section('My apps', group(repeat(mine, (a) => a.slug, appRow))) : null}${sites.length ? section('Installed websites', group(repeat(sites, (a) => a.origin, appRow))) : null}`
     : empty('layout-grid', 'No apps yet', 'Install a website or ask the agent to make one.');
-  return { title: 'Apps & permissions', back: true, body: page('Apps & permissions', body) };
+  // Always here, even with no apps: the way to bring an app in from a file someone sent.
+  const add = section('Add an app', group([action({ ico: 'folder', title: 'Install from file', sub: 'Open a .barebone app file', onClick: () => run('apps.installFile') })]));
+  return { title: 'Apps & permissions', back: true, body: page('Apps & permissions', html`${body}${add}`) };
 }
 
 function header(a, who) {
@@ -94,10 +96,11 @@ function cache(a) {
 function project(a) {
   if (!a.slug) return null;
   return section('Project', group([
-    action({ ico: 'download', title: 'Export project', sub: 'Save a copy to Downloads', onClick: async () => {
+    action({ ico: 'download', title: 'Export project', sub: 'Save a copy to Documents/barebone-export', onClick: async () => {
       const msg = await run('apps.exportProject', { slug: a.slug });
       if (msg) toast(String(msg), { tone: 'success' });
     } }),
+    action({ ico: 'share-2', title: 'Share app', sub: 'Send a .barebone file to another device', onClick: () => run('apps.shareProject', { slug: a.slug }) }),
   ]));
 }
 

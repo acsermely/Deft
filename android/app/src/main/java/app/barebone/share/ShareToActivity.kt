@@ -3,6 +3,7 @@ package app.barebone.share
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,7 +34,9 @@ import app.barebone.catalog.Capability
 import app.barebone.catalog.isGranted
 import app.barebone.data.InstalledWebApp
 import app.barebone.ui.host.WebViewHostActivity
+import app.barebone.ui.install.BundleActivity
 import app.barebone.ui.theme.AppBareboneTheme
+import app.barebone.workspace.AppBundle
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
@@ -43,6 +46,12 @@ class ShareToActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // An app file is not shared to an app: it opens the install sheet instead.
+        bundleUri(intent)?.let { uri ->
+            startActivity(BundleActivity.intent(this, uri))
+            finish()
+            return
+        }
         enableEdgeToEdge()
         val share = parseShare(intent) ?: run { finish(); return }
         setContent {
@@ -113,6 +122,26 @@ class ShareToActivity : ComponentActivity() {
         val text: String?,
         val uris: List<String>,
     )
+
+    /**
+     * The one file of a share that is a `.barebone` app, by its type or, when the sender sent a generic type, its name.
+     * The name is asked of the sender's provider: a media store address (what Samsung's My Files shares) ends in a
+     * number. My Files can't open these files at all (it sends VIEW with an empty type, which no filter short of every
+     * file type matches), so its Share is the way in from there.
+     */
+    private fun bundleUri(intent: Intent): Uri? {
+        if (intent.action != Intent.ACTION_SEND) return null
+        val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: return null
+        if (intent.type == AppBundle.MIME) return uri
+        val name = displayName(uri) ?: uri.lastPathSegment
+        return uri.takeIf { name?.endsWith("." + AppBundle.EXTENSION, ignoreCase = true) == true }
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }.getOrNull()
 
     private fun parseShare(intent: Intent): SharePayload? {
         val action = intent.action ?: return null

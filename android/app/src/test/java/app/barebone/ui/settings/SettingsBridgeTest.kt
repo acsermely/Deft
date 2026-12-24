@@ -1,5 +1,6 @@
 package app.barebone.ui.settings
 
+import app.barebone.TestProviders
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -16,6 +17,11 @@ import org.junit.Test
 
 /** The Settings page's method contract: unknown names and bad params are refused before anything is touched. */
 class SettingsBridgeTest {
+    // Capability ids are read from the bridge catalog, which the full build installs at start-up.
+    init {
+        TestProviders.install()
+    }
+
     // No Android context: a handler that reached for one would throw and show up as "failed", not "bad_params".
     private val bridge = SettingsBridge { error("no context in a JVM test") }
 
@@ -41,7 +47,8 @@ class SettingsBridgeTest {
             "state.get", "theme.set", "theme.reduceTransparency", "theme.monochromeIcons", "home.set", "links.set",
             "limits.set", "apps.list", "apps.detail", "apps.open",
             "apps.setGrant", "apps.reviewSpecial", "apps.forgetOpenWith", "apps.clearFolder", "apps.clearCache",
-            "apps.runBackground", "apps.uninstall", "apps.exportProject", "apps.deleteProject", "apps.resetGrants",
+            "apps.runBackground", "apps.uninstall", "apps.exportProject", "apps.shareProject", "apps.installFile",
+            "apps.deleteProject", "apps.resetGrants",
             "log.list", "config.files", "config.read", "config.write", "config.reset", "device.resetTier",
             "open.androidSettings", "open.setup", "open.defaultApps", "open.url",
         )

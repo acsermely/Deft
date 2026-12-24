@@ -74,6 +74,23 @@ pub fn grant_text(app: &App, summary: &str, reason: &str) -> (String, String) {
 /// The text of the install question: where the app comes from, and what it can use once installed.
 pub fn install_text(app: &App) -> String {
     let mut text = clean(&app.origin, 200);
+    text.push_str(&access_text(app));
+    text
+}
+
+/// The text of the question for an app file: that it comes from a file that is not signed, then what it can use.
+pub fn bundle_install_text(app: &App, file: &str) -> String {
+    let mut text = format!(
+        "It comes from the file “{}”. The file is not signed: install it only if you trust who sent it.",
+        clean(file, 120)
+    );
+    text.push_str(&access_text(app));
+    text
+}
+
+/// What the app can use once installed, as the install questions list it.
+fn access_text(app: &App) -> String {
+    let mut text = String::new();
     if app.capabilities.is_empty() {
         text.push_str("\n\nIt asks for no special access.");
     } else {
@@ -102,7 +119,7 @@ pub fn listing(asked: &[Declared]) -> String {
 
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum TrayAction { Open(String), Uninstall(String), Store, Install, QuitApp, Quit }
+pub enum TrayAction { Open(String), Uninstall(String), Export(String), Store, Install, QuitApp, Quit }
 
 /// Where the choices of both menus go. `handler` runs on the main thread or a tray thread.
 pub fn on_action(handler: impl Fn(TrayAction) + Send + Sync + 'static) {

@@ -75,7 +75,9 @@ function handlersFor(db, emit) {
       return changed('apps');
     },
     'apps.uninstall': (p) => { const a = find(p); db.apps = db.apps.filter((x) => x !== a); return changed('apps'); },
-    'apps.exportProject': (p) => `Exported to Downloads/${p.slug}.zip`,
+    'apps.exportProject': (p) => `Exported to Documents/barebone-export/${p.slug}`,
+    'apps.shareProject': () => null,
+    'apps.installFile': () => null,
     'apps.deleteProject': (p) => { db.apps = db.apps.filter((x) => x.slug !== p.slug); return changed('apps'); },
     'apps.resetGrants': (p) => {
       det(p).grants.forEach((g) => { g.level = 'DENIED'; g.granted = false; });

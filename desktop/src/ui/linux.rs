@@ -1,7 +1,7 @@
 //! The Linux dialogs, the tray item and the Barebone window. Dialogs are GTK 3 windows whose text is plain (a site's
 //! names and reasons never become markup). Each one answers the way that refuses by default, and closing it refuses.
-use super::{clean, grant_text, install_text, listing, mark_pixels, build_menu, TrayAction};
-use crate::types::{App, Declared};
+use super::{bundle_install_text, clean, grant_text, install_text, listing, mark_pixels, build_menu, TrayAction};
+use crate::{local, types::{App, Declared}};
 use gtk::{gio, glib, prelude::*, FileChooserAction, ResponseType};
 use std::{panic::AssertUnwindSafe, path::PathBuf, rc::Rc, sync::Mutex, time::{Duration, Instant}};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
@@ -118,6 +118,13 @@ pub mod dialogs {
         let buttons = [("Cancel", ResponseType::Cancel), ("Install", ResponseType::Ok)];
         ask(&title, &install_text(app), &buttons, ResponseType::Cancel)
             == ResponseType::Ok
+    }
+
+    /// Asks whether to install `app` from the app file `file`. Cancel is the default.
+    pub fn install_file(app: &App, file: &str) -> bool {
+        let title = format!("Install “{}” from a file?", clean(&app.name, 80));
+        let buttons = [("Cancel", ResponseType::Cancel), ("Install", ResponseType::Ok)];
+        ask(&title, &bundle_install_text(app, file), &buttons, ResponseType::Cancel) == ResponseType::Ok
     }
 
     /// Asks to confirm one action that cannot be undone. Cancel is the default.
@@ -359,6 +366,13 @@ impl Panel {
             let (send, id) = (self.action.clone(), app.id.clone());
             open.connect_clicked(move |_| send(TrayAction::Open(id.clone())));
             row.pack_start(&open, false, false, 0);
+            // Only the apps the Agent made have files to export; a website is its address.
+            if local::slug_of(&app.origin).is_some() {
+                let export = gtk::Button::with_label("Export…");
+                let (send, id) = (self.action.clone(), app.id.clone());
+                export.connect_clicked(move |_| send(TrayAction::Export(id.clone())));
+                row.pack_start(&export, false, false, 0);
+            }
             let uninstall = gtk::Button::with_label("Uninstall");
             let (send, app) = (self.action.clone(), app.clone());
             uninstall.connect_clicked(move |_| {

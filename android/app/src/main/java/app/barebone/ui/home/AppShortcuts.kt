@@ -1,6 +1,7 @@
 package app.barebone.ui.home
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material3.DropdownMenu
@@ -20,6 +21,7 @@ import app.barebone.registry.BareboneManifestParser
 import app.barebone.registry.BareboneShortcut
 import app.barebone.ui.host.WebViewHostActivity
 import app.barebone.workspace.AppTree
+import app.barebone.workspace.BundleShare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,7 +58,8 @@ fun rememberShortcutClick(item: Launchable?, enabled: Boolean = true, onOpen: ()
             {
                 scope.launch {
                     shortcuts = withContext(Dispatchers.IO) { AppShortcuts.load(context, web) }
-                    open = shortcuts.isNotEmpty()
+                    // An agent-made app always has the menu (Share app), even without shortcuts of its own.
+                    open = shortcuts.isNotEmpty() || web.workspaceSlug != null
                 }
             }
         },
@@ -72,6 +75,18 @@ fun rememberShortcutClick(item: Launchable?, enabled: Boolean = true, onOpen: ()
                             context.startActivity(
                                 WebViewHostActivity.intent(context, web.id, AppShortcuts.absoluteUrl(web.origin, sc.url)),
                             )
+                        },
+                    )
+                }
+                // Only agent-made apps have a project folder to share; websites are not files.
+                web.workspaceSlug?.let { slug ->
+                    DropdownMenuItem(
+                        text = { Text("Share app") },
+                        onClick = {
+                            open = false
+                            scope.launch {
+                                BundleShare.share(context, slug)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                            }
                         },
                     )
                 }

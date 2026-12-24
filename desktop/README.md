@@ -13,6 +13,8 @@ cargo run                                   # start the service (menu bar item);
 cargo run -- install https://files.app.acsermely.hu
 cargo run -- open Files
 cargo run -- list                           # also: uninstall <name>
+cargo run -- export Notes                   # Notes.barebone, an app the Agent made, as a file to send
+cargo run -- Notes.barebone                 # install an app file after asking (or: install <file>)
 cargo test
 scripts/bundle-mac.sh                       # dist/Barebone.app, signed for this Mac only
 scripts/install-linux.sh                    # ~/.local/bin/barebone and its entry in the app list
@@ -42,6 +44,13 @@ the method answers `unavailable` and names it.
 | `location.*` | GeoClue and a location agent (GNOME and KDE run one; other desktops need one started) |
 | `net.discover` | Avahi |
 
+An app the Agent made can be saved as a `.barebone` file: `barebone export <id|name> [file]`, or Export… in the Barebone
+window on Linux. It is a ZIP archive of the app's files, with the manifest first. No saved data and no permissions are in
+it, and it is not signed, so open one only if you trust who sent it. Opening it installs the app after asking. If an app
+with that name is already installed, you choose between replacing it and installing a copy. A replaced app keeps its
+address, saved data and permissions; a capability the new version adds is asked for when the app opens. Websites have no
+such file: install them from their address.
+
 Data is in `~/Library/Application Support/Barebone`, on Linux in `~/.local/share/barebone` (`BAREBONE_DATA_DIR` changes
 it): installed apps, grants, audit log, the errors of the apps the Agent makes (`logs/`), and on Linux the page data of each app.
 
@@ -52,6 +61,7 @@ it): installed apps, grants, audit log, the errors of the apps the Agent makes (
 | `src/catalog.rs` | the merged catalog, narrowed to the methods marked for this platform |
 | `src/registry.rs`, `src/store.rs` | installing websites; grants, picked folder, audit log |
 | `src/local.rs` | the apps the Agent makes: their files, address (`barebone-app://<slug>/`), page policy and manifest rules |
+| `src/bundle.rs` | the `.barebone` app files: export, and import checks (all or nothing, in `tmp/` until the answer) |
 | `src/logs.rs` | the errors of the apps the Agent makes, in a private file per app, for `develop.logs` |
 | `src/events.rs` | events from system callbacks to the page of the right app |
 | `src/launchers.rs`, `src/launchers/` | macOS: the Mac app of each web app in `~/Applications/Barebone`, with a copy of this program. Linux: its desktop entry, which starts `barebone run <id>` |
@@ -94,6 +104,8 @@ On Linux also:
   cannot choose its place or stay on top.
 - `foreground.start` keeps a closed window's page loaded, but WebKitGTK may slow its timers down.
 - Camera, microphone and location through the web APIs ask once per window.
+
+On macOS the `.barebone` file type is not registered yet: export and the command line work, but a double-click does not.
 
 Not here: push messages and passkeys (both need a build signed with an Apple developer account), phone hardware and roles
 (SMS, calls, NFC, sensors), geofences, receiving shares, background runs of a closed app, and a screen to change a

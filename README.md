@@ -15,7 +15,7 @@ These aren't toys. Apps in Barebone can read your contacts and calendar, talk to
 - **Apps can't snoop on each other.** Every app lives in its own sealed space, apart from the others.
 - **Still your Android phone.** Your regular apps are all there, in one searchable list with your web apps.
 - **Nothing to hack.** It's one ordinary app. No rooting, no custom software, no voided warranty.
-- **Share what you build.** Host an app as a plain website and share the link. Anyone with Barebone can install it from there.
+- **Share what you build.** Host an app as a plain website and share the link. Anyone with Barebone can install it from there. An app the agent made can also be sent as a file: **Share app** makes a `.barebone` file that opens in Barebone on another phone or a computer.
 - **Sample apps to start with.** Barebone comes with the Store, where you can add more apps: calendar, contacts, files, a run tracker and a game.
 
 ## Learn more

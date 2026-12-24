@@ -6,4 +6,4 @@ Exec=barebone %u
 Icon=app.barebone.desktop
 StartupWMClass=app.barebone.desktop
 Categories=Network;
-MimeType=x-scheme-handler/barebone;
+MimeType=x-scheme-handler/barebone;application/vnd.barebone.app+zip;

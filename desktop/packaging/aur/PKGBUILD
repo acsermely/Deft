@@ -48,6 +48,7 @@ package() {
   cd barebone/desktop
   install -Dm755 target/release/barebone "$pkgdir/usr/bin/barebone"
   install -Dm644 packaging/linux/app.barebone.desktop.desktop "$pkgdir/usr/share/applications/app.barebone.desktop.desktop"
+  install -Dm644 packaging/linux/app.barebone.mime.xml "$pkgdir/usr/share/mime/packages/app.barebone.mime.xml"
   install -Dm644 assets/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/app.barebone.desktop.png"
   install -Dm644 ../LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

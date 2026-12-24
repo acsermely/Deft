@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Barebone app file: a ZIP archive of an app the Agent made (see src/bundle.rs). Its name ends in .barebone. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.barebone.app+zip">
+    <comment>Barebone app</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.barebone"/>
+  </mime-type>
+</mime-info>

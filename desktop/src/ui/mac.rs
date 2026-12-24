@@ -67,6 +67,14 @@ pub mod dialogs {
         ask(mtm, NSAlertStyle::Informational, &title, &text, &["Install", "Cancel"], None) == Some(0)
     }
 
+    /// Asks whether to install `app` from the app file `file`. Cancel is the default.
+    pub fn install_file(app: &App, file: &str) -> bool {
+        let Some(mtm) = main_thread() else { return false };
+        let title = format!("Install “{}” from a file?", clean(&app.name, 80));
+        let text = bundle_install_text(app, file);
+        ask(mtm, NSAlertStyle::Informational, &title, &text, &["Install", "Cancel"], None) == Some(0)
+    }
+
     pub fn confirm(app: &App, question: &str, action: &str) -> bool {
         let Some(mtm) = main_thread() else { return false };
         let title = clean(&app.name, 80);
