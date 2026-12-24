@@ -30,6 +30,8 @@ The debug APK is larger than Pages’ 25 MB static-file cap. After the first Pag
 
 `./scripts/publish-desktop.sh` builds and uploads the desktop version for the system it runs on: run it once on a Mac and once on Linux. `/download/<file>` serves them, and the download page (`/download`) and the install page (`/i`) offer only the ones that are uploaded. For Linux they show `curl -fsSL https://barebone.dev/install.sh | sh` (`static/install.sh`), which adds Barebone's own package repository to apt or pacman and installs it from there, so updates come with the system's.
 
+On a Mac it needs the key that signs the library inside `Barebone.app`, `~/.deft-keys/mac-signing.pem`. `desktop/README.md` says how to make it and why to back it up.
+
 ### Linux package repositories
 
 `publish-desktop.sh` on Linux also signs the apt and pacman repositories and uploads them; `/linux/` serves them. Run it on Arch (it needs `makepkg` and `repo-add`). Before each release, raise `version` in `desktop/Cargo.toml`: installed copies only move to a higher version, and the script refuses to publish the same one twice.

@@ -19,11 +19,12 @@ node_modules/
 .wrangler/
 .dev.vars
 .env
-# Signing keys: the Android release keystore (and old author keys). Keep them out of git, back them up elsewhere.
+# Signing keys: the Android release keystore, the Mac library key (and old author keys). Keep them out of git, back them up elsewhere.
 secrets/
 *.jks
 *.keystore
 *.p12
+*.pem
 agent-pull/
 android/app/src/main/assets/bridge/barebone-bridge.js
 # Local preview servers (absolute paths on one machine).

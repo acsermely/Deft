@@ -1,0 +1,13 @@
+[package]
+name = "barebone-launcher"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The program inside each web app's Mac app: checks and loads Barebone's library"
+
+[dependencies]
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"

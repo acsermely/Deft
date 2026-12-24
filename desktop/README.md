@@ -16,7 +16,7 @@ cargo run -- list                           # also: uninstall <name>
 cargo run -- export Notes                   # Notes.barebone, an app the Agent made, as a file to send
 cargo run -- Notes.barebone                 # install an app file after asking (or: install <file>)
 cargo test
-scripts/bundle-mac.sh                       # dist/Barebone.app, signed for this Mac only
+scripts/bundle-mac.sh --dev-key             # dist/Barebone.app for this Mac, with a throwaway key
 scripts/install-linux.sh                    # ~/.local/bin/barebone and its entry in the app list
 scripts/package-linux.sh                    # dist/barebone_*.deb, and an Arch package where makepkg is installed
 cargo run --example offline -- https://site # do service workers run in the system webview?
@@ -57,6 +57,7 @@ it): installed apps, grants, audit log, the errors of the apps the Agent makes (
 | File | What it does |
 |---|---|
 | `src/host.rs`, `src/host/` | event loop of the service and of each web app: window, webview, link policy, single-instance socket |
+| `src/cli.rs` | the `barebone` command |
 | `src/bridge.rs` | the page protocol: origin, capability, arguments, grant, then the module |
 | `src/catalog.rs` | the merged catalog, narrowed to the methods marked for this platform |
 | `src/registry.rs`, `src/store.rs` | installing websites; grants, picked folder, audit log |
@@ -64,7 +65,8 @@ it): installed apps, grants, audit log, the errors of the apps the Agent makes (
 | `src/bundle.rs` | the `.barebone` app files: export, and import checks (all or nothing, in `tmp/` until the answer) |
 | `src/logs.rs` | the errors of the apps the Agent makes, in a private file per app, for `develop.logs` |
 | `src/events.rs` | events from system callbacks to the page of the right app |
-| `src/launchers.rs`, `src/launchers/` | macOS: the Mac app of each web app in `~/Applications/Barebone`, with a copy of this program. Linux: its desktop entry, which starts `barebone run <id>` |
+| `src/launchers.rs`, `src/launchers/` | macOS: the Mac app of each web app in `~/Applications/Barebone`, and the library they load. Linux: its desktop entry, which starts `barebone run <id>` |
+| `launcher/` | macOS: the small program inside each of those apps; checks and loads the library |
 | `src/ui.rs`, `src/ui/` | dialogs, the menu bar or tray item, the Mac menus, and the Barebone window on Linux |
 | `src/modules/` | the native side of the bridge, one file per area |
 | `assets/theme.css` | a copy of what `scripts/web-runtime.ts` generates; `scripts/check.ts` compares them |
@@ -108,3 +110,18 @@ On Linux also:
 Not here: push messages and passkeys (both need a build signed with an Apple developer account), phone hardware and roles
 (SMS, calls, NFC, sensors), geofences, receiving shares, background runs of a closed app, and a screen to change a
 grant after the first answer.
+
+## Updates and permissions on macOS
+
+macOS ties the permissions a user gave an app to that app's exact signature. So each web app's Mac app holds only a small
+launcher that stays the same, and the code is in a library in `lib/` in the data folder, which Barebone.app replaces when
+it starts in a new version. macOS asks again only when an app's own bundle changes: its name, its icon, the permission
+texts in `scripts/bundle-mac.sh`, or the launcher itself.
+
+The launcher loads only a library signed with Barebone's key, and the hardened runtime keeps other programs from putting
+code into it. This does not stop a program that swaps the library in the moment between the check and the load, or one
+that edits the data folder (grants, the Agent's apps).
+
+A release needs the signing key, `~/.deft-keys/mac-signing.pem`. Make it once with `bun scripts/mac-signing.ts new-key` (from the repo root) and keep a
+copy somewhere safe: another key means new launchers, and macOS asking for every permission again. The
+same happens on a Mac that switches between a `--dev-key` build and a release.

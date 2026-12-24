@@ -5,6 +5,9 @@ edition = "2021"
 license = "MIT"
 description = "Barebone for the desktop: web apps in system webviews, with the native bridge"
 
+[workspace]
+members = ["launcher"]
+
 [dependencies]
 similar = "2"
 wry = "0.58.2"

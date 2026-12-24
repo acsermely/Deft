@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Builds the release binary and wraps it in dist/Barebone.app: a menu-bar app (LSUIElement), ad-hoc signed.
+# Builds dist/Barebone.app: a menu-bar app (LSUIElement), ad-hoc signed. Inside are also the web apps' launcher and the
+# library it loads, signed with the key of scripts/mac-signing.ts.
+#
+#   scripts/bundle-mac.sh             signs with ~/.deft-keys/mac-signing.pem (BAREBONE_SIGNING_KEY: another file)
+#   scripts/bundle-mac.sh --dev-key   signs with a throwaway key in target/, for trying things out on this Mac
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -8,7 +12,23 @@ cd "$here"
 if ! command -v cargo >/dev/null 2>&1; then
   export PATH="$HOME/.cargo/bin:$PATH"
 fi
-cargo build --release
+
+signing="$here/../scripts/mac-signing.ts"
+key="${BAREBONE_SIGNING_KEY:-$HOME/.deft-keys/mac-signing.pem}"
+if [[ "${1:-}" == "--dev-key" ]]; then
+  key="$here/target/dev-signing.pem"
+  [[ -f "$key" ]] || bun "$signing" new-key "$key"
+elif [[ ! -f "$key" ]]; then
+  echo "No signing key at $key. Make one once with: bun scripts/mac-signing.ts new-key" >&2
+  echo "Or pass --dev-key for a build that is only for this Mac." >&2
+  exit 1
+fi
+BAREBONE_PUBLIC_KEY="$(bun "$signing" public "$key")"
+export BAREBONE_PUBLIC_KEY
+
+cargo build --release --workspace
+# Only here a dynamic library: with it in Cargo.toml, every build would make one, and without link-time optimization.
+cargo rustc --release --lib --crate-type cdylib
 
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 app="$here/dist/Barebone.app"
@@ -17,8 +37,12 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers" "$app/Contents/Frameworks"
 cp "$here/target/release/barebone" "$app/Contents/MacOS/barebone"
+cp "$here/target/release/barebone-launcher" "$app/Contents/Helpers/launcher"
+cp "$here/launcher/launcher.entitlements" "$app/Contents/Resources/"
+library="$app/Contents/Frameworks/libbarebone.dylib"
+cp "$here/target/release/libbarebone.dylib" "$library"
 
 # The icon is made only from a square PNG; without one the app keeps the generic icon.
 icon_line=""
@@ -93,6 +117,11 @@ ${icon_line}
 PLIST
 
 plutil -lint "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
+codesign --force --sign - "$library"
+# After codesign, which changes the file. In Resources, because codesign takes every file in Frameworks for code.
+bun "$signing" sign "$library" "$key"
+mv "$library.sig" "$app/Contents/Resources/"
+codesign --force --sign - "$app/Contents/Helpers/launcher"
+codesign --force --sign - --options runtime --entitlements "$here/launcher/launcher.entitlements" "$app"
 codesign --verify --strict "$app"
 echo "Built $app (version $version)"
