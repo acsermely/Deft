@@ -3,27 +3,28 @@
 	import mark from '$lib/assets/barebone-mark.svg';
 	import InstallCommand from '$lib/components/InstallCommand.svelte';
 	import { downloads, site } from '$lib/content';
-	import { detectPlatform, platforms, type Platform } from '$lib/install';
+	import { detectPlatform, type Platform } from '$lib/install';
 
-	const needs: Record<Platform, string> = {
-		android: site.android,
-		mac: 'macOS 14 or newer, on a Mac with Apple silicon (M1 or later)',
-		linux: 'Ubuntu 24.04, Debian 13 or newer, or Arch, on a 64-bit PC',
-		ios: '',
-		windows: ''
+	// The Mac and Linux share a section, because one command installs both.
+	type Section = Exclude<Platform, 'mac' | 'linux'> | 'desktop';
+	const labels: Record<Section, string> = {
+		android: 'Android',
+		desktop: 'Mac and Linux',
+		ios: 'iPhone & iPad',
+		windows: 'Windows'
 	};
 
 	// The visitor's own platform comes first; the server render has the usual order.
-	let device = $state<Platform | null>(null);
-	const usual: Platform[] = ['android', 'mac', 'ios', 'linux', 'windows'];
-	const rank = (id: Platform) => (id === device ? -1 : usual.indexOf(id));
-	let order = $derived([...platforms].sort((a, b) => rank(a.id) - rank(b.id)));
+	let device = $state<Section | null>(null);
+	const usual: Section[] = ['android', 'desktop', 'ios', 'windows'];
+	let order = $derived(device ? [device, ...usual.filter((id) => id !== device)] : usual);
 	// Which downloads are uploaded; null until the check is back.
 	let uploaded = $state<string[] | null>(null);
-	const files = (id: Platform) => (downloads[id] ?? []).filter((d) => id === 'android' || uploaded?.includes(d.href));
+	const files = (id: 'mac' | 'linux') => (downloads[id] ?? []).filter((d) => uploaded?.includes(d.href));
 
 	onMount(async () => {
-		device = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
+		const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
+		device = platform === 'mac' || platform === 'linux' ? 'desktop' : platform;
 		const hrefs = [...(downloads.mac ?? []), ...(downloads.linux ?? [])].map((d) => d.href);
 		const found = await Promise.all(
 			hrefs.map(async (href) => (await fetch(href, { method: 'HEAD' }).catch(() => null))?.ok ?? false)
@@ -35,6 +36,14 @@
 <svelte:head>
 	<title>Download · {site.title}</title>
 </svelte:head>
+
+{#snippet links(id: 'mac' | 'linux')}
+	{#each files(id) as d, i (d.href)}{i > 0 ? ', ' : ''}<a class="link" href={d.href} download={d.file} rel="external">{d.label}</a>{/each}
+{/snippet}
+
+{#snippet missing()}
+	<p class="mt-2 text-sm text-ink-muted">{uploaded ? 'Coming soon.' : 'Checking…'}</p>
+{/snippet}
 
 <header class="border-b border-line bg-base-100">
 	<div class="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5">
@@ -48,38 +57,49 @@
 	<h1 class="display text-4xl sm:text-5xl">Download Barebone.</h1>
 
 	<div class="mt-10">
-		{#each order as p (p.id)}
-			{@const ready = files(p.id)}
-			<section class="border-t border-line py-8" aria-labelledby="for-{p.id}">
-				<h2 id="for-{p.id}" class="text-xl font-semibold">{p.label}</h2>
-				{#if needs[p.id]}<p class="mt-1 text-sm text-ink-muted">{needs[p.id]}</p>{/if}
+		{#each order as id (id)}
+			<section class="border-t border-line py-8" aria-labelledby="for-{id}">
+				<h2 id="for-{id}" class="text-xl font-semibold">{labels[id]}</h2>
 
-				{#if p.id === 'windows'}
+				{#if id === 'windows'}
 					<p class="mt-3 text-ink-muted">Not supported yet.</p>
-				{:else if p.id === 'ios'}
+				{:else if id === 'ios'}
 					<p class="mt-3 leading-relaxed text-ink-muted">
 						Barebone can't run here. Open an app's install link instead: it shows how to add the app to your Home Screen.
 					</p>
-				{:else if ready.length === 0}
-					<p class="mt-3 text-ink-muted">{uploaded ? 'Coming soon.' : 'Checking…'}</p>
-				{:else if p.id === 'linux' || p.id === 'mac'}
+				{:else if id === 'android'}
+					<p class="mt-1 text-sm text-ink-muted">{site.android}</p>
+					{#each downloads.android ?? [] as d (d.href)}
+						<a class="btn btn-primary btn-lg mt-5 font-semibold" href={d.href} download={d.file} rel="external">{d.label}</a>
+					{/each}
+					<p class="mt-3 text-sm text-ink-muted">Open the downloaded file to install it.</p>
+				{:else}
 					<p class="mt-4 leading-relaxed">Open a terminal, paste this line and press Enter:</p>
 					<div class="mt-3"><InstallCommand /></div>
-					<p class="mt-3 text-sm leading-relaxed text-ink-muted">
-						{p.id === 'mac'
-							? 'It installs Barebone and opens it. Barebone finds its own updates.'
-							: "It installs Barebone and asks for your password. Updates then come with your system's own."}
+
+					<h3 class="mt-6 font-semibold">Mac</h3>
+					<p class="mt-1 text-sm leading-relaxed text-ink-muted">
+						macOS 14 or newer, with Apple silicon (M1 or later). Barebone finds its own updates.
 					</p>
-					<p class="mt-3 text-sm text-ink-muted">
-						{p.id === 'mac' ? 'Or without a terminal:' : 'Or download the package:'}
-						{#each ready as d, i (d.href)}{i > 0 ? ', ' : ''}<a class="link" href={d.href} download={d.file} rel="external">{d.label}</a>{/each}{#if p.id === 'mac'}. Move it to Applications and open it. macOS blocks it the first time: go to System
-							Settings, Privacy &amp; Security, and choose Open Anyway.{/if}
+					{#if files('mac').length > 0}
+						<p class="mt-2 text-sm leading-relaxed text-ink-muted">
+							Without a terminal: {@render links('mac')}. Move it to Applications and open it. macOS blocks it the first time: go
+							to System Settings, Privacy &amp; Security, and choose Open Anyway.
+						</p>
+					{:else}
+						{@render missing()}
+					{/if}
+
+					<h3 class="mt-6 font-semibold">Linux</h3>
+					<p class="mt-1 text-sm leading-relaxed text-ink-muted">
+						Ubuntu 24.04, Debian 13 or newer, or Arch, on a 64-bit PC. It asks for your password, and updates come with your
+						system's own.
 					</p>
-				{:else}
-					<a class="btn btn-primary btn-lg mt-5 font-semibold" href={ready[0].href} download={ready[0].file} rel="external">{ready[0].label}</a>
-					<p class="mt-3 text-sm text-ink-muted">
-						Open the downloaded file to install it.
-					</p>
+					{#if files('linux').length > 0}
+						<p class="mt-2 text-sm leading-relaxed text-ink-muted">Or download the package: {@render links('linux')}.</p>
+					{:else}
+						{@render missing()}
+					{/if}
 				{/if}
 			</section>
 		{/each}
