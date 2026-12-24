@@ -84,7 +84,7 @@ pub fn parse(manifest: &str, slug: &str, is_known: &dyn Fn(&str) -> bool) -> Res
     if root.get("profile").and_then(Value::as_str).is_some_and(|p| p != "myapp") {
         return Err("profile must be myapp".into());
     }
-    let capabilities = registry::declared_capabilities(Some(&json), is_known)?;
+    let capabilities = registry::declared_capabilities(Some(&json), is_known, false)?;
     if let Some(bad) = capabilities.iter().find(|c| !(10..=140).contains(&c.reason.chars().count())) {
         return Err(format!("capability reason for {} must be 10-140 chars", bad.id));
     }

@@ -14,7 +14,7 @@ use crate::{
     launchers::{self, Launchers},
     local, logs,
     modules::{self, Modules, Rate},
-    registry::{self, Registry},
+    registry::{self, RefreshTimes, Registry},
     store::{Grant, Store},
     types::{App, Declared, Ui, WindowJob},
     ui::{self, dialogs, Tray, TrayAction},
@@ -50,6 +50,8 @@ use wry::WebView;
 
 /// The sample apps' store, as on Android (SetupSteps.STORE_ORIGIN).
 const STORE: &str = "https://store.app.acsermely.hu/";
+/// How long an open website window watches for a saved app that a new reading of its manifest changed.
+const RENEW_WATCH: Duration = Duration::from_secs(60);
 
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -74,6 +76,8 @@ pub enum Command {
     /// Install the newest Barebone.app (macOS).
     #[cfg(target_os = "macos")]
     Update,
+    /// Read an installed website's manifest again, at most every [`registry::REFRESH_EVERY`]. Only the service does it.
+    Refresh { app: String },
 }
 
 /// Everything the event loop reacts to. Worker threads and the socket send these through the proxy.
@@ -97,6 +101,11 @@ pub(crate) enum UserEvent {
     OpenAt { app: String, url: String },
     /// The files of the Agent-made app `app` (its id) changed.
     Changed(String),
+    /// A website's manifest was read again and the app it names is not the one saved: `before` is the saved app it was
+    /// read for, `now` the new one.
+    Refreshed { before: App, now: App },
+    /// The saved app of an open website window changed: the window takes it over, without a reload.
+    Renewed(App),
     /// A new window of app `app` asked for a link that stays in the app.
     Navigate { app: String, url: String },
     /// A link that leaves app `app`; `clicked` = a link was followed (WebKit counts a script's `a.click()` too).
@@ -282,6 +291,7 @@ fn serve(
         windows: HashMap::new(),
         initial: Some(command),
         _lock: lock,
+        refreshes: RefreshTimes::default(),
     };
     event_loop.run(move |event, target, flow| {
         // The process ends after this event.
@@ -298,6 +308,13 @@ struct MainUi {
     proxy: EventLoopProxy<UserEvent>,
     taps: Arc<Taps>,
     data_dir: PathBuf,
+}
+
+/// The event for a website whose manifest now says something else than `before`. None when it does not, and after any
+/// error (offline, no manifest, bad JSON): the app then stays as it is, and nothing is shown.
+fn refetched(shared: &Shared, before: App) -> Option<UserEvent> {
+    let now = registry::refetch(&before, &shared.catalog).ok().filter(|now| *now != before)?;
+    Some(UserEvent::Refreshed { before, now })
 }
 
 impl MainUi {
@@ -514,6 +531,8 @@ struct Service {
     initial: Option<Command>,
     /// Held for the life of the service: keeps the single-instance lock.
     _lock: Option<File>,
+    /// When each website's manifest was last read again.
+    refreshes: RefreshTimes,
 }
 
 impl Service {
@@ -658,6 +677,8 @@ impl Service {
                     }
                 }
             }
+            UserEvent::Refreshed { before, now } => self.refreshed(&before, now),
+            UserEvent::Renewed(app) => self.renewed(app),
             UserEvent::Changed(id) => {
                 let Some(open) = self.open.get(&id) else { return };
                 // The Agent applied a new version: its errors were for the old one. Cleared before the page reloads, or
@@ -762,6 +783,16 @@ impl Service {
                 self.uninstall(&app.id, target);
                 Ok(())
             }
+            // Only the service reads manifests and writes the saved apps. A web app's process asks it in the background.
+            Command::Refresh { app } => {
+                if self.own.is_some() {
+                    return Err("only the service reads an app's website again".into());
+                }
+                if let Some(app) = self.registry.get(&app) {
+                    self.refresh(&app);
+                }
+                Ok(())
+            }
             // Only a web app's own process closes this way: the service's answer is an error.
             Command::Close => {
                 if self.own.is_none() {
@@ -828,6 +859,8 @@ impl Service {
         }
         if let Some(slug) = local::slug_of(&app.origin) {
             self.watch(slug, &app.id, &session);
+        } else {
+            self.renew(&app, &session);
         }
         let weak = Arc::downgrade(&session);
         modules::alarms::watch(&self.data_dir, &app.id, move || weak.strong_count() > 0);
@@ -861,6 +894,34 @@ impl Service {
                 if now != last {
                     last = now;
                     let _ = proxy.send_event(UserEvent::Changed(id.clone()));
+                }
+            }
+        });
+    }
+
+    /// A website's window asks the service to read its manifest again (see [`Command::Refresh`]), then, for
+    /// [`RENEW_WATCH`] while the window is open, passes on each saved app that differs from the one it shows.
+    fn renew(&self, app: &App, session: &Arc<Session>) {
+        let sock = self.data_dir.join("service.sock");
+        let (proxy, registry) = (self.proxy.clone(), self.registry.clone());
+        let (id, session) = (app.id.clone(), Arc::downgrade(session));
+        let (shared, mut shown) = (self.shared.clone(), app.clone());
+        thread::spawn(move || {
+            // An answer of "error" (an older service) is the same quiet end: the window only watches the registry. With no
+            // service nobody else writes the list of apps, so this process reads the website itself.
+            if net::send(&sock, &Command::Refresh { app: id.clone() }).is_none() {
+                if let Some(event) = refetched(&shared, shown.clone()) {
+                    let _ = proxy.send_event(event);
+                }
+            }
+            let until = Instant::now() + RENEW_WATCH;
+            while Instant::now() < until && session.strong_count() > 0 {
+                thread::sleep(Duration::from_millis(500));
+                if let Some(saved) = registry.get(&id).filter(|saved| *saved != shown) {
+                    shown = saved.clone();
+                    if proxy.send_event(UserEvent::Renewed(saved)).is_err() {
+                        return;
+                    }
                 }
             }
         });
@@ -1056,6 +1117,55 @@ impl Service {
             }
         }
         web::open_in_browser(&url);
+    }
+
+    /// Reads an installed website's manifest again on a worker thread, at most once per
+    /// [`registry::REFRESH_EVERY`] per app. Only a result that differs goes back to the loop. Agent-made apps are not
+    /// read from a website.
+    fn refresh(&self, before: &App) {
+        if local::slug_of(&before.origin).is_some() || !self.refreshes.take(&before.id, Instant::now()) {
+            return;
+        }
+        let shared = self.shared.clone();
+        let proxy = self.proxy.clone();
+        let before = before.clone();
+        thread::spawn(move || {
+            if let Some(event) = refetched(&shared, before) {
+                let _ = proxy.send_event(event);
+            }
+        });
+    }
+
+    /// A new reading of a website's manifest is saved only if the app is still the one it was read for: an uninstall or
+    /// another save in between is newer. Nothing is granted here, and nothing is shown.
+    fn refreshed(&self, before: &App, now: App) {
+        if self.registry.get(&before.id).as_ref() != Some(before) {
+            return;
+        }
+        match self.forget_dropped(&now).and_then(|()| self.registry.save(now)) {
+            Ok(()) => self.apps_changed(),
+            Err(e) => eprintln!("refresh: {e}"),
+        }
+    }
+
+    /// The saved app of an open website window changed: the window takes its capabilities and name over, so the page
+    /// keeps its state and is not reloaded.
+    fn renewed(&mut self, app: App) {
+        let Some(open) = self.open.get_mut(&app.id) else { return };
+        if open.app == app {
+            return;
+        }
+        open.session.set_capabilities(app.capabilities.clone());
+        if open.app.name != app.name {
+            open.window.set_title(&app.name);
+            #[cfg(target_os = "macos")]
+            {
+                if let Some(menu) = &self.app_menu {
+                    menu.set_app(&app.name);
+                }
+            }
+        }
+        open.app = app;
     }
 
     /// A capability the new version `app` no longer has must not come back allowed.
@@ -1284,6 +1394,8 @@ mod tests {
         let uninstall: Command = serde_json::from_str(r#"{"cmd":"uninstall","app":"Notes"}"#).unwrap();
         assert_eq!(uninstall, Command::Uninstall { app: "Notes".into() });
         assert_eq!(serde_json::to_string(&Command::Close).unwrap(), r#"{"cmd":"close"}"#);
+        let refresh = Command::Refresh { app: "a1".into() };
+        assert_eq!(serde_json::to_string(&refresh).unwrap(), r#"{"cmd":"refresh","app":"a1"}"#);
         assert_eq!(serde_json::to_string(&Command::Background).unwrap(), r#"{"cmd":"background"}"#);
         let file = Command::InstallFile { path: "/home/a/Notes.barebone".into() };
         assert_eq!(serde_json::to_string(&file).unwrap(), r#"{"cmd":"installfile","path":"/home/a/Notes.barebone"}"#);

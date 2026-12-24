@@ -9,9 +9,10 @@ use regex::Regex;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{Mutex, MutexGuard},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use url::Url;
 
@@ -122,7 +123,61 @@ fn fetch_app_with(address: &str, is_known: &dyn Fn(&str) -> bool) -> Result<App,
     // Before asking for it: the page must not choose what else Barebone fetches.
     same_site(&manifest_url, &page)?;
     let (manifest_final, text) = fetch_text(&manifest_url)?;
-    app_from_manifest(&page, &manifest_final, &text, is_known)
+    app_from_manifest(&page, &manifest_final, &text, is_known, false)
+}
+
+/// How often an open website's manifest is read again: once per app in this long.
+pub const REFRESH_EVERY: Duration = Duration::from_secs(10 * 60);
+
+/// When each app's manifest was last read again. In memory: after a restart of the service the next open reads again.
+#[derive(Default)]
+pub struct RefreshTimes(Mutex<HashMap<String, Instant>>);
+
+impl RefreshTimes {
+    /// True, and remembered, when app `id` may be read again at `now`.
+    pub fn take(&self, id: &str, now: Instant) -> bool {
+        let mut times = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if times.get(id).is_some_and(|last| now.duration_since(*last) < REFRESH_EVERY) {
+            return false;
+        }
+        times.insert(id.to_string(), now);
+        true
+    }
+}
+
+/// The installed website app as its site says now, for a refresh. The id, scope and origin stay the installed ones.
+/// The name and capabilities follow the manifest, and the start address follows only inside the installed scope. A
+/// capability this build does not know, or one without a reason, is left out: an install still refuses it. Any error
+/// leaves the installed app as it is. Agent-made apps are not read from a website.
+pub fn refetch(app: &App, catalog: &Catalog) -> Result<App, String> {
+    refetch_with(app, &|id| catalog.is_known(id))
+}
+
+fn refetch_with(app: &App, is_known: &dyn Fn(&str) -> bool) -> Result<App, String> {
+    if local::slug_of(&app.origin).is_some() {
+        return Err("apps the Agent made are not read from a website".into());
+    }
+    let start = Url::parse(&app.start_url).map_err(|_| "The installed address is not valid".to_string())?;
+    let (page, html) = fetch_text(&start)?;
+    if origin(&page) != app.origin {
+        return Err(format!("{start} now leads to another site"));
+    }
+    let href = manifest_href(&html).ok_or("This site has no web app manifest")?;
+    let manifest_url = page
+        .join(&href)
+        .map_err(|_| "The web app manifest address is not valid".to_string())?;
+    same_site(&manifest_url, &page)?;
+    let (manifest_final, text) = fetch_text(&manifest_url)?;
+    let read = app_from_manifest(&page, &manifest_final, &text, is_known, true)?;
+    let start_url = if read.start_url.starts_with(&app.scope) { read.start_url } else { app.start_url.clone() };
+    Ok(App {
+        id: app.id.clone(),
+        name: read.name,
+        start_url,
+        scope: app.scope.clone(),
+        origin: app.origin.clone(),
+        capabilities: read.capabilities,
+    })
 }
 
 /// The website an install link names: `https://barebone.dev/i#src=<url>`, or `barebone://install?src=<url>`, which that
@@ -253,12 +308,14 @@ fn same_site(manifest: &Url, page: &Url) -> Result<(), String> {
     if origin(manifest) == origin(page) { Ok(()) } else { Err("The web app manifest must be on the same site as the page".into()) }
 }
 
-/// Builds the app from the page it was linked from and the manifest text. No network, no catalog.
+/// Builds the app from the page it was linked from and the manifest text. No network, no catalog. `skip_unknown`: see
+/// [`declared_capabilities`].
 fn app_from_manifest(
     page: &Url,
     manifest_url: &Url,
     text: &str,
     is_known: &dyn Fn(&str) -> bool,
+    skip_unknown: bool,
 ) -> Result<App, String> {
     same_site(manifest_url, page)?;
     let json: Value =
@@ -293,7 +350,7 @@ fn app_from_manifest(
         .filter(|s| origin(s) == origin(page) && start_url.as_str().starts_with(s.as_str()))
         .unwrap_or(default_scope);
 
-    let capabilities = declared_capabilities(obj.get("barebone"), is_known)?;
+    let capabilities = declared_capabilities(obj.get("barebone"), is_known, skip_unknown)?;
 
     Ok(App {
         id: app_id(scope.as_str()),
@@ -305,7 +362,13 @@ fn app_from_manifest(
     })
 }
 
-pub(crate) fn declared_capabilities(barebone: Option<&Value>, is_known: &dyn Fn(&str) -> bool) -> Result<Vec<Declared>, String> {
+/// `skip_unknown` (a refresh): an unknown capability, or one without a reason, is left out instead of refusing the app,
+/// so one new capability does not block the others. An install refuses it.
+pub(crate) fn declared_capabilities(
+    barebone: Option<&Value>,
+    is_known: &dyn Fn(&str) -> bool,
+    skip_unknown: bool,
+) -> Result<Vec<Declared>, String> {
     let Some(list) = barebone.and_then(|b| b.get("capabilities")) else {
         return Ok(Vec::new());
     };
@@ -313,12 +376,19 @@ pub(crate) fn declared_capabilities(barebone: Option<&Value>, is_known: &dyn Fn(
     let mut out: Vec<Declared> = Vec::new();
     for item in items {
         let id = item.get("id").and_then(Value::as_str).unwrap_or("").trim();
-        if !is_known(id) {
-            return Err(format!("This app asks for an unknown capability: {id:?}"));
-        }
         let reason = clean_text(item.get("reason").and_then(Value::as_str).unwrap_or(""), MAX_REASON);
-        if reason.is_empty() {
-            return Err(format!("The capability {id} needs a reason"));
+        let problem = if !is_known(id) {
+            Some(format!("This app asks for an unknown capability: {id:?}"))
+        } else if reason.is_empty() {
+            Some(format!("The capability {id} needs a reason"))
+        } else {
+            None
+        };
+        if let Some(problem) = problem {
+            if skip_unknown {
+                continue;
+            }
+            return Err(problem);
         }
         if out.iter().any(|d| d.id == id) {
             continue;
@@ -405,7 +475,7 @@ mod tests {
     }
 
     fn read(json: &str) -> Result<App, String> {
-        app_from_manifest(&page(), &manifest_url(), json, &known)
+        app_from_manifest(&page(), &manifest_url(), json, &known, false)
     }
 
     #[test]
@@ -501,7 +571,7 @@ mod tests {
     #[test]
     fn manifest_must_be_on_the_page_site() {
         let other = Url::parse("https://cdn.example/manifest.json").unwrap();
-        assert!(app_from_manifest(&page(), &other, "{}", &known).is_err());
+        assert!(app_from_manifest(&page(), &other, "{}", &known, false).is_err());
     }
 
     #[test]
@@ -619,5 +689,112 @@ mod tests {
         }
         assert_eq!(install_link("https://barebone.dev/docs"), None);
         assert_eq!(install_link("https://evil.example/i#src=https%3A%2F%2Fa.example"), None);
+    }
+
+    /// The app as an install saved it: the id, scope and origin are the installed ones.
+    fn installed(base: &str, scope: &str) -> App {
+        App {
+            id: "keep".into(),
+            name: "Old".into(),
+            start_url: format!("{base}{scope}"),
+            scope: format!("{base}{scope}"),
+            origin: base.into(),
+            capabilities: vec![Declared { id: "files.read".into(), reason: "Read".into() }],
+        }
+    }
+
+    /// A site at the root whose manifest is `manifest`.
+    fn site(manifest: &str) -> Vec<(&'static str, String)> {
+        let html = "<html><head><link rel=\"manifest\" href=\"m.json\"></head></html>";
+        vec![("/", raw("200 OK", "", html)), ("/m.json", raw("200 OK", "", manifest))]
+    }
+
+    #[test]
+    fn refresh_follows_name_and_capabilities_of_the_manifest() {
+        let manifest = r#"{"name":"New name","barebone":{"capabilities":[{"id":"files.write","reason":"Write"}]}}"#;
+        let base = serve(site(manifest));
+        let before = installed(&base, "/");
+        let now = refetch_with(&before, &known).unwrap();
+        assert_eq!(now.name, "New name");
+        // Added ones come, and the one the manifest no longer has goes.
+        assert_eq!(now.capabilities, vec![Declared { id: "files.write".into(), reason: "Write".into() }]);
+        assert_eq!((now.id, now.scope, now.origin), (before.id, before.scope, before.origin));
+        assert_eq!(now.start_url, format!("{base}/"));
+    }
+
+    #[test]
+    fn refresh_skips_unknown_capabilities_and_install_still_refuses_them() {
+        let manifest = r#"{"barebone":{"capabilities":[
+            {"id":"nope.x","reason":"r"},
+            {"id":"files.write","reason":"Write"},
+            {"id":"files.read","reason":"  "}]}}"#;
+        let base = serve(site(manifest));
+        let now = refetch_with(&installed(&base, "/"), &known).unwrap();
+        assert_eq!(now.capabilities, vec![Declared { id: "files.write".into(), reason: "Write".into() }]);
+        assert!(read(manifest).is_err());
+    }
+
+    #[test]
+    fn refresh_keeps_the_installed_scope_and_a_start_address_outside_it() {
+        // Installed under /app/: the manifest names another scope and a start address outside it.
+        let manifest = r#"{"scope":"/","start_url":"/other.html"}"#;
+        let html = "<html><head><link rel=\"manifest\" href=\"m.json\"></head></html>";
+        let base = serve(vec![("/app/", raw("200 OK", "", html)), ("/app/m.json", raw("200 OK", "", manifest))]);
+        let now = refetch_with(&installed(&base, "/app/"), &known).unwrap();
+        assert_eq!(now.id, "keep");
+        assert_eq!(now.scope, format!("{base}/app/"));
+        assert_eq!(now.start_url, format!("{base}/app/"));
+    }
+
+    #[test]
+    fn refresh_moves_the_start_address_inside_the_scope() {
+        let manifest = r#"{"start_url":"./next.html"}"#;
+        let html = "<html><head><link rel=\"manifest\" href=\"m.json\"></head></html>";
+        let base = serve(vec![("/app/", raw("200 OK", "", html)), ("/app/m.json", raw("200 OK", "", manifest))]);
+        let now = refetch_with(&installed(&base, "/app/"), &known).unwrap();
+        assert_eq!(now.start_url, format!("{base}/app/next.html"));
+    }
+
+    #[test]
+    fn refresh_that_fails_changes_nothing() {
+        let before = installed("http://127.0.0.1:1", "/");
+        let offline = refetch_with(&before, &known);
+        assert!(offline.is_err());
+
+        let base = serve(vec![("/", raw("404 Not Found", "", ""))]);
+        assert!(refetch_with(&installed(&base, "/"), &known).is_err());
+
+        let base = serve(site("not json"));
+        assert!(refetch_with(&installed(&base, "/"), &known).is_err());
+
+        let base = serve(vec![("/", raw("200 OK", "", "<html></html>"))]);
+        assert_eq!(refetch_with(&installed(&base, "/"), &known).unwrap_err(), "This site has no web app manifest");
+    }
+
+    #[test]
+    fn refresh_refuses_another_origin() {
+        let base = serve(site(r#"{"name":"x"}"#));
+        let mut before = installed(&base, "/");
+        before.origin = "https://elsewhere.example".into();
+        let err = refetch_with(&before, &known).unwrap_err();
+        assert!(err.contains("another site"), "{err}");
+    }
+
+    #[test]
+    fn agent_made_apps_are_not_refetched() {
+        let mut before = installed("barebone-app://notes", "/");
+        before.origin = "barebone-app://notes".into();
+        assert!(refetch_with(&before, &known).is_err());
+    }
+
+    #[test]
+    fn refresh_is_allowed_once_per_ten_minutes_per_app() {
+        let times = RefreshTimes::default();
+        let t0 = Instant::now();
+        assert!(times.take("a", t0));
+        assert!(!times.take("a", t0 + Duration::from_secs(9 * 60)));
+        assert!(times.take("b", t0 + Duration::from_secs(1)));
+        assert!(times.take("a", t0 + REFRESH_EVERY));
+        assert!(!times.take("a", t0 + REFRESH_EVERY + Duration::from_secs(1)));
     }
 }

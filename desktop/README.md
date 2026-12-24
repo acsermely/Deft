@@ -49,7 +49,9 @@ of the menu bar or tray item (on Linux also in the Barebone window). It is a ZIP
 it, and it is not signed, so open one only if you trust who sent it. Opening it installs the app after asking. If an app
 with that name is already installed, you choose between replacing it and installing a copy. A replaced app keeps its
 address, saved data and permissions; a capability the new version adds is asked for when the app opens. Websites have no
-such file: install them from their address.
+such file: install them from their address. A website's manifest is read again when its app opens (at most every ten
+minutes): a permission it adds is asked for at its first use or the next time the app opens, and one it removes loses
+its grant.
 
 Data is in `~/Library/Application Support/Barebone`, on Linux in `~/.local/share/barebone` (`BAREBONE_DATA_DIR` changes
 it): installed apps, grants, audit log, the errors of the apps the Agent makes (`logs/`), and on Linux the page data of each app.

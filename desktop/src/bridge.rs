@@ -13,7 +13,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 const MAX_MESSAGE_BYTES: usize = 24 * 1024 * 1024;
 const MAX_RUNNING_CALLS: usize = 32;
@@ -38,6 +38,8 @@ pub struct Sender {
 
 pub struct Session {
     app: App,
+    /// What the app declares now. It changes while the window is open, when the website's manifest is read again.
+    capabilities: RwLock<Vec<Declared>>,
     backend: Arc<dyn Backend>,
     reply: Arc<dyn Fn(Value) + Send + Sync>,
     /// Checked and set under this lock, so nothing is posted after `close`.
@@ -160,6 +162,7 @@ impl Session {
         log: Option<Arc<Log>>,
     ) -> Arc<Self> {
         Arc::new(Self {
+            capabilities: RwLock::new(app.capabilities.clone()),
             app,
             backend,
             reply,
@@ -288,6 +291,14 @@ impl Session {
         if !*closed {
             (self.reply)(msg);
         }
+    }
+
+    /// The capabilities the app declares now, as the window's app takes them over from a new reading of its manifest. A
+    /// new one is asked at its first use; a dropped one is refused as undeclared from now on. The page gets the grant
+    /// fields again, as it does after an answer, because its `ready` payload is out of date.
+    pub fn set_capabilities(&self, capabilities: Vec<Declared>) {
+        *self.capabilities.write().unwrap_or_else(|e| e.into_inner()) = capabilities;
+        self.post(json!({ "type": "grants", "v": 1 }).merged(self.state_fields()));
     }
 
     /// A page that starts (again): whatever the page before it left running stops.
@@ -455,8 +466,12 @@ impl Session {
         Err(err)
     }
 
-    fn declared(&self, cap: &str) -> Option<&Declared> {
-        self.app.capabilities.iter().find(|d| d.id == cap)
+    fn declared(&self, cap: &str) -> Option<Declared> {
+        self.capabilities().into_iter().find(|d| d.id == cap)
+    }
+
+    fn capabilities(&self) -> Vec<Declared> {
+        self.capabilities.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// The grant fields of `ready` and `grants`: what the page may call, and each capability's state.
@@ -464,7 +479,7 @@ impl Session {
         let mut allowed = self.backend.methods_of("");
         let mut askable = allowed.clone();
         let mut caps = Vec::new();
-        for d in &self.app.capabilities {
+        for d in &self.capabilities() {
             let grant = self.grant(&d.id);
             if grant != Some(Grant::Denied) {
                 askable.extend(self.backend.methods_of(&d.id));
@@ -750,6 +765,29 @@ mod tests {
         assert_eq!(ready["build"]["platform"], PLATFORM);
         assert_eq!(ready["build"]["capabilities"], json!(["camera", "clipboard", "files", "notifications"]));
         assert_eq!(ready["build"]["events"], json!(["clipboard.changed"]));
+    }
+
+    #[test]
+    fn a_session_takes_over_capabilities_declared_later() {
+        let r = rig(&["clipboard"], Fake::new(true, &[("clipboard", Grant::Granted)]));
+        page(&r, r#"{"type":"hello"}"#);
+        assert_eq!(next(&r)["type"], "ready");
+        // The new reading of the manifest: camera comes, clipboard goes. The page gets the grant fields again.
+        r.session.set_capabilities(vec![Declared { id: "camera".into(), reason: "needs camera".into() }]);
+        let grants = next(&r);
+        assert_eq!(grants["type"], "grants");
+        assert_eq!(grants["caps"], json!([]));
+        assert_eq!(grants["states"]["camera"], "prompt");
+        assert_eq!(grants["states"]["clipboard"], "undeclared");
+        // The dropped one is refused as undeclared; the new one is asked at its first use.
+        page(&r, r#"{"type":"invoke","v":1,"id":"c1","method":"clipboard.read","args":{}}"#);
+        let refused = next(&r);
+        assert_eq!(refused["ok"], false);
+        assert_eq!(refused["error"]["code"], "not_granted");
+        page(&r, r#"{"type":"invoke","v":1,"id":"c2","method":"camera.snap","args":{}}"#);
+        assert_eq!(next(&r)["type"], "grants");
+        assert_eq!(next(&r), json!({"type":"result","v":1,"id":"c2","ok":true,"value":"ran camera.snap"}));
+        assert_eq!(r.fake.asks.load(Ordering::SeqCst), 1);
     }
 
     #[test]
