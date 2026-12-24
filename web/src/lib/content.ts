@@ -1,6 +1,6 @@
 import type { Platform } from './install';
 
-const version = '0.3.7';
+const version = '0.3.8';
 
 export const site = {
 	title: 'Barebone',
