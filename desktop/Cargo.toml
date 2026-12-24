@@ -1,6 +1,6 @@
 [package]
 name = "barebone"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 description = "Barebone for the desktop: web apps in system webviews, with the native bridge"
