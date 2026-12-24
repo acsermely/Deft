@@ -37,7 +37,7 @@ struct Limits {
 const LIMITS: Limits = Limits { files: local::MAX_FILES, total: MAX_TOTAL };
 
 /// The `.barebone` file a command-line argument or a link names: a path (made absolute from `cwd`) or a `file://`
-/// address. Any other address, and any file that does not end in `.barebone`, is not one (None).
+/// address, as macOS sends for a double-click. Any other address, and any file that does not end in `.barebone`, is not one (None).
 pub fn file_of(raw: &str, cwd: &Path) -> Option<PathBuf> {
     let path = if raw.starts_with("file://") {
         Url::parse(raw).ok()?.to_file_path().ok()?

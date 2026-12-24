@@ -515,9 +515,14 @@ impl Service {
             Event::Reopen { .. } => {
                 self.open.values().for_each(Open::show);
             }
-            // A browser's `barebone://install` link (Info.plist claims the scheme). The install sheet still asks.
+            // A browser's `barebone://install` link, or a double-clicked `.barebone` file, which macOS sends as a `file://`
+            // address (Info.plist claims the scheme and the file type). The install sheet still asks.
             Event::Opened { urls } => {
                 for url in urls {
+                    if let Some(file) = bundle::file_of(url.as_str(), Path::new("/")) {
+                        self.install_file(file);
+                        continue;
+                    }
                     match registry::install_link(url.as_str()) {
                         Some(Ok(address)) => self.install(address),
                         Some(Err(e)) => dialogs::error("Could not install", &e),

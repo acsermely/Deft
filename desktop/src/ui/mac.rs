@@ -166,7 +166,7 @@ pub mod dialogs {
     }
 }
 
-/// The menu bar item: "Store", installed apps (open, uninstall), "Install from address…", "Quit".
+/// The menu bar item: "Store", installed apps (open, export, uninstall), "Install from address…", "Quit".
 pub struct Tray {
     icon: TrayIcon,
 }

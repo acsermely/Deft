@@ -44,8 +44,8 @@ the method answers `unavailable` and names it.
 | `location.*` | GeoClue and a location agent (GNOME and KDE run one; other desktops need one started) |
 | `net.discover` | Avahi |
 
-An app the Agent made can be saved as a `.barebone` file: `barebone export <id|name> [file]`, or Export… in the Barebone
-window on Linux. It is a ZIP archive of the app's files, with the manifest first. No saved data and no permissions are in
+An app the Agent made can be saved as a `.barebone` file: `barebone export <id|name> [file]`, or Export in the menu
+of the menu bar or tray item (on Linux also in the Barebone window). It is a ZIP archive of the app's files, with the manifest first. No saved data and no permissions are in
 it, and it is not signed, so open one only if you trust who sent it. Opening it installs the app after asking. If an app
 with that name is already installed, you choose between replacing it and installing a copy. A replaced app keeps its
 address, saved data and permissions; a capability the new version adds is asked for when the app opens. Websites have no
@@ -104,8 +104,6 @@ On Linux also:
   cannot choose its place or stay on top.
 - `foreground.start` keeps a closed window's page loaded, but WebKitGTK may slow its timers down.
 - Camera, microphone and location through the web APIs ask once per window.
-
-On macOS the `.barebone` file type is not registered yet: export and the command line work, but a double-click does not.
 
 Not here: push messages and passkeys (both need a build signed with an Apple developer account), phone hardware and roles
 (SMS, calls, NFC, sensors), geofences, receiving shares, background runs of a closed app, and a screen to change a

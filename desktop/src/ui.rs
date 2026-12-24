@@ -1,7 +1,7 @@
 //! Native dialogs and the menu bar item. Dialog functions must run on the main thread. What both platforms share is
 //! here: the wording of the questions, the menu of the tray item and the text a site controls. `mac` and `linux` hold
 //! the dialogs themselves and the tray item.
-use crate::types::{App, Declared};
+use crate::{local, types::{App, Declared}};
 use std::sync::Arc;
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
 
@@ -42,6 +42,9 @@ fn is_bidi(c: char) -> bool {
 pub fn action_for(id: &str) -> Option<TrayAction> {
     if let Some(app) = id.strip_prefix("open:") {
         return Some(TrayAction::Open(app.to_string()));
+    }
+    if let Some(app) = id.strip_prefix("export:") {
+        return Some(TrayAction::Export(app.to_string()));
     }
     if let Some(app) = id.strip_prefix("uninstall:") {
         return Some(TrayAction::Uninstall(app.to_string()));
@@ -141,6 +144,15 @@ fn build_menu(apps: &[App]) -> Result<Menu, tray_icon::menu::Error> {
         menu.append(&PredefinedMenuItem::separator())?;
     }
     menu.append(&MenuItem::with_id("install", "Install from address…", true, None))?;
+    // Only the apps the Agent made have files to export; a website is its address.
+    let made: Vec<&App> = apps.iter().filter(|app| local::slug_of(&app.origin).is_some()).collect();
+    if !made.is_empty() {
+        let export = Submenu::new("Export", true);
+        for app in made {
+            export.append(&MenuItem::with_id(format!("export:{}", app.id), format!("{}…", clean(&app.name, 60)), true, None))?;
+        }
+        menu.append(&export)?;
+    }
     if !apps.is_empty() {
         let uninstall = Submenu::new("Uninstall", true);
         for app in apps {
@@ -232,6 +244,7 @@ mod tests {
     fn action_for_maps_ids() {
         assert_eq!(action_for("open:abc"), Some(TrayAction::Open("abc".into())));
         assert_eq!(action_for("uninstall:abc"), Some(TrayAction::Uninstall("abc".into())));
+        assert_eq!(action_for("export:abc"), Some(TrayAction::Export("abc".into())));
         assert_eq!(action_for("install"), Some(TrayAction::Install));
         assert_eq!(action_for("quit"), Some(TrayAction::Quit));
         assert_eq!(action_for("quit-app"), Some(TrayAction::QuitApp));

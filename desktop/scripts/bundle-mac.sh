@@ -56,6 +56,21 @@ ${icon_line}
     <key>CFBundleURLName</key><string>Barebone install link</string>
     <key>CFBundleURLSchemes</key><array><string>barebone</string></array>
   </dict></array>
+  <key>UTExportedTypeDeclarations</key><array><dict>
+    <key>UTTypeIdentifier</key><string>app.barebone.app-file</string>
+    <key>UTTypeDescription</key><string>Barebone app</string>
+    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    <key>UTTypeTagSpecification</key><dict>
+      <key>public.filename-extension</key><array><string>barebone</string></array>
+      <key>public.mime-type</key><array><string>application/vnd.barebone.app+zip</string></array>
+    </dict>
+  </dict></array>
+  <key>CFBundleDocumentTypes</key><array><dict>
+    <key>CFBundleTypeName</key><string>Barebone app</string>
+    <key>CFBundleTypeRole</key><string>Viewer</string>
+    <key>LSHandlerRank</key><string>Owner</string>
+    <key>LSItemContentTypes</key><array><string>app.barebone.app-file</string></array>
+  </dict></array>
   <key>NSCalendarsFullAccessUsageDescription</key><string>Web apps you allow can read and change your calendar.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Web apps you allow can use your files.</string>
