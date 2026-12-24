@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothServerSocket
 import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.content.Intent
+import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -25,6 +26,7 @@ import app.barebone.bluetooth.bleMac
 import app.barebone.bluetooth.bool
 import app.barebone.bluetooth.fromBytes
 import app.barebone.bluetooth.int
+import androidx.core.location.LocationManagerCompat
 import app.barebone.bridge.OsPermissions
 import app.barebone.bridge.BridgeAccessoryPicks
 import app.barebone.bridge.BridgeErrors
@@ -384,9 +386,14 @@ class BluetoothModule(
         OsPermissions.ensure(
             context,
             request.webAppId, request.background,
-            scanAdvertisePermissions("ble.scanStart"),
-            "BLUETOOTH_SCAN not granted",
+            scanPermissions(Build.VERSION.SDK_INT),
+            "Barebone needs Bluetooth and precise location access to find Bluetooth devices",
         )?.let { return it }
+        // With the phone's Location switch off, a scan starts and then finds nothing, without an error.
+        val location = context.getSystemService(LocationManager::class.java)
+        if (location != null && !LocationManagerCompat.isLocationEnabled(location)) {
+            return fail("Turn on Location on this phone to find Bluetooth devices")
+        }
         val err = central.startScan(request.args)
         return if (err != null) fail(err) else BridgeOutcome.Ok()
     }
@@ -683,6 +690,18 @@ class BluetoothModule(
     private fun fail(msg: String) = BridgeOutcome.Err(BridgeErrors.UNSUPPORTED, msg)
 
     companion object {
+        /**
+         * What a scan needs. Location too, on every version: without it Android starts the scan and silently drops
+         * every result. The way out of that (`neverForLocation` on BLUETOOTH_SCAN) would hide beacons and promise that
+         * no app here learns a place from a scan, which Barebone can't promise. Coarse goes along because Android 12
+         * and newer want both asked together; only the precise one lets results through.
+         */
+        internal fun scanPermissions(sdk: Int): List<String> = buildList {
+            if (sdk >= 31) add(Manifest.permission.BLUETOOTH_SCAN)
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (sdk >= 31) add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+
         private val MAC_REGEX = Regex("""^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$""")
         private const val ENABLE_TIMEOUT_MS = 120_000L
         private const val SPP_UUID = "00001101-0000-1000-8000-00805F9B34FB"

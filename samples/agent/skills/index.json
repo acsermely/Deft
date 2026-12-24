@@ -152,7 +152,7 @@
  {
   "path": "js-bridge/connectivity.md",
   "title": "JS bridge: NFC, USB, Bluetooth, Wi-Fi, local network",
-  "bytes": 15649
+  "bytes": 15863
  },
  {
   "path": "js-bridge/device.md",
