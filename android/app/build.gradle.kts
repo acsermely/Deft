@@ -22,8 +22,8 @@ android {
         applicationId = "app.barebone"
         minSdk = 30
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.6"
+        versionCode = 9
+        versionName = "0.3.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Account type and sync authority follow the applicationId (each build type has its own);
         // set per variant in androidComponents below.
