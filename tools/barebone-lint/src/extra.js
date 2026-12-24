@@ -937,6 +937,9 @@ function flagReachable(files, out) {
   }
   for (const path of Object.keys(files)) {
     if (!/\.(js|css|html|htm)$/i.test(path)) continue;
+    // A *.test.js file is run by the Agent's test page, not shipped, so it is not an orphan. A module only a test
+    // imports is still reported: it is not reached from index.html.
+    if (/\.test\.js$/i.test(path)) continue;
     if (seen.has(path)) continue;
     out.push(issue("FL303", "warn", path, 1, 1, "file is not reachable from index.html"));
   }

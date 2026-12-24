@@ -15,9 +15,10 @@ use std::{
 
 const MAX_SOCKETS: usize = 8;
 const MAX_SEND: usize = 64 * 1024;
-const MAX_BODY: u64 = 2 * 1024 * 1024;
+/// Held in memory and sent to the page in one message, so it needs a cap: the same as on Android.
+const MAX_BODY: u64 = 5 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
-const FETCH_TIMEOUT: Duration = Duration::from_secs(15);
+const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 const REQUEST_HEADERS: [&str; 6] =
     ["accept", "accept-language", "if-none-match", "if-modified-since", "cache-control", "user-agent"];
 
@@ -287,7 +288,7 @@ fn fetch(call: &Call) -> Outcome {
         let body = if empty { Ok(vec![]) } else { response.body_mut().with_config().limit(MAX_BODY).read_to_vec() };
         let body = body.map_err(|e| {
             network(match e {
-                ureq::Error::BodyExceedsLimit(_) => "Response is larger than 2 MB",
+                ureq::Error::BodyExceedsLimit(_) => "Response is larger than 5 MB",
                 ureq::Error::Timeout(_) => "Timed out",
                 _ => "Request failed",
             }.into())

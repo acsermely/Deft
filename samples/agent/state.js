@@ -1,6 +1,6 @@
 // App state: the chats (persisted in IndexedDB), the current chat, the defaults, and a tiny change notifier.
-import { allChats, putChat, delChat, getKv, setKv } from './db.js?v=36';
-import { DEFAULT_MODEL, DEFAULT_EFFORT, loadRecent, loadStored, loadShares, refreshModels } from './models.js?v=36';
+import { allChats, putChat, delChat, getKv, setKv } from './db.js?v=37';
+import { DEFAULT_MODEL, DEFAULT_EFFORT, loadRecent, loadStored, loadShares, refreshModels } from './models.js?v=37';
 
 // state.ws is the current workspace ('home' or an app slug), state.open the open workspace tabs, state.last the chat last shown in each.
 export const state = { chats: [], id: null, ws: 'home', open: ['home'], last: {}, settings: { model: DEFAULT_MODEL, effort: DEFAULT_EFFORT, fast: false, askFirst: false }, signedIn: false, loaded: false, first: false };
@@ -13,7 +13,7 @@ export const current = () => state.chats.find((c) => c.id === state.id) || null;
 
 export async function load() {
   state.chats = (await allChats()).sort((a, b) => b.updated - a.updated);
-  for (const c of state.chats) c.workspace ||= 'home';
+  for (const c of state.chats) { c.workspace ||= 'home'; c.steps ||= []; }
   Object.assign(state.settings, (await getKv('settings')) || {});
   state.first = !state.settings.welcomed && !state.chats.length; // view-chat.js offers its ideas only then
   await loadRecent();
@@ -38,7 +38,7 @@ const saveWs = () => setKv('workspaces', { open: state.open, ws: state.ws, last:
 export function addChat(ws) {
   const reuse = state.chats.find((c) => c.workspace === ws && !c.messages.length);
   if (reuse) { state.last[ws] = reuse.id; return reuse; }
-  const chat = { id: crypto.randomUUID(), workspace: ws, title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], draft: '', model: state.settings.model, effort: state.settings.effort, fast: state.settings.fast, contextTokens: 0, cost: 0 };
+  const chat = { id: crypto.randomUUID(), workspace: ws, title: 'New chat', created: Date.now(), updated: Date.now(), messages: [], draft: '', model: state.settings.model, effort: state.settings.effort, fast: state.settings.fast, contextTokens: 0, cost: 0, steps: [] };
   state.chats.unshift(chat);
   state.last[ws] = chat.id;
   return chat;

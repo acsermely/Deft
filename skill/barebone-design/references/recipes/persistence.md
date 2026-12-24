@@ -40,9 +40,9 @@ effect(() => render(notes.value));   // re-runs when edit.js assigns notes.value
 
 Assign a new array or object; never mutate in place. Pass elements into render functions instead of reaching for globals.
 
-## FL502: splitting a long main.js
+## Splitting a long main.js
 
-`main.js` stays under 80 lines: the import, the wiring of buttons and events, and calls into modules. Move rendering and pure helpers to a sibling module.
+Keep `main.js` to the import, the wiring of buttons and events, and calls into modules. Move rendering and pure helpers to a sibling module once a file holds more than one topic.
 
 ```js
 // rows.js: renders result rows. Text is written with textContent only.
@@ -67,4 +67,4 @@ document.getElementById('apps').addEventListener('click', async () => {
 });
 ```
 
-Pass in what the module needs (the list element, a `run` wrapper) rather than reaching for globals, so it can be tested. Every new file needs its own header comment (FL503) and stays under 200 lines.
+Pass in what the module needs (the list element, a `run` wrapper) rather than reaching for globals, so it can be tested. Every new file needs its own header comment (FL503), and one topic: split it when it grows hard to follow.

@@ -98,4 +98,4 @@ A periodic background run (`background` with a `periodic` trigger, capability `b
 
 **Cost.** Refresh on view is the default and costs about one radio wake a day per card. A periodic background run (`background` with `periodic`) only when the user wants alerts or always-fresh data: 60 minutes or more. Each run costs 40 to 50 MB on a low-end phone. Alerts use `notifications.post` from that run.
 
-**Limits.** `net.fetch`: https only, 2 MB a response, 15 s, 60 calls a minute per app. Keep one `main.js` under 80 lines (FL502).
+**Limits.** `net.fetch`: https only, 5 MB a response, 30 s, 60 calls a minute per app. Keep the widget's code in modules by topic, so `main.js` stays readable.

@@ -1,10 +1,10 @@
 // Workspaces: the tab strip under the header (Home, one tab per open app, a + for the picker) and the picker sheet
 // ("Open a workspace": create a new app, open an installed one, import a folder from Documents/myapps).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
-import { state, openWorkspace, closeWorkspace, showChat } from './state.js?v=36';
-import { busyIn, statusIn, askingIn } from './runs.js?v=36';
-import { mark } from './mark.js?v=36';
-import { dev, explain, SLUG, SLUG_HINT, stagedFor, refreshStaged } from './develop.js?v=36';
+import { state, openWorkspace, closeWorkspace, showChat } from './state.js?v=37';
+import { busyIn, statusIn, askingIn } from './runs.js?v=37';
+import { mark } from './mark.js?v=37';
+import { dev, explain, SLUG, SLUG_HINT, stagedFor, refreshStaged } from './develop.js?v=37';
 
 const D = document;
 const strip = D.getElementById('wtabs');

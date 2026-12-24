@@ -1,6 +1,7 @@
 // The system prompt of a workspace and the request copy of a chat (what the API actually gets).
-import { hasVision } from './models.js?v=36';
-import { appPrompt } from './app-prompt.js?v=36';
+import { hasVision } from './models.js?v=37';
+import { appPrompt } from './app-prompt.js?v=37';
+import { turnStart, sendsReasoning } from './context.js?v=37';
 
 export const systemPrompt = (ws = 'home') => (ws === 'home' ? homePrompt() : appPrompt(ws));
 
@@ -20,18 +21,26 @@ How you work:
 Today is ${new Date().toDateString()}.`;
 
 // The request copy: private `_` fields never go out, and images stay only in the user message that attached them
-// for the current turn (older ones become a note). Old tool output is not trimmed here: pruneToolBodies (context.js)
-// turns it into one-line stubs in the stored chat by token budget, like the built-in agent.
+// for the current turn (older ones become a note). Tool output is not trimmed here: compaction (fold) is what shortens a chat.
 const OLD_IMAGE_NOTE = '[image attached earlier]';
 
-/** The messages as the API wants them: no private fields, and images flattened to a note when the model cannot see. */
+/**
+ * The messages as the API wants them: no private fields, images flattened to a note when the model cannot see, and the
+ * reasoning sent back where context.js sendsReasoning says so (as reasoning_details when there are any, else reasoning;
+ * never both). The same predicate counts it for the context estimate, so the two cannot disagree.
+ */
 export function apiMessages(chat, model, ws = 'home') {
   const vision = hasVision(model);
   const msgs = chat.messages;
   const lastUser = msgs.findLastIndex((m) => m.role === 'user');
+  const turn = turnStart(msgs);
   const out = msgs.map((m, i) => {
     const o = {};
     for (const [k, v] of Object.entries(m)) if (!k.startsWith('_')) o[k] = v;
+    if (o.role === 'assistant' && sendsReasoning(m, model, i >= turn)) {
+      if (m._reasoning_details?.length) o.reasoning_details = m._reasoning_details;
+      else if (m._reasoning) o.reasoning = m._reasoning;
+    }
     if (Array.isArray(o.content) && i < lastUser) {
       o.content = o.content.map((p) => (p.type === 'image_url' ? { type: 'text', text: OLD_IMAGE_NOTE } : p));
     }

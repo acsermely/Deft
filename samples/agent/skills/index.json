@@ -2,7 +2,7 @@
  {
   "path": "barebone-design/SKILL.md",
   "title": "barebone-design",
-  "bytes": 6870
+  "bytes": 6922
  },
  {
   "path": "barebone-design/references/components.md",
@@ -22,7 +22,7 @@
  {
   "path": "barebone-design/references/lint.md",
   "title": "Lint rules",
-  "bytes": 10189
+  "bytes": 10315
  },
  {
   "path": "barebone-design/references/motion.md",
@@ -32,7 +32,7 @@
  {
   "path": "barebone-design/references/recipes.md",
   "title": "Recipes",
-  "bytes": 1309
+  "bytes": 1310
  },
  {
   "path": "barebone-design/references/recipes/bridge.md",
@@ -52,7 +52,7 @@
  {
   "path": "barebone-design/references/recipes/persistence.md",
   "title": "Recipes: storage, shared state, long files",
-  "bytes": 3062
+  "bytes": 3107
  },
  {
   "path": "barebone-design/references/recipes/web.md",
@@ -62,7 +62,7 @@
  {
   "path": "barebone-design/references/recipes/widgets.md",
   "title": "Recipe: a home widget card with live data",
-  "bytes": 6577
+  "bytes": 6607
  },
  {
   "path": "barebone-design/references/runtime-api.md",
@@ -72,7 +72,7 @@
  {
   "path": "barebone-design/references/structure.md",
   "title": "Structure, type, icons, motion",
-  "bytes": 6732
+  "bytes": 6738
  },
  {
   "path": "barebone-design/references/tokens.md",
@@ -132,7 +132,7 @@
  {
   "path": "js-bridge.md",
   "title": "Barebone JS bridge: index",
-  "bytes": 3211
+  "bytes": 3209
  },
  {
   "path": "js-bridge/background.md",
@@ -157,7 +157,7 @@
  {
   "path": "js-bridge/device.md",
   "title": "JS bridge: sensors, display, audio, keystore, speech, clipboard",
-  "bytes": 13567
+  "bytes": 13566
  },
  {
   "path": "js-bridge/intents.md",

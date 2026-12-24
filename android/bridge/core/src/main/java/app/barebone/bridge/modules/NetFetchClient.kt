@@ -33,10 +33,10 @@ import javax.net.ssl.SSLSocketFactory
  * DNS rebinding: each hop resolves the host once, checks every address ([NetFetchSpec.admit]),
  * and connects a plain socket to the checked [InetAddress]. TLS then runs over that socket with
  * the host name for SNI and certificate checking, so the name is never resolved a second time.
- * No cookies, no credential store, no proxy, no cache. One shared 15 s deadline covers all hops.
+ * No cookies, no credential store, no proxy, no cache. One shared 30 s deadline covers all hops.
  */
 object NetFetchClient {
-    /** Each hop blocks an IO thread for up to 15 s; a few at once keeps the shared pool free for the launcher. */
+    /** Each hop blocks an IO thread for up to 30 s; a few at once keeps the shared pool free for the launcher. */
     private val slots = Semaphore(4)
 
     sealed interface Parsed {
@@ -184,7 +184,7 @@ object NetFetchClient {
             val input = java.io.BufferedInputStream(DeadlineInput(ssl, deadline))
             Hop.Done(NetFetchSpec.readResponse(input, head = method == "HEAD"))
         } catch (e: NetFetchSpec.TooLarge) {
-            fail(BridgeErrors.NETWORK_ERROR, "Response is larger than 2 MB")
+            fail(BridgeErrors.NETWORK_ERROR, "Response is larger than ${NetFetchSpec.MAX_MB} MB")
         } catch (e: NetFetchSpec.Malformed) {
             fail(BridgeErrors.NETWORK_ERROR, "Bad response")
         } catch (e: java.net.SocketTimeoutException) {

@@ -1,6 +1,6 @@
 import { test, assert } from '/_barebone/v1/test.js';
 import { complete, onlyFree } from './api.js';
-import { replyTokens, shouldCompact } from './context.js';
+import { outputLimit, shouldCompact } from './context.js';
 import { MODELS, slim, effortFor, effortsOf, remember, forgetPick, recent, find, priceText, expiryText, isGone, replacementFor, loadCatalog, contextWindow, maxContext, contextShare, setContextShare, minShare, FREE_MODEL, DEFAULT_MODEL } from './models.js';
 
 const raw = (id, more = {}) => ({
@@ -97,11 +97,11 @@ test('steps too small to work in are not used', () => {
 });
 
 test('a small model has room to work and to reply', () => {
-  assert.equal(replyTokens(1000000, 16384), 16384);
-  assert.equal(replyTokens(16384, 16384), 4096);
-  assert.equal(shouldCompact(6000, 16384, replyTokens(16384, 16384)), false);
-  assert.equal(shouldCompact(12000, 16384, replyTokens(16384, 16384)), true);
-  assert.equal(shouldCompact(300000, 500000, 16384), false);
+  assert.equal(outputLimit(16384, 1000000, { measured: 0, estimated: 0 }), 16384);
+  assert.equal(outputLimit(16384, 16384, { measured: 6000, estimated: 0 }), 10220);
+  assert.equal(shouldCompact(6000, 16384), false);
+  assert.equal(shouldCompact(14000, 16384), true);
+  assert.equal(shouldCompact(300000, 500000), false);
 });
 
 test('an old list is shown at once while the new one loads', async () => {

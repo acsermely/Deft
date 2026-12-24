@@ -1,7 +1,8 @@
 // Lints a draft in this page with the same linter the launcher and developers run (barebone-lint.js). It works in a
 // worker, so a large app does not freeze the chat. scripts/build-samples-site.ts puts the linter and the bridge catalog here.
-import { readDraft } from './draft.js?v=36';
-import { serial } from './queue.js?v=36';
+import { readDraft } from './draft.js?v=37';
+import { serial } from './queue.js?v=37';
+import { forAgent } from './checks.js?v=37';
 
 const TEXT = /\.(js|html|htm|css|json|svg|md|txt)$/;
 const MAX_TEXT = 512 * 1024;
@@ -19,7 +20,7 @@ const oneAtATime = serial();
 const run = (input) => oneAtATime(() => lint(input));
 
 function lint(input) {
-  worker ||= new Worker('./lint-worker.js?v=36');
+  worker ||= new Worker('./lint-worker.js?v=37');
   const w = worker;
   const id = ++n;
   return new Promise((resolve, reject) => {
@@ -41,7 +42,7 @@ export async function lintDraft(slug) {
     if (path.endsWith('.wasm')) files[path] = ''; // the rules only need to know it is there
     else if (TEXT.test(path) && data.length <= MAX_TEXT) files[path] = new TextDecoder().decode(data);
   }
-  const all = (await run({ files, profile: 'app', catalog: await catalog() })).map((f) => ({ ...f, severity: f.severity === 'error' ? 'error' : 'warn' }))
+  const all = forAgent(await run({ files, profile: 'app', catalog: await catalog() })).map((f) => ({ ...f, severity: f.severity === 'error' ? 'error' : 'warn' }))
     .sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'error' ? -1 : 1));
   const errors = all.filter((f) => f.severity === 'error').length;
   return { errors, warnings: all.length - errors, findings: all.slice(0, MAX_FINDINGS), truncated: all.length > MAX_FINDINGS };

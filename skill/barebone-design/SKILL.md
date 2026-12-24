@@ -65,7 +65,7 @@ Text `--bb-label`, `-2`, `-3`, `-4`; surfaces `--bb-bg`, `--bb-bg-grouped`, `--b
 
 ## Self-check (before saying done)
 
-1. `app_write`/`app_edit` print lint lines; `app_verify` lints the whole app and loads it. Zero errors. External: `bun tools/barebone-lint/cli.js <appDir>`.
+1. `app_write`/`app_edit` print the lint errors of that file; `app_verify` lints the whole app, lists its warnings and loads it. Zero errors. External: `bun tools/barebone-lint/cli.js <appDir>`.
 2. `app_verify` also clicks up to 12 visible controls (buttons, tabs, `data-action`, `#hash` links, checkboxes, ranges) in a hidden page with the bridge stubbed (bridge calls are recorded, not run; destructive ones are skipped). Read its lines:
    - `ERROR ... [uncaught]`: a handler or load code threw; fix first.
    - `WARN smoke <el> — click changed nothing`: no DOM change, hash change, dialog, focus move, checkbox toggle or bridge call within 150 ms; the handler is missing, bound to another selector/id, or waits on state. Fix it.
@@ -78,7 +78,7 @@ Text `--bb-label`, `-2`, `-3`, `-4`; surfaces `--bb-bg`, `--bb-bg-grouped`, `--b
 
 - `references/structure.md`: page structure rules (tab bar vs none, FAB placement, sheets, persistence detail), type classes, icons, motion behaviours.
 - `references/components.md`: layout, type, buttons, switches, sliders. `references/components/screens.md`: lists/cells, cards, bars, tab bar, sheets, alerts, inputs, hook properties.
-- `references/recipes.md`: index of `recipes/bridge.md` (manifest, bridge, wallpaper), `recipes/persistence.md` (store, state modules, FL502), `recipes/layout.md` (patterns), `recipes/widgets.md` (home widget card with live data, `net.fetch`, `widgets.update`, states), `recipes/web.md` (the app outside Barebone: browser fallbacks, wide screens, sharing), `recipes/offline.md` (opening without internet: the service worker).
+- `references/recipes.md`: index of `recipes/bridge.md` (manifest, bridge, wallpaper), `recipes/persistence.md` (store, state modules, splitting `main.js`), `recipes/layout.md` (patterns), `recipes/widgets.md` (home widget card with live data, `net.fetch`, `widgets.update`, states), `recipes/web.md` (the app outside Barebone: browser fallbacks, wide screens, sharing), `recipes/offline.md` (opening without internet: the service worker).
 - `references/runtime-api.md`: `html`, `render`, `repeat`, `dialog`, `confirm`, `prompt`, `toast`, `routes`.
 - `references/motion.md`: morphs, sheets, toasts. `references/lint.md`: every FL rule (FL634 to FL636 for packages with a widget page).
 - `references/tokens.md`, `references/icons.md`: generated; never edit.

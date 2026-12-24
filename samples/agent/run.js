@@ -2,16 +2,16 @@
 // background (foreground service) and telling the user when a chat they are not looking at finished or needs them.
 import { call, on } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { runTurn } from './harness.js?v=36';
-import { compact } from './compaction.js?v=36';
-import { ApiError } from './api.js?v=36';
-import { loadKey } from './keys.js?v=36';
-import { state, current, emit, save, saveNow, showChat, setSettings } from './state.js?v=36';
-import { hasVision } from './models.js?v=36';
-import { autoApply, held } from './develop.js?v=36';
-import { begin as beginFiles } from './file-undo.js?v=36';
-import { startBuild } from './new-app.js?v=36';
-import { runOf, allRuns, whyNot, begin, moveTo, end, abort, setError } from './runs.js?v=36';
+import { runTurn } from './harness.js?v=37';
+import { compact } from './compaction.js?v=37';
+import { ApiError } from './api.js?v=37';
+import { loadKey } from './keys.js?v=37';
+import { state, current, emit, save, saveNow, showChat, setSettings } from './state.js?v=37';
+import { hasVision } from './models.js?v=37';
+import { autoApply, held } from './develop.js?v=37';
+import { begin as beginFiles } from './file-undo.js?v=37';
+import { startBuild } from './new-app.js?v=37';
+import { runOf, allRuns, whyNot, begin, moveTo, end, abort, setError } from './runs.js?v=37';
 
 /**
  * Whether the user has really left the app. While the foreground service runs, the host reports the page as visible so

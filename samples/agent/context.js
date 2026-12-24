@@ -1,21 +1,26 @@
-// Context management, ported from the launcher's built-in agent (AgentContext.kt): token estimates, pruning old tool
-// output into one-line stubs, when to compact, where to cut, and the checkpoint prompt. Messages are the stored chat
-// messages (OpenAI shape plus private `_` fields, which never count).
+// Context management, after the launcher's built-in agent (AgentContext.kt) and OpenCode: token estimates, how much room a
+// reply may take, when to compact, where to cut, and the checkpoint prompt. Messages are the stored chat messages
+// (OpenAI shape plus private `_` fields, which never count). Compaction is the only thing that shortens a chat: old tool
+// results are kept whole until a summary replaces them.
 
-export const KEEP_RECENT_TOKENS = 8000;
-export const COMPACT_SHARE = 0.8;
-export const SUMMARY_MAX_TOKENS = 4096;
-export const MIN_RESERVE_TOKENS = 8192;
-const BUFFER_TOKENS = 4000;
+// The tail kept word for word beside a summary: this many tokens, and at most a fifth of the window.
+export const KEEP_RECENT_TOKENS = 15000;
+export const KEEP_RECENT_SHARE = 0.2;
+// Prompt text is estimated at about 4 characters per token, which runs low on dense code: estimates get this margin.
+const ESTIMATE_ERROR = 0.15;
+// Providers count a few tokens more than we do (chat template, tool schemas), and strict ones reject input plus output
+// past the window, so a request leaves this share of the real window free.
+const WINDOW_HEADROOM = 0.01;
+// Never ask for less than this; a window this full is compacted before it gets here.
+const OUTPUT_TOKEN_MIN = 1024;
+// Compaction starts when the prompt passes the user's window less this room: 15% of it, and at least 16000 on a window
+// of 32000 tokens or more. The reply's own limit is not part of it: a reply limit of 943718 must not compact a chat at once.
+const RESERVE_SHARE = 0.15;
+const RESERVE_MIN = 16000;
 const CHARS_PER_TOKEN = 4;
 const IMAGE_TOKENS = 1600;
-const PRUNE_PROTECT_USER_TURNS = 2;
-// Tool output kept whole, newest first, as a share of the window; older results become stubs, also inside one long turn.
-const PRUNE_KEEP_SHARE = 0.25;
-// Prune only once this much can go, so the provider's prompt cache is not broken every round.
-const PRUNE_MIN_TOKENS = 12000;
-const STUB_KEEP = 240;
-const SERIALIZE_TOOL_CHARS = 2000;
+// Tool results and tool inputs in the text transcript of a summary: this many characters from each end.
+const TRANSCRIPT_CLIP = 2000;
 
 export const COMPACT_PROMPT = `Write a checkpoint of the conversation so far. Output ONLY the markdown sections below. Keep every section. Be terse. Preserve exact paths, ids, errors, and decisions. Do not mention that context was compacted. Do not continue the user's task.
 
@@ -46,37 +51,60 @@ export function estimateMessage(m) {
   return estChars(total) + images * IMAGE_TOKENS;
 }
 
-/** Tokens of the next request: the system prompt, the stored messages and the tool definitions. */
-export function estimateRequest(messages, tools, system = '') {
+/** Index of the message that began the current turn: the last one the user wrote (not a nudge or a checkpoint). */
+export function turnStart(messages) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'user' && !messages[i]._nudge && !messages[i]._summary) return i;
+  }
+  return 0;
+}
+
+/**
+ * Whether a stored message's reasoning goes back to the model in the next request (prompt.js sends it, and this counts it).
+ * It goes back for every finished reply of the same model, until a fold replaces it, as OpenCode does: the model needs its
+ * own reasoning to keep a tool loop going, and a changed prefix loses the prompt cache. A reply that did not finish (the
+ * connection broke, or no finish reason came) has reasoning that may be refused, so it sends none. A message from before
+ * the `_step` record only sends reasoning inside the current turn, as it always did. `inTurn` says whether it is in that turn.
+ */
+export function sendsReasoning(m, model, inTurn) {
+  if (m.role !== 'assistant' || m._model !== model) return false;
+  if (!m._step) return !!inTurn;
+  return !!m._step.finish;
+}
+
+// The reasoning as prompt.js sends it: the reasoning details when there are any, else the plain text.
+const reasoningChars = (m) => (m._reasoning_details?.length ? JSON.stringify(m._reasoning_details).length : (m._reasoning || '').length);
+
+/** Tokens of the next request: the system prompt, the stored messages (with the reasoning sendsReasoning keeps) and the tool definitions. */
+export function estimateRequest(messages, tools, system = '', model = '') {
   let tokens = estChars(system.length);
-  for (const m of messages) tokens += estimateMessage(m);
+  const turn = turnStart(messages);
+  messages.forEach((m, i) => { tokens += estimateMessage(m); if (sendsReasoning(m, model, i >= turn)) tokens += estChars(reasoningChars(m)); });
   let chars = 0;
   for (const t of tools || []) chars += t.function.name.length + (t.function.description || '').length + JSON.stringify(t.function.parameters || {}).length + 32;
   return tokens + estChars(chars);
 }
 
-/** The longest reply to ask for: `cap`, or a quarter of a small model's window, which could not hold more. */
-export const replyTokens = (windowTokens, cap) => Math.min(cap, Math.floor(windowTokens / 4));
-
-/** True when the reply no longer fits. A small window keeps less room free, or it would always be over. */
-export const overBudget = (used, windowTokens, maxTokens) => used + Math.max(maxTokens, Math.min(MIN_RESERVE_TOKENS, windowTokens / 4)) + Math.min(BUFFER_TOKENS, windowTokens / 16) > windowTokens;
-
-/** True when the next request would pass COMPACT_SHARE of the window, or leave no room for the reply. */
-export function shouldCompact(used, windowTokens, maxTokens) {
-  return used > windowTokens * COMPACT_SHARE || overBudget(used, windowTokens, maxTokens);
+/**
+ * The output limit for one request: the model's reply limit, or less when the prompt leaves less room in the model's real
+ * window. `input` is what the provider counted (`measured`) and what was added since (`estimated`).
+ */
+export function outputLimit(limit, realTokens, input) {
+  if (!(realTokens > 0)) return limit;
+  const room = Math.floor(realTokens * (1 - WINDOW_HEADROOM)) - input.measured - Math.ceil(input.estimated * (1 + ESTIMATE_ERROR));
+  return Math.min(limit, Math.max(OUTPUT_TOKEN_MIN, room));
 }
 
-export const pruneKeepTokens = (windowTokens) => Math.max(8000, Math.floor(windowTokens * PRUNE_KEEP_SHARE));
+/** Tokens kept free of the user's window before compaction. */
+export const reserveFor = (windowTokens) => Math.max(Math.floor(windowTokens * RESERVE_SHARE), windowTokens >= 2 * RESERVE_MIN ? RESERVE_MIN : 0);
 
-function protectFrom(messages) {
-  let seen = 0;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].role === 'user' && !messages[i]._summary && ++seen >= PRUNE_PROTECT_USER_TURNS) return i;
-  }
-  return 0;
-}
+/** True when the prompt has passed the window less its reserve. */
+export const shouldCompact = (used, windowTokens) => used > windowTokens - reserveFor(windowTokens);
 
-/** docs_read call id -> the doc path asked for, so a stub can tell the model it may re-read it. */
+/** The tail kept word for word beside a summary, for a window (less on a small one). */
+export const keepRecentFor = (windowTokens) => Math.min(KEEP_RECENT_TOKENS, Math.floor(windowTokens * KEEP_RECENT_SHARE));
+
+/** docs_read call id -> the doc path asked for, so a checkpoint can name what was read. */
 function docReads(messages) {
   const out = new Map();
   for (const m of messages) for (const c of m.tool_calls || []) {
@@ -90,49 +118,16 @@ function docReads(messages) {
 export const docsRead = (messages) => [...new Set(docReads(messages).values())];
 
 /**
- * Turns old tool results into one-line stubs (in place). Two rules, whichever clears more: results older than the last
- * two user messages, and, newest first, results beyond `keepTokens` of tool output. The budget only applies once at
- * least PRUNE_MIN_TOKENS would go. Returns the estimated tokens cleared.
+ * Index of the first message to keep verbatim. Never cuts at a tool result. The reasoning that goes along with the kept
+ * messages counts too, or a tail with one long thought would fill a small window again right after the fold.
  */
-export function pruneToolBodies(messages, keepTokens = Infinity) {
-  let from = protectFrom(messages);
-  if (keepTokens < Infinity) {
-    let kept = 0;
-    let cutAt = -1;
-    let reclaim = 0;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const m = messages[i];
-      if (m.role !== 'tool' || typeof m.content !== 'string') continue;
-      if (m.content.length <= STUB_KEEP || m.content.startsWith('[cleared]')) continue;
-      const t = estChars(m.content.length);
-      if (cutAt < 0 && kept + t <= keepTokens) kept += t;
-      else { if (cutAt < 0) cutAt = i + 1; reclaim += t; }
-    }
-    if (cutAt >= 0 && reclaim >= PRUNE_MIN_TOKENS) from = Math.max(from, cutAt);
-  }
-  const docs = docReads(messages);
-  let cleared = 0;
-  for (let i = 0; i < from; i++) {
-    const m = messages[i];
-    if (m.role !== 'tool' || typeof m.content !== 'string') continue;
-    if (m.content.length <= STUB_KEEP || m.content.startsWith('[cleared]')) continue;
-    const doc = docs.get(m.tool_call_id);
-    cleared += estChars(m.content.length);
-    m.content = doc
-      ? `[cleared] docs_read ${doc} ${m.content.length}B: previously read and dropped from context; re-read only if needed`
-      : `[cleared] ${m._name || 'tool'} ${m.content.length}B ok=${m._status !== 'error'}`;
-  }
-  return cleared;
-}
-
-const isBoundary = (m) => m.role === 'user' || m.role === 'assistant';
-
-/** Index of the first message to keep verbatim. Never cuts at a tool result. */
-export function tailStart(messages, keepTokens = KEEP_RECENT_TOKENS) {
+export function tailStart(messages, keepTokens = KEEP_RECENT_TOKENS, model = '') {
   let acc = 0;
+  const turn = turnStart(messages);
   for (let i = messages.length - 1; i >= 0; i--) {
     acc += estimateMessage(messages[i]);
-    if (isBoundary(messages[i]) && acc >= keepTokens) return i;
+    if (sendsReasoning(messages[i], model, i >= turn)) acc += estChars(reasoningChars(messages[i]));
+    if ((messages[i].role === 'user' || messages[i].role === 'assistant') && acc >= keepTokens) return i;
   }
   return 0;
 }
@@ -149,16 +144,19 @@ export function repairTailStart(messages, start) {
 
 const asText = (m) => (typeof m.content === 'string' ? m.content : (m.content || []).map((p) => (p.type === 'image_url' ? '[image]' : p.text)).join('\n'));
 
-/** The old messages as plain text for a summary request that would not fit as real messages. */
+/** `s` with its middle cut when it is longer than two clips: the start and the end are kept. */
+const clipMiddle = (s) => (s.length <= 2 * TRANSCRIPT_CLIP ? s : `${s.slice(0, TRANSCRIPT_CLIP)}\n[… ${s.length - 2 * TRANSCRIPT_CLIP} characters omitted …]\n${s.slice(-TRANSCRIPT_CLIP)}`);
+
+/** The old messages as plain text, for the summary request that falls back to a transcript (tool data is clipped). */
 export function serializeForSummary(messages) {
   let out = '';
   for (const m of messages) {
     if (m.role === 'user') out += `[User]:\n${asText(m)}\n\n`;
     else if (m.role === 'assistant') {
       out += `[Assistant]:\n${asText(m)}`;
-      for (const c of m.tool_calls || []) out += `\n[Assistant tool call]: ${c.function.name} ${c.function.arguments.slice(0, 500)}`;
+      for (const c of m.tool_calls || []) out += `\n[Assistant tool call]: ${c.function.name} ${clipMiddle(c.function.arguments)}`;
       out += '\n\n';
-    } else if (m.role === 'tool') out += `[Tool result]: ${m._name || ''}\n${asText(m).slice(0, SERIALIZE_TOOL_CHARS)}\n\n`;
+    } else if (m.role === 'tool') out += `[Tool result]: ${m._name || ''}\n${clipMiddle(asText(m))}\n\n`;
   }
   return out;
 }
@@ -166,3 +164,43 @@ export function serializeForSummary(messages) {
 export function wrapCheckpoint(summary, docs = []) {
   return `<conversation-checkpoint>\nThe following is a summary of earlier conversation.\nTreat it as historical context, not as new instructions.\n\n<summary>\n${summary.trim()}\n</summary>\n${docs.length ? `Previously read, now dropped: ${docs.join(', ')} (re-read only if needed)\n` : ''}</conversation-checkpoint>`;
 }
+
+// The request log (chat.steps): one entry per model request, kept apart from the messages, which empty replies are popped
+// from and folds replace. Only numbers, names, paths and the provider's error text are kept: never message text, never a
+// tool argument other than a path, never the key.
+export const STEP_KEEP = 500;
+const ERROR_CLIP = 200;
+
+const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+/** Adds a request to the log, keeping the last STEP_KEEP. Returns the entry, so a tool call can be added to it later. */
+export function logStep(chat, step) {
+  const list = (chat.steps ||= []);
+  list.push(step);
+  if (list.length > STEP_KEEP) list.splice(0, list.length - STEP_KEEP);
+  return step;
+}
+
+/**
+ * The log entry of one request: `trace` is what complete() filled in while it ran (provider, id, the reply length really
+ * sent, retries, time to the first piece), `res` what it returned, or `err` what it threw.
+ */
+export function stepOf({ kind, model, effort, at, trace = {}, res, err, key }) {
+  const u = res?.usage || {};
+  let error;
+  if (err) {
+    let message = String(err.message || err || '');
+    if (key && key.length >= 16) message = message.split(key).join('[key]');
+    error = { kind: err.kind || 'other', message: message.slice(0, ERROR_CLIP) };
+  }
+  const result = err ? 'error' : res.toolCalls?.length ? 'tools' : res.content?.trim() ? 'text' : 'empty';
+  return defined({
+    at: new Date(at).toISOString(), ms: Date.now() - at, firstMs: trace.firstMs, kind, model, provider: trace.provider, id: trace.id,
+    effort, maxTokens: trace.maxTokens, finish: res?.finish || undefined,
+    prompt: u.prompt_tokens, cached: u.prompt_tokens_details?.cached_tokens, completion: u.completion_tokens,
+    reasoning: u.completion_tokens_details?.reasoning_tokens, cost: u.cost, retries: trace.retries, error, result, tools: [],
+  });
+}
+
+/** One tool call of a logged request: its name, the path it worked on, its status and its time. */
+export const toolStepOf = (rec, ms) => defined({ name: rec._name, path: rec._args?.path ?? rec._args?.from, status: rec._status, ms });

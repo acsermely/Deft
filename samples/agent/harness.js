@@ -1,34 +1,43 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
 // (keeping a copy first of anything a file change takes away), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=36';
-import * as T from './tools.js?v=36';
-import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=36';
-import { DEV_EXEC } from './develop-tools.js?v=36';
-import { explain, markWeb } from './develop.js?v=36';
-import { readWeb } from './hold.js?v=36';
-import { createApp } from './new-app.js?v=36';
-import { contextWindow, maxContext, effortFor } from './models.js?v=36';
-import * as X from './context.js?v=36';
-import { mayOpen, siteOf } from './web-access.js?v=36';
-import { RepeatGuard } from './repeat-guard.js?v=36';
-import { apiMessages } from './prompt.js?v=36';
-import { MAX_TOKENS, toolDefs, usedTokens, prune, fold, noteUsage } from './compaction.js?v=36';
+import { complete, ApiError } from './api.js?v=37';
+import * as T from './tools.js?v=37';
+import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=37';
+import { DEV_EXEC } from './develop-tools.js?v=37';
+import { explain, markWeb } from './develop.js?v=37';
+import { readWeb } from './hold.js?v=37';
+import { createApp } from './new-app.js?v=37';
+import { contextWindow, effortFor, lowestEffort, replyLimit } from './models.js?v=37';
+import * as X from './context.js?v=37';
+import { mayOpen, siteOf } from './web-access.js?v=37';
+import { RepeatGuard } from './repeat-guard.js?v=37';
+import { READ_OUT } from './read-page.js?v=37';
+import { apiMessages } from './prompt.js?v=37';
+import { toolDefs, usedTokens, fold, noteUsage, noteDropped, outputBudget } from './compaction.js?v=37';
 
-// Per-result character caps for tool output (default 14000 in clip). Listings are capped lower: they add up fast.
-const CAP = { ls: 8000, grep: 8000, glob: 8000, app_files: 8000, app_grep: 8000, app_glob: 8000 };
-
-const MAX_ROUNDS = 80;
+// One limit for every tool result, as OpenCode has: a result is cut at this many characters, with room for the note
+// that says where to go on. Every tool's own cut stays below it.
+const TOOL_LIMIT = READ_OUT + 4000;
+// Empty or cut-off replies in a row that end the turn (OpenCode gives up at the third).
+const MAX_RUN = 3;
+// Rounds in a row in which every tool call failed. There is no step cap, so this ends a turn that only makes errors.
+const MAX_FAILED = 10;
 /** The reading tools that need the user's files. */
 const FILES = new Set(['places', 'ls', 'read', 'stat', 'grep', 'glob']);
 
-async function runTool(chat, call, env) {
+// Providers can refuse a history that holds broken JSON, so the stored call gets empty arguments instead.
+const badArgs = (call) => { try { const a = JSON.parse(call.function.arguments || '{}'); return typeof a !== 'object' || a === null; } catch (e) { return true; } };
+
+async function runTool(chat, call, env, finish) {
   const ws = chat.workspace || 'home';
   const def = T.find(call.function.name, ws);
   const rec = { role: 'tool', tool_call_id: call.id, content: '', _name: call.function.name, _args: {}, _status: 'ok' };
-  if (!def) return Object.assign(rec, { content: `Unknown tool: ${call.function.name}`, _status: 'error' });
-  try { rec._args = JSON.parse(call.function.arguments || '{}'); } catch (e) {
-    return Object.assign(rec, { content: 'The arguments were not valid JSON (the reply may have been cut off at the length limit). Call the tool again; split a big file into several smaller writes.', _status: 'error' });
+  if (badArgs(call)) {
+    call.function.arguments = '{}';
+    return Object.assign(rec, { content: `Nothing was saved: this call's arguments were cut off${finish === 'length' ? ' at the reply length limit' : ' (they were not valid JSON)'}. Write smaller files: split the code into several modules of at most about 300 lines, and write them one per call. Then call the tool again.`, _status: 'error' });
   }
+  rec._args = JSON.parse(call.function.arguments || '{}');
+  if (!def) return Object.assign(rec, { content: `Unknown tool: ${call.function.name}`, _status: 'error' });
   if (env.signal.aborted) return Object.assign(rec, { content: 'Cancelled by the user.', _status: 'denied' });
   let kept = null;
   try {
@@ -59,7 +68,7 @@ async function runTool(chat, call, env) {
       const r = await env.ask({ id: call.id, tool: def.name, args: rec._args });
       if (r === null) return Object.assign(rec, { content: 'The user skipped this.', _status: 'denied' });
       rec.content = r;
-    } else rec.content = clip(String(await (ws === 'home' ? EXEC[def.name](rec._args) : DEV_EXEC[def.name](rec._args, ws, env.signal))), CAP[def.name]);
+    } else rec.content = clip(String(await (ws === 'home' ? EXEC[def.name](rec._args) : DEV_EXEC[def.name](rec._args, ws, env.signal))), TOOL_LIMIT);
     if (def.name === 'web_fetch') chat.webRead = true;
     await kept?.done();
   } catch (e) {
@@ -75,11 +84,24 @@ const VERIFY_NUDGE = 'You changed files since your last app_verify. Call app_ver
 const LOOP_NUDGE = 'Your last reply was cut off because it repeated the same text over and over. Do not think it through again. Take the next concrete step now: call one tool. If a part of a file keeps failing, rewrite that whole part in a simpler way.';
 const MAX_LOOPS = 2;
 const MAX_BROKEN = 3;
-const MAX_EMPTY_CONTINUES = 2;
 const STUCK_SKIPPED = 'skipped: the turn was stopped because a tool kept returning the same result';
-const continuePrompt = (finish) => (finish === 'length'
-  ? 'Your last reply was cut off (max tokens) with no text and no tool calls. Continue from where you left off: call a tool or write the next output.'
-  : 'The user\'s request is not finished. Call tools now and do the work. If you are done, write one or two short sentences (minimum one). Do not return empty.');
+// A reply with no text and no tool call: most often the model spent its whole reply on thinking. The end of that thinking
+// goes along, so the plan is not lost.
+const RECOVER_NUDGE = 'Your last reply had no text and no tool call: it ended in thinking. Stop planning. Call one tool now, and start with one small file.';
+const thinkingTail = (res) => {
+  const lost = (res.reasoning || '').slice(-3000);
+  return lost ? `\n\nThe end of the thinking you lost:\n${lost}` : '';
+};
+const recoverNudge = (res) => `${RECOVER_NUDGE}${thinkingTail(res)}`;
+const CUT_TEXT_NUDGE = 'Your last reply was cut off by the length limit before you made any change. Do not think it through again. Call the next tool now and start with one small file.';
+const ANNOUNCE_NUDGE = 'You only said what you are about to do, and nothing has been changed yet. Do it now: call the tool that makes the change. Do not describe it again.';
+// Text that only announces the next step ("Now I'll write the game", "Let me create the files:"). A question or an answer is not one.
+const ANNOUNCE = /\b(let me|let's|i'll|i will|i'm going to|i am going to|now i|next i)\b[^.!?\n]{0,80}\b(write|create|build|make|add|set up|start|update|edit|generate|implement|code)\b/i;
+const announces = (text) => {
+  const t = text.trim();
+  if (!t || t.endsWith('?')) return false;
+  return t.endsWith(':') || (t.length < 600 && ANNOUNCE.test(t));
+};
 
 const pause = (ms, signal) => new Promise((resolve, reject) => {
   const stop = () => { clearTimeout(timer); reject(new ApiError('aborted', 'Stopped')); };
@@ -90,13 +112,21 @@ const pause = (ms, signal) => new Promise((resolve, reject) => {
 /** A nudge the model sees but the chat view hides. */
 const nudge = (chat, text) => chat.messages.push({ role: 'user', content: text, _nudge: true });
 
-/** Runs one user turn to the end. Throws ApiError (kind "aborted" when the user stopped it). */
+/** The error for a run of replies that never got anywhere: they ran into the reply limit, or came back empty. */
+const runError = (finish, run) => (finish === 'length'
+  ? new ApiError('other', `The model used its whole reply limit on thinking and wrote no answer ${run} times in a row. Pick a lower thinking effort for this chat and try again.`)
+  : new ApiError('other', `The model returned an empty reply ${run} times in a row (no text and no tool calls). Try again, or pick another model.`));
+
+/** Runs one user turn to the end. Throws ApiError (kind "aborted" when the user stopped it). There is no step cap: RepeatGuard, LoopGuard and Stop end a turn that goes round in circles. */
 export async function runTurn(chat, env) {
   const ws = chat.workspace || 'home';
   const app = ws !== 'home';
   const repeats = new RepeatGuard();
   let overflowRetried = false;
-  let emptyContinues = 0;
+  let run = 0; // empty or cut-off replies in a row, with no working tool call or accepted answer between them
+  let lowered = false; // after such a reply the requests use the model's lowest reasoning effort, until a tool call works
+  let failed = 0; // rounds in a row without one working tool call
+  let foldFailed = false; // a summary that failed is not asked for again on every step
   let loops = 0;
   let broken = 0;
   let silentEmptyRetry = false;
@@ -105,30 +135,37 @@ export async function runTurn(chat, env) {
   let afterWriteNudge = false;
   let keepWorkingNudge = false;
   let verifyNudge = false;
+  let announceNudge = false;
   let dirty = false; // an app file changed since the last app_verify
   let canVerify = true;
-  let rounds = 0;
+  // The reply limit the model takes, asked once a turn (again when the model changes).
+  let limit = await replyLimit(chat.model);
+  let limitFor = chat.model;
   // What run.js needs to decide whether the changes go live by themselves.
   const outcome = env.outcome || {};
-  while (rounds < MAX_ROUNDS) {
-    rounds++;
-    prune(chat);
-    const maxTokens = X.replyTokens(maxContext(chat.model), MAX_TOKENS);
-    if (X.shouldCompact(usedTokens(chat), contextWindow(chat.model), maxTokens)) {
+  for (;;) {
+    if (chat.model !== limitFor) { limitFor = chat.model; limit = await replyLimit(chat.model); }
+    if (!foldFailed && X.shouldCompact(usedTokens(chat), contextWindow(chat.model))) {
       env.compacting?.(true);
-      try { await fold(chat, env.key, env.signal); } finally { env.compacting?.(false); }
+      try { if (await fold(chat, env.key, env.signal)) repeats.reset(); else foldFailed = true; } finally { env.compacting?.(false); }
       env.update();
     }
     const msg = { role: 'assistant', content: '', _reasoning: '' };
     chat.messages.push(msg);
     let res;
+    // One entry in the request log per request, whatever comes of it (chat.steps, context.js logStep).
+    const effort = lowered ? lowestEffort(chat.model) || effortFor(chat.model, chat.effort) : effortFor(chat.model, chat.effort);
+    const trace = {};
+    const at = Date.now();
+    let step = null;
     try {
       res = await complete({
-        key: env.key, model: chat.model, effort: effortFor(chat.model, chat.effort), signal: env.signal, tools: toolDefs(chat), maxTokens, fast: !!chat.fast, sessionId: chat.id,
+        key: env.key, model: chat.model, effort, signal: env.signal, tools: toolDefs(chat), maxTokens: outputBudget(chat, limit), fast: !!chat.fast, sessionId: chat.id, trace,
         messages: apiMessages({ messages: chat.messages.slice(0, -1) }, chat.model, ws),
         on: (d) => { msg.content += d.text || ''; msg._reasoning += d.reasoning || ''; env.update(); },
       });
     } catch (e) {
+      X.logStep(chat, X.stepOf({ kind: 'turn', model: chat.model, effort, at, trace, err: e, key: env.key }));
       const overflow = e instanceof ApiError && e.kind === 'context';
       // The connection or the provider gave up in the middle of an answer: ask again before bothering the user.
       const again = e instanceof ApiError && e.partial && broken < MAX_BROKEN;
@@ -136,66 +173,101 @@ export async function runTurn(chat, env) {
       if (!msg.content || overflow || loop || again) chat.messages.pop();
       // The repeated text goes, or the model would read it and carry on with it.
       if (loop && loops < MAX_LOOPS) { loops++; nudge(chat, LOOP_NUDGE); env.update(); continue; }
-      if (again) { env.update(); await pause(1000 * 2 ** broken++, env.signal); rounds--; continue; }
+      if (again) { env.update(); await pause(1000 * 2 ** broken++, env.signal); continue; }
       // The chat no longer fits: compact once and try the same request again.
-      if (e instanceof ApiError && e.kind === 'context' && !overflowRetried) {
+      if (overflow && !overflowRetried) {
         overflowRetried = true;
         env.compacting?.(true);
         let ok = false;
         try { ok = await fold(chat, env.key, env.signal); } finally { env.compacting?.(false); }
         if (!ok) throw new ApiError('context', 'This chat no longer fits the model\'s context and could not be compacted. Start a new chat.');
+        repeats.reset();
         env.update();
-        rounds--;
         continue;
       }
       throw e;
     }
     loops = 0;
     broken = 0;
+    step = X.logStep(chat, X.stepOf({ kind: 'turn', model: chat.model, effort, at, trace, res, key: env.key }));
     noteUsage(chat, res.usage);
     msg.content = res.content;
+    // Kept with the message: the reasoning goes back to the same model (prompt.js, context.js sendsReasoning).
+    msg._reasoning = res.reasoning;
+    msg._reasoning_details = res.reasoningDetails;
+    msg._model = chat.model;
+    msg._step = { finish: res.finish || null }; // a reply that did not finish sends no reasoning back (context.js sendsReasoning)
+    const finish = res.finish;
     const empty = !res.content.trim() && !res.toolCalls.length;
     if (empty) {
-      // No text and no tool calls: the model gave up or stalled. Same recovery as the built-in agent.
+      // No text and no tool calls: the model gave up or stalled. The next requests go at a lower reasoning effort.
       chat.messages.pop();
+      noteDropped(chat, res.usage);
       env.update();
-      const finish = res.finish;
-      if (finish === 'tool_calls' && !silentEmptyRetry) { silentEmptyRetry = true; rounds--; continue; }
-      if (finish !== 'length' && toolsOk && !wroteOk && !keepWorkingNudge) { keepWorkingNudge = true; nudge(chat, KEEP_WORKING_NUDGE); continue; }
-      if (wroteOk && finish !== 'length') {
+      if (finish !== 'length' && wroteOk) {
         if (!afterWriteNudge) { afterWriteNudge = true; nudge(chat, AFTER_WORK_NUDGE); continue; }
         return null;
       }
-      if (emptyContinues < MAX_EMPTY_CONTINUES) { emptyContinues++; nudge(chat, continuePrompt(finish)); continue; }
-      throw new ApiError('other', 'The model returned an empty reply twice (no text and no tool calls). Try again, or pick another model.');
+      run++;
+      lowered = true;
+      if (run >= MAX_RUN) throw runError(finish, run);
+      if (finish === 'tool_calls' && !silentEmptyRetry) { silentEmptyRetry = true; continue; }
+      if (finish !== 'length' && toolsOk && !wroteOk && !keepWorkingNudge) { keepWorkingNudge = true; nudge(chat, `${KEEP_WORKING_NUDGE}${thinkingTail(res)}`); continue; }
+      nudge(chat, recoverNudge(res));
+      continue;
     }
     silentEmptyRetry = false;
     if (res.toolCalls.length) msg.tool_calls = res.toolCalls;
     env.update();
+    // Cut off in the middle of a tool call: the next requests go at a lower effort, as after an empty reply.
+    if (res.finish === 'length' && res.toolCalls.some(badArgs)) lowered = true;
     if (!res.toolCalls.length) {
+      // An app that was asked for and nothing written yet: a reply cut off by the limit goes on, as a run of cut-off replies.
+      if (res.finish === 'length' && app && !wroteOk) {
+        run++;
+        lowered = true;
+        if (run >= MAX_RUN) throw runError(finish, run);
+        nudge(chat, CUT_TEXT_NUDGE);
+        continue;
+      }
+      run = 0; // an accepted answer
       if (app && dirty && canVerify && !verifyNudge && res.finish !== 'length') { verifyNudge = true; nudge(chat, VERIFY_NUDGE); continue; }
+      // An app that was asked for and nothing changed yet: text that only announces the work does not end the turn.
+      if (app && !wroteOk && res.finish !== 'length' && !announceNudge && announces(res.content)) { announceNudge = true; nudge(chat, ANNOUNCE_NUDGE); continue; }
       return res.finish === 'length' ? 'The answer was cut off by the model\'s length limit.' : null;
     }
     let stuck = null;
+    let worked = false;
     for (const call of res.toolCalls) {
       if (stuck || outcome.newApp) {
+        if (badArgs(call)) call.function.arguments = '{}'; // skipped, but still part of the history
         chat.messages.push({ role: 'tool', tool_call_id: call.id, content: stuck ? STUCK_SKIPPED : 'skipped: the turn ended because a new app was started', _name: call.function.name, _args: {}, _status: 'error' });
         continue;
       }
-      const rec = await runTool(chat, call, env);
+      const badCall = badArgs(call);
+      const t0 = Date.now();
+      const rec = await runTool(chat, call, env, res.finish);
+      step?.tools.push(X.toolStepOf(rec, Date.now() - t0));
       if (rec._status === 'ok') {
         toolsOk = true;
+        worked = true;
         if (['app_write', 'app_edit', 'app_delete'].includes(rec._name)) { wroteOk = true; dirty = true; outcome.wrote = true; outcome.problem = 'The last changes were not checked.'; }
-        if (rec._name === 'app_verify') { dirty = false; if (rec.content.startsWith('NOT VERIFIED')) canVerify = false; outcome.checked = true; outcome.problem = /^(FAIL|NOT CLEAN)/.test(rec.content) ? 'The checks found errors.' : ''; }
+        if (['stage', 'write'].includes(def(call, ws)?.kind)) repeats.changed(rec._name, call.function.arguments);
+        if (rec._name === 'app_verify') { dirty = false; canVerify = !rec.content.startsWith('NOT VERIFIED'); outcome.checked = true; outcome.problem = /^(FAIL|NOT CLEAN)/.test(rec.content) ? 'The checks found errors.' : ''; }
       }
-      if (rec._status === 'ok' && def(call, ws)?.kind !== 'ask') {
-        const v = repeats.check(rec._name, call.function.arguments, rec.content);
+      // A call that fails the same way again counts too. Broken arguments are not kept, so they cannot be compared.
+      if (rec._status !== 'denied' && !badCall && def(call, ws)?.kind !== 'ask') {
+        const v = repeats.check(rec._name, call.function.arguments, rec.content, rec._status === 'ok');
         if (v.note) rec.content += `\n\n${v.note}`;
         if (v.stop) { stuck = v.stop; rec.content += `\n\nnote: the turn stopped here because ${rec._name} kept returning this same result.`; }
       }
       chat.messages.push(rec);
       env.update();
     }
+    // A working tool call ends the run and brings the user's own effort back.
+    failed = worked ? 0 : failed + 1;
+    if (failed >= MAX_FAILED && !stuck && !outcome.newApp) stuck = `I stopped: ${failed} steps in a row failed. The last errors are above; tell me how to continue.`;
+    if (worked) { run = 0; lowered = false; } else if (res.finish === 'length') { run++; lowered = true; if (run >= MAX_RUN) throw runError(finish, run); }
     if (outcome.newApp) {
       chat.messages.push({ role: 'assistant', content: `Building ${outcome.newApp.name} in its own tab.` });
       env.update();
@@ -209,16 +281,8 @@ export async function runTurn(chat, env) {
     }
     if (env.signal.aborted) throw new ApiError('aborted', 'Stopped');
   }
-  return `Stopped after ${MAX_ROUNDS} steps. Say "continue" to go on.`;
 }
 
 const def = (call, ws) => T.find(call.function.name, ws);
 
-/** Summarises the older part of the chat into one checkpoint now (the user's Compact button). */
-export async function compact(chat, key, signal) {
-  prune(chat);
-  if (!(await fold(chat, key, signal))) throw new Error('This chat is still short; there is nothing to compact.');
-}
-
-/** How full the context is, as a percentage of the model's window. */
-export const contextPercent = (chat) => Math.min(100, Math.round((usedTokens(chat) / contextWindow(chat.model)) * 100));
+export { compact, contextPercent } from './compaction.js?v=37';

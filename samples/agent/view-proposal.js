@@ -3,12 +3,12 @@
 // After Stop there is nothing to decide, so only a quiet line says the work is kept; the next finished turn takes it live.
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm } from '/_barebone/v1/app.js';
-import { state, current, emit, saveNow } from './state.js?v=36';
-import { openPreview } from './view-preview.js?v=36';
-import { markApplied } from './run.js?v=36';
-import { busyIn } from './runs.js?v=36';
-import { WEB } from './hold.js?v=36';
-import { stagedFor, applyNow, discardNow, staged, held } from './develop.js?v=36';
+import { state, current, emit, saveNow } from './state.js?v=37';
+import { openPreview } from './view-preview.js?v=37';
+import { markApplied } from './run.js?v=37';
+import { busyIn } from './runs.js?v=37';
+import { WEB } from './hold.js?v=37';
+import { stagedFor, applyNow, discardNow, staged, held } from './develop.js?v=37';
 
 const D = document;
 const bar = D.getElementById('proposal');

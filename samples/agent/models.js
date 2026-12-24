@@ -1,5 +1,5 @@
 // The models the agent offers. Everything about a model comes from OpenRouter's public list; only the suggested ids are fixed.
-import { getKv, setKv } from './db.js?v=36';
+import { getKv, setKv } from './db.js?v=37';
 export const FREE_MODEL = 'openrouter/free';
 export const DEFAULT_MODEL = '~deepseek/deepseek-flash-latest';
 /** OpenRouter's reasoning efforts, lowest first; and the ones offered when a model does not list its own. */
@@ -70,6 +70,9 @@ export function effortFor(id, wanted) {
   return some.reduce((best, e) => (Math.abs(RANK.indexOf(e) - at) < Math.abs(RANK.indexOf(best) - at) ? e : best), some[0]);
 }
 
+/** The lowest reasoning effort the model takes, but not "none"; undefined when it takes none. */
+export const lowestEffort = (id) => effortsOf(id).find((e) => e !== 'none');
+
 export async function loadRecent() {
   try {
     const saved = await getKv('recent-models');
@@ -101,7 +104,7 @@ export function remember(meta) {
 const CATALOG_URL = 'https://openrouter.ai/api/v1/models';
 const CATALOG_TTL = 24 * 60 * 60 * 1000;
 const CATALOG_TIMEOUT = 20 * 1000;
-const CATALOG_SHAPE = 2; // raise it when slim() keeps other fields, so a stored list in the old shape is fetched again
+const CATALOG_SHAPE = 3; // raise it when slim() keeps other fields, so a stored list in the old shape is fetched again
 let catalog = null;
 let fetchedAt = 0;
 let fetching = null;
@@ -120,6 +123,8 @@ export function slim(m) {
   return {
     id: m.id, label: m.name?.replace(/^[^:]+: /, '') || tail(m.id), free: inPrice === 0 && outPrice === 0, vision: !!m.architecture?.input_modalities?.includes('image'),
     contextLength: Number(m.context_length) || 0, inPrice, outPrice, efforts: effortList(m.reasoning), expires: m.expiration_date || null,
+    // A "~…-latest" id is an alias: its endpoints are those of aliasOf. maxOut is the catalog's one provider, not a limit.
+    aliasOf: m.alias_target?.slug || '', maxOut: Number(m.top_provider?.max_completion_tokens) || 0,
     // The Agent works through tools and streamed chat; ":batch" models, for one, answer only on the batch endpoint.
     usable: !!m.supported_parameters?.includes('tools') && (!m.endpoints || m.endpoints.some((e) => String(e).includes('chat/completions'))),
   };
@@ -136,6 +141,9 @@ export async function loadStored() {
   try {
     const c = await getKv('model-catalog');
     if (c?.shape === CATALOG_SHAPE && c.models?.length) setCatalog(c.models, c.t);
+  } catch (e) { /* none */ }
+  try {
+    for (const [id, v] of Object.entries((await getKv('reply-limits')) || {})) if (v?.value) limits.set(id, { value: v.value, t: v.t, retryAt: 0 });
   } catch (e) { /* none */ }
 }
 
@@ -179,3 +187,74 @@ export const expiryText = (m) => (m.expires ? `leaves OpenRouter ${new Date(`${m
  * read "Varies", and "Paid" when the list was never loaded.
  */
 export const priceText = (m) => (m.free ? 'Free' : m.inPrice === undefined ? 'Paid' : m.inPrice === null || m.outPrice === null ? 'Varies' : `from $${+m.inPrice.toFixed(2)} in · $${+m.outPrice.toFixed(2)} out per M`);
+
+// The reply limit of a model: the highest max_completion_tokens that at least half of the providers taking tools allow.
+// It comes from the endpoint list (the catalog's top_provider is one provider and far too low). Kept for a day in memory
+// and in storage; a failed fetch keeps the last value and is not tried again for a few minutes.
+export const LIMIT_FALLBACK = 32000;
+/** How long a turn waits for a limit, and each fetch may take. Tests shorten it. */
+export const limitBudget = { ms: 5000 };
+const LIMIT_TTL = 24 * 60 * 60 * 1000;
+const LIMIT_RETRY = 5 * 60 * 1000;
+const limits = new Map(); // model id -> { value, t, retryAt }
+const limitJobs = new Map(); // model id -> the fetch under way
+let catalogRetry = 0;
+
+/** `p`, or undefined once the time budget is spent (the fetch itself goes on and is kept when it lands). */
+const within = (p) => {
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(undefined), limitBudget.ms); });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+};
+
+/** The reply limit from a model's endpoints: the k-th largest of those that take tools, k being half of them, rounded up. */
+export function limitFromEndpoints(endpoints) {
+  const values = (endpoints || [])
+    .filter((e) => e?.supported_parameters?.includes('tools'))
+    .map((e) => Number(e.max_completion_tokens ?? e.context_length) || 0)
+    .filter((v) => v > 0)
+    .sort((a, b) => b - a);
+  return values.length ? values[Math.ceil(values.length / 2) - 1] : 0;
+}
+
+/** Without endpoint data: the catalog's own limit for a model that is not an alias, else the fallback. */
+const fallbackLimit = (m) => (!m.aliasOf && m.maxOut ? m.maxOut : LIMIT_FALLBACK);
+
+const saveLimits = () => setKv('reply-limits', Object.fromEntries([...limits].filter(([, v]) => v.value).map(([id, v]) => [id, { value: v.value, t: v.t }]))).catch(() => undefined);
+
+async function fetchReplyLimit(id) {
+  const m = find(id);
+  // An alias is asked by its target; a ":variant" by the model it varies.
+  const slug = m.aliasOf || id.replace(/:[^/]+$/, '');
+  try {
+    const path = slug.split('/').map(encodeURIComponent).join('/');
+    const res = await fetch(`https://openrouter.ai/api/v1/models/${path}/endpoints`, { signal: AbortSignal.timeout(limitBudget.ms) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const value = limitFromEndpoints((await res.json())?.data?.endpoints) || fallbackLimit(m);
+    limits.set(id, { value, t: Date.now(), retryAt: 0 });
+    saveLimits();
+    return value;
+  } catch (e) {
+    limits.set(id, { ...(limits.get(id) || {}), retryAt: Date.now() + LIMIT_RETRY });
+    return null;
+  } finally { limitJobs.delete(id); }
+}
+
+/**
+ * The reply limit to ask for a model, in tokens. Never throws, and waits at most `limitBudget.ms` for the catalog and for
+ * the endpoints; a turn that waits longer goes on with the last value, or the fallback.
+ */
+export async function replyLimit(id) {
+  if (!catalog && Date.now() >= catalogRetry) {
+    await within(refreshModels().catch(() => { catalogRetry = Date.now() + LIMIT_RETRY; }));
+  }
+  const m = find(id);
+  // An alias whose target is not known yet: the fallback, and nothing stored, so the next turn asks again.
+  if (id.startsWith('~') && !m.aliasOf) return fallbackLimit(m);
+  const known = limits.get(id);
+  if (known?.value && Date.now() - known.t < LIMIT_TTL) return known.value;
+  if (known?.retryAt > Date.now()) return known?.value ?? fallbackLimit(m);
+  if (!limitJobs.has(id)) limitJobs.set(id, fetchReplyLimit(id));
+  const got = await within(limitJobs.get(id));
+  return got ?? known?.value ?? fallbackLimit(m);
+}

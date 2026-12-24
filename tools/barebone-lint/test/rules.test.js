@@ -728,6 +728,16 @@ test("FL303 warns when a script is not reachable from index.html", () => {
   expect(hits[0].severity).toBe("warn");
 });
 
+test("FL303 skips *.test.js files, but still reports a module only a test imports", () => {
+  const diags = lint({
+    "index.html": "<!doctype html><html><script type=\"module\" src=\"./main.js\"></script></html>\n",
+    "main.js": "// app\n",
+    "app.test.js": "import { helper } from './helper.js';\n// test\n",
+    "helper.js": "// only the test uses this\nexport const helper = 1;\n",
+  });
+  expect(ofId(diags, "FL303").map((d) => d.path)).toEqual(["helper.js"]);
+});
+
 test("FL400 warns on an async forEach callback", () => {
   const diags = lint({ "main.js": "items.forEach(async (item) => {});\n" });
   expect(ofId(diags, "FL400")[0]).toMatchObject({

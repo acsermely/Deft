@@ -2,12 +2,13 @@
 // first), the model search, the context sheet (usage, cost, Compact) and the account (the key).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm, prompt, toast } from '/_barebone/v1/app.js';
-import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=36';
-import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=36';
-import { compactChat, stop, stopAll } from './run.js?v=36';
-import { runOf } from './runs.js?v=36';
-import { contextPercent } from './compaction.js?v=36';
-import { clearKey, saveKey } from './keys.js?v=36';
+import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=37';
+import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=37';
+import { compactChat, stop, stopAll } from './run.js?v=37';
+import { runOf } from './runs.js?v=37';
+import { contextPercent } from './compaction.js?v=37';
+import { clearKey, saveKey } from './keys.js?v=37';
+import { copy } from './clip.js?v=37';
 
 const D = document;
 const sessionsSheet = D.getElementById('sheet-sessions');
@@ -173,6 +174,7 @@ function paintContext() {
       <div class="ag-ctx-steps" id="ctx-steps" aria-hidden="true"></div>
       <p class="bb-footnote">${minShare(chat.model) === 100 ? `${label} is small, so the Agent uses all of it.` : `Saved for ${label}. Crossed-out steps are too small to work in. A lower limit summarises older turns sooner and costs less.`}</p></div>
     ${chat.cost ? html`<div class="bb-group"><div class="bb-cell"><span class="bb-cell-body"><span class="bb-body bb-cell-title">Cost so far</span></span><span class="bb-body">$${chat.cost < 1 ? chat.cost.toFixed(3) : chat.cost.toFixed(2)}</span></div></div>` : null}
+    ${chat.steps?.length ? html`<div class="bb-stack"><button class="bb-btn bb-btn-ghost bb-btn-sm" type="button" @click=${() => copy(JSON.stringify({ id: chat.id, workspace: chat.workspace, steps: chat.steps }, null, 2))}>Copy step log</button></div>` : null}
   </div>`);
   paintLimit();
 }

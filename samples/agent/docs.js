@@ -2,10 +2,12 @@
 // launcher's skills, so they are this app's own and ship with it). skills/index.json lists { path, title, bytes } with
 // paths relative to skills/ (js-bridge.md, js-bridge/people.md, barebone-design/SKILL.md, ...); a path returns the file.
 // The files are served by the app's own host, so ?v= below is bumped with the other ?v= when the docs change.
+import { byteWindow } from './read-page.js?v=37';
+
 const BASE = new URL('./skills/', import.meta.url).href;
-const V = 17;
-const CHUNK = 16 * 1024;
+const V = 18;
 let index = null;
+// One call returns a whole doc, up to the shared output limit; a longer doc is cut at a line and says where to go on.
 
 async function getIndex() {
   if (index) return index;
@@ -19,7 +21,7 @@ async function getIndex() {
 
 const UNAVAILABLE = 'The bundled docs could not be loaded (skills/index.json). Work from the rules in your instructions and let app_lint and app_verify tell you what is wrong. Do not guess bridge methods or capability ids: if you are not sure one exists, say so to the user.';
 
-/** The index as text, or one doc (optionally from a byte offset), cut to CHUNK bytes with a note on how to continue. */
+/** The index as text, or one doc (optionally from a byte offset), cut at the output limit with a note on how to continue. */
 export async function docsRead({ path, offset }) {
   let list;
   try { list = await getIndex(); } catch (e) { return UNAVAILABLE; }
@@ -34,11 +36,7 @@ export async function docsRead({ path, offset }) {
   }
   const res = await fetch(`${BASE}${hit.path.split('/').map(encodeURIComponent).join('/')}?v=${V}`, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Could not read ${hit.path} (HTTP ${res.status}).`);
-  const bytes = new TextEncoder().encode(await res.text());
-  const start = Math.min(Math.max(Math.floor(Number(offset) || 0), 0), bytes.length);
-  const slice = bytes.subarray(start, start + CHUNK);
-  const text = new TextDecoder().decode(slice);
-  const end = start + slice.length;
-  const more = end < bytes.length ? `\n[more: ${bytes.length - end} bytes left. docs_read path=${hit.path} offset=${end}]` : '';
-  return `${text}${more}`;
+  const w = byteWindow(new TextEncoder().encode(await res.text()), Math.floor(Number(offset)) || 0);
+  const more = w.more ? `\n[more: ${w.total - w.next} bytes left. docs_read path=${hit.path} offset=${w.next}]` : '';
+  return `${new TextDecoder().decode(w.bytes)}${more}`;
 }

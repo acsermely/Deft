@@ -19,8 +19,10 @@ import java.util.zip.GZIPInputStream
  */
 object NetFetchSpec {
     const val METHOD = "net.fetch"
-    const val MAX_BYTES = 2 * 1024 * 1024
-    const val TIMEOUT_MS = 15_000L
+    /** The body is held in memory and crosses the bridge in one message, so it needs a cap: the same as files.read. */
+    const val MAX_MB = 5
+    const val MAX_BYTES = MAX_MB * 1024 * 1024
+    const val TIMEOUT_MS = 30_000L
     const val MAX_REDIRECTS = 5
     const val MAX_URL = 2048
     const val RATE_PER_MINUTE = 60

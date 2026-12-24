@@ -2,7 +2,7 @@
 
 Run it, fix errors first, then warnings.
 
-- Device: `app_write` / `app_edit` print lint lines for that file. `app_verify` lints everything and fails on errors.
+- Device: `app_write` / `app_edit` print the lint errors for that file. `app_verify` lints everything, lists the warnings and fails on errors.
 - External: `bun tools/barebone-lint/cli.js <appDir> [--profile app|theme] [--json]`. Output is `path:line:col severity ID message`. Exit 1 on any error.
 - Suppress one finding only with a reason (a bare suppression is FL009).
 
@@ -94,7 +94,7 @@ Checked for an app with a manifest `widget` page, which is meant to sit on a hom
 | FL403 | W | Raw `localStorage` read or write, or `JSON.parse` outside `try`; use `store()` (see SKILL.md section 3). |
 | FL500 | W | `var`; use `const`/`let`. |
 | FL501 | W | `==` or `!=`; use `===`/`!==`. |
-| FL502 | W | `main.js` over 80 lines, or any file over 200. Split into modules. |
+| FL502 | W | A long file: `main.js` over 80 lines, or any file over 200. For people only; the Agent's own checks do not show it. Split a file by topic when it is hard to work with. |
 | FL503 | W | Missing header comment: first line of each JS/CSS file starts `//` or `/*`; HTML has `<!-- -->` near the top. |
 | FL504 | I | Leftover `console.log`. |
 | FL505 | E | A name is read or written that is not declared, imported, a browser global or a Barebone global (`bb`, `barebone`, `bareboneTool`). `typeof x` is not flagged. |

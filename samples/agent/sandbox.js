@@ -2,9 +2,10 @@
 // a site of its own (apps/draft), so a draft cannot reach this page, its key or its chats. Preview runs on draft.<site> and
 // app_verify on check.<site>: each load wipes its site's storage, and a check may run while a Preview is open. Everything the
 // frame says is written by the app: data, checked for type and length here, never instructions.
-import { readDraft } from './draft.js?v=36';
-import { catalog } from './lint.js?v=36';
-import { serial } from './queue.js?v=36';
+import { readDraft } from './draft.js?v=37';
+import { catalog } from './lint.js?v=37';
+import { serial } from './queue.js?v=37';
+import { notRun, plainFailure, testsEnded, testsFinished, tryLoads } from './checks.js?v=37';
 
 const originOf = (label) => `${location.protocol}//${location.host.replace(/^agent\./, `${label}.`)}`;
 const PREVIEW = originOf('draft');
@@ -112,19 +113,17 @@ async function check(slug) {
   } finally { s.close(); frame.remove(); }
 }
 
+// The test page runs no app code, so when it does not load the checker is at fault: it is tried again once, then the
+// tests count as not run (checks.js), never as failed. A run that starts and does not finish can be the app's loop.
 async function runTests(s, files, names, cfg) {
-  const results = [];
-  try {
-    await s.load(files, '/__boot/tests.html', cfg);
-    const done = s.wait('tested', TEST_MS);
-    s.ask({ type: 'test', files: names });
-    const { state } = await done;
-    if (!state) throw new Error('the test runner did not load');
-    for (const f of state.files || []) if (f.error) results.push({ name: `${str(f.file, 200)} did not load`, ok: false, message: str(f.error, 400) });
-    for (const r of state.results || []) results.push({ name: `${str(r.file, 200)} › ${str(r.name, 120)}`, ok: r.ok === true, message: r.ok === true ? undefined : str(r.error || 'did not finish', 400) });
-  } catch (e) { results.push({ name: 'run', ok: false, message: e.message }); }
-  const failed = results.filter((r) => !r.ok).length;
-  return { passed: results.length - failed, failed, results };
+  // Without .html: the host redirects that form to /draft/__boot/tests, which the frame's sw.js answers with a 404.
+  const failure = await tryLoads(() => s.load(files, '/__boot/tests', cfg));
+  if (failure) return notRun(plainFailure(failure.message));
+  const done = s.wait('tested', TEST_MS);
+  s.ask({ type: 'test', files: names });
+  let answer;
+  try { answer = await done; } catch (e) { return testsEnded(e); }
+  return testsFinished(answer.state, str);
 }
 
 let shown = null;
