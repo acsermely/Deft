@@ -1,18 +1,18 @@
 // The transcript, painted by message index so a streamed reply only touches its own node. It follows the end of the
 // chat until the user scrolls up; the jump button brings them back. Markdown is rendered without raw HTML.
-import { renderMarkdown } from './markdown.js?v=38';
-import { state, current, emit, saveNow, setSettings } from './state.js?v=38';
-import { find } from './models.js?v=38';
-import { ideasFor } from './ideas.js?v=38';
+import { renderMarkdown } from './markdown.js?v=39';
+import { state, current, emit, saveNow, setSettings } from './state.js?v=39';
+import { find } from './models.js?v=39';
+import { ideasFor } from './ideas.js?v=39';
 import { confirm, toast } from '/_barebone/v1/app.js';
 import { html, render } from '/_barebone/v1/dom.js';
 import { call, supports } from '/_barebone/v1/bridge.js';
-import { noteUndone, send } from './run.js?v=38';
-import { runOf, busyIn } from './runs.js?v=38';
-import { undoable, undoNow, openApp } from './develop.js?v=38';
-import * as files from './file-undo.js?v=38';
-import { mark } from './mark.js?v=38';
-import { copy } from './clip.js?v=38';
+import { noteUndone, send } from './run.js?v=39';
+import { runOf, busyIn } from './runs.js?v=39';
+import { undoable, undoNow, openApp } from './develop.js?v=39';
+import * as files from './file-undo.js?v=39';
+import { mark } from './mark.js?v=39';
+import { copy } from './clip.js?v=39';
 
 const D = document;
 const transcript = D.getElementById('transcript');

@@ -1,7 +1,7 @@
 // Undo for app workspaces, kept entirely here: the bridge only reads, writes and applies files. Before the agent first
 // changes a file, its live text is noted; when the changes go live, the old and new text of each become one snapshot.
 // Undo writes the old text back through the same bridge calls. Kept small: MAX snapshots per app, MAX_AGE old.
-import { getKv, setKv } from './db.js?v=38';
+import { getKv, setKv } from './db.js?v=39';
 
 const MAX = 10;
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;

@@ -3,7 +3,7 @@
 // (OpenAI shape plus private `_` fields, which never count). Compaction is the only thing that shortens a chat: old tool
 // results are kept whole until a summary replaces them.
 
-import { hasVision } from './models.js?v=38';
+import { hasVision } from './models.js?v=39';
 
 // The tail kept word for word beside a summary: this many tokens, and at most a fifth of the window.
 export const KEEP_RECENT_TOKENS = 15000;

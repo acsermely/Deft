@@ -2,13 +2,13 @@
 // first), the model search, the context sheet (usage, cost, Compact) and the account (the key).
 import { html, render, repeat } from '/_barebone/v1/dom.js';
 import { confirm, prompt, toast } from '/_barebone/v1/app.js';
-import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=38';
-import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=38';
-import { compactChat, stop, stopAll } from './run.js?v=38';
-import { runOf } from './runs.js?v=38';
-import { contextPercent, usedTokens } from './compaction.js?v=38';
-import { clearKey, saveKey } from './keys.js?v=38';
-import { copy } from './clip.js?v=38';
+import { state, chatsOf, current, select, newChat, remove, save, setSettings, dropModel, emit, onChange } from './state.js?v=39';
+import { MODELS, FREE_NOTE, find, recent, isSuggested, remember, forgetPick, loadCatalog, priceText, expiryText, effortsOf, effortFor, isGone, replacementFor, contextWindow, maxContext, contextShare, setContextShare, minShare, CONTEXT_STEPS, isKnownWindow } from './models.js?v=39';
+import { compactChat, stop, stopAll } from './run.js?v=39';
+import { runOf } from './runs.js?v=39';
+import { contextPercent, usedTokens } from './compaction.js?v=39';
+import { clearKey, saveKey } from './keys.js?v=39';
+import { copy } from './clip.js?v=39';
 
 const D = document;
 const sessionsSheet = D.getElementById('sheet-sessions');

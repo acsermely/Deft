@@ -18,7 +18,8 @@
       { "id": "auth.session", "reason": "Sign in to OpenRouter in the browser to get your key" },
       { "id": "speech.recognize", "reason": "Dictate your messages instead of typing" },
       { "id": "notifications.post", "reason": "Tell you when an answer is ready or the Agent needs you" },
-      { "id": "foreground", "reason": "Keep working on an answer after you switch to another app" }
+      { "id": "foreground", "reason": "Keep working on an answer after you switch to another app" },
+      { "id": "ble.central", "reason": "Use real Bluetooth devices when you preview an app that needs them" }
     ]
   }
 }

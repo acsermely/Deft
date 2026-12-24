@@ -1,6 +1,6 @@
 // OpenRouter chat completions over plain fetch: SSE streaming, tool-call accumulation, retries with backoff on
 // 429 and 5xx, and errors that say what to do. The key is only ever put in the Authorization header.
-import { LoopGuard } from './loop.js?v=38';
+import { LoopGuard } from './loop.js?v=39';
 
 const URL_CHAT = 'https://openrouter.ai/api/v1/chat/completions';
 // Up to this many tries for a refusal that is worth another try, or a connection that failed before any text came.

@@ -1,7 +1,7 @@
 // The edit and app_edit tools, without the bridge: the caller passes the file access as `io`, so the same code runs for
 // the user's files and for an app's staged files, and tests can pass a fake. One call saves once: all its edits are
 // checked in memory first, so a failing edit saves nothing.
-import { applyEdits, TIER_NAMES } from './edit-match.js?v=38';
+import { applyEdits, TIER_NAMES } from './edit-match.js?v=39';
 
 const MAX_EDITS = 50;
 

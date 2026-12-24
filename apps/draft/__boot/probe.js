@@ -52,26 +52,68 @@
     });
   } catch (e) { /* older engine */ }
 
-  // A stand-in for the phone: checks arguments against the bridge catalog and answers with empty values.
+  // The stand-in phone. Checks the arguments against the bridge catalog, then hands the call to the sample phone (mock.js).
+  // Dialogs and real Bluetooth go to the Agent over postMessage and come back by id; the Agent answers them one at a time.
   let calls = 0;
   const methods = cfg.methods || {};
-  const refuse = (code, message) => Promise.reject(Object.assign(new Error(message), { code, name: code === 'invalid_args' ? 'InvalidArgumentError' : 'UnavailableError' }));
+  const pending = new Map();
+  let seq = 0;
+  const ask = (type, body) => new Promise((resolve, reject) => {
+    const id = String(++seq);
+    pending.set(id, { resolve, reject });
+    say({ type, id, ...body });
+  });
+  const answer = (d) => {
+    const id = String(d.id);
+    const waiting = pending.get(id);
+    if (!waiting) return;
+    pending.delete(id);
+    if (d.type === 'chosen') return waiting.resolve(d.option);
+    if (d.ok) return waiting.resolve(d.value);
+    // Rejects the call with the same name and code a real launcher's error has.
+    const e = d.error || {};
+    const err = self.__bareboneMock.error(e.code || 'failed', e.message || 'The call failed');
+    if (e.name) err.name = e.name;
+    waiting.reject(err);
+  };
+  const mock = self.__bareboneMock({
+    outcome: cfg.outcome,
+    check: !!cfg.check,
+    real: cfg.real || [],
+    allowed: cfg.allowed || [],
+    gated: cfg.gated || [],
+    capabilities: cfg.capabilities,
+    choose: (title, detail, options) => ask('choose', { title, detail, options }),
+    callReal: (method, args) => ask('real', { method, args }),
+    now: () => Date.now(),
+    later: (fn, ms) => setTimeout(fn, ms),
+  });
+  // Every capability the build knows, with the state the app has: the manifest's own ids are granted, the rest undeclared.
+  // cfg.build is the full list the Agent sends; without it the manifest's ids are the whole list.
+  const capabilityStates = () => {
+    const declaredIds = new Set(cfg.capabilities || []);
+    const all = cfg.build || cfg.capabilities || [];
+    return all.map((id) => ({ id, state: declaredIds.has(id) ? 'granted' : 'undeclared' }));
+  };
+  const refuse = (code, message) => Promise.reject(self.__bareboneMock.error(code, message));
   const invoke = (m, args = {}) => {
     calls++;
     const spec = Object.hasOwn(methods, m) ? methods[m] : null;
     if (!spec) return refuse('unsupported', `unknown bridge method ${m}`);
-    const [takes, need, shape] = spec;
+    const [takes, need] = spec;
     const extra = Object.keys(args || {}).find((k) => args[k] !== undefined && !takes.includes(k));
     if (extra) return refuse('invalid_args', `${m} has no argument "${extra}"; it takes ${takes.join(', ') || 'none'}`);
     const missing = need.find((k) => args?.[k] === undefined || args[k] === null);
     if (missing) return refuse('invalid_args', `${m}: missing ${missing}`);
     if (m === 'net.fetch') return refuse('unavailable', `net.fetch ${NOT_HERE}`);
-    return Promise.resolve(shape === 'list' ? [] : shape === 'null' ? null : {});
+    return mock.invoke(m, args);
   };
   window.barebone = {
     ready: Promise.resolve(), allowed: new Set(cfg.allowed || []), platform: 'android',
-    supports: (id) => Object.hasOwn(methods, String(id)), capabilities: () => Promise.resolve([]), invoke, subscribe: () => () => {},
+    supports: (id) => Object.hasOwn(methods, String(id)), capabilities: () => Promise.resolve(capabilityStates()), invoke,
+    subscribe: (event, cb) => mock.subscribe(event, cb),
   };
+  mock.install(window);
 
   // While the Agent is in the background the frame gets no animation frames; checks must still finish.
   if (cfg.check) {
@@ -135,6 +177,8 @@
     if (e.origin !== cfg.agent || e.source !== window.parent) return;
     if (e.data?.type === 'inspect') inspect();
     if (e.data?.type === 'test') test(e.data.files);
+    if (e.data?.type === 'chosen' || e.data?.type === 'real-result') answer(e.data);
+    if (e.data?.type === 'real-event') mock.deliver(e.data.name, e.data.payload);
   });
   addEventListener('load', () => say({ type: 'loaded' }));
 })();

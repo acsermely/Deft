@@ -407,6 +407,9 @@ test('prompt: one sentence in the same reply as the tool calls at a new stage; n
   expect(p).toContain('in the same reply as its tool calls');
   expect(p).toContain('Do not draft whole files in your thinking first');
   expect(p).toContain('NOT VERIFIED');
+  expect(p).toContain('sample device');
+  expect(p).toContain('outcome "fail"');
+  expect(p.includes('answers with nothing')).toBe(false);
   expect(/\d+ lines/.test(p)).toBe(false);
 });
 
@@ -443,10 +446,24 @@ test('app_look steps: at most 12 steps, and 15 s of waiting in all', () => {
 });
 
 test('app_look size: default 360x780, clamped to 240..1280, landscape kept', () => {
-  expect(looks.checkLook({})).toEqual({ steps: [], width: 360, height: 780 });
-  expect(looks.checkLook({ width: 780, height: 360 })).toEqual({ steps: [], width: 780, height: 360 });
-  expect(looks.checkLook({ width: 99999, height: 10 })).toEqual({ steps: [], width: 1280, height: 240 });
-  expect(looks.checkLook({ width: 'wide', height: null })).toEqual({ steps: [], width: 360, height: 780 });
+  expect(looks.checkLook({})).toEqual({ steps: [], width: 360, height: 780, outcome: 'succeed' });
+  expect(looks.checkLook({ width: 780, height: 360 })).toEqual({ steps: [], width: 780, height: 360, outcome: 'succeed' });
+  expect(looks.checkLook({ width: 99999, height: 10 })).toEqual({ steps: [], width: 1280, height: 240, outcome: 'succeed' });
+  expect(looks.checkLook({ width: 'wide', height: null })).toEqual({ steps: [], width: 360, height: 780, outcome: 'succeed' });
+});
+
+test('app_look outcome: succeed by default, fail when asked, anything else is refused by name', () => {
+  expect(looks.checkLook({ outcome: 'fail' }).outcome).toBe('fail');
+  expect(looks.checkLook({ outcome: 'succeed' }).outcome).toBe('succeed');
+  expect(looks.checkLook({ outcome: null }).outcome).toBe('succeed');
+  expect(() => looks.checkLook({ outcome: 'cancel' })).toThrow('outcome must be "succeed" or "fail".');
+  expect(() => looks.checkLook({ outcome: 1 })).toThrow('outcome must be "succeed" or "fail".');
+});
+
+test('app_look outcome: the answer says when actions end in fail, and says nothing for the default', () => {
+  const r = { steps: [], layout: [], layoutTotal: 0, text: '', findings: [] };
+  expect(looks.lookText(r, 360, 780, 'fail').startsWith('Screen 360x780. Actions end in "fail".')).toBe(true);
+  expect(looks.lookText(r, 360, 780).startsWith('Screen 360x780.\n')).toBe(true);
 });
 
 test('app_look: the answer names the steps, the stop, the controls with their places, the text and the findings', async () => {

@@ -10,7 +10,7 @@ const TYPES = {
   avif: 'image/avif', ico: 'image/x-icon', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', wasm: 'application/wasm', mp3: 'audio/mpeg',
   ogg: 'audio/ogg', wav: 'audio/wav', mp4: 'video/mp4', webm: 'video/webm', md: 'text/plain; charset=utf-8', txt: 'text/plain; charset=utf-8',
 };
-const PROBE = '<script src="/__boot/config.js"></script><script src="/__boot/probe.js"></script><script src="/__boot/look.js"></script>';
+const PROBE = '<script src="/__boot/config.js"></script><script src="/__boot/mock.js"></script><script src="/__boot/probe.js"></script><script src="/__boot/look.js"></script>';
 
 // The policy the launcher gives agent-made apps (CspBuilder.kt), except that the Agent may frame this one.
 const csp = (wasm) => `default-src 'none'; script-src 'self' https:${wasm ? " 'wasm-unsafe-eval'" : ''}; style-src 'self' https:; `

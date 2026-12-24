@@ -2,7 +2,7 @@
 // were left out. Limits as OpenCode: 100 results by default, lines cut at 2000 characters, the whole result at TOOL_OUT.
 // The launcher caps what it returns: Android grep 2000 and glob 5000 (desktop 1000 for both); each matched line is kept to
 // its first 500 characters by the Android bridge.
-import { TOOL_OUT, NOTE_ROOM, fitRows } from './read-page.js?v=38';
+import { TOOL_OUT, NOTE_ROOM, fitRows } from './read-page.js?v=39';
 
 export const SEARCH_OUT = TOOL_OUT; // the name the harness imports for grep tools
 export const SEARCH_DEFAULT = 100;

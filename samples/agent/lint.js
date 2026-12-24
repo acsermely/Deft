@@ -1,8 +1,8 @@
 // Lints a draft in this page with the same linter the launcher and developers run (barebone-lint.js). It works in a
 // worker, so a large app does not freeze the chat. scripts/build-samples-site.ts puts the linter and the bridge catalog here.
-import { readDraft } from './draft.js?v=38';
-import { serial } from './queue.js?v=38';
-import { forAgent } from './checks.js?v=38';
+import { readDraft } from './draft.js?v=39';
+import { serial } from './queue.js?v=39';
+import { forAgent } from './checks.js?v=39';
 
 const TEXT = /\.(js|html|htm|css|json|svg|md|txt)$/;
 const MAX_TEXT = 512 * 1024;
@@ -20,7 +20,7 @@ const oneAtATime = serial();
 const run = (input) => oneAtATime(() => lint(input));
 
 function lint(input) {
-  worker ||= new Worker('./lint-worker.js?v=38');
+  worker ||= new Worker('./lint-worker.js?v=39');
   const w = worker;
   const id = ++n;
   return new Promise((resolve, reject) => {

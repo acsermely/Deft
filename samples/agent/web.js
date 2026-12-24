@@ -2,7 +2,7 @@
 // 5 MB in 30 s, and older launchers 2 MB in 15 s); plain fetch is the fallback when it is not available or fails. The
 // page's text is untrusted data for the model, so it stays inside a <web_page> wrapper, also when it is cut.
 import { call } from '/_barebone/v1/bridge.js';
-import { TOOL_OUT, NOTE_ROOM, windowText, windowNote } from './read-page.js?v=38';
+import { TOOL_OUT, NOTE_ROOM, windowText, windowNote } from './read-page.js?v=39';
 
 const SKIP = 'script,style,noscript,svg,template,iframe,canvas,head';
 const BLOCK = 'p,div,section,article,header,footer,li,ul,ol,tr,table,h1,h2,h3,h4,h5,h6,pre,blockquote,br,main,nav,aside';

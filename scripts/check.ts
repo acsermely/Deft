@@ -88,6 +88,7 @@ run("bridge docs generated", ["bun", "scripts/build-bridge-docs.ts", "--check"],
 run("app skill tests", ["bun", "test", "./scripts/build-app-skill.test.ts"], root);
 run("agent loop tests", ["bun", "test", "./scripts/agent-loop.test.ts"], root);
 run("agent tools tests", ["bun", "test", "./scripts/agent-tools.test.ts"], root);
+run("draft mock tests", ["bun", "test", "./scripts/draft-mock.test.ts"], root);
 run("web Agent skills copy", ["bun", "scripts/build-agent-skills.ts", "--check"], root);
 
 console.log("\n==> desktop theme.css");

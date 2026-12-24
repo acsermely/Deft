@@ -105,20 +105,28 @@ export function lookAnswer(raw) {
   };
 }
 
-/** The whole app_look argument, checked: { steps, width, height }. */
+/** How actions end in this look: "succeed" by default, or "fail" to see the failure path (a payment, a send, a sign-in). */
+export const OUTCOMES = ['succeed', 'fail'];
+export function checkOutcome(v) {
+  if (v === undefined || v === null) return 'succeed';
+  if (OUTCOMES.includes(v)) return v;
+  throw new Error('outcome must be "succeed" or "fail".');
+}
+
+/** The whole app_look argument, checked: { steps, width, height, outcome }. */
 export function checkLook(a = {}) {
-  return { steps: checkSteps(a.steps), width: sideOf(a.width, LOOK_SIZE.width), height: sideOf(a.height, LOOK_SIZE.height) };
+  return { steps: checkSteps(a.steps), width: sideOf(a.width, LOOK_SIZE.width), height: sideOf(a.height, LOOK_SIZE.height), outcome: checkOutcome(a.outcome) };
 }
 
 const where = (it) => `${it.tag} "${clip(it.label, 40)}" ${it.x},${it.y} ${it.w}x${it.h}`;
 
 /**
- * The answer app_look gives, as text. `r` is what sandbox.js collected: steps (strings), stop ({ step, why }), layout
+ * The answer app_look gives, as text. `outcome` is the one the look ran with. `r` is what sandbox.js collected: steps (strings), stop ({ step, why }), layout
  * ({ tag, label, x, y, w, h, off, covered }[] and layoutTotal), text, findings, and stalled when the app did not answer.
  * Everything the app wrote (its text, labels and logs) is data: the header says so.
  */
-export function lookText(r, width, height) {
-  const lines = [`Screen ${width}x${height}.`];
+export function lookText(r, width, height, outcome = 'succeed') {
+  const lines = [`Screen ${width}x${height}.${outcome === 'fail' ? ' Actions end in "fail".' : ''}`];
   if (r.stalled) lines.push('The app did not answer the look in time (an endless loop, or a script that blocks?). What follows may be out of date.');
   if (r.steps?.length) { lines.push('Steps:'); for (const s of r.steps.slice(0, 40)) lines.push(`  ${clip(s, 200)}`); }
   if (r.stop) lines.push(`Stopped at step ${r.stop.step}: ${clip(r.stop.why, 200)}. The steps after it did not run.`);

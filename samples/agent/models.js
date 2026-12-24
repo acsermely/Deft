@@ -1,5 +1,5 @@
 // The models the agent offers. Everything about a model comes from OpenRouter's public list; only the suggested ids are fixed.
-import { getKv, setKv } from './db.js?v=38';
+import { getKv, setKv } from './db.js?v=39';
 export const FREE_MODEL = 'openrouter/free';
 export const DEFAULT_MODEL = '~deepseek/deepseek-flash-latest';
 /** OpenRouter's reasoning efforts, lowest first; and the ones offered when a model does not list its own. */

@@ -2,7 +2,7 @@
 // launcher's skills, so they are this app's own and ship with it). skills/index.json lists { path, title, bytes } with
 // paths relative to skills/ (js-bridge.md, js-bridge/people.md, barebone-design/SKILL.md, ...); a path returns the file.
 // The files are served by the app's own host, so ?v= below is bumped with the other ?v= when the docs change.
-import { byteWindow } from './read-page.js?v=38';
+import { byteWindow } from './read-page.js?v=39';
 
 const BASE = new URL('./skills/', import.meta.url).href;
 const V = 19;

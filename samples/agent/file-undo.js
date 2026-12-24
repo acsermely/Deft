@@ -1,6 +1,6 @@
 // Undo for the user's own files. File changes run without asking, so before each one a copy of what it replaces or
 // deletes is kept here, on the device. All changes of one turn are undone together. (Apps have their own: undo.js.)
-import * as kv from './db.js?v=38';
+import * as kv from './db.js?v=39';
 
 const MAX_TURNS = 20;
 const MAX_AGE = 7 * 24 * 60 * 60 * 1000;

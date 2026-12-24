@@ -1,11 +1,11 @@
 // Keeping the chat inside the model's window: how full the prompt is, how long a reply may be, and folding the older part
 // of the chat into one checkpoint when the prompt passes the user's share (automatically, after an overflow, or on the
 // user's Compact). Old tool results are never shortened before a fold: the summary is the only thing that shrinks a chat.
-import { complete, ApiError } from './api.js?v=38';
-import * as T from './tools.js?v=38';
-import { contextWindow, maxContext, effortFor, lowestEffort, replyLimit } from './models.js?v=38';
-import * as X from './context.js?v=38';
-import { systemPrompt } from './prompt.js?v=38';
+import { complete, ApiError } from './api.js?v=39';
+import * as T from './tools.js?v=39';
+import { contextWindow, maxContext, effortFor, lowestEffort, replyLimit } from './models.js?v=39';
+import * as X from './context.js?v=39';
+import { systemPrompt } from './prompt.js?v=39';
 
 /** Keeps what the provider counted for the prompt and the reply it wrote, and for which model: the next request carries both again. */
 export function noteUsage(chat, usage) {

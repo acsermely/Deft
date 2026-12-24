@@ -1,21 +1,21 @@
 // The tools for an app workspace: the model reads and changes the STAGED copy of one app (the slug is the workspace's,
 // never an argument). A finished turn goes live by itself and can be undone, so writes need no approval card. There is deliberately
 // no apply, preview or discard tool: those are buttons only the user can press. The definitions are in tool-schemas.js.
-import { dev, refreshSoon, beforeWrite } from './develop.js?v=38';
-import { forget } from './draft.js?v=38';
-import { lintDraft } from './lint.js?v=38';
-import { runChecks, runLook } from './sandbox.js?v=38';
-import { appDebugText, findingLine } from './app-debug.js?v=38';
-import { checkLook, lookText } from './look-steps.js?v=38';
-import { EXEC } from './fs-tools.js?v=38';
-import { docsRead } from './docs.js?v=38';
-import { DEV_TOOLS } from './tool-schemas.js?v=38';
-import { readStart, readLimit, formatPage, readWhole, listed, clipChars, windowText, TOOL_OUT } from './read-page.js?v=38';
-import { searchMax, formatMatches, globMax, pathsText } from './search-format.js?v=38';
-import { similarPaths } from './similar.js?v=38';
-import { runEdit, editSummary } from './file-edit.js?v=38';
-import { checkTodos, todoReport } from './todo.js?v=38';
-import { plainFailure } from './checks.js?v=38';
+import { dev, refreshSoon, beforeWrite } from './develop.js?v=39';
+import { forget } from './draft.js?v=39';
+import { lintDraft } from './lint.js?v=39';
+import { runChecks, runLook } from './sandbox.js?v=39';
+import { appDebugText, findingLine } from './app-debug.js?v=39';
+import { checkLook, lookText } from './look-steps.js?v=39';
+import { EXEC } from './fs-tools.js?v=39';
+import { docsRead } from './docs.js?v=39';
+import { DEV_TOOLS } from './tool-schemas.js?v=39';
+import { readStart, readLimit, formatPage, readWhole, listed, clipChars, windowText, TOOL_OUT } from './read-page.js?v=39';
+import { searchMax, formatMatches, globMax, pathsText } from './search-format.js?v=39';
+import { similarPaths } from './similar.js?v=39';
+import { runEdit, editSummary } from './file-edit.js?v=39';
+import { checkTodos, todoReport } from './todo.js?v=39';
+import { plainFailure } from './checks.js?v=39';
 
 export { DEV_TOOLS };
 
@@ -188,7 +188,7 @@ export const DEV_EXEC = {
   app_look: async (a, slug, signal) => {
     const look = checkLook(a);
     const r = await runLook(slug, look, signal);
-    return { text: lookText(r, look.width, look.height), shot: r.shot || null, shotWhy: r.shotWhy || (r.stalled ? 'the app did not answer in time' : '') };
+    return { text: lookText(r, look.width, look.height, look.outcome), shot: r.shot || null, shotWhy: r.shotWhy || (r.stalled ? 'the app did not answer in time' : '') };
   },
   app_debug: async (a, slug) => appDebugText(slug),
   docs_read: async (a) => docsRead(a),

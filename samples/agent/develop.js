@@ -3,11 +3,11 @@
 // no tool for apply, undo, preview or discard. What must wait for a tap on the bar instead: hold.js.
 import { call, supports } from '/_barebone/v1/bridge.js';
 import { toast } from '/_barebone/v1/app.js';
-import { emit } from './state.js?v=38';
-import * as U from './undo.js?v=38';
-import { forget } from './draft.js?v=38';
-import { lintDraft } from './lint.js?v=38';
-import { whyHold, WEB } from './hold.js?v=38';
+import { emit } from './state.js?v=39';
+import * as U from './undo.js?v=39';
+import { forget } from './draft.js?v=39';
+import { lintDraft } from './lint.js?v=39';
+import { whyHold, WEB } from './hold.js?v=39';
 
 /** Slugs are 1-40 characters of a-z 0-9 and dashes (the bridge checks again and answers invalid_args). */
 export const SLUG = /^[a-z0-9-]{1,40}$/;

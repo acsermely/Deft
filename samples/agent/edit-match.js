@@ -3,7 +3,7 @@
 //   3 whole lines ignoring one uniform indentation difference (new_text is re-indented by that difference).
 // A tier that matches more than once is an error unless replace_all, so a looser tier never guesses between places.
 // Every range is an offset into the ORIGINAL text, so bytes outside the match, CRLF line endings and the final newline stay.
-import { similarity } from './similar.js?v=38';
+import { similarity } from './similar.js?v=39';
 
 export const TIER_NAMES = ['exact', 'normalised', 'trailing spaces', 'indentation'];
 const LINE_CHARS = 200;

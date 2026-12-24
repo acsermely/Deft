@@ -1,20 +1,20 @@
 // The agent loop, in plain JavaScript: send the chat, stream the answer, run the tool calls the model asks for
 // (keeping a copy first of anything a file change takes away), feed the results back, and repeat until it answers without tools.
-import { complete, ApiError } from './api.js?v=38';
-import * as T from './tools.js?v=38';
-import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=38';
-import { DEV_EXEC } from './develop-tools.js?v=38';
-import { explain, markWeb } from './develop.js?v=38';
-import { readWeb } from './hold.js?v=38';
-import { createApp } from './new-app.js?v=38';
-import { contextWindow, effortFor, lowestEffort, replyLimit, hasVision } from './models.js?v=38';
-import { pictureLine } from './look-steps.js?v=38';
-import * as X from './context.js?v=38';
-import { mayOpen, siteOf } from './web-access.js?v=38';
-import { RepeatGuard } from './repeat-guard.js?v=38';
-import { READ_OUT } from './read-page.js?v=38';
-import { apiMessages } from './prompt.js?v=38';
-import { toolDefs, usedTokens, fold, noteUsage, noteDropped, outputBudget } from './compaction.js?v=38';
+import { complete, ApiError } from './api.js?v=39';
+import * as T from './tools.js?v=39';
+import { EXEC, preview, clip, openFiles } from './fs-tools.js?v=39';
+import { DEV_EXEC } from './develop-tools.js?v=39';
+import { explain, markWeb } from './develop.js?v=39';
+import { readWeb } from './hold.js?v=39';
+import { createApp } from './new-app.js?v=39';
+import { contextWindow, effortFor, lowestEffort, replyLimit, hasVision } from './models.js?v=39';
+import { pictureLine } from './look-steps.js?v=39';
+import * as X from './context.js?v=39';
+import { mayOpen, siteOf } from './web-access.js?v=39';
+import { RepeatGuard } from './repeat-guard.js?v=39';
+import { READ_OUT } from './read-page.js?v=39';
+import { apiMessages } from './prompt.js?v=39';
+import { toolDefs, usedTokens, fold, noteUsage, noteDropped, outputBudget } from './compaction.js?v=39';
 
 // One limit for every tool result, as OpenCode has: a result is cut at this many characters, with room for the note
 // that says where to go on. Every tool's own cut stays below it.
@@ -295,4 +295,4 @@ export async function runTurn(chat, env) {
 
 const def = (call, ws) => T.find(call.function.name, ws);
 
-export { compact, contextPercent } from './compaction.js?v=38';
+export { compact, contextPercent } from './compaction.js?v=39';

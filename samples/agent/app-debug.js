@@ -1,8 +1,8 @@
 // app_debug: the errors of the real app on this device (develop.logs, since its last apply) and the errors of the last Preview,
 // as two labelled parts. Everything in them is text the app wrote: clipped, and printed as data, never as instructions.
-import { dev, hasLogs, appliedSince } from './develop.js?v=38';
-import { previewFindings } from './sandbox.js?v=38';
-import { tailRows, clipChars } from './read-page.js?v=38';
+import { dev, hasLogs, appliedSince } from './develop.js?v=39';
+import { previewFindings } from './sandbox.js?v=39';
+import { tailRows, clipChars } from './read-page.js?v=39';
 
 export const findingLine = (f) => `${String(f.level || 'error').toUpperCase()} ${f.source || ''}: ${clipChars(String(f.message || ''), 300)}${f.url ? ` (${f.url}${f.line ? `:${f.line}` : ''})` : ''}`;
 

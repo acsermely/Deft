@@ -1,7 +1,7 @@
 // The system prompt of a workspace and the request copy of a chat (what the API actually gets).
-import { hasVision } from './models.js?v=38';
-import { appPrompt } from './app-prompt.js?v=38';
-import { turnStart, sendsReasoning, screenshotParts } from './context.js?v=38';
+import { hasVision } from './models.js?v=39';
+import { appPrompt } from './app-prompt.js?v=39';
+import { turnStart, sendsReasoning, screenshotParts } from './context.js?v=39';
 
 export const systemPrompt = (ws = 'home') => (ws === 'home' ? homePrompt() : appPrompt(ws));
 

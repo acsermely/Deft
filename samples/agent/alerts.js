@@ -1,10 +1,10 @@
 // The notice above the composer: why a turn stopped, with Retry when trying again can help, or a way to fix the key.
 import { html, render } from '/_barebone/v1/dom.js';
-import { retry } from './run.js?v=38';
-import { errorOf, setError } from './runs.js?v=38';
-import { emit, current, useModel } from './state.js?v=38';
-import { FREE_MODEL } from './models.js?v=38';
-import { openContext, openAccount } from './sheets.js?v=38';
+import { retry } from './run.js?v=39';
+import { errorOf, setError } from './runs.js?v=39';
+import { emit, current, useModel } from './state.js?v=39';
+import { FREE_MODEL } from './models.js?v=39';
+import { openContext, openAccount } from './sheets.js?v=39';
 
 const el = document.getElementById('alerts');
 const RETRY = new Set(['network', 'rate', 'server', 'loop', 'other']);
